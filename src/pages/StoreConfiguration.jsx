@@ -11,6 +11,7 @@ import PosConfiguration from "./pos/PosConfiguration";
 import Products from "./Products";
 import Coupons from "./Coupons";
 import Discounts from "./Discounts";
+import DynamicPricing from "./DynamicPricing";
 import Orders from "./Orders";
 import StoreCustomers from "./StoreCustomers";
 import FastKeys from "./FastKeys";
@@ -110,6 +111,7 @@ const navGroups = [
     items: [
       ["coupons", "bi-ticket-perforated", "Coupons"],
       ["discounts", "bi-percent", "Discounts"],
+      ["dynamic-pricing", "bi-graph-up-arrow", "Dynamic Pricing"],
     ],
   },
 
@@ -140,6 +142,7 @@ const sectionIntro = {
   vendorhistory: ["Vendor History", "Review payment history for this store's vendors."],
   coupons: ["Coupons", "Create and manage coupon offers available at this store."],
   discounts: ["Discounts", "Manage the discount offers applied to this store's catalog."],
+  "dynamic-pricing": ["Dynamic Pricing", "Set time based prices for products and categories at this store."],
   shifts: ["Shift Management", "Set up and review employee shifts for this store."],
   safedrops: ["Safe Drops", "Review and manage safe drop records for this store."],
 };
@@ -148,7 +151,7 @@ const sectionIntro = {
 const sectionsWithPageHeading = new Set([
   "features", "roles", "users", "attendance", "customers", "vendors",
   "overview", "pos", "categories", "products", "fastkeys", "vendorhistory",
-  "paymentrecords", "coupons", "discounts", "shifts", "safedrops", "orders",
+  "paymentrecords", "coupons", "discounts", "dynamic-pricing", "shifts", "safedrops", "orders",
 ]);
 
 /* =========================================================
@@ -918,6 +921,10 @@ export default function StoreConfiguration() {
                   store={store}
                   embedded
                 />
+
+              ) : section === "dynamic-pricing" ? (
+
+                <DynamicPricing merchantId={merchantId} storeId={storeId} store={store} embedded />
 
               /* ===========================================
                  ORDERS
