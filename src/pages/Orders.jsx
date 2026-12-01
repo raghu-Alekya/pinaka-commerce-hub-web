@@ -160,7 +160,7 @@ export default function Orders({
       ? listMerchantStores(selectedMerchant)
       : listStores().then(({ stores: rows = [] }) => rows.map((store) => ({
         value: String(store.id || store.storeId || store.storeCode || ""),
-        label: store.storeName || store.name || store.storeCode || "",
+        label: store.storeName || store.name || store.storeCode || store.id || "",
       })).filter((store) => store.value && store.label));
     storesRequest
       .then((rows) => {
@@ -187,10 +187,17 @@ export default function Orders({
     setLoading(true);
     setError("");
     setOrders([]);
-    pendingStoreRead("all-orders:database-rows", () =>
-      listScopedOrders(),
+    pendingStoreRead(`all-orders:database-rows:${currentPage}:${pageSize}:${search}:${statusFilter}:${authorFilter}:${createdAfter}`, () =>
+      listScopedOrders({
+        page: currentPage,
+        perPage: pageSize,
+        search: search.trim(),
+        status: statusFilter,
+        author: authorFilter,
+        createdAfter,
+      }),
     )
-      .then(async ({ orders: rows }) => {
+      .then(async ({ orders: rows, total }) => {
         let ordersWithCurrencies = rows;
         try {
           ordersWithCurrencies = await applyStorePosCurrencies(rows);
@@ -199,7 +206,7 @@ export default function Orders({
         }
         if (!active) return;
         setOrders(ordersWithCurrencies);
-        setOrderTotal(ordersWithCurrencies.length);
+        setOrderTotal(Number.isFinite(total) ? total : ordersWithCurrencies.length);
       })
       .catch((loadError) => {
         if (!active) return;
@@ -208,7 +215,7 @@ export default function Orders({
       })
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
-  }, [embedded, selectedMerchant, selectedStore]);
+  }, [embedded, selectedMerchant, selectedStore, currentPage, pageSize, search, statusFilter, authorFilter, createdAfter]);
 
   useEffect(() => {
     if (!selectedStore) {
@@ -270,7 +277,9 @@ export default function Orders({
     });
   }, [orders, search, statusFilter, authorFilter, dateFilter]);
 
-  const totalItems = filteredOrders.length;
+  // The API is paginated, so `orders.length` only represents the current page.
+  // Use the server total for the footer and page controls.
+  const totalItems = orderTotal;
   const totalPages = Math.max(1, Math.ceil(totalItems / pageSize));
   const paginatedOrders = orders;
 

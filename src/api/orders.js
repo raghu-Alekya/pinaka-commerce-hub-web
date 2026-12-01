@@ -90,7 +90,20 @@ export async function listScopedOrders({ merchantId, storeId, page = 1, perPage 
     : response?.data && typeof response.data === "object" ? response.data : response;
   if (payload?.success === false) throw new Error(payload.message || "Unable to load orders.");
   const orders = (Array.isArray(payload?.orders) ? payload.orders : []).map(normalizeOrder);
-  return { orders, total: Number(payload?.pagination?.total ?? payload?.cards?.total_orders ?? orders.length) };
+  const pagination = payload?.pagination || {};
+  const totalValue = pagination.total
+    ?? pagination.total_records
+    ?? pagination.totalRecords
+    ?? payload?.total
+    ?? payload?.total_records
+    ?? payload?.totalRecords
+    ?? payload?.count
+    ?? payload?.cards?.total_orders;
+  const parsedTotal = Number(totalValue);
+  const total = Number.isFinite(parsedTotal) && parsedTotal >= 0
+    ? parsedTotal
+    : orders.length;
+  return { orders, total };
 }
 
 export async function getOrder(orderId, storeId) {
