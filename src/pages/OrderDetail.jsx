@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Link, useLocation, useParams, useSearchParams } from "react-router-dom";
 import { ArrowLeft, ShoppingBag, CreditCard, CircleDollarSign, Package, ReceiptText, Award } from "lucide-react";
 import { formatMoney, getOrder, normalizeOrderStatus } from "../api/orders";
+import { listStorePosPayments } from "../api/storePosPayments";
 import { getCurrencySymbol } from "../utils/currency";
 import { pendingStoreRead } from "../api/http";
 import "../styles/orders.css";
@@ -113,7 +114,7 @@ function displayPlacedBy(value) {
   if (!value || value === "—") return "—";
   if (typeof value === "object") return value.name || value.fullName || value.full_name || "—";
   const text = String(value).trim();
-  return names[text.toLowerCase()] || names[text.replace(/\D/g, "").replace(/^0+/, "").toLowerCase()] || text;
+  return text || "—";
 }
 
 function buildPreviewOrderView(summary, fallbackCurrency, fallbackCurrencySymbol) {
@@ -559,6 +560,7 @@ export default function OrderDetail({ embedded = false, orderId: providedOrderId
   const orderId = providedOrderId || routeOrderId;
   const storeId = providedStoreId || searchParams.get("store") || "";
   const orderNumber = providedOrderNumber || searchParams.get("number") || "";
+  const employeeMerchantId = merchantId || searchParams.get("merchant") || "";
   const isRestaurantOrder = restaurantOrder || searchParams.get("restaurant") === "1";
   const [view, setView] = useState(null);
   const [loading, setLoading] = useState(true);

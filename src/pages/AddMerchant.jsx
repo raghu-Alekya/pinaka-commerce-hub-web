@@ -84,7 +84,7 @@ function merchantDetailToDraft(result, fallback = {}) {
       display: field(raw.businessDisplayName, raw.business_display_name, raw.display, raw.businessName, raw.business_name, raw.name, fallback.name),
       email: field(raw.email, raw.merchantEmail, raw.merchant_email, fallback.email),
       password: field(raw.actual_password, raw.actualPassword, raw.password),
-      phone: normalizePhone(phone),
+      phone: normalizePhone(phone, phoneDialCode || "91"),
       addressLine1: addressField(raw.addressLine1, raw.address_line_1, raw.address_line1, typeof address === "object" && (address.addressLine1 || address.address_line1 || address.street || address.streetAddress)),
       addressLine2: field(raw.addressLine2, raw.address_line_2, typeof address === "object" && (address.addressLine2 || address.address_line2 || address.unit)),
       city: field(raw.city, address.city),
@@ -202,9 +202,43 @@ function normalizeCycle(value) {
   return "Monthly";
 }
 
-function normalizePhone(value) {
+function normalizePhone(value, dialCode = "91") {
   const phone = String(value || "").replace(/\D/g, "");
-  return phone.length === 10 ? `91${phone}` : phone;
+  const dial = String(dialCode || "").replace(/\D/g, "");
+  return phone.length === 10 && dial && !phone.startsWith(dial) ? `${dial}${phone}` : phone;
+}
+
+function phoneInputValue(value, dialCode) {
+  const phone = String(value || "").replace(/\D/g, "");
+  const dial = String(dialCode || "").replace(/\D/g, "");
+  if (!phone || !dial || phone.startsWith(dial)) return phone;
+  return `${dial}${phone}`;
+}
+
+function merchantPhoneFromRow(row = {}) {
+  const candidates = [
+    row?._onboarding?.merchant?.phone,
+    row?.merchantPhoneNumber, row?.merchant_phone_number, row?.merchant_phone,
+    row?.phone, row?.phoneNumber, row?.phone_number, row?.contactNumber,
+  ].filter((value) => value != null && String(value).trim() !== "");
+  return candidates.sort((left, right) => String(right).replace(/\D/g, "").length - String(left).replace(/\D/g, "").length)[0] || "";
+}
+
+function resolvePhoneDetails(value, countries = [], fallbackDialCode = "") {
+  const digits = String(value || "").replace(/\D/g, "");
+  const getDialCode = (country) => String(country?.phoneCode ?? country?.phone_code ?? country?.dialCode ?? country?.dial_code ?? "").replace(/\D/g, "");
+  const matchingCountry = [...countries]
+    .filter((country) => getDialCode(country) && digits.startsWith(getDialCode(country)))
+    .sort((left, right) => getDialCode(right).length - getDialCode(left).length)[0];
+  const fallbackDial = String(fallbackDialCode || "").replace(/\D/g, "");
+  const country = matchingCountry || (fallbackDial ? countries.find((item) => getDialCode(item) === fallbackDial) : null) || null;
+  const dialCode = matchingCountry ? getDialCode(matchingCountry) : fallbackDial;
+  const hasDialPrefix = Boolean(dialCode && digits.startsWith(dialCode));
+  return {
+    country,
+    dialCode,
+    nationalNumber: hasDialPrefix ? digits.slice(dialCode.length) : digits,
+  };
 }
 
 function Header({ editing, onBack }) {
@@ -647,7 +681,7 @@ function MerchantEditor({ merchantId, localMerchants, onSave }) {
                   </section>
                   <section className="pch-plan-agreement" aria-label="Billing Details"><h3>Billing Details</h3><div className="pch-grid">
                     <Select label="Billing cycle" value={cycle} options={["Monthly", "Quarterly", "Annual"]} onChange={(value) => setCycle(normalizeCycle(value))} />
-                    <label className="pch-field">Start date<CalendarField className="merchant-subscription-date" label="Start date" value={start} min={editing ? undefined : today()} showLabel={false} nativeInput onChange={(value) => setStart(!editing && value && value < today() ? today() : value)} /></label>
+                    <Field label="Start date" type="date" value={start} min={editing ? undefined : today()} onChange={(value) => setStart(!editing && value && value < today() ? today() : value)} />
                     <Field label="Renewal date" type="date" value={renewalDate(start, cycle)} readOnly />
                     <Field label="Subscription Price" value={`${formatPrice(total, plan?.currency || "USD")} / ${cycleLabel}`} readOnly />
                   </div><p className="pch-note">Country-based merchant pricing. Annual amount is 12 monthly payments; tax excluded.</p></section>

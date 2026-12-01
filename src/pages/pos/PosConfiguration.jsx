@@ -21,7 +21,6 @@ import EmailSettings from "./email-settings/EmailSettings";
 import { Notifications } from "./notifications/Notifications";
 import { getPosCashRegisters } from "./cash-registers/api";
 import { getPosTerminalMappings } from "./terminal-mappings/api";
-import { Notifications } from "./notifications/Notifications";
  
 const configurationCards = [
     {

@@ -13,7 +13,6 @@ import {
 } from "../api/products";
 import { getStoreCatalogTaxonomies, syncWordpressProducts } from "../api/storeConnector";
 import { formatCurrency } from "../utils/currency";
-import ProductManager from "./ProductManager";
 import "../styles/products.css";
 
 export const normalizeStock = (val) =>
@@ -228,10 +227,6 @@ export default function Products({
     // =========================================================
 
     const [loadError, setLoadError] = useState("");
-    const [showProductManager, setShowProductManager] = useState(false);
-    const [productManagerMode, setProductManagerMode] = useState("form");
-    const [actionProduct, setActionProduct] = useState(null);
-    const [productAction, setProductAction] = useState("edit");
 
     // =========================================================
     // VIEW PRODUCT MODAL
@@ -1759,8 +1754,6 @@ function ProductRow({
               "outofstock"
             ? "out-stock"
             : "out-stock";
-    const productImageSource = getProductImageSource(product.image);
-
     return (
         <tr
             className={`product-row-clickable${variant ? " product-variant-row" : ""}`}

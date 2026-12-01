@@ -1,3 +1,4 @@
+@import "./store-taxonomy.css";
 
 .store-categories-page {
   width: 100%;
@@ -8,7 +9,6 @@
   width: 100%;
 }
 
-/* =========================================================
    HEADER
 
 .store-categories-header {
@@ -50,9 +50,6 @@
   color: #b0b7c3;
 }
 
-/* =========================================================
-   MAIN PANEL
-
 .categories-panel {
   overflow: hidden;
   border: 1px solid #e3e7ee;
@@ -61,8 +58,6 @@
   box-shadow: 0 1px 2px rgba(25, 35, 55, 0.03);
 }
 
-/* =========================================================
-   TABS
 
 .categories-tabs {
   display: flex;
@@ -116,8 +111,6 @@
   background: #6953d8;
 }
 
-/* =========================================================
-   TOOLBAR
 
 .categories-toolbar {
   box-sizing: border-box;
@@ -281,8 +274,6 @@
   box-shadow: 0 0 0 3px rgba(105, 83, 216, 0.08);
 }
 
-/* =========================================================
-   TABLE
 
 .categories-list-block {
   box-sizing: border-box;
@@ -365,8 +356,6 @@
   background: #fbfcff;
 }
 
-/* =========================================================
-   NAME CELL
 
 .category-name-cell {
   display: flex;
@@ -402,16 +391,12 @@
   font-size: 12px;
 }
 
-/* =========================================================
-   SLUG
 
 .slug-text {
   color: #69758a;
   font-size: 14px;
 }
 
-/* =========================================================
-   PRODUCT COUNT
 
 .count-value {
   color: #44516a;
@@ -419,8 +404,6 @@
   font-weight: 600;
 }
 
-/* =========================================================
-   STATUS
 
 .category-status {
   display: inline-flex !important;
@@ -509,8 +492,6 @@
   color: #b91c1c !important;
 }
 
-/* =========================================================
-   ATTRIBUTE TERMS
 
 .attribute-terms {
   display: flex;
@@ -546,8 +527,6 @@
   color: #a0a8b6;
 }
 
-/* =========================================================
-   EMPTY STATE
 
 .categories-empty-state {
   display: flex;
@@ -591,8 +570,6 @@
 .store-categories-page {
   padding: 18px;
 }
-/* =========================================================
-   CATEGORY TABLE ACTION
 
 .categories-table .table-action {
     display: inline-flex;
@@ -615,8 +592,6 @@
     background: #f5f3ff;
 }
 
-/* =========================================================
-   FOOTER
 
 .categories-footer {
   display: flex;
@@ -639,8 +614,6 @@
   font-size: 13px;
 }
 
-/* =========================================================
-   RESPONSIVE
 
 @media (max-width: 768px) {
   .categories-tabs {
@@ -705,4 +678,3 @@
     margin-left: 10px;
   }
 }
-@import "./store-taxonomy.css";
