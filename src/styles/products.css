@@ -39,7 +39,7 @@
 .restaurant-menu-list-table { width: 100%; min-width: 1320px; border-collapse: collapse; text-align: left; }
 .restaurant-menu-list-table th { height: 44px; padding: 0 14px; border-bottom: 1px solid #dfe5ef; background: #f1f3fd; color: #596984; font-size: 12px; font-weight: 650; white-space: nowrap; }
 .restaurant-menu-list-table td { height: 52px; padding: 9px 14px; border-bottom: 1px solid #e9edf3; color: #46536b; font-size: 12px; }
-.restaurant-menu-description-cell { display: -webkit-box; max-width: 230px; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-height: 1.45; text-overflow: ellipsis; cursor: help; }
+.restaurant-menu-description-cell { display: -webkit-box; max-width: 230px; overflow: hidden; -webkit-box-orient: vertical; line-height: 1.45; text-overflow: ellipsis; cursor: help; }
 .restaurant-menu-list-table tbody tr:last-child td { border-bottom: 0; }
 .restaurant-menu-list-table td:first-child { color: #24334e; }
 .restaurant-menu-list-table td:first-child i { margin-right: 7px; color: #5c4be0; }
