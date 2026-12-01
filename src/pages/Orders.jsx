@@ -1,7 +1,9 @@
 import { pendingStoreRead } from "../api/http";
 import { useEffect, useMemo, useState } from "react";
+import { useAuth } from "../auth/AuthContext";
 import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import Pagination from "../components/Pagination";
+import BentoDetailModal from "../components/BentoDetailModal";
 import FiltersBar from "../components/FiltersBar";
 import ListActions from "../components/ListActions";
 import { listMerchants } from "../api/merchants";
@@ -69,42 +71,7 @@ function matchesDate(createdAt, dateFilter) {
 }
 
 async function applyStorePosCurrencies(orders) {
-  if (!orders.length) return orders;
-  const { stores = [] } = await listStores();
-  const aliases = new Map();
-  stores.forEach((store) => {
-    [store.uuid, store.storeUUID, store.storeUuid, store.store_uuid, store.storeId, store.storeID, store.store_id, store.id, store.storeCode, store.store_code]
-      .filter(Boolean)
-      .forEach((id) => aliases.set(String(id), store));
-  });
-
-  const relevantStores = new Map();
-  orders.forEach((order) => {
-    const store = aliases.get(String(order.storeId || ""));
-    const configStoreId = store?.uuid || store?.storeUUID || store?.storeUuid || store?.store_uuid || store?.id || store?.storeId;
-    if (configStoreId) relevantStores.set(String(configStoreId), configStoreId);
-  });
-
-  // const currencyByStore = new Map();
-  // await Promise.all([...relevantStores].map(async ([key, id]) => {
-  //   try {
-  //     const config = await pendingStoreRead(`pos-currency:${id}`, () => loadStorePosConfiguration(id, "currency_taxes"));
-  //     const currency = config?.currency || config?.currencyCode || config?.currency_code;
-  //     if (currency) currencyByStore.set(key, {
-  //       currency,
-  //       currencySymbol: config.currencySymbol || config.currency_symbol || getCurrencySymbol(currency),
-  //     });
-  //   } catch {
-  //     // Keep the order's API currency when the store's POS setting is unavailable.
-  //   }
-  // }));
-
-  return orders.map((order) => {
-    const store = aliases.get(String(order.storeId || ""));
-    const configStoreId = store?.uuid || store?.storeUUID || store?.storeUuid || store?.store_uuid || store?.id || store?.storeId;
-    const configured = configStoreId && currencyByStore.get(String(configStoreId));
-    return configured ? { ...order, ...configured } : order;
-  });
+  return orders;
 }
 
 export default function Orders({
@@ -128,8 +95,10 @@ export default function Orders({
     storeId || (!embedded && searchParams.get("store")) || "",
   );
   const [orders, setOrders] = useState([]);
+  const [orderTotal, setOrderTotal] = useState(0);
   const [viewedOrder, setViewedOrder] = useState(null);
   const [selectedKOTOrder, setSelectedKOTOrder] = useState(null);
+  const [samplePreview, setSamplePreview] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [search, setSearch] = useState("");
@@ -139,6 +108,16 @@ export default function Orders({
   const [zoneFilter, setZoneFilter] = useState("");
   const [currentPage, setCurrentPage] = useState(1);
   const [pageSize, setPageSize] = useState(5);
+  const selectedStoreDetails = stores.find((item) => String(item.value) === String(selectedStore));
+  const restaurantStore = isRestaurantStore(store || selectedStoreDetails || {});
+  const createdAfter = dateFilter
+    ? (() => {
+      const date = new Date();
+      date.setDate(date.getDate() - (dateFilter === "today" ? 0 : dateFilter === "7days" ? 7 : 30));
+      date.setHours(0, 0, 0, 0);
+      return date.toISOString();
+    })()
+    : "";
 
   useEffect(() => {
     if (scopedToMerchant) {
@@ -220,6 +199,7 @@ export default function Orders({
         }
         if (!active) return;
         setOrders(ordersWithCurrencies);
+        setOrderTotal(ordersWithCurrencies.length);
       })
       .catch((loadError) => {
         if (!active) return;
@@ -249,8 +229,15 @@ export default function Orders({
       () => listScopedOrders({ merchantId: selectedMerchant, storeId: selectedStore, page: currentPage, perPage: pageSize, search: search.trim(), status: statusFilter, author: authorFilter, createdAfter }),
     )
       .then(async ({ orders: rows, total }) => {
+        let ordersWithCurrencies = rows;
+        try {
+          ordersWithCurrencies = await applyStorePosCurrencies(rows);
+        } catch {
+          // Keep the order currency when store settings are unavailable.
+        }
         if (!active) return;
         setOrders(ordersWithCurrencies);
+        setOrderTotal(Number.isFinite(total) ? total : ordersWithCurrencies.length);
       })
       .catch((loadError) => {
         if (!active) return;
@@ -263,7 +250,7 @@ export default function Orders({
     return () => {
       active = false;
     };
-  }, [selectedStore, selectedMerchant, embedded]);
+  }, [selectedStore, selectedMerchant, embedded, currentPage, pageSize, search, statusFilter, authorFilter, createdAfter]);
 
   const authors = useMemo(
     () => [...new Set(orders.map((order) => order.author).filter(Boolean))],

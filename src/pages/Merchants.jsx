@@ -842,10 +842,11 @@ function dateRangeMatch(merchant, value, from = '', to = '', now = new Date()) {
   else return true;
   return date >= start && date < end;
 }
-function CalendarField({ label, value, onChange, min, max }) {
+export function CalendarField({ label, value, onChange, min, max, showLabel = true, yearMonthSelect = false }) {
   const selectedDate = value ? new Date(`${value}T00:00:00`) : null;
   const [open, setOpen] = useState(false);
   const [month, setMonth] = useState(() => selectedDate || new Date());
+  const [calendarView, setCalendarView] = useState("days");
   const firstDay = new Date(month.getFullYear(), month.getMonth(), 1).getDay();
   const daysInMonth = new Date(month.getFullYear(), month.getMonth() + 1, 0).getDate();
   const daysInPreviousMonth = new Date(month.getFullYear(), month.getMonth(), 0).getDate();
@@ -876,28 +877,38 @@ function CalendarField({ label, value, onChange, min, max }) {
   const displayValue = value ? `${value.slice(5, 7)}/${value.slice(8, 10)}/${value.slice(0, 4)}` : "mm/dd/yyyy";
 
   return <div className="merchant-date-field">
-    <span>{label}</span>
+    {showLabel && <span>{label}</span>}
     <div className="merchant-date-picker">
-      <button type="button" className={`merchant-date-trigger${value ? " has-value" : ""}`} aria-label={`${label}: ${displayValue}`} aria-expanded={open} onClick={() => { if (!open && selectedDate) setMonth(selectedDate); setOpen(current => !current); }}>
+      <button type="button" className={`merchant-date-trigger${value ? " has-value" : ""}`} aria-label={`${label}: ${displayValue}`} aria-expanded={open} onClick={() => { if (!open && selectedDate) setMonth(selectedDate); setCalendarView("days"); setOpen(current => !current); }}>
         <span>{displayValue}</span><CalendarDays size={16} aria-hidden="true" />
       </button>
       {open && <div className="merchant-calendar-popover" role="dialog" aria-label={`${label} calendar`}>
         <div className="merchant-calendar-heading">
-          {yearMonthSelect ? <button type="button" className="merchant-calendar-title" aria-label={calendarView === "days" ? "Choose year" : "Choose another year"} onClick={() => setCalendarView("years")}>
-            {calendarView === "years" ? "Choose year" : calendarView === "months" ? month.getFullYear() : month.toLocaleDateString("en-US", { month: "long", year: "numeric" })}
-          </button> : <strong>{month.toLocaleDateString("en-US", { month: "long", year: "numeric" })}</strong>}
+          {yearMonthSelect && calendarView !== "years" ? <button type="button" className="merchant-calendar-title" aria-label="Choose year" onClick={() => setCalendarView("years")}>
+            {calendarView === "months" ? month.getFullYear() : month.toLocaleDateString("en-US", { month: "long", year: "numeric" })}
+          </button> : <strong>{calendarView === "years" ? "Choose year" : month.toLocaleDateString("en-US", { month: "long", year: "numeric" })}</strong>}
           {calendarView === "days" && <div>
             <button type="button" aria-label="Previous month" onClick={() => setMonth(current => new Date(current.getFullYear(), current.getMonth() - 1, 1))}><ChevronLeft size={17} /></button>
             <button type="button" aria-label="Next month" onClick={() => setMonth(current => new Date(current.getFullYear(), current.getMonth() + 1, 1))}><ChevronRight size={17} /></button>
+          </div>}
+        </div>
+        {calendarView === "days" ? <>
+          <div className="merchant-calendar-grid merchant-calendar-weekdays" aria-hidden="true">{"Su Mo Tu We Th Fr Sa".split(" ").map(day => <span key={day}>{day}</span>)}</div>
+          <div className="merchant-calendar-grid">
+            {dateCells.map(({ date, iso, inMonth }) => {
+              const disabled = (min && iso < min) || (max && iso > max);
+              return <button key={iso} type="button" disabled={disabled} aria-pressed={value === iso} className={`${inMonth ? "" : "outside-month"}${value === iso ? " selected" : ""}`} onClick={() => { onChange(iso); setOpen(false); }}>{date.getDate()}</button>;
+            })}
           </div>
-        </div>
-        <div className="merchant-calendar-grid merchant-calendar-weekdays" aria-hidden="true">{"Su Mo Tu We Th Fr Sa".split(" ").map(day => <span key={day}>{day}</span>)}</div>
-        <div className="merchant-calendar-grid">
-          {dateCells.map(({ date, iso, inMonth }) => {
-            const disabled = (min && iso < min) || (max && iso > max);
-            return <button key={iso} type="button" disabled={disabled} aria-pressed={value === iso} className={`${inMonth ? "" : "outside-month"}${value === iso ? " selected" : ""}`} onClick={() => { onChange(iso); setOpen(false); }}>{date.getDate()}</button>;
-          })}
-        </div>
+        </> : calendarView === "years" ? (
+          <div className="merchant-calendar-choice-grid merchant-calendar-grid merchant-calendar-year-grid">
+            {years.map(year => <button key={year} type="button" aria-pressed={month.getFullYear() === year} className={month.getFullYear() === year ? "selected" : ""} onClick={() => { setMonth(current => new Date(year, current.getMonth(), 1)); setCalendarView("months"); }}>{year}</button>)}
+          </div>
+        ) : (
+          <div className="merchant-calendar-choice-grid merchant-calendar-grid merchant-calendar-month-grid">
+            {months.map(({ index, label: monthLabel }) => <button key={index} type="button" disabled={!monthWithinBounds(month.getFullYear(), index)} aria-pressed={month.getMonth() === index} className={month.getMonth() === index ? "selected" : ""} onClick={() => { setMonth(current => new Date(current.getFullYear(), index, 1)); setCalendarView("days"); }}>{monthLabel.slice(0, 3)}</button>)}
+          </div>
+        )}
         <div className="merchant-calendar-footer">
           <button type="button" onClick={() => { onChange(""); setOpen(false); }}>Clear</button>
           <button type="button" onClick={() => { const today = new Date(); const iso = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}`; if ((!min || iso >= min) && (!max || iso <= max)) { onChange(iso); setOpen(false); setMonth(today); } }}>Today</button>

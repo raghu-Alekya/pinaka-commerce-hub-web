@@ -318,7 +318,10 @@ function DetailRow({ label, value }) {
 
 }
 
-function SubscriptionCalendarField({ label, value, onChange, min, max }) {
+let activeSubscriptionCalendarToken = null;
+let activeSubscriptionCalendarClose = null;
+
+function SubscriptionCalendarField({ label, value, onChange, min, max, showLabel = true, timeValue, onTimeChange }) {
   const selectedDate = value ? new Date(`${value}T00:00:00`) : null;
   const [open, setOpen] = useState(false);
   const calendarToken = useRef({});
