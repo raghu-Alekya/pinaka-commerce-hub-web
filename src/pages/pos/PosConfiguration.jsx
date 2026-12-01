@@ -21,6 +21,7 @@ import EmailSettings from "./email-settings/EmailSettings";
 import { Notifications } from "./notifications/Notifications";
 import { getPosCashRegisters } from "./cash-registers/api";
 import { getPosTerminalMappings } from "./terminal-mappings/api";
+import { PayLaterSettings } from "./pay-later/PayLaterSettings";
  
 const configurationCards = [
     {
@@ -147,6 +148,15 @@ const configurationCards = [
         title: "Functionality Settings",
         description: "Enable or disable POS functions for this store.",
         component: "functionality-settings",
+        enabled: true,
+    },
+    {
+        id: "pay-later",
+        icon: "clock-history",
+        iconClass: "purple",
+        title: "Pay Later",
+        description: "Enable or disable Pay Later payments for this store.",
+        component: "pay-later",
         enabled: true,
     },
     {
@@ -345,6 +355,9 @@ export default function PosConfiguration({ merchantId, storeId, store, onCurrenc
  
             case "functionality-settings":
                 return <FunctionalitySettings />;
+
+            case "pay-later":
+                return <PayLaterSettings />;
 
             case "email-settings":
                 return <EmailSettings />;
