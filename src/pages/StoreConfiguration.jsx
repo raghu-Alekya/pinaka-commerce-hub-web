@@ -11,6 +11,7 @@ import PosConfiguration from "./pos/PosConfiguration";
 import Zones from "./pos/restaurant/Zones";
 import Tables from "./pos/restaurant/Tables";
 import Products from "./Products";
+import ModifierManagement from "./ModifierManagement";
 import MenuManagement from "./MenuManagement";
 import Coupons from "./Coupons";
 import Discounts from "./Discounts";
@@ -144,6 +145,24 @@ function isRestaurantStore(store) {
     store?.store_type?.name, store?.store_type?.code, store?.store_type?.title, store?.store_type?.label,
     typeof store?.storeType === "string" ? store.storeType : "", typeof store?.store_type === "string" ? store.store_type : "", typeof store?.type === "string" ? store.type : ""];
   return candidates.some((value) => /\brestaurants?\b/i.test(String(value || "").replace(/[_-]+/g, " ")));
+}
+
+function isOrderOutFeatureEnabled(...sources) {
+  const featureLists = sources.flatMap((source) => [
+    source?.features,
+    source?.enabledFeatures,
+    source?.enabled_features,
+    source?.onboardingSetup?.features,
+    source?.onboarding_setup?.features,
+  ]).filter(Array.isArray);
+  return featureLists.flat().some((feature) => {
+    const name = typeof feature === "string"
+      ? feature
+      : feature?.name || feature?.featureName || feature?.feature_name || feature?.featureLabel || feature?.feature_label || feature?.featureKey || feature?.feature_key || feature?.code || "";
+    const disabled = feature && typeof feature === "object"
+      && (feature.enabled === false || feature.isEnabled === false || feature.is_enabled === false || feature.active === false || feature.included === false);
+    return !disabled && /order[\s_-]*out/i.test(String(name));
+  });
 }
 
 const sectionIntro = {
@@ -337,6 +356,7 @@ export default function StoreConfiguration() {
      ======================================================= */
 
   const restaurantStore = isRestaurantStore(store);
+  const showOrderOutOnboarding = restaurantStore && isOrderOutFeatureEnabled(storeResponse, store);
   const visibleNavGroups = useMemo(() => {
     return navGroups
       .filter((group) => !group.restaurantOnly || restaurantStore)
@@ -799,6 +819,15 @@ export default function StoreConfiguration() {
                     </form>
                   )}
                   {message && <div className="store-message info" role="status">{message}</div>}
+                  {showOrderOutOnboarding && <SummaryFields
+                    title="Order Out Onboarding"
+                    subtitle="Order Out is enabled for this restaurant store."
+                    items={[
+                      ["Onboarding Status", store.orderOutOnboardingStatus || store.order_out_onboarding_status || storeResponse?.orderOutOnboardingStatus || storeResponse?.order_out_onboarding_status || "Not started"],
+                      ["Store", store.name],
+                      ["Store Code", store.storeCode || store.store_code || store.id],
+                    ]}
+                  />}
                 </div>
                 <StoreCouponOverview merchantId={merchant?.id || merchant?.merchantId || merchant?.merchant_id || store?.merchantId || store?.merchant_id || store?.merchant?.id || merchantId} storeId={store?.uuid || storeId} />
                 </>
@@ -836,14 +865,7 @@ export default function StoreConfiguration() {
 
               ) : section === "modifiers" ? (
 
-                <Products
-                  merchantId={merchantId}
-                  storeId={storeId}
-                  store={store}
-                  menuManagement
-                  menuManagementView="modifiers"
-                  embedded
-                />
+                <ModifierManagement storeId={storeId} store={store} />
 
               ) : section === "products" ? (
 

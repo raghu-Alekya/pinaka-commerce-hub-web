@@ -9,7 +9,6 @@ export default function MenuManagement({ merchantId, storeId, store }) {
         storeId={storeId}
         store={store}
         menuManagement
-        menuManagementView="items"
         embedded
       />
     </div>
