@@ -6,6 +6,7 @@ import ListActions from "../components/ListActions";
 import BentoDetailModal from "../components/BentoDetailModal";
 import StatusBadge from "../components/StatusBadge";
 import ProductManager from "./ProductManager";
+import MenuProductPicker from "./MenuProductPicker";
 import {
     productsApi,
     normalizeCatalog,
@@ -158,7 +159,6 @@ export default function Products({
     storeId,
     store,
     menuManagement = false,
-    menuManagementView = "items",
 }) {
     const [search, setSearch] = useState("");
     const [category, setCategory] = useState("");
@@ -209,19 +209,10 @@ export default function Products({
     const menuTypesStorageKey = `restaurant-menu-types:${store?.uuid || store?.id || storeId || "default"}`;
     const menuItemsStorageKey = `restaurant-menu-items:${store?.uuid || store?.id || storeId || "default"}`;
     const channelMenusStorageKey = `restaurant-channel-menus:${store?.uuid || store?.id || storeId || "default"}`;
-    const [menuView, setMenuView] = useState(menuManagementView);
     const [menuItemEdits, setMenuItemEdits] = useState({});
     const [menuItemSelections, setMenuItemSelections] = useState({});
     const [menuEditMode, setMenuEditMode] = useState(false);
     const [menuEditSnapshot, setMenuEditSnapshot] = useState(null);
-    const [modifierGroups, setModifierGroups] = useState(null);
-    const [modifierDraftGroups, setModifierDraftGroups] = useState(null);
-    const [editingModifierId, setEditingModifierId] = useState(null);
-    const [modifierSearch, setModifierSearch] = useState("");
-    const [modifierType, setModifierType] = useState("");
-    const [modifierPage, setModifierPage] = useState(1);
-    const [modifierPageSize, setModifierPageSize] = useState(5);
-
     // =========================================================
     // PRODUCT LOAD ERROR
     // =========================================================
@@ -244,7 +235,6 @@ export default function Products({
     const isDigitalMenuChannel = Boolean(activeMenuChannel?.digital || (menuChannel === "menu" && menuAssignments[selectedMenuType]?.some((channel) => !["pos", "kiosk"].includes(channel))));
     const currentMenuEdits = menuItemEdits[menuEditScope] || {};
     const currentMenuSelections = menuItemSelections[menuEditScope] || {};
-    useEffect(() => setMenuView(menuManagementView), [menuManagementView]);
     useEffect(() => {
         if (!showMenuManagement) return;
         try {
@@ -383,7 +373,7 @@ export default function Products({
             setMenuChannel(menuListChannel);
         }
     };
-    const saveMenuType = (event) => {
+    const saveMenuType = (event, status = "Published") => {
         event.preventDefault();
         const name = menuTypeName.trim();
         const categoryNames = menuCategoryNames;
@@ -407,7 +397,7 @@ export default function Products({
         }
 
         const oldName = editingMenuName;
-        const menuDetails = { ...(menuDetailsByName[oldName] || {}), description: menuDescription.trim(), categoryNames, channels: [...menuTargetChannels], status: menuDetailsByName[oldName]?.status || "Draft", updatedAt: new Date().toISOString() };
+        const menuDetails = { ...(menuDetailsByName[oldName] || {}), description: menuDescription.trim(), categoryNames, channels: [...menuTargetChannels], status, updatedAt: new Date().toISOString() };
         const nextMenus = oldName
             ? menuTypes.map((item) => item === oldName ? name : item)
             : sampleMenuMode ? [name] : [...menuTypes, name];
@@ -491,24 +481,6 @@ export default function Products({
         setMenuEditSnapshot(null);
         setMenuEditMode(false);
     };
-    const beginModifierEdit = (id) => {
-        setModifierDraftGroups((modifierGroups || []).map((group) => ({ ...group, options: [...group.options], assignedItemIds: [...group.assignedItemIds] })));
-        setEditingModifierId(id);
-    };
-    const createModifierGroup = () => {
-        const id = `modifier-${Date.now()}`;
-        const nextGroups = (modifierGroups || []).map((group) => ({ ...group, options: [...group.options], assignedItemIds: [...group.assignedItemIds] }));
-        nextGroups.push({ id, name: "New add-on / modifier", kind: "Add-on", selection: "Select multiple", options: [], assignedItemIds: [] });
-        setModifierDraftGroups(nextGroups);
-        setEditingModifierId(id);
-        setModifierSearch("");
-        setModifierType("");
-        setModifierPage(Math.max(1, Math.ceil(nextGroups.length / modifierPageSize)));
-    };
-    const updateModifierDraft = (id, updates) => setModifierDraftGroups((groups) => groups.map((group) => group.id === id ? { ...group, ...updates } : group));
-    const cancelModifierEdit = () => { setModifierDraftGroups(null); setEditingModifierId(null); };
-    const saveModifierEdit = () => { setModifierGroups(modifierDraftGroups || modifierGroups); cancelModifierEdit(); };
-
     const showMenuSamplePreview = showMenuManagement && !loading && products.length === 0;
     const menuCatalogProducts = showMenuSamplePreview ? sampleMenuProducts : products;
     const activeMenuTaxonomyRows = showMenuSamplePreview ? sampleMenuTaxonomies : menuTaxonomyRows;
@@ -535,25 +507,6 @@ export default function Products({
             ? [...new Set([...current, group.rootCategory])]
             : current.filter((name) => name !== group.rootCategory));
     };
-    const currentModifierGroups = modifierDraftGroups || modifierGroups;
-    const filteredModifierGroups = useMemo(() => {
-        const query = modifierSearch.trim().toLowerCase();
-        return (currentModifierGroups || []).filter((group) => {
-            const matchesSearch = !query || [group.name, ...group.options].some((value) => value.toLowerCase().includes(query));
-            const matchesType = !modifierType || group.kind.toLowerCase() === modifierType.toLowerCase();
-            return matchesSearch && matchesType;
-        });
-    }, [currentModifierGroups, modifierSearch, modifierType]);
-    const clearModifierFilters = () => {
-        setModifierSearch("");
-        setModifierType("");
-        setModifierPage(1);
-    };
-
-    useEffect(() => {
-        if (showMenuManagement && !modifierGroups) setModifierGroups([]);
-    }, [showMenuManagement, modifierGroups]);
-
     // =========================================================
     // LOAD PRODUCTS FROM API
     // =========================================================
@@ -577,13 +530,6 @@ export default function Products({
             const loadedProducts = catalog.products || [];
             setProducts(loadedProducts);
 
-            if (showMessage) {
-                setSyncMessage(
-                    syncWebsite
-                        ? "Latest product updates synced successfully."
-                        : "Latest product updates completed successfully."
-                );
-            }
         } catch (error) {
             console.error(
                 "Failed to load products:",
@@ -932,7 +878,7 @@ export default function Products({
                     <div className="restaurant-menu-create-title"><div><h1>{editingChannelId ? `Edit ${restaurantMenuChannels.find((channel) => channel.id === editingChannelId)?.label || "Menu"} Menu` : editingMenuName ? "Edit Menu" : "Create Menu"}</h1><p>Configure details, select categories and items.</p></div></div>
                     <button type="button" className="restaurant-menu-back-button" onClick={closeMenuForm}><i className="bi bi-arrow-left" /> Back to Menus</button>
                 </header>
-                <form onSubmit={saveMenuType}>
+                <form onSubmit={(event) => saveMenuType(event, "Published")}>
                     <section className="restaurant-menu-information">
                         <div className="restaurant-menu-information-heading"><div><h2>Menu Details</h2><p>Configure the basic information for this menu.</p></div></div>
                         <div className="restaurant-menu-create-fields">
@@ -943,24 +889,17 @@ export default function Products({
                     </section>
                     <section className="restaurant-menu-create-products" aria-label="Choose menu categories and products">
                             <header className="restaurant-menu-items-heading"><div><div><h3>Categories &amp; Items</h3><p>Choose categories and products to include in this menu.</p></div></div><div><button type="button" onClick={() => { setMenuCategoryNames(menuFormCategories.map((item) => item.name)); setMenuFormProductIds(productGroups.map(({ product }) => String(product.id))); }}>Select All</button><button type="button" onClick={() => { setMenuCategoryNames([]); setMenuFormProductIds([]); }}>Clear All</button></div></header>
-                            {menuProductGroups.length ? <div className="restaurant-menu-create-product-groups">{menuProductGroups.map((group) => {
-                                const ids = group.products.map((product) => String(product.id));
-                                const checked = ids.length > 0 && ids.every((id) => menuFormProductIds.includes(id));
-                                const isOpen = Boolean(expandedMenuGroups[group.key]);
-                                return <section className="restaurant-menu-create-product-group" key={group.key}><header><label><input type="checkbox" checked={checked} onChange={(event) => setMenuProductGroupSelected(group, event.target.checked)} /><strong>{group.pathNames.join(" → ")}</strong></label><button type="button" className="restaurant-menu-create-group-toggle" aria-expanded={isOpen} aria-label={`${isOpen ? "Collapse" : "Expand"} ${group.pathNames.join(" ")}`} onClick={() => setExpandedMenuGroups((current) => ({ ...current, [group.key]: !isOpen }))}><i className={`bi bi-chevron-${isOpen ? "up" : "down"}`} /></button></header>{isOpen && <div>{group.products.map((product) => {
-                                    const id = String(product.id);
-                                    return <label className="restaurant-menu-create-product-row" key={id}><input type="checkbox" checked={menuFormProductIds.includes(id)} onChange={(event) => setMenuProductGroupSelected(group, event.target.checked, id)} /><span>{product.name}<small>{formatCurrency(product.price, store?.currency, store?.currencySymbol)}</small></span></label>;
-                                })}</div>}</section>;
-                            })}</div> : <div className="restaurant-menu-create-products-empty">No products are available to add.</div>}
+                        {menuProductGroups.length ? <MenuProductPicker groups={menuProductGroups.map((group) => ({ ...group, open: Boolean(expandedMenuGroups[group.key]), onToggle: () => setExpandedMenuGroups((current) => ({ ...current, [group.key]: !current[group.key] })) }))} selectedIds={menuFormProductIds} onToggleProduct={setMenuProductGroupSelected} store={store} storeId={storeId} /> : <div className="restaurant-menu-create-products-empty">No products are available to add.</div>}
+
                     </section>
-                    <div className="restaurant-menu-create-footer"><div className="restaurant-menu-create-summary"><strong>Status: Draft</strong><span>·</span><strong>{menuCategoryNames.length} / {menuFormCategories.length} categories</strong><span>·</span><strong>{menuFormProductIds.length} / {productGroups.length} items</strong><span>·</span><strong>{modifierGroups?.length || 0} modifiers</strong></div><div className="restaurant-menu-create-actions">{editingMenuName && !editingChannelId && <button type="button" className="restaurant-menu-delete-button" onClick={() => { removeMenu(editingMenuName); closeMenuForm(); }}><i className="bi bi-trash3" /> Delete Menu</button>}<button type="button" onClick={closeMenuForm}>Cancel</button><button type="submit" disabled={!menuTypeName.trim() || !menuCategoryNames.length || !menuTargetChannels.length || menuCategoriesLoading}>{editingChannelId || editingMenuName ? "Save Changes" : "Create Menu"}</button></div></div>
+                    <div className="restaurant-menu-create-footer"><div className="restaurant-menu-create-summary"><strong>Status: {editingMenuName ? menuDetailsByName[editingMenuName]?.status || "Draft" : "Draft"}</strong><span>·</span><strong>{menuCategoryNames.length} / {menuFormCategories.length} categories</strong><span>·</span><strong>{menuFormProductIds.length} / {productGroups.length} items</strong></div><div className="restaurant-menu-create-actions"><button type="button" onClick={(event) => saveMenuType(event, "Draft")} disabled={!menuTypeName.trim() || !menuCategoryNames.length || !menuTargetChannels.length || menuCategoriesLoading}>Save Draft</button><button type="submit" disabled={!menuTypeName.trim() || !menuCategoryNames.length || !menuTargetChannels.length || menuCategoriesLoading}>Publish Menu</button></div></div>
                 </form>
             </div>
         </div>;
     }
 
     return (
-        <div className={`products-page${showMenuManagement && menuView === "modifiers" ? " restaurant-modifier-management" : showMenuManagement ? " restaurant-menu-management" : ""}`}>
+        <div className={`products-page${showMenuManagement ? " restaurant-menu-management" : ""}`}>
 
             {/* =================================================
                 HEADER
@@ -970,17 +909,15 @@ export default function Products({
 
                 <div className="products-title-row">
                     <div>
-                        <h1>{showMenuManagement ? menuView === "modifiers" ? "Add-ons & Modifiers" : "Menu Management" : "Products"}</h1>
-                        <p>
-                            {showMenuManagement ? menuView === "modifiers" ? "Configure item options and choose which menu items can use them." : "Manage menu items for dine-in and online orders." : "Create and manage this store’s products and inventory."}
-                        </p>
+                        <h1>{showMenuManagement ? "Menu Management" : "Products"}</h1>
+                        <p>{showMenuManagement ? "Manage menu items for dine-in and online orders." : "Create and manage this store products and inventory."}</p>
                     </div>
                 </div>
                 <div className="products-header-actions">
-                    {showMenuManagement && menuView === "items" && <button type="button" className="restaurant-menu-create-button" onClick={() => { setEditingMenuName(""); setEditingChannelId(""); setMenuTypeName(""); setMenuDescription(""); setMenuCategoryNames([]); setMenuTargetChannels(["pos"]); setMenuFormProductIds([]); setExpandedMenuGroups({}); setShowMenuTypeForm(true); }}><i className="bi bi-plus-lg" /> Create Menu</button>}
+                    {showMenuManagement && <button type="button" className="restaurant-menu-create-button" onClick={() => { setEditingMenuName(""); setEditingChannelId(""); setMenuTypeName(""); setMenuDescription(""); setMenuCategoryNames([]); setMenuTargetChannels(["pos"]); setMenuFormProductIds([]); setExpandedMenuGroups({}); setShowMenuTypeForm(true); }}><i className="bi bi-plus-lg" /> Create Menu</button>}
                     {!showMenuManagement && <button type="button" className="product-manage-btn secondary" onClick={() => { setProductManagerMode("import"); setShowProductManager(true); }}><i className="bi bi-upload" aria-hidden="true" /> Import</button>}
                     {!showMenuManagement && <button type="button" className="product-manage-btn primary" onClick={() => { setProductManagerMode("form"); setShowProductManager(true); }}><i className="bi bi-plus-lg" /> Add product</button>}
-                    {showMenuManagement && menuView === "modifiers" && <button type="button" className="restaurant-modifier-create primary" onClick={createModifierGroup} disabled={Boolean(editingModifierId)}><i className="bi bi-plus-lg" /> Create Add-on/Modifier</button>}
+
                 </div>
             </div>
 
@@ -996,7 +933,7 @@ export default function Products({
 
             {showMenuSamplePreview && <div className="products-sample-note" role="status"><i className="bi bi-info-circle" /> Sample menu items are preview data and are not saved to the store catalog.</div>}
 
-            {showMenuManagement && menuView === "items" && (
+            {showMenuManagement && (
                 <section className="restaurant-menu-panel" aria-label="Restaurant menu channel">
                     {menuTypes.length > 0 ? <div className="restaurant-menu-list-wrap"><table className="restaurant-menu-list-table"><thead><tr><th>Menu Name</th><th>Description</th><th>Categories</th><th>Products</th><th>Show Menu On</th><th>Last Updated</th><th>Status</th><th>Actions</th></tr></thead><tbody>{menuTypes.map((name) => {
                         const details = menuDetailsByName[name] || {};
@@ -1007,105 +944,15 @@ export default function Products({
                         const hasValidUpdatedAt = updatedAt && !Number.isNaN(updatedAt.getTime());
                         const dateLabel = hasValidUpdatedAt ? updatedAt.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }) : "—";
                         const timeLabel = hasValidUpdatedAt ? updatedAt.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" }) : "";
-                        return <tr key={name}><td><i className={`bi ${getMenuIcon(name)}`} aria-hidden="true" /> <strong>{name}</strong></td><td>{details.description || "—"}</td><td>{assignedCategories.length}</td><td>{selectedItemIds.length}</td><td><div className="restaurant-menu-list-destinations">{destinations.length > 0 ? <><span>{destinations[0]}</span>{destinations.length > 1 && <span className="restaurant-menu-count-badge">+{destinations.length - 1}</span>}</> : <span className="restaurant-menu-list-none">—</span>}</div></td><td className="restaurant-menu-last-updated"><span>{dateLabel}</span>{timeLabel && <small>{timeLabel}</small>}</td><td><span className={`restaurant-menu-list-status ${String(details.status || "Draft").toLowerCase()}`}>{details.status || "Draft"}</span></td><td><ListActions onEdit={() => beginEditMenuForm(name)} onDelete={() => removeMenu(name)} editLabel={`Edit ${name} menu`} deleteLabel={`Delete ${name} menu`} /></td></tr>;
+                        return <tr key={name}><td><i className={`bi ${getMenuIcon(name)}`} aria-hidden="true" /> <strong>{name}</strong></td><td><span className="restaurant-menu-description-cell" data-tooltip={details.description || undefined}>{details.description || "—"}</span></td><td>{assignedCategories.length}</td><td>{selectedItemIds.length}</td><td><div className="restaurant-menu-list-destinations">{destinations.length > 0 ? <><span>{destinations[0]}</span>{destinations.length > 1 && <span className="restaurant-menu-count-badge">+{destinations.length - 1}</span>}</> : <span className="restaurant-menu-list-none">—</span>}</div></td><td className="restaurant-menu-last-updated"><span>{dateLabel}</span>{timeLabel && <small>{timeLabel}</small>}</td><td><span className={`restaurant-menu-list-status ${String(details.status || "Draft").toLowerCase()}`}>{details.status || "Draft"}</span></td><td><ListActions onEdit={() => beginEditMenuForm(name)} onDelete={() => removeMenu(name)} editLabel={`Edit ${name} menu`} deleteLabel={`Delete ${name} menu`} /></td></tr>;
                     })}</tbody></table></div> : <div className="restaurant-menu-list-empty"><i className="bi bi-journal-plus" /><h2>No menus created yet</h2><p>Create a menu to choose its categories, products, and destinations.</p></div>}
                 </section>
             )}
-
-            {showMenuManagement && menuView === "modifiers" && (
-                <section className="restaurant-modifier-screen">
-                    {!currentModifierGroups ? <div className="restaurant-modifier-loading">Loading menu items…</div> : <>
-                        <FiltersBar
-                            className="restaurant-modifier-filters"
-                            searchValue={modifierSearch}
-                            onSearchChange={(value) => { setModifierSearch(value); setModifierPage(1); }}
-                            searchPlaceholder="Search add-ons and modifiers..."
-                            searchAriaLabel="Search add-ons and modifiers"
-                            filters={[{
-                                key: "type",
-                                label: "Filter by type",
-                                value: modifierType,
-                                onChange: (value) => { setModifierType(value); setModifierPage(1); },
-                                options: [
-                                    { label: "All Types", value: "" },
-                                    ...[...new Set(currentModifierGroups.map((group) => group.kind))].map((kind) => ({ label: kind, value: kind })),
-                                ],
-                            }]}
-                            onClear={clearModifierFilters}
-                            clearLabel="Reset"
-                        />
-                        {filteredModifierGroups.length === 0 ? <div className="restaurant-modifier-empty">{currentModifierGroups.length === 0 ? "No option groups yet. Add a group to let customers customize menu items." : "No matching add-ons or modifiers. Try changing your search or filters."}</div> : <div className="restaurant-modifier-table-wrap"><table className="restaurant-modifier-table">
-                            <thead><tr><th>Group Name</th><th>Type</th><th>Selection</th><th>Options</th><th>Menu Items</th><th>Actions</th></tr></thead>
-                            <tbody>{filteredModifierGroups.slice((modifierPage - 1) * modifierPageSize, modifierPage * modifierPageSize).map((group) => (
-                                <tr key={group.id}>
-                                    {editingModifierId === group.id ? <>
-                                        <td><input aria-label="Group name" value={group.name} onChange={(event) => updateModifierDraft(group.id, { name: event.target.value })} /></td>
-                                        <td><select aria-label="Group type" value={group.kind} onChange={(event) => updateModifierDraft(group.id, { kind: event.target.value })}><option>Add-on</option><option>Add-ons</option><option>Modifier</option></select></td>
-                                        <td><select aria-label="Customer selection" value={group.selection} onChange={(event) => updateModifierDraft(group.id, { selection: event.target.value })}><option>Select one</option><option>Select multiple</option></select></td>
-                                        <td><input aria-label="Options, separated by commas" value={group.options.join(", ")} placeholder="Option (+₹2.00), Option" onChange={(event) => updateModifierDraft(group.id, { options: event.target.value.split(",").map((option) => option.trim()).filter(Boolean) })} /></td>
-                                        <td><details className="restaurant-modifier-assignment"><summary>{group.assignedItemIds.length} assigned</summary><div className="restaurant-modifier-item-list">{productGroups.map(({ product }) => { const id = String(product.id); const checked = group.assignedItemIds.includes(id); return <label key={id}><input type="checkbox" checked={checked} onChange={() => updateModifierDraft(group.id, { assignedItemIds: checked ? group.assignedItemIds.filter((itemId) => itemId !== id) : [...group.assignedItemIds, id] })} /><span>{product.name}</span><small>{product.category || "Uncategorized"}</small></label>; })}</div></details></td>
-                                    </> : <>
-                                        <td>{group.name}</td><td>{group.kind}</td><td>{group.selection}</td><td>{group.options.join(", ") || "—"}</td>
-                                        <td>{group.assignedItemIds.map((id) => productGroups.find(({ product }) => String(product.id) === id)?.product.name).filter(Boolean).join(", ") || "None"}</td>
-                                    </>}
-                                    <td><ListActions
-                                        onEdit={editingModifierId === group.id ? undefined : () => beginModifierEdit(group.id)}
-                                        onDelete={() => { setModifierGroups((groups) => groups.filter((item) => item.id !== group.id)); setModifierPage((page) => Math.min(page, Math.max(1, Math.ceil((filteredModifierGroups.length - 1) / modifierPageSize)))); }}
-                                        editDisabled={Boolean(editingModifierId)}
-                                        deleteDisabled={Boolean(editingModifierId)}
-                                        editLabel={`Edit ${group.name}`}
-                                        deleteLabel={`Delete ${group.name}`}
-                                        deleteButtonClassName="restaurant-modifier-delete-action"
-                                    /></td>
-                                </tr>
-                            ))}</tbody>
-                        </table></div>}
-                        <div className="restaurant-modifier-pagination">
-                            <Pagination
-                                currentPage={modifierPage}
-                                totalPages={Math.max(1, Math.ceil(filteredModifierGroups.length / modifierPageSize))}
-                                totalItems={filteredModifierGroups.length}
-                                pageSize={modifierPageSize}
-                                itemLabel="option groups"
-                                showWhenEmpty
-                                onPageChange={setModifierPage}
-                                onPageSizeChange={(size) => { setModifierPageSize(size); setModifierPage(1); }}
-                            />
-                        </div>
-                        {editingModifierId && <div className="restaurant-modifier-bottom-actions"><button type="button" className="restaurant-menu-header-cancel" onClick={cancelModifierEdit}>Cancel</button><button type="button" className="restaurant-menu-header-save" onClick={saveModifierEdit}><i className="bi bi-check2" /> Save</button></div>}
-                        {false && <div className="restaurant-modifier-list">
-                            {modifierGroups.map((group) => (
-                                <article className="restaurant-modifier-card" key={group.id}>
-                                    <div className="restaurant-modifier-fields">
-                                        <label>Group name<input value={group.name} onChange={(event) => setModifierGroups((groups) => groups.map((item) => item.id === group.id ? { ...item, name: event.target.value } : item))} /></label>
-                                        <label>Type<select value={group.kind} onChange={(event) => setModifierGroups((groups) => groups.map((item) => item.id === group.id ? { ...item, kind: event.target.value } : item))}><option>Add-ons</option><option>Modifier</option></select></label>
-                                        <label>Customer selection<select value={group.selection} onChange={(event) => setModifierGroups((groups) => groups.map((item) => item.id === group.id ? { ...item, selection: event.target.value } : item))}><option>Select one</option><option>Select multiple</option></select></label>
-                                    </div>
-                                    <label className="restaurant-modifier-options">Options <span>Separate options with commas. Include a price for paid add-ons.</span>
-                                        <input value={group.options.join(", ")} placeholder="For example: Extra cheese (+₹2.00), Olives (+₹1.00)" onChange={(event) => setModifierGroups((groups) => groups.map((item) => item.id === group.id ? { ...item, options: event.target.value.split(",").map((option) => option.trim()).filter(Boolean) } : item))} />
-                                    </label>
-                                    <details className="restaurant-modifier-assignment">
-                                        <summary>Menu items <span>{group.assignedItemIds.length} assigned</span></summary>
-                                        <div className="restaurant-modifier-item-list">
-                                            {productGroups.map(({ product }) => {
-                                                const id = String(product.id);
-                                                const checked = group.assignedItemIds.includes(id);
-                                                return <label key={id}><input type="checkbox" checked={checked} onChange={() => setModifierGroups((groups) => groups.map((item) => item.id === group.id ? { ...item, assignedItemIds: checked ? item.assignedItemIds.filter((itemId) => itemId !== id) : [...item.assignedItemIds, id] } : item))} /><span>{product.name}</span><small>{product.category || "Uncategorized"}</small></label>;
-                                            })}
-                                        </div>
-                                    </details>
-                                </article>
-                            ))}
-                        </div>}
-                    </>}
-                </section>
-            )}
-
-            {/* =================================================
+{/* =================================================
                 SUMMARY
             ================================================= */}
 
-            {(!showMenuManagement || menuView === "items") && <>
+            {(!showMenuManagement) && <>
 
             <div className="products-summary">
 
@@ -1423,7 +1270,7 @@ export default function Products({
             </div>
             </>}
 
-            {showMenuManagement && menuView === "items" && menuEditMode && <div className="restaurant-menu-bottom-actions">
+            {showMenuManagement && menuEditMode && <div className="restaurant-menu-bottom-actions">
                 <button type="button" className="restaurant-menu-header-cancel" onClick={cancelMenuEdit}>Cancel</button>
                 <button type="button" className="restaurant-menu-header-save" onClick={saveMenuEdit}>Save</button>
             </div>}
