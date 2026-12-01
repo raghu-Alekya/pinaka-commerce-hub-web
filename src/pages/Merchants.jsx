@@ -842,20 +842,10 @@ function dateRangeMatch(merchant, value, from = '', to = '', now = new Date()) {
   else return true;
   return date >= start && date < end;
 }
-export function CalendarField({ label, value, onChange, min, max, showLabel = true, invalid = false, allowManualEntry = false, yearMonthSelect = false }) {
+function CalendarField({ label, value, onChange, min, max }) {
   const selectedDate = value ? new Date(`${value}T00:00:00`) : null;
   const [open, setOpen] = useState(false);
-  const [month, setMonth] = useState(() => {
-    if (selectedDate) return selectedDate;
-    const today = new Date();
-    const minDate = min ? new Date(`${min}T00:00:00`) : null;
-    const maxDate = max ? new Date(`${max}T00:00:00`) : null;
-    if (minDate && today < minDate) return minDate;
-    if (maxDate && today > maxDate) return maxDate;
-    return today;
-  });
-  const [manualValue, setManualValue] = useState(value ? `${value.slice(5, 7)}/${value.slice(8, 10)}/${value.slice(0, 4)}` : "");
-  const manualEditing = useRef(false);
+  const [month, setMonth] = useState(() => selectedDate || new Date());
   const firstDay = new Date(month.getFullYear(), month.getMonth(), 1).getDay();
   const daysInMonth = new Date(month.getFullYear(), month.getMonth() + 1, 0).getDate();
   const daysInPreviousMonth = new Date(month.getFullYear(), month.getMonth(), 0).getDate();
@@ -884,46 +874,13 @@ export function CalendarField({ label, value, onChange, min, max, showLabel = tr
     return (!min || last >= min) && (!max || first <= max);
   };
   const displayValue = value ? `${value.slice(5, 7)}/${value.slice(8, 10)}/${value.slice(0, 4)}` : "mm/dd/yyyy";
-  useEffect(() => {
-    if (!manualEditing.current) setManualValue(value ? `${value.slice(5, 7)}/${value.slice(8, 10)}/${value.slice(0, 4)}` : "");
-  }, [value]);
 
-  function handleManualDateChange(event) {
-    const digits = event.target.value.replace(/\D/g, "").slice(0, 8);
-    const formatted = digits.length > 4
-      ? `${digits.slice(0, 2)}/${digits.slice(2, 4)}/${digits.slice(4)}`
-      : digits.length > 2
-        ? `${digits.slice(0, 2)}/${digits.slice(2)}`
-        : digits;
-    manualEditing.current = true;
-    setManualValue(formatted);
-    if (digits.length !== 8) {
-      onChange("");
-      return;
-    }
-    const monthNumber = Number(digits.slice(0, 2));
-    const dayNumber = Number(digits.slice(2, 4));
-    const yearNumber = Number(digits.slice(4));
-    const date = new Date(yearNumber, monthNumber - 1, dayNumber);
-    if (date.getFullYear() !== yearNumber || date.getMonth() !== monthNumber - 1 || date.getDate() !== dayNumber) {
-      onChange("");
-      return;
-    }
-    const iso = `${yearNumber}-${String(monthNumber).padStart(2, "0")}-${String(dayNumber).padStart(2, "0")}`;
-    onChange(iso);
-    setMonth(date);
-    setOpen(false);
-  }
-
-  return <div className={`merchant-date-field${showLabel ? "" : " merchant-date-field-compact"}`}>
-    {showLabel && <span>{label}</span>}
+  return <div className="merchant-date-field">
+    <span>{label}</span>
     <div className="merchant-date-picker">
-      {allowManualEntry ? <div className={`merchant-date-manual-row${invalid ? " invalid" : ""}`}>
-        <input type="text" inputMode="numeric" placeholder="mm/dd/yyyy" aria-label={`${label} (MM/DD/YYYY)`} value={manualValue} maxLength={10} onChange={handleManualDateChange} onBlur={() => { manualEditing.current = false; }} />
-        <button type="button" className="merchant-date-trigger" aria-label={`Open ${label} calendar`} aria-expanded={open} onClick={() => { if (!open && selectedDate) setMonth(selectedDate); setCalendarView("days"); setOpen(current => !current); }}><CalendarDays size={16} aria-hidden="true" /></button>
-      </div> : <button type="button" className={`merchant-date-trigger${value ? " has-value" : ""}${invalid ? " invalid" : ""}`} aria-label={`${label}: ${displayValue}`} aria-expanded={open} onClick={() => { if (!open && selectedDate) setMonth(selectedDate); setCalendarView("days"); setOpen(current => !current); }}>
+      <button type="button" className={`merchant-date-trigger${value ? " has-value" : ""}`} aria-label={`${label}: ${displayValue}`} aria-expanded={open} onClick={() => { if (!open && selectedDate) setMonth(selectedDate); setOpen(current => !current); }}>
         <span>{displayValue}</span><CalendarDays size={16} aria-hidden="true" />
-      </button>}
+      </button>
       {open && <div className="merchant-calendar-popover" role="dialog" aria-label={`${label} calendar`}>
         <div className="merchant-calendar-heading">
           {yearMonthSelect ? <button type="button" className="merchant-calendar-title" aria-label={calendarView === "days" ? "Choose year" : "Choose another year"} onClick={() => setCalendarView("years")}>
@@ -932,57 +889,24 @@ export function CalendarField({ label, value, onChange, min, max, showLabel = tr
           {calendarView === "days" && <div>
             <button type="button" aria-label="Previous month" onClick={() => setMonth(current => new Date(current.getFullYear(), current.getMonth() - 1, 1))}><ChevronLeft size={17} /></button>
             <button type="button" aria-label="Next month" onClick={() => setMonth(current => new Date(current.getFullYear(), current.getMonth() + 1, 1))}><ChevronRight size={17} /></button>
-          </div>}
+          </div>
         </div>
-        {yearMonthSelect && calendarView === "years" ? <div className="merchant-calendar-grid merchant-calendar-choice-grid merchant-calendar-year-grid">
-          {years.map((year) => <button key={year} type="button" disabled={!months.some(({ index }) => monthWithinBounds(year, index))} className={year === month.getFullYear() ? "selected" : ""} onClick={() => { setMonth(current => new Date(year, current.getMonth(), 1)); setCalendarView("months"); }}>{year}</button>)}
-        </div> : yearMonthSelect && calendarView === "months" ? <div className="merchant-calendar-grid merchant-calendar-choice-grid merchant-calendar-month-grid">
-          {months.map(({ index, label: monthLabel }) => <button key={index} type="button" disabled={!monthWithinBounds(month.getFullYear(), index)} className={index === month.getMonth() ? "selected" : ""} onClick={() => { setMonth(current => new Date(current.getFullYear(), index, 1)); setCalendarView("days"); }}>{monthLabel}</button>)}
-        </div> : <>
-          <div className="merchant-calendar-grid merchant-calendar-weekdays" aria-hidden="true">{"Su Mo Tu We Th Fr Sa".split(" ").map(day => <span key={day}>{day}</span>)}</div>
-          <div className="merchant-calendar-grid">
-            {dateCells.map(({ date, iso, inMonth }) => {
-              const disabled = (min && iso < min) || (max && iso > max);
-              return <button key={iso} type="button" disabled={disabled} aria-pressed={value === iso} className={`${inMonth ? "" : "outside-month"}${value === iso ? " selected" : ""}`} onClick={() => { manualEditing.current = false; onChange(iso); setOpen(false); }}>{date.getDate()}</button>;
-            })}
-          </div>
-          <div className="merchant-calendar-footer">
-            <button type="button" onClick={() => { manualEditing.current = false; setManualValue(""); onChange(""); setOpen(false); }}>Clear</button>
-            <button type="button" onClick={() => { const today = new Date(); const iso = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}`; if ((!min || iso >= min) && (!max || iso <= max)) { manualEditing.current = false; onChange(iso); setOpen(false); setMonth(today); } }}>Today</button>
-          </div>
-        </>}
+        <div className="merchant-calendar-grid merchant-calendar-weekdays" aria-hidden="true">{"Su Mo Tu We Th Fr Sa".split(" ").map(day => <span key={day}>{day}</span>)}</div>
+        <div className="merchant-calendar-grid">
+          {dateCells.map(({ date, iso, inMonth }) => {
+            const disabled = (min && iso < min) || (max && iso > max);
+            return <button key={iso} type="button" disabled={disabled} aria-pressed={value === iso} className={`${inMonth ? "" : "outside-month"}${value === iso ? " selected" : ""}`} onClick={() => { onChange(iso); setOpen(false); }}>{date.getDate()}</button>;
+          })}
+        </div>
+        <div className="merchant-calendar-footer">
+          <button type="button" onClick={() => { onChange(""); setOpen(false); }}>Clear</button>
+          <button type="button" onClick={() => { const today = new Date(); const iso = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}`; if ((!min || iso >= min) && (!max || iso <= max)) { onChange(iso); setOpen(false); setMonth(today); } }}>Today</button>
+        </div>
       </div>}
     </div>
   </div>;
 }
 
-function storeLimitFor(merchant, masterPlans) {
-  const plan = String(merchant.plan || "").toLowerCase();
-
-  const masterPlan = masterPlans.find((item) =>
-    String(item.planName || item.name || "")
-      .toLowerCase()
-      .includes(plan),
-  );
-
-  const suppliedLimit =
-    masterPlan?.maxStores ??
-    masterPlan?.storeLimit ??
-    masterPlan?.allowedStores ??
-    masterPlan?.storeCount ??
-    masterPlan?.includedStores ??
-    masterPlan?.stores;
-
-  if (Number.isFinite(Number(suppliedLimit))) {
-    return Number(suppliedLimit);
-  }
-
-  if (plan.includes("starter")) return 1;
-  if (plan.includes("pro")) return 5;
-  if (plan.includes("enterprise")) return null;
-
-  return null;
-}
 export default function Merchants({ localMerchants = [], onLocalDelete, onSaveEmployee, onSaveDevice, masterVendors = [], vendorAssignments = {}, onSaveVendorAssignments, vendorsLoading = false, vendorsError = "", masterTenders = [], tenderAssignments = {}, onSaveTenderAssignments, tendersLoading = false, tendersError = "" }) {
   const { user, can } = useAuth();
   const scopedToMerchant = user?.accountType === 'merchant' || user?.accountType === 'employee';
@@ -1470,12 +1394,7 @@ const [statusFilter, setStatusFilter] = useState("");
                     </td>
                     <td><div className="contact-info"><strong>{m.state || "—"}</strong><span>{countryNameFor(m.country, countryRecords) || "—"}</span></div></td>
                     <td>
-                      <strong>
-                        {m.stores}
-                        {storeLimitFor(m, masterPlans)
-                          ? ` / ${storeLimitFor(m, masterPlans)}`
-                          : ""}
-                      </strong>
+                      <strong>{m.stores}</strong>
                     </td>
                     <td>
                       <div className="plan-info">

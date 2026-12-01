@@ -23,8 +23,7 @@ import {
   Settings,
 
   Upload,
-  Trash2,
-
+  CalendarDays,
   ChevronDown,
 
   ArrowLeft,
@@ -1737,9 +1736,7 @@ export default function EditEmployee({ employee: employeeProp, onBack: onBackPro
           {/* RIGHT COLUMN */}
 
           <div className="add-employee-right">
-
-            {/* PROFILE PHOTO */}
-
+            {/* PROFILE PHOTO
             <section className="employee-card profile-photo-card">
 
               <CardHeader
@@ -1799,14 +1796,8 @@ export default function EditEmployee({ employee: employeeProp, onBack: onBackPro
                   >
 
                     <Upload size={17} />
-
-                    {uploadingProfileImage ? "Uploading…" : profileImage ? "Change Photo" : "Upload Photo"}
-
+                    {profileImage ? "Change Photo" : "Upload Photo"}
                   </button>
-
-                  {profileImage && <button type="button" className="profile-photo-delete-btn" onClick={() => setConfirmPhotoDelete(true)} disabled={uploadingProfileImage || deletingProfileImage} aria-label="Delete profile photo" title="Delete profile photo"><Trash2 size={17} /></button>}
-
-
 
                   <input
 
@@ -1829,10 +1820,7 @@ export default function EditEmployee({ employee: employeeProp, onBack: onBackPro
                 </div>
 
               </div>
-
-            </section>
-
-
+            </section> */}
 
             {/* WORK INFORMATION */}
 

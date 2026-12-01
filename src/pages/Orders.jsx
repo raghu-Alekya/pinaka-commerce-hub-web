@@ -4,7 +4,6 @@ import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import Pagination from "../components/Pagination";
 import FiltersBar from "../components/FiltersBar";
 import ListActions from "../components/ListActions";
-import BentoDetailModal from "../components/BentoDetailModal";
 import { listMerchants } from "../api/merchants";
 import { listMerchantStores, listStores } from "../api/stores";
 import { listScopedOrders, normalizeOrder } from "../api/orders";
@@ -56,22 +55,6 @@ function statusClass(status) {
   if (value.includes("inactive")) return "inactive";
   if (value.includes("active")) return "active";
   return "processing";
-}
-
-function kotStatusClass(status) {
-  const label = kotStatusLabel(status);
-  if (label === "Cancelled") return "kot-cancelled";
-  if (label === "Served") return "kot-served";
-  if (label === "Preparing") return "kot-preparing";
-  return "kot-yet-to-prepare";
-}
-
-function kotStatusLabel(status) {
-  const value = String(status || "Yet to prepare").toLowerCase().replace(/[_-]+/g, " ").trim();
-  if (value.includes("cancel")) return "Cancelled";
-  if (value.includes("served") || value === "ready" || value.includes("complete")) return "Served";
-  if (value.includes("prepar")) return "Preparing";
-  return "Yet to prepare";
 }
 
 function matchesDate(createdAt, dateFilter) {
@@ -130,19 +113,21 @@ export default function Orders({
   storeId,
   store,
 }) {
+  const { user } = useAuth();
+  const scopedToMerchant = user?.accountType === 'merchant' || user?.accountType === 'employee';
+  const ownMerchantId = scopedToMerchant ? String(user?.merchantId || '') : '';
   const location = useLocation();
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const [merchants, setMerchants] = useState([]);
   const [stores, setStores] = useState([]);
   const [selectedMerchant, setSelectedMerchant] = useState(
-    merchantId || (!embedded && searchParams.get("merchant")) || "",
+    ownMerchantId || merchantId || (!embedded && searchParams.get("merchant")) || "",
   );
   const [selectedStore, setSelectedStore] = useState(
     storeId || (!embedded && searchParams.get("store")) || "",
   );
   const [orders, setOrders] = useState([]);
-  const [samplePreview, setSamplePreview] = useState(false);
   const [viewedOrder, setViewedOrder] = useState(null);
   const [selectedKOTOrder, setSelectedKOTOrder] = useState(null);
   const [loading, setLoading] = useState(false);
@@ -154,18 +139,28 @@ export default function Orders({
   const [zoneFilter, setZoneFilter] = useState("");
   const [currentPage, setCurrentPage] = useState(1);
   const [pageSize, setPageSize] = useState(5);
-  const restaurantStore = isRestaurantStore(store);
 
   useEffect(() => {
-    if (merchantId) setSelectedMerchant(merchantId);
-  }, [merchantId]);
+    if (scopedToMerchant) {
+      setSelectedMerchant(ownMerchantId);
+      setCurrentPage(1);
+      return;
+    }
+    if (merchantId) {
+      setSelectedMerchant(merchantId);
+      setCurrentPage(1);
+    }
+  }, [merchantId, scopedToMerchant, ownMerchantId]);
 
   useEffect(() => {
-    if (storeId) setSelectedStore(storeId);
+    if (storeId) {
+      setSelectedStore(storeId);
+      setCurrentPage(1);
+    }
   }, [storeId]);
 
   useEffect(() => {
-    if (embedded) return undefined;
+    if (embedded || scopedToMerchant) return undefined;
     let active = true;
     listMerchants()
       .then((rows) => {
@@ -177,7 +172,7 @@ export default function Orders({
     return () => {
       active = false;
     };
-  }, [embedded]);
+  }, [embedded, scopedToMerchant]);
 
   useEffect(() => {
     if (!selectedMerchant || embedded) {
@@ -189,7 +184,12 @@ export default function Orders({
       .then((rows) => {
         if (!active) return;
         setStores(rows);
-        if (rows.length === 1) setSelectedStore(rows[0].value);
+        if (scopedToMerchant) {
+          setSelectedStore((current) => current && !rows.some((row) => row.value === current) ? "" : current);
+        } else if (rows.length === 1) {
+          setSelectedStore(rows[0].value);
+          setCurrentPage(1);
+        }
       })
       .catch(() => {
         if (active) setStores([]);
@@ -197,7 +197,7 @@ export default function Orders({
     return () => {
       active = false;
     };
-  }, [selectedMerchant, embedded]);
+  }, [selectedMerchant, embedded, scopedToMerchant]);
 
   useEffect(() => {
     if (embedded || selectedMerchant || selectedStore) return undefined;
@@ -205,7 +205,6 @@ export default function Orders({
     setLoading(true);
     setError("");
     setOrders([]);
-    setSamplePreview(false);
     pendingStoreRead("all-orders:database-rows", () =>
       listScopedOrders(),
     )
@@ -217,26 +216,21 @@ export default function Orders({
           // Store lookup failures should not prevent the all-orders list from loading.
         }
         if (!active) return;
-        const usePreview = restaurantStore && !ordersWithCurrencies.length;
-        setOrders(usePreview ? restaurantOrderSamples(store) : ordersWithCurrencies);
-        setSamplePreview(usePreview);
+        setOrders(ordersWithCurrencies);
       })
       .catch((loadError) => {
         if (!active) return;
-        const usePreview = restaurantStore;
-        setOrders(usePreview ? restaurantOrderSamples(store) : []);
-        setSamplePreview(usePreview);
+        setOrders([]);
         setError(loadError?.message || "Failed to load orders.");
       })
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
-  }, [embedded, selectedMerchant, selectedStore, restaurantStore, store]);
+  }, [embedded, selectedMerchant, selectedStore]);
 
   useEffect(() => {
     if (!selectedStore) {
       if (embedded || selectedMerchant) {
         setOrders([]);
-        setSamplePreview(false);
         setError("");
         setLoading(false);
       }
@@ -248,10 +242,10 @@ export default function Orders({
     setOrders([]);
     setSamplePreview(false);
     pendingStoreRead(
-      `scoped-orders:${selectedMerchant || "all"}:${selectedStore}`,
-      () => listScopedOrders({ merchantId: selectedMerchant, storeId: selectedStore }),
+      `scoped-orders:${selectedMerchant || "all"}:${selectedStore || "all"}:${currentPage}:${pageSize}:${search}:${statusFilter}:${authorFilter}:${createdAfter}`,
+      () => listScopedOrders({ merchantId: selectedMerchant, storeId: selectedStore, page: currentPage, perPage: pageSize, search: search.trim(), status: statusFilter, author: authorFilter, createdAfter }),
     )
-      .then(async ({ orders: rows }) => {
+      .then(async ({ orders: rows, total }) => {
         let ordersWithCurrencies = rows;
         try {
           ordersWithCurrencies = await applyStorePosCurrencies(rows);
@@ -259,15 +253,11 @@ export default function Orders({
           // Store lookup failures should not prevent the orders list from loading.
         }
         if (!active) return;
-        const usePreview = restaurantStore && !ordersWithCurrencies.length;
-        setOrders(usePreview ? restaurantOrderSamples(store) : ordersWithCurrencies);
-        setSamplePreview(usePreview);
+        setOrders(ordersWithCurrencies);
       })
       .catch((loadError) => {
         if (!active) return;
-        const usePreview = restaurantStore;
-        setOrders(usePreview ? restaurantOrderSamples(store) : []);
-        setSamplePreview(usePreview);
+        setOrders([]);
         setError(loadError?.message || "Failed to load orders.");
       })
       .finally(() => {
@@ -276,7 +266,7 @@ export default function Orders({
     return () => {
       active = false;
     };
-  }, [selectedStore, selectedMerchant, embedded, restaurantStore, store]);
+  }, [selectedStore, selectedMerchant, embedded]);
 
   const authors = useMemo(
     () => [...new Set(orders.map((order) => order.author).filter(Boolean))],
@@ -286,40 +276,28 @@ export default function Orders({
   const filteredOrders = useMemo(() => {
     const query = search.trim().toLowerCase();
     return orders.filter((order) => {
-      const searchText = `${order.wooOrderId} ${order.offlineOrderId} ${order.author} ${order.zone} ${order.tableNumber} ${order.status}`.toLowerCase();
+      const searchText = `${order.wooOrderId} ${order.offlineOrderId} ${order.author} ${order.status}`.toLowerCase();
       return (
         (!query || searchText.includes(query)) &&
         (!statusFilter || order.status === statusFilter) &&
-        (restaurantStore || !authorFilter || order.author === authorFilter) &&
-        (!restaurantStore || !zoneFilter || order.zone === zoneFilter) &&
+        (!authorFilter || order.author === authorFilter) &&
         matchesDate(order.createdAt, dateFilter)
       );
     });
-  }, [orders, search, statusFilter, authorFilter, zoneFilter, dateFilter, restaurantStore]);
+  }, [orders, search, statusFilter, authorFilter, dateFilter]);
 
   const totalItems = filteredOrders.length;
   const totalPages = Math.max(1, Math.ceil(totalItems / pageSize));
-  const paginatedOrders = useMemo(() => {
-    const start = (currentPage - 1) * pageSize;
-    return filteredOrders.slice(start, start + pageSize);
-  }, [filteredOrders, currentPage, pageSize]);
-
-  useEffect(() => {
-    setCurrentPage(1);
-  }, [search, statusFilter, dateFilter, authorFilter, selectedMerchant, selectedStore]);
-
-  useEffect(() => {
-    if (currentPage > totalPages) setCurrentPage(totalPages);
-  }, [currentPage, totalPages]);
+  const paginatedOrders = orders;
 
   const completedCount = orders.filter((order) => statusClass(order.status) === "completed").length;
   const pendingCount = orders.filter((order) => statusClass(order.status) === "pending").length;
   const refundedCount = orders.filter((order) => statusClass(order.status) === "refunded").length;
-  const totalOrderCount = orders.length;
-  const completedPercentage = totalOrderCount ? ((completedCount / totalOrderCount) * 100).toFixed(1) : "0.0";
-  const pendingPercentage = totalOrderCount ? ((pendingCount / totalOrderCount) * 100).toFixed(1) : "0.0";
+  const totalOrderCount = orderTotal;
+  const completedPercentage = orders.length ? ((completedCount / orders.length) * 100).toFixed(1) : "0.0";
+  const pendingPercentage = orders.length ? ((pendingCount / orders.length) * 100).toFixed(1) : "0.0";
   function rememberFilters(nextMerchant, nextStore) {
-    if (embedded) return;
+    if (embedded || scopedToMerchant) return;
     const next = new URLSearchParams(searchParams);
     if (nextMerchant) next.set("merchant", nextMerchant);
     else next.delete("merchant");
@@ -335,9 +313,9 @@ export default function Orders({
     setAuthorFilter("");
     setZoneFilter("");
     if (!embedded) {
-      setSelectedMerchant("");
+      setSelectedMerchant(ownMerchantId);
       setSelectedStore("");
-      setStores([]);
+      if (!scopedToMerchant) setStores([]);
       setOrders([]);
       rememberFilters("", "");
     }
@@ -348,9 +326,9 @@ export default function Orders({
     <FiltersBar
       searchValue={search}
       onSearchChange={setSearch}
-      searchPlaceholder={restaurantStore ? "Search order ID, client order ID, zone, table..." : "Search order ID, client order ID, customer..."}
+      searchPlaceholder="Search order ID, client order ID, customer..."
       filters={[
-        ...(!embedded ? [
+        ...(!embedded && !scopedToMerchant ? [
           {
             key: "merchant",
             label: "Merchant",
@@ -364,6 +342,7 @@ export default function Orders({
             ],
             onChange: (value) => {
               setSelectedMerchant(value);
+              setCurrentPage(1);
               setSelectedStore("");
               setOrders([]);
               rememberFilters(value, "");
@@ -379,10 +358,21 @@ export default function Orders({
             ],
             onChange: (value) => {
               setSelectedStore(value);
+              setCurrentPage(1);
               rememberFilters(selectedMerchant, value);
             },
           },
         ] : []),
+        ...(!embedded && scopedToMerchant ? [{
+          key: "store",
+          label: "Store",
+          value: selectedStore,
+          options: [
+            { label: "All Stores", value: "" },
+            ...stores.map((item) => ({ label: item.label, value: item.value })),
+          ],
+          onChange: (value) => { setSelectedStore(value); setCurrentPage(1); },
+        }] : []),
         {
           key: "date",
           label: "Date",
@@ -393,7 +383,7 @@ export default function Orders({
             { label: "Last 7 Days", value: "7days" },
             { label: "Last 30 Days", value: "30days" },
           ],
-          onChange: setDateFilter,
+          onChange: (value) => { setDateFilter(value); setCurrentPage(1); },
         },
         restaurantStore ? {
           key: "zone",
@@ -412,7 +402,7 @@ export default function Orders({
             { label: "All Customers", value: "" },
             ...authors.map((author) => ({ label: author, value: author })),
           ],
-          onChange: setAuthorFilter,
+          onChange: (value) => { setAuthorFilter(value); setCurrentPage(1); },
         },
         {
           key: "status",
@@ -425,7 +415,7 @@ export default function Orders({
               value: status,
             })),
           ],
-          onChange: setStatusFilter,
+          onChange: (value) => { setStatusFilter(value); setCurrentPage(1); },
         },
       ]}
       onClear={clearFilters}
@@ -479,7 +469,7 @@ export default function Orders({
       )}
 
       <div className="orders-summary">
-        <SummaryCard icon="bi-bag-fill" tone="purple" label="Total Orders" value={totalOrderCount} meta={samplePreview ? "Sample Data" : "Live Records"} metaTone="positive" />
+        <SummaryCard icon="bi-bag-fill" tone="purple" label="Total Orders" value={totalOrderCount} meta="Live Records" metaTone="positive" />
         <SummaryCard icon="bi-check-circle-fill" tone="green" label="Completed" value={completedCount} meta={`${completedPercentage}% of total`} metaTone="success" />
         <SummaryCard icon="bi-clock-fill" tone="orange" label="Pending Payment" value={pendingCount} meta={`${pendingPercentage}% of total`} metaTone="warning" />
         <SummaryCard icon="bi-arrow-counterclockwise" tone="red" label="Refunded Orders" value={refundedCount} meta="Live Records" metaTone="info" />
@@ -571,6 +561,7 @@ export default function Orders({
                       )}
                       <td className="orders-actions-cell">
                         <ListActions
+                          module="orders"
                           onView={() => handleViewOrder(order)}
                           viewDisabled={samplePreview && !embedded}
                           viewLabel={`View order ${order.wooOrderId}`}
@@ -582,7 +573,7 @@ export default function Orders({
                       <td className="orders-table-empty" colSpan={restaurantStore ? 9 : 7}>
                         <div className="products-table-empty-state">
                           <span>
-                            {!selectedStore && (embedded || selectedMerchant)
+                            {!selectedStore && embedded
                               ? "Choose a merchant and store to load that store's orders."
                               : error
                                 ? error

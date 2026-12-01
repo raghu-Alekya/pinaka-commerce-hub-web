@@ -31,6 +31,7 @@ import { api, ApiError, pendingStoreRead } from "../api/http";
 import { endpoints } from "../api/endpoints";
 import { getPosCurrencyTax } from "./pos/currency-tax/api";
 import { getCurrencySymbol } from "../utils/currency";
+import { formatPhoneDisplay } from "../utils/formatPhoneDisplay";
 
 
 import {
@@ -207,11 +208,11 @@ function StoreDetailsSummary({ store, merchant }) {
     <SummaryFields title="Store Details" subtitle="Basic information about this store." items={[
       ["Store Name", store.name], ["Store Code", store.storeCode || store.id],
       ["Merchant", merchant?.name || store.merchantName],
-      ["Store Type", typeof store.type === "object" ? store.type.name || store.type.code : store.type],
+      ["Store Type", store.storeTypeName || (typeof store.type === "object" ? store.type.name || store.type.storeTypeName || store.type.code : store.type)],
       ["Status", store.status], ["Currency", store.currency ? `${store.currency} (${store.currencySymbol || getCurrencySymbol(store.currency)})` : "—"],
     ]} />
     <SummaryFields title="Contact & Location" subtitle="Contact details and the store's physical location." items={[
-      ["Phone", store.phone], ["Email", store.email || store.storeEmail], ["Website", store.url],
+      ["Phone", formatPhoneDisplay(store.phone, store.country || address.country)], ["Email", store.email || store.storeEmail], ["Website", store.url],
       ["Country", store.country || address.country], ["State / Province", store.state || address.state],
       ["City", store.city || address.city],
       ["Address", store.addressLine1 || address.street || address.addressLine1 || (typeof store.address === "string" ? store.address : "")],
@@ -261,10 +262,10 @@ function StoreSubscriptionSummary({ merchantId }) {
   const plan = subscription.plan || subscription.subscriptionPlan || {};
   return <SummaryFields title="Subscription" subtitle="Plan and billing details for this store." items={[
     ["Plan", subscription.planName || plan.name || (typeof plan === "string" ? plan : "")],
-    ["Status", subscription.status], ["Billing Cycle", subscription.billingCycle || subscription.billingPeriod || plan.billingCycle],
+    ["Status", subscription.status], ["Billing Cycle", subscription.billingCycle || subscription.billing_cycle || subscription.billingPeriod || subscription.billing_period || plan.billingCycle || plan.billing_cycle],
     ["Price", subscription.price ?? subscription.amount ?? plan.price], ["Currency", subscription.currency || plan.currency],
-    ["Start Date", subscription.startDate || subscription.startsAt],
-    ["End Date", subscription.renewalDate || subscription.endDate || subscription.expiresAt],
+    ["Start Date", subscription.startDate || subscription.start_date || subscription.startsAt || subscription.starts_at || subscription.currentPeriodStart || subscription.current_period_start || subscription.periodStart || subscription.period_start],
+    ["End Date", subscription.renewalDate || subscription.renewal_date || subscription.endDate || subscription.end_date || subscription.expiresAt || subscription.expires_at || subscription.currentPeriodEnd || subscription.current_period_end || subscription.periodEnd || subscription.period_end],
     ["Store Limit", subscription.storeLimit ?? subscription.locationLimit ?? plan.includedStores ?? plan.included_stores],
   ]} />;
 }
@@ -882,6 +883,7 @@ export default function StoreConfiguration() {
               ) : section === "pos" ? (
 
                 <PosConfiguration
+                  key={store?.uuid || storeId}
                   merchantId={merchant?.id || merchant?.merchantId || merchant?.merchant_id || store?.merchantId || store?.merchant_id || store?.merchant?.id || merchantId}
                   storeId={store?.uuid || ""}
                   store={store}

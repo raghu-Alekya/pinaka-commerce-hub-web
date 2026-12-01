@@ -1,8 +1,7 @@
 import { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { ArrowLeft, User, BriefcaseBusiness, MapPin, Settings } from "lucide-react";
-import { getEmployee, getEmployeeImageUrl } from "../api/employees";
-import { formatPhoneDisplay } from "../utils/formatPhoneDisplay";
+import { getEmployee } from "../api/employees";
 import "../styles/employee-view.css";
 
 function displayValue(value) {
