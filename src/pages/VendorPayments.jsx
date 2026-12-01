@@ -101,6 +101,22 @@ const initialPayments = [
   },
 ];
 
+const restaurantVendorHistorySamples = [
+  { id: "sample-vendor-payment-1", title: "Purchase — Fresh Harvest Produce", vendor: "Fresh Harvest Produce", purpose: "Fresh vegetables and herbs", method: "UPI", amount: "4,850.00", createdBy: "Ananya Rao", updatedBy: "Ananya Rao", createdAtValue: "2026-11-24T09:30:00", updatedAtValue: "2026-11-24T09:30:00" },
+  { id: "sample-vendor-payment-2", title: "Purchase — Coastal Catch Seafood", vendor: "Coastal Catch Seafood", purpose: "Seafood supply", method: "Bank Transfer", amount: "8,200.00", createdBy: "Rohan Das", updatedBy: "Rohan Das", createdAtValue: "2026-11-22T14:15:00", updatedAtValue: "2026-11-22T14:15:00" },
+  { id: "sample-vendor-payment-3", title: "Purchase — Golden Grain Foods", vendor: "Golden Grain Foods", purpose: "Rice, flour, and pulses", method: "Cash", amount: "3,600.00", createdBy: "Ananya Rao", updatedBy: "Ananya Rao", createdAtValue: "2026-11-20T11:45:00", updatedAtValue: "2026-11-20T11:45:00" },
+  { id: "sample-vendor-payment-4", title: "Purchase — Dairy Valley", vendor: "Dairy Valley", purpose: "Milk and dairy products", method: "Card", amount: "2,175.00", createdBy: "Maya Shah", updatedBy: "Maya Shah", createdAtValue: "2026-11-18T08:20:00", updatedAtValue: "2026-11-18T08:20:00" },
+  { id: "sample-vendor-payment-5", title: "Purchase — Spice Route Traders", vendor: "Spice Route Traders", purpose: "Spices and condiments", method: "UPI", amount: "1,940.00", createdBy: "Rohan Das", updatedBy: "Rohan Das", createdAtValue: "2026-11-15T16:05:00", updatedAtValue: "2026-11-15T16:05:00" },
+];
+
+function isRestaurantStore(store = {}) {
+  const candidates = [store.storeTypeName, store.store_type_name, store.storeTypeCode, store.store_type_code,
+    store.type?.name, store.type?.code, store.storeType?.name, store.storeType?.code, store.storeType?.title, store.storeType?.label,
+    store.store_type?.name, store.store_type?.code, store.store_type?.title, store.store_type?.label,
+    typeof store.storeType === "string" ? store.storeType : "", typeof store.store_type === "string" ? store.store_type : "", typeof store.type === "string" ? store.type : ""];
+  return candidates.some((value) => /\brestaurants?\b/i.test(String(value || "").replace(/[_-]+/g, " ")));
+}
+
 function formatVendorTimestamp(value, fallback) {
   if (!value) return fallback || "—";
   const date = new Date(value);
@@ -119,6 +135,7 @@ export default function VendorPayments({ viewMode, merchantId, storeId, store } 
 
   const [vendors, setVendors] = useState(initialVendors);
   const [payments, setPayments] = useState(storeId ? [] : initialPayments);
+  const [samplePreview, setSamplePreview] = useState(false);
 
   const [loading, setLoading] = useState(false);
   const [loadError, setLoadError] = useState("");
@@ -128,15 +145,27 @@ export default function VendorPayments({ viewMode, merchantId, storeId, store } 
     if (!storeId || view !== "payments") return undefined;
     const controller = new AbortController();
     setPayments([]);
+    setSamplePreview(false);
     setLoading(true);
     setLoadError("");
     setCurrentPage(1);
     listStoreVendorPayments(ownerId, storeId, { signal: controller.signal })
-      .then(rows => { if (!controller.signal.aborted) setPayments(rows); })
-      .catch(error => { if (!controller.signal.aborted) setLoadError(error.message || "Unable to load vendor payments."); })
+      .then(rows => {
+        if (controller.signal.aborted) return;
+        const useSamples = isRestaurantStore(store) && !rows.length;
+        setPayments(useSamples ? restaurantVendorHistorySamples : rows);
+        setSamplePreview(useSamples);
+      })
+      .catch(error => {
+        if (controller.signal.aborted) return;
+        const useSamples = isRestaurantStore(store);
+        setPayments(useSamples ? restaurantVendorHistorySamples : []);
+        setSamplePreview(useSamples);
+        setLoadError(error.message || "Unable to load vendor payments.");
+      })
       .finally(() => { if (!controller.signal.aborted) setLoading(false); });
     return () => controller.abort();
-  }, [ownerId, storeId, view, attempt]);
+  }, [ownerId, storeId, store, view, attempt]);
 
   const [search, setSearch] = useState("");
   const [methodFilter, setMethodFilter] = useState("");

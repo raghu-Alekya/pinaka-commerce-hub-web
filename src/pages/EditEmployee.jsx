@@ -15,6 +15,7 @@ import {
   User,
 
   Camera,
+  ImagePlus,
 
   BriefcaseBusiness,
 
@@ -24,7 +25,7 @@ import {
 
   Upload,
   Trash2,
-
+  CalendarDays,
   ChevronDown,
 
   ArrowLeft,
@@ -1737,9 +1738,7 @@ export default function EditEmployee({ employee: employeeProp, onBack: onBackPro
           {/* RIGHT COLUMN */}
 
           <div className="add-employee-right">
-
             {/* PROFILE PHOTO */}
-
             <section className="employee-card profile-photo-card">
 
               <CardHeader
@@ -1774,7 +1773,7 @@ export default function EditEmployee({ employee: employeeProp, onBack: onBackPro
 
                   ) : (
 
-                    <User size={39} />
+                    <ImagePlus size={24} aria-hidden="true" />
 
                   )}
 
@@ -1789,6 +1788,7 @@ export default function EditEmployee({ employee: employeeProp, onBack: onBackPro
                     type="button"
 
                     className="upload-photo-btn"
+                    disabled={loadingDetails || uploadingProfileImage || deletingProfileImage}
 
                     onClick={() =>
 
@@ -1799,14 +1799,8 @@ export default function EditEmployee({ employee: employeeProp, onBack: onBackPro
                   >
 
                     <Upload size={17} />
-
-                    {uploadingProfileImage ? "Uploading…" : profileImage ? "Change Photo" : "Upload Photo"}
-
+                    {profileImage ? "Change Photo" : "Upload Photo"}
                   </button>
-
-                  {profileImage && <button type="button" className="profile-photo-delete-btn" onClick={() => setConfirmPhotoDelete(true)} disabled={uploadingProfileImage || deletingProfileImage} aria-label="Delete profile photo" title="Delete profile photo"><Trash2 size={17} /></button>}
-
-
 
                   <input
 
@@ -1825,13 +1819,132 @@ export default function EditEmployee({ employee: employeeProp, onBack: onBackPro
 
 
                   <div className="upload-help">JPG, PNG (Max 2MB)</div>
+                  {uploadingProfileImage && <div className="upload-help" role="status">Uploading photo…</div>}
+                  {profileImage && (
+                    <button
+                      type="button"
+                      className="profile-photo-delete-btn"
+                      disabled={deletingProfileImage || uploadingProfileImage}
+                      onClick={() => setConfirmPhotoDelete(true)}
+                      aria-label="Delete profile photo"
+                      title="Delete profile photo"
+                    >
+                      <Trash2 size={17} aria-hidden="true" />
+                    </button>
+                  )}
+
+                </div>
+
+              </div>
+            </section>
+
+            {/* ACCOUNT SETTINGS */}
+
+            <section className="employee-card employee-account-settings-card">
+
+              <CardHeader
+
+                icon={<Settings size={21} />}
+
+                title="Account Settings"
+
+                theme="purple"
+
+                description="Set login and access details."
+
+              />
+
+
+
+              <div className="employee-form-grid two-columns">
+
+                <FormField
+
+                  label="Username"
+
+                  required
+
+                  name="username"
+
+                  placeholder="Enter username"
+
+                  value={formData.username}
+
+                  onChange={handleChange}
+
+                  error={errors.username}
+
+                />
+
+
+
+                <div className="employee-field">
+
+                  <label htmlFor="employee-temporary-password">Temporary Password</label>
+
+                  <div className="password-input">
+
+                    <input
+
+                      id="employee-temporary-password"
+
+                      name="password"
+
+                      type="text"
+
+                      placeholder="Enter a new temporary password"
+
+                      value={formData.password}
+
+                      onChange={handleChange}
+
+                      autoComplete="new-password"
+
+                      spellCheck={false}
+
+                      autoCapitalize="none"
+
+                    />
+
+                  </div>
+
+                </div>
+
+
+
+                <div className="employee-login-pin-field">
+
+                  <label htmlFor="edit-employee-login-pin">Employee Login PIN</label>
+
+                  <input
+
+                    id="edit-employee-login-pin"
+
+                    name="employeeLoginPin"
+
+                    type="text"
+
+                    inputMode="numeric"
+
+                    maxLength={6}
+
+                    value={formData.employeeLoginPin}
+
+                    onChange={handleChange}
+
+                    placeholder="Enter 6-digit PIN"
+
+                  />
+
+                  <small className="employee-login-pin-help">PIN is shown openly. Enter 6 digits to update it.</small>
+
+                  {errors.employeeLoginPin && <span className="field-error">{errors.employeeLoginPin}</span>}
 
                 </div>
 
               </div>
 
             </section>
-
 
 
             {/* WORK INFORMATION */}
@@ -1913,122 +2026,6 @@ export default function EditEmployee({ employee: employeeProp, onBack: onBackPro
                   className="merchant-readonly-field"
 
                 />
-
-              </div>
-
-            </section>
-
-
-
-            {/* ACCOUNT SETTINGS */}
-
-            <section className="employee-card employee-account-settings-card">
-
-              <CardHeader
-
-                icon={<Settings size={21} />}
-
-                title="Account Settings"
-
-                theme="purple"
-
-                description="Set login and access details."
-
-              />
-
-
-
-              <div className="employee-form-grid two-columns">
-
-                <FormField
-
-                  label="Username"
-
-                  required
-
-                  name="username"
-
-                  placeholder="Enter username"
-
-                  value={formData.username}
-
-                  onChange={handleChange}
-
-                  error={errors.username}
-
-                />
-
-
-
-                <div className="employee-field">
-
-                  <label htmlFor="employee-temporary-password">Temporary Password</label>
-
-                  <div className="password-input">
-
-                    <input
-
-                      id="employee-temporary-password"
-
-                      name="password"
-
-                      type="text"
-
-                      placeholder="Enter a new temporary password"
-
-                      value={formData.password}
-
-                      onChange={handleChange}
-
-                      autoComplete="new-password"
-
-                      spellCheck={false}
-
-                      autoCapitalize="none"
-
-                    />
-
-                  </div>
-
-                  <small className="employee-password-help">
-
-                    Leave blank to keep the current password. New passwords must be at least 8 characters.
-
-                  </small>
-
-                </div>
-
-
-
-                <div className="employee-login-pin-field">
-
-                  <label htmlFor="edit-employee-login-pin">Employee Login PIN</label>
-
-                  <input
-
-                    id="edit-employee-login-pin"
-
-                    name="employeeLoginPin"
-
-                    type="text"
-
-                    inputMode="numeric"
-
-                    maxLength={6}
-
-                    value={formData.employeeLoginPin}
-
-                    onChange={handleChange}
-
-                    placeholder="Enter 6-digit PIN"
-
-                  />
-
-                  <small className="employee-login-pin-help">PIN is shown openly. Enter 6 digits to update it.</small>
-
-                  {errors.employeeLoginPin && <span className="field-error">{errors.employeeLoginPin}</span>}
-
-                </div>
 
               </div>
 

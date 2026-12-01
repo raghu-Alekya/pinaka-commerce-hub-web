@@ -2699,12 +2699,9 @@ dialog.merchant-delete-dialog::backdrop {
   border-radius: 6px;
   color: #52617a;
 }
-
-.merchant-calendar-heading .merchant-calendar-title,
-#pch-new .merchant-subscription-date .merchant-calendar-heading .merchant-calendar-title {
+.merchant-calendar-heading .merchant-calendar-title {
   display: inline-flex;
   width: auto;
-  min-width: 0;
   padding: 0 6px;
   font-weight: 600;
 }

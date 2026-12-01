@@ -36,6 +36,11 @@ export function normalizeOrder(order = {}) {
   const totalValue = Number(order.totalAmount ?? order.total_amount ?? order.total ?? 0);
   const metadata = order.metadata || order.meta_data || [];
   const clientOrderId = order.clientOrderId || order.client_order_id || metaValue(metadata, "_pos_client_order_id") || "";
+  const kotRows = order.kots ?? order.KOTs ?? order.kotDetails ?? order.kot_details ?? order.kitchenOrders ?? order.kitchen_orders;
+  const kots = Array.isArray(kotRows) ? kotRows : [];
+  const zone = order.zoneName || order.zone_name || order.diningZone?.name || order.dining_zone?.name || order.zone?.name || order.zone || "";
+  const tableNumber = order.tableNumber || order.table_number || order.tableNo || order.table_no || order.diningTable?.number || order.dining_table?.number || order.table?.number || order.table?.name || order.table?.tableNumber || "";
+  const rawKotCount = order.kotCount ?? order.kot_count ?? order.kotTotal ?? order.kot_total ?? kots.length;
   return {
     id: order.id || order.orderUuid || order.order_uuid || order.orderId || order.order_id,
     wooOrderId: String(order.orderNumber || order.order_number || order.wooOrderId || order.woo_order_id || order.number || order.orderId || order.order_id || order.id || "").replace(/^#/, ""),
@@ -56,6 +61,10 @@ export function normalizeOrder(order = {}) {
     currencySymbol: savedCurrencySymbol,
     merchantId: order.merchantId || order.merchant_id || order.merchant?.id || order.merchant?.merchantId || "",
     storeId: order.storeId || order.store_id || order.storeUuid || order.storeUUID || order.store_uuid || order.store?.id || order.store?.storeId || order.storeCode || order.store_code || "",
+    kots,
+    kotCount: Number.isFinite(Number(rawKotCount)) ? Math.max(0, Number(rawKotCount)) : kots.length,
+    zone: typeof zone === "object" ? zone.name || "" : String(zone || ""),
+    tableNumber: typeof tableNumber === "object" ? tableNumber.number || tableNumber.name || "" : String(tableNumber || ""),
   };
 }
 
