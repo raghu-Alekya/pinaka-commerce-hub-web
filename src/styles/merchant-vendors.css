@@ -44,6 +44,16 @@
     margin-bottom: 18px;
 }
 
+.merchant-vendors .mv-preview-note {
+  margin: 0 16px 12px;
+  padding: 9px 12px;
+  border: 1px solid #e6e1ff;
+  border-radius: 6px;
+  background: #f8f6ff;
+  color: #5546b5;
+  font-size: 11px;
+}
+
 /* =========================================================
    HEADINGS
 ========================================================= */
@@ -288,6 +298,24 @@
     max-width: none;
     min-width: 0;
     flex: 1 1 0;
+}
+
+.merchant-vendors .mv-list-card > .filters-bar .filter-search input,
+.merchant-vendors .mv-list-card > .filters-bar .filter-search input:focus,
+.merchant-vendors .mv-list-card > .filters-bar .filter-search input:focus-visible {
+    border: 0 !important;
+    outline: none !important;
+    outline-offset: 0;
+    box-shadow: none !important;
+}
+
+.merchant-vendors .mv-card > .filters-bar .filter-search input,
+.merchant-vendors .mv-card > .filters-bar .filter-search input:focus,
+.merchant-vendors .mv-card > .filters-bar .filter-search input:focus-visible {
+    border: 0 !important;
+    outline: none !important;
+    outline-offset: 0;
+    box-shadow: none !important;
 }
 
 .merchant-vendors :is(.mv-card, .mv-list-card) > .pagination-container {

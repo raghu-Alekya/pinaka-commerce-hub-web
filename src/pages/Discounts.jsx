@@ -51,6 +51,17 @@ const typeOptions = {
     ["price", "Fixed discount"],
   ],
 };
+const orderLevelDiscountOptions = [
+  ["percent", "Percentage discount"],
+  ["fixed_cart", "Fixed order discount"],
+];
+
+function isRestaurantStore(store = {}) {
+  const candidates = [store.storeTypeName, store.store_type_name, store.storeTypeCode, store.store_type_code,
+    store.type?.name, store.type?.code, store.storeType?.name, store.storeType?.code,
+    typeof store.storeType === "string" ? store.storeType : "", typeof store.type === "string" ? store.type : ""];
+  return candidates.some((value) => /\brestaurants?\b/i.test(String(value || "").replace(/[_-]+/g, " ")));
+}
 
 const typeLabel = (value) => TYPES.find((type) => type.id === value)?.label || "Discount";
 const discountStatus = (discount) => {
@@ -115,6 +126,7 @@ function DiscountProductPicker({ products, value, onChange, multiple = false, di
 export default function Discounts({ embedded = false, storeId: storeIdProp, store }) {
   const { storeId: routeStoreId } = useParams();
   const storeId = storeIdProp || routeStoreId;
+  const orderLevel = isRestaurantStore(store);
   const [discounts, setDiscounts] = useState([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
@@ -200,16 +212,18 @@ export default function Discounts({ embedded = false, storeId: storeIdProp, stor
           hasMore = nextPagination.has_more ?? nextPagination.hasMore;
           if (!(Number.isFinite(lastPage) && lastPage > 0) && hasMore !== true && nextRows.length < apiPageSize) break;
         }
-        if (!catalogCache.current[storeId]) {
-          catalogCache.current[storeId] = pendingStoreRead(`store-products:${storeId}`, () => api.get(`/stores/${encodeURIComponent(storeId)}/catalog`))
-            .then(result => normalizeCatalog(result).products)
-            .catch(error => { delete catalogCache.current[storeId]; throw error; });
-        }
         let catalog = [];
-        try {
-          catalog = await catalogCache.current[storeId];
-        } catch (error) {
-          if (active) setCatalogError(error.message || "Unable to load store products.");
+        if (!orderLevel) {
+          if (!catalogCache.current[storeId]) {
+            catalogCache.current[storeId] = pendingStoreRead(`store-products:${storeId}`, () => api.get(`/stores/${encodeURIComponent(storeId)}/catalog`))
+              .then(result => normalizeCatalog(result).products)
+              .catch(error => { delete catalogCache.current[storeId]; throw error; });
+          }
+          try {
+            catalog = await catalogCache.current[storeId];
+          } catch (error) {
+            if (active) setCatalogError(error.message || "Unable to load store products.");
+          }
         }
         if (!active) return;
         setCatalogProducts(catalog);
@@ -231,7 +245,7 @@ export default function Discounts({ embedded = false, storeId: storeIdProp, stor
           code: item.code || item.name || "—",
           amount: item.coupon_amount ?? item.amount ?? "",
           product_id: item.product_id ?? item.main_product_id,
-          product: item.type === "mix_match" ? names(item.product_label || item.product_id) : names(item.product_label ?? item.product ?? item.product_name ?? item.products ?? item.product_ids ?? item.product_id),
+          product: orderLevel ? "Entire order" : item.type === "mix_match" ? names(item.product_label || item.product_id) : names(item.product_label ?? item.product ?? item.product_name ?? item.products ?? item.product_ids ?? item.product_id),
           discounted_products: names(item.discounted_products ?? item.discount_products ?? item.discount_product_ids),
           date_starts: inputDate(item.date_starts ?? item.start_date),
           date_expires: inputDate(item.date_expires ?? item.expiry_date),
@@ -282,7 +296,7 @@ export default function Discounts({ embedded = false, storeId: storeIdProp, stor
         }
       });
     return () => { active = false; };
-  }, [storeId, retry]);
+  }, [orderLevel, storeId, retry]);
   const filtered = useMemo(() => {
     const query = search.trim().toLowerCase();
     return discounts.filter((item) => {
@@ -321,14 +335,16 @@ export default function Discounts({ embedded = false, storeId: storeIdProp, stor
   };
 
   const openCreate = () => {
-    setForm({ ...emptyForm("auto"), type: "" });
+    setForm({ ...emptyForm("auto"), type: "", ...(orderLevel ? { discount_type: "fixed_cart" } : {}) });
     setFormError("");
     setMode("create");
   };
 
   const changeProgramType = (type) => {
+    const nextForm = emptyForm(type);
     setForm((current) => ({
-      ...emptyForm(type),
+      ...nextForm,
+      ...(orderLevel ? { discount_type: "fixed_cart" } : {}),
       code: current.code,
       amount: current.amount,
       product: current.product,
@@ -343,7 +359,7 @@ export default function Discounts({ embedded = false, storeId: storeIdProp, stor
     setForm({
       ...emptyForm(discount.type),
       ...discount,
-      product: storedProductId(discount),
+      product: orderLevel ? "" : storedProductId(discount),
       discounted_products: (discount.discount_product_ids || []).map(String).join(","),
       auto_apply: [true, 1, "1", "yes", "true"].includes(discount.pinaka_discount_auto_apply),
     });
@@ -361,12 +377,12 @@ export default function Discounts({ embedded = false, storeId: storeIdProp, stor
     event.preventDefault();
     if (saveLock.current) return;
     setFormError("");
-    const validation = validateDiscountForm(form);
+    const validation = validateDiscountForm(form, { orderLevel });
     if (!validation.ok) {
       setFormError(validation.message);
       return;
     }
-    if (form.discount_type !== "percent") {
+    if (!orderLevel && form.discount_type !== "percent") {
       const productPrice = Number.parseFloat(String(selectedProductPrice).replace(/[^\d.-]/g, ""));
       if (!Number.isFinite(productPrice) || productPrice <= 0) {
         setFormError("The selected product price is unavailable, so the discount cannot be validated.");
@@ -378,7 +394,7 @@ export default function Discounts({ embedded = false, storeId: storeIdProp, stor
       }
     }
     {
-      const payload = buildDiscountPayload(form);
+      const payload = buildDiscountPayload(form, { orderLevel });
       saveLock.current = true;
       setSaving(true);
       try {
@@ -461,7 +477,7 @@ export default function Discounts({ embedded = false, storeId: storeIdProp, stor
         <div className="coupons-header coupon-editor-heading">
           <div className="discount-editor-title">
             <h1>{mode === "edit" ? "Edit discount" : "Create discount"}</h1>
-            <p>{typeLabel(form.type)} settings</p>
+            <p>{orderLevel ? "Order-level discount settings" : `${typeLabel(form.type)} settings`}</p>
           </div>
           <button type="button" className="coupon-form-cancel coupon-editor-back store-config-back-button" onClick={closeEditor}><i className="bi bi-arrow-left" /> Back to Discounts</button>
         </div>
@@ -473,31 +489,39 @@ export default function Discounts({ embedded = false, storeId: storeIdProp, stor
                   {mode === "create" ? <label className="coupon-form-field"><span className="discount-field-label">Select discount <span className="discount-required" data-tooltip="Required" aria-label="Required">*</span></span>
                     <FilterDropdown aria-label="Select discount" value={form.type} onChange={(event) => changeProgramType(event.target.value)} required>
                       <option value="" disabled>Select a discount</option>
-                      {TYPES.filter((type) => type.id !== "all").map((type) => <option key={type.id} value={type.id}>{type.label}</option>)}
+                      {TYPES.filter((type) => type.id !== "all" && (!orderLevel || type.id === "auto")).map((type) => <option key={type.id} value={type.id}>{type.label}</option>)}
                     </FilterDropdown>
                   </label> : <div className="coupon-form-field"><span>Select discount</span><div className="discount-program-readonly">{typeLabel(form.type)}</div></div>}
                   {form.type ? <>
                   <label className="coupon-form-field"><span className="discount-field-label">Discount name <span className="discount-required" data-tooltip="Required" aria-label="Required">*</span></span>
                     <input autoFocus value={form.code} onChange={(event) => updateForm("code", event.target.value)} placeholder="e.g. Weekend special" required />
                   </label>
-                  <div className="coupon-form-field discount-full-width"><span className="discount-field-label">{form.type === "mix_match" ? "Main product (trigger)" : "Product"} <span className="discount-required" data-tooltip="Required" aria-label="Required">*</span></span>
+                  {!orderLevel && <div className="coupon-form-field discount-full-width"><span className="discount-field-label">{form.type === "mix_match" ? "Main product (trigger)" : "Product"} <span className="discount-required" data-tooltip="Required" aria-label="Required">*</span></span>
                     <DiscountProductPicker products={catalogProducts} value={form.product} onChange={value => { updateForm("product", value); setFormError(""); }} disabled={saving || !catalogProducts.length} />
                     <small>{catalogError || (catalogProducts.length ? "Choose a product to see its price and configure a discount." : "No store products are available. Sync products before creating a discount.")}</small>
-                  </div>
-                  {form.product && <label className="coupon-form-field"><span>Product price</span>
+                  </div>}
+                  {!orderLevel && form.product && <label className="coupon-form-field"><span>Product price</span>
                     <input value={selectedProductPrice === "" ? "Price unavailable" : selectedProductPrice} disabled readOnly aria-label="Product price" />
                   </label>}
-                  {form.product && <>
+                  {(orderLevel || form.product) && <>
                   <label className="coupon-form-field"><span className="discount-field-label">Discount type <span className="discount-required text-red-500" data-tooltip="Required" aria-label="Required">*</span></span>
                     <select value={form.discount_type} onChange={(event) => updateForm("discount_type", event.target.value)} required>
-                      {typeOptions[form.type].map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+                      {(orderLevel ? orderLevelDiscountOptions : typeOptions[form.type]).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
                     </select>
                   </label>
                   <label className="coupon-form-field"><span className="discount-field-label">Amount {form.discount_type === "percent" ? "(%)" : ""} <span className="discount-required text-red-500" data-tooltip="Required" aria-label="Required">*</span></span>
                     <input type="number" min="0.01" max={form.discount_type === "percent" ? 100 : undefined} step="0.01" value={form.amount} aria-invalid={amountExceedsProductPrice} onChange={(event) => { updateForm("amount", event.target.value); setFormError(""); }} placeholder="0.00" required />
                     <small>{form.discount_type === "percent" ? "Enter a percentage from 0 to 100." : "Enter the fixed discount amount."}</small>
-                    {amountExceedsProductPrice && <small className="discount-amount-error" role="alert">The discount amount must be less than the selected product price.</small>}
+                    {!orderLevel && amountExceedsProductPrice && <small className="discount-amount-error" role="alert">The discount amount must be less than the selected product price.</small>}
                   </label>
+                  {orderLevel && <>
+                    <label className="coupon-form-field">Minimum order amount
+                      <input type="number" min="0" step="0.01" value={form.minimum_amount} onChange={(event) => updateForm("minimum_amount", event.target.value)} placeholder="No minimum" />
+                    </label>
+                    <label className="coupon-form-field">Maximum order amount
+                      <input type="number" min="0" step="0.01" value={form.maximum_amount} onChange={(event) => updateForm("maximum_amount", event.target.value)} placeholder="No maximum" />
+                    </label>
+                  </>}
                   {form.type === "auto" && <label className="coupon-form-toggle discount-auto-toggle">
                     <input type="checkbox" checked={Boolean(form.auto_apply)} onChange={(event) => updateForm("auto_apply", event.target.checked)} />
                     <span>Apply automatically when conditions match</span>
@@ -505,11 +529,11 @@ export default function Discounts({ embedded = false, storeId: storeIdProp, stor
                   </>}
                   </> : <p className="discount-select-hint">Choose a discount type to show its name and product settings.</p>}
                   {form.type && <>
-                  {form.type === "mix_match" && <div className="coupon-form-field discount-full-width"><span className="discount-field-label">Discounted products <span className="discount-required text-red-500">*</span></span>
+                  {!orderLevel && form.type === "mix_match" && <div className="coupon-form-field discount-full-width"><span className="discount-field-label">Discounted products <span className="discount-required text-red-500">*</span></span>
                     <DiscountProductPicker products={catalogProducts} value={form.discounted_products} onChange={value => updateForm("discounted_products", value)} multiple disabled={saving} />
                     <small>These products receive the discount when the trigger product is present.</small>
                   </div>}
-                  {form.type === "multipack" && <label className="coupon-form-field"><span className="discount-field-label">Pack quantity <span className="discount-required text-red-500" data-tooltip="Required" aria-label="Required">*</span></span>
+                  {!orderLevel && form.type === "multipack" && <label className="coupon-form-field"><span className="discount-field-label">Pack quantity <span className="discount-required text-red-500" data-tooltip="Required" aria-label="Required">*</span></span>
                     <input type="number" min="1" step="1" value={form.qty} onChange={(event) => updateForm("qty", event.target.value)} placeholder="e.g. 3" required />
                   </label>}
                   <label className="coupon-form-field">Start date
@@ -540,7 +564,7 @@ export default function Discounts({ embedded = false, storeId: storeIdProp, stor
     <div className={`coupons-page discounts-page ${embedded ? "discounts-embedded" : ""}`}>
       <div className="coupons-header">
         <div className="coupons-title-area">
-          <div><h1>Discounts</h1><p>Create and manage automatic, mix 'n match, and multipack discounts for this store.</p></div>
+          <div><h1>Discounts</h1><p>{orderLevel ? "Create and manage discounts applied to the entire order." : "Create and manage automatic, mix 'n match, and multipack discounts for this store."}</p></div>
         </div>
         <div className="coupons-header-actions">
           <button type="button" className="discount-sync-btn" onClick={syncDiscounts} disabled={syncing || loading}>
@@ -558,8 +582,10 @@ export default function Discounts({ embedded = false, storeId: storeIdProp, stor
         {[
           { label: "All Discounts", count: totalItems, icon: "bi-percent", tone: "purple" },
           { label: "Auto Discount", count: (summaryDiscounts[storeId] || discounts).filter((item) => item.type === "auto").length, icon: "bi-lightning-charge", tone: "green" },
-          { label: "Mix 'n Match", count: (summaryDiscounts[storeId] || discounts).filter((item) => item.type === "mix_match").length, icon: "bi-intersect", tone: "orange" },
-          { label: "Multipack", count: (summaryDiscounts[storeId] || discounts).filter((item) => item.type === "multipack").length, icon: "bi-boxes", tone: "red" },
+          ...(!orderLevel ? [
+            { label: "Mix 'n Match", count: (summaryDiscounts[storeId] || discounts).filter((item) => item.type === "mix_match").length, icon: "bi-intersect", tone: "orange" },
+            { label: "Multipack", count: (summaryDiscounts[storeId] || discounts).filter((item) => item.type === "multipack").length, icon: "bi-boxes", tone: "red" },
+          ] : []),
         ].map((card) => <div className="coupon-summary-card" key={card.label}>
           <div className={`coupon-summary-icon ${card.tone}`}><i className={`bi ${card.icon}`} /></div>
           <div><span>{card.label}</span><strong>{card.count}</strong></div>
@@ -568,10 +594,10 @@ export default function Discounts({ embedded = false, storeId: storeIdProp, stor
 
       <div className="coupons-card discounts-card">
         <div className="coupons-toolbar">
-          <label className="coupons-search"><i className="bi bi-search" /><input value={search} onChange={(event) => { setSearch(event.target.value); setCurrentPage(1); }} placeholder="Search discount name or product..." /></label>
+          <label className="coupons-search"><i className="bi bi-search" /><input value={search} onChange={(event) => { setSearch(event.target.value); setCurrentPage(1); }} placeholder={orderLevel ? "Search order discounts..." : "Search discount name or product..."} /></label>
           <FilterDropdown aria-label="Discount type" value={typeFilter} onChange={(event) => { setTypeFilter(event.target.value); setCurrentPage(1); }}>
             <option value="">All Types</option>
-            {TYPES.filter((type) => type.id !== "all").map((type) => <option key={type.id} value={type.id}>{type.label}</option>)}
+            {TYPES.filter((type) => type.id !== "all" && (!orderLevel || type.id === "auto")).map((type) => <option key={type.id} value={type.id}>{type.label}</option>)}
           </FilterDropdown>
           <FilterDropdown aria-label="Discount status" value={statusFilter} onChange={(event) => { setStatusFilter(event.target.value); setCurrentPage(1); }}>
             <option value="">All Status</option>
@@ -588,7 +614,7 @@ export default function Discounts({ embedded = false, storeId: storeIdProp, stor
                 <th>Name</th>
                 <th>Discount type</th>
                 <th>Amount</th>
-                <th>Product</th>
+                <th>{orderLevel ? "Applies to" : "Product"}</th>
                 <th>Usage / Limit</th>
                 <th>Start date</th>
                 <th>Expiry date</th>
@@ -605,7 +631,7 @@ export default function Discounts({ embedded = false, storeId: storeIdProp, stor
                   <td><div className="discount-name-cell"><strong>{discount.code}</strong><small>{typeLabel(discount.type)}</small></div></td>
                   <td><span className="discount-type-pill">{discount.type || "—"}</span></td>
                   <td><strong className="discount-amount">{amountLabel(discount, store?.currency, store?.currencySymbol)}</strong></td>
-                  <td><span className="discount-product-cell">{`${discount.product}${discount.type === "mix_match" && discount.discounted_products ? ` → ${discount.discounted_products}` : ""}${discount.type === "multipack" ? ` · ${discount.qty} items` : ""}`}</span></td>
+                  <td><span className="discount-product-cell">{orderLevel ? "Entire order" : `${discount.product}${discount.type === "mix_match" && discount.discounted_products ? ` → ${discount.discounted_products}` : ""}${discount.type === "multipack" ? ` · ${discount.qty} items` : ""}`}</span></td>
                   <td>{(() => {
                     const limit = Number(discount.usage_limit ?? discount.usageLimit);
                     const used = Number(discount.usage_count ?? discount.usageCount ?? 0);
@@ -619,6 +645,7 @@ export default function Discounts({ embedded = false, storeId: storeIdProp, stor
                     <ListActions
                       onEdit={() => openEdit(discount)}
                       onDelete={() => { setDeleteError(""); setDeleteTarget(discount); }}
+                      editDisabled={orderLevel && discount.type !== "auto"}
                       editLabel={`Edit ${discount.code}`}
                       deleteLabel={`Delete ${discount.code}`}
                     />

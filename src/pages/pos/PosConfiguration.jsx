@@ -17,6 +17,8 @@ import { PrinterSettings } from "./printer-settings/PrinterSettings";
 import { CustomerDisplayPromotionalImages } from "./customer-display-promotional-images/promotional_images";
 import { LoyaltySettings } from "./loyalty/LoyaltySettings";
 import { FunctionalitySettings } from "./pos/functionality-settings/FunctionalitySettings";
+import EmailSettings from "./email-settings/EmailSettings";
+import { Notifications } from "./notifications/Notifications";
 import { getPosCashRegisters } from "./cash-registers/api";
 import { getPosTerminalMappings } from "./terminal-mappings/api";
  
@@ -147,7 +149,32 @@ const configurationCards = [
         component: "functionality-settings",
         enabled: true,
     },
+    {
+        id: "email-settings",
+        icon: "envelope",
+        iconClass: "purple",
+        title: "Email Settings",
+        description: "Manage email notifications sent from this store.",
+        component: "email-settings",
+        enabled: true,
+    },
+    {
+        id: "notifications",
+        icon: "bell",
+        iconClass: "blue",
+        title: "Notifications",
+        description: "Manage text message and WhatsApp notifications for this store.",
+        component: "notifications",
+        enabled: true,
+    },
 ];
+
+const restaurantHiddenComponents = new Set([
+    "cashback",
+    "safe-drop",
+    "customer-display-promotional-images",
+    "loyalty-settings",
+]);
  
 const initialRegisters = [
     { id: "reg-1", name: "REG-01", pos: "SUNMI-D3-001", maxCash: "500", safeDrop: true, status: "Active" },
@@ -250,7 +277,13 @@ export default function PosConfiguration({ merchantId, storeId, store, onCurrenc
     const currencySymbol = getCurrencySymbol(storeCurrency);
     const settings = useMemo(() => ({ session, currency: storeCurrency, currencySymbol, merchantId, storeId, store, requestLeave, saveChanges, clearNotice: () => setNotice(""), card: configurationCards.find((card) => card.component === selectedConfig) }), [session, storeCurrency, currencySymbol, merchantId, storeId, store, selectedConfig, requestLeave, saveChanges]);
  
+    const typeCandidates = [store?.storeTypeName, store?.store_type_name, store?.storeTypeCode, store?.store_type_code,
+        store?.type?.name, store?.type?.code, store?.type?.title, store?.type?.label, store?.storeType?.name, store?.storeType?.code, store?.storeType?.title, store?.storeType?.label,
+        store?.store_type?.name, store?.store_type?.code, store?.store_type?.title, store?.store_type?.label,
+        typeof store?.storeType === "string" ? store.storeType : "", typeof store?.store_type === "string" ? store.store_type : "", typeof store?.type === "string" ? store.type : ""];
+    const isRestaurant = typeCandidates.some((value) => /\brestaurants?\b/i.test(String(value || "").replace(/[_-]+/g, " ")));
     const filteredCards = configurationCards.filter((card) => {
+        if (isRestaurant && restaurantHiddenComponents.has(card.component)) return false;
         if (card.component === "device-mapping" && !embedded) return false;
         const search = searchQuery.trim().toLowerCase();
  
@@ -263,6 +296,10 @@ export default function PosConfiguration({ merchantId, storeId, store, onCurrenc
             card.description.toLowerCase().includes(search)
         );
     });
+
+    useEffect(() => {
+        if (isRestaurant && restaurantHiddenComponents.has(selectedConfig)) setSelectedConfig(null);
+    }, [isRestaurant, selectedConfig]);
  
     const renderSelectedContent = () => {
         switch (selectedConfig) {
@@ -307,7 +344,13 @@ export default function PosConfiguration({ merchantId, storeId, store, onCurrenc
  
             case "functionality-settings":
                 return <FunctionalitySettings />;
- 
+
+            case "email-settings":
+                return <EmailSettings />;
+
+            case "notifications":
+                return <Notifications />;
+
             default:
                 return null;
         }

@@ -3861,6 +3861,23 @@ body:has(.store-workspace-page),
   flex: 1 1 280px;
   min-width: 0;
 }
+.store-workspace-page .store-workspace-card .products-toolbar .filter-search input,
+.store-workspace-page .store-workspace-card .products-toolbar .filter-search input:focus,
+.store-workspace-page .store-workspace-card .products-toolbar .filter-search input:focus-visible,
+.store-workspace-page .store-workspace-card .categories-toolbar .filter-search input,
+.store-workspace-page .store-workspace-card .categories-toolbar .filter-search input:focus,
+.store-workspace-page .store-workspace-card .categories-toolbar .filter-search input:focus-visible,
+.store-workspace-page .store-workspace-card .vendor-toolbar .filter-search input,
+.store-workspace-page .store-workspace-card .vendor-toolbar .filter-search input:focus,
+.store-workspace-page .store-workspace-card .vendor-toolbar .filter-search input:focus-visible,
+.store-workspace-page .store-workspace-card .fast-key-toolbar .filter-search input,
+.store-workspace-page .store-workspace-card .fast-key-toolbar .filter-search input:focus,
+.store-workspace-page .store-workspace-card .fast-key-toolbar .filter-search input:focus-visible {
+  border: 0;
+  outline: none;
+  outline-offset: 0;
+  box-shadow: none;
+}
 .store-workspace-page .store-workspace-card .products-toolbar .filter-options {
   display: contents;
 }
@@ -3919,17 +3936,21 @@ body:has(.store-workspace-page),
 .store-workspace-card .products-table td:last-child,
 .store-workspace-page .store-workspace-card .products-table th:last-child,
 .store-workspace-page .store-workspace-card .products-table td:last-child {
-  width: 140px !important;
-  min-width: 140px !important;
-  padding-right: 20px !important;
+  width: 16% !important;
+  min-width: 150px !important;
+  padding-right: 12px !important;
   box-sizing: border-box !important;
 }
 
 .store-workspace-card .products-table .products-col-status,
 .store-workspace-page .store-workspace-card .products-table .products-col-status {
-  width: 140px !important;
-  min-width: 140px !important;
+  display: none !important;
+  width: 0 !important;
+  min-width: 0 !important;
 }
+
+.store-workspace-card .products-table .products-col-updated,
+.store-workspace-page .store-workspace-card .products-table .products-col-updated { display: none !important; width: 0 !important; min-width: 0 !important; }
 
 .store-workspace-card .products-table td:last-child,
 .store-workspace-page .store-workspace-card .products-table td:last-child {
@@ -3938,15 +3959,8 @@ body:has(.store-workspace-page),
   white-space: nowrap !important;
 }
 
-.store-workspace-card .products-table td:last-child :is(.product-status, .status-badge),
-.store-workspace-page .store-workspace-card .products-table td:last-child :is(.product-status, .status-badge) {
-  width: auto !important;
-  min-width: 105px !important;
-  max-width: none !important;
-  white-space: nowrap !important;
-  overflow: visible !important;
-  text-overflow: clip !important;
-}
+.store-workspace-card .products-table td:last-child .product-row-actions,
+.store-workspace-page .store-workspace-card .products-table td:last-child .product-row-actions { width: max-content; max-width: 100%; }
 .store-workspace-page .store-workspace-card .products-pagination {
   width: 100%;
   margin: 0;
@@ -4092,6 +4106,14 @@ body:has(.store-workspace-page),
   border-radius: 0;
   outline: none !important;
   background: transparent;
+  box-shadow: none !important;
+}
+.store-workspace-page .store-workspace-card .merchant-vendors .mv-list-card > .filters-bar .filter-search input,
+.store-workspace-page .store-workspace-card .merchant-vendors .mv-list-card > .filters-bar .filter-search input:focus,
+.store-workspace-page .store-workspace-card .merchant-vendors .mv-list-card > .filters-bar .filter-search input:focus-visible {
+  border: 0 !important;
+  outline: none !important;
+  outline-offset: 0;
   box-shadow: none !important;
 }
 .store-workspace-page .store-workspace-card .merchant-vendors .mv-toolbar button { height: 40px; }
@@ -5645,4 +5667,65 @@ html body .store-workspace-page .store-workspace-main > .store-workspace-card {
 }
 .store-workspace-page .store-workspace-card .store-customers-toolbar {
   grid-template-columns: minmax(0, 1fr) auto !important;
+}
+
+.store-workspace-page .store-workspace-card .restaurant-listing-card {
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  overflow: visible !important;
+}
+.store-workspace-page .store-workspace-card .restaurant-listing-card .table-responsive {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 100%;
+  margin: 0;
+}
+.store-workspace-page .store-workspace-card .restaurant-zones-listing-card .table-responsive {
+  overflow-x: hidden;
+}
+.store-workspace-page .store-workspace-card .restaurant-zones-listing-card .stores-table {
+  width: 100%;
+  min-width: 0;
+  table-layout: fixed;
+}
+.store-workspace-page .store-workspace-card .restaurant-zones-listing-card .stores-table th,
+.store-workspace-page .store-workspace-card .restaurant-zones-listing-card .stores-table td {
+  min-width: 0;
+  white-space: normal;
+}
+.store-workspace-page .store-workspace-card .restaurant-zones-listing-card .stores-table th:nth-child(1),
+.store-workspace-page .store-workspace-card .restaurant-zones-listing-card .stores-table td:nth-child(1) { width: 24%; }
+.store-workspace-page .store-workspace-card .restaurant-zones-listing-card .stores-table th:nth-child(2),
+.store-workspace-page .store-workspace-card .restaurant-zones-listing-card .stores-table td:nth-child(2) { width: 15%; }
+.store-workspace-page .store-workspace-card .restaurant-zones-listing-card .stores-table th:nth-child(3),
+.store-workspace-page .store-workspace-card .restaurant-zones-listing-card .stores-table td:nth-child(3),
+.store-workspace-page .store-workspace-card .restaurant-zones-listing-card .stores-table th:nth-child(4),
+.store-workspace-page .store-workspace-card .restaurant-zones-listing-card .stores-table td:nth-child(4) { width: 22%; }
+.store-workspace-page .store-workspace-card .restaurant-zones-listing-card .stores-table th:nth-child(5),
+.store-workspace-page .store-workspace-card .restaurant-zones-listing-card .stores-table td:nth-child(5) { width: 17%; }
+.store-workspace-page .store-workspace-card .restaurant-listing-card .status-badge--occupied {
+  background: #fff0df !important;
+  color: #bd640d !important;
+}
+.store-workspace-page .store-workspace-card .restaurant-listing-card .status-badge--occupied .status-badge__dot {
+  background: #bd640d !important;
+}
+.store-workspace-page .store-workspace-card .restaurant-listing-card .status-badge--reserved {
+  background: #eeeaff !important;
+  color: #5143bc !important;
+}
+.store-workspace-page .store-workspace-card .restaurant-listing-card .status-badge--reserved .status-badge__dot {
+  background: #5143bc !important;
+}
+
+/* The search wrapper owns the focus border; keep its text input borderless. */
+.store-workspace-page .store-workspace-card .filters-bar .filter-search input:focus,
+.store-workspace-page .store-workspace-card .filters-bar .filter-search input:focus-visible,
+.store-workspace-page .store-workspace-card .products-toolbar .filter-search input:focus,
+.store-workspace-page .store-workspace-card .products-toolbar .filter-search input:focus-visible {
+  border: 0 !important;
+  outline: 0 !important;
+  box-shadow: none !important;
 }
