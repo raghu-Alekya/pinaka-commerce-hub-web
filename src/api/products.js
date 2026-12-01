@@ -114,19 +114,28 @@ export const productsApi = {
         );
     },
 
-    createProduct: (storeId, payload) => request(`${storeCatalogPath(storeId)}/products`, {
-        method: "POST",
-        body: JSON.stringify(payload),
-    }),
+    createProduct: (storeId, payload) => {
+        if (!storeId) throw new Error("Store ID is required to create a product.");
+        return request(`${storeCatalogPath(storeId)}/products`, {
+            method: "POST",
+            body: JSON.stringify(payload),
+        });
+    },
 
-    updateProduct: (storeId, productId, payload) => request(`${storeCatalogPath(storeId)}/products/${encodeURIComponent(productId)}`, {
-        method: "PATCH",
-        body: JSON.stringify(payload),
-    }),
+    updateProduct: (storeId, productId, payload) => {
+        if (!storeId || !productId) throw new Error("Store and product IDs are required to update a product.");
+        return request(`${storeCatalogPath(storeId)}/products/${encodeURIComponent(productId)}`, {
+            method: "PATCH",
+            body: JSON.stringify(payload),
+        });
+    },
 
-    deleteProduct: (storeId, productId) => request(`${storeCatalogPath(storeId)}/products/${encodeURIComponent(productId)}`, {
-        method: "DELETE",
-    }),
+    deleteProduct: (storeId, productId) => {
+        if (!storeId || !productId) throw new Error("Store and product IDs are required to delete a product.");
+        return request(`${storeCatalogPath(storeId)}/products/${encodeURIComponent(productId)}`, {
+            method: "DELETE",
+        });
+    },
 };
 
 // =========================================================

@@ -2700,15 +2700,6 @@ dialog.merchant-delete-dialog::backdrop {
   color: #52617a;
 }
 
-.merchant-calendar-heading .merchant-calendar-title,
-#pch-new .merchant-subscription-date .merchant-calendar-heading .merchant-calendar-title {
-  display: inline-flex;
-  width: auto;
-  min-width: 0;
-  padding: 0 6px;
-  font-weight: 600;
-}
-
 .merchant-calendar-heading button:hover,
 .merchant-calendar-grid button:not(:disabled):hover {
   background: #f0effa;

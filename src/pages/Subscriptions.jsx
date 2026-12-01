@@ -318,10 +318,7 @@ function DetailRow({ label, value }) {
 
 }
 
-let activeSubscriptionCalendarClose = null;
-let activeSubscriptionCalendarToken = null;
-
-function SubscriptionCalendarField({ label, value, onChange, min, max, showLabel = true, timeValue, onTimeChange }) {
+function SubscriptionCalendarField({ label, value, onChange, min, max }) {
   const selectedDate = value ? new Date(`${value}T00:00:00`) : null;
   const [open, setOpen] = useState(false);
   const calendarToken = useRef({});
@@ -377,8 +374,8 @@ function SubscriptionCalendarField({ label, value, onChange, min, max, showLabel
   return <div className={`subscription-date-field${showLabel ? "" : " subscription-date-field-compact"}`}>
     {showLabel && <span>{label}</span>}
     <div className="subscription-date-picker">
-      <button type="button" className="subscription-date-trigger" aria-label={`${label}: ${displayValue}${hasTime ? ` ${displayTime}` : ""}`} aria-expanded={open} onClick={() => { if (!open && selectedDate) setMonth(selectedDate); toggleCalendar(); }}>
-        <span>{displayValue}{hasTime ? `  ${displayTime}` : ""}</span><CalendarDays size={16} aria-hidden="true" />
+      <button type="button" className="subscription-date-trigger" aria-label={`${label}: ${displayValue}`} aria-expanded={open} onClick={() => { if (!open && selectedDate) setMonth(selectedDate); setOpen(current => !current); }}>
+        <span>{displayValue}</span><CalendarDays size={16} aria-hidden="true" />
       </button>
       {open && <div className={`subscription-calendar-popover${hasTime ? " has-time" : ""}`} role="dialog" aria-label={`${label} calendar`}>
         <div className="subscription-calendar-main">

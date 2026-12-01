@@ -12,7 +12,7 @@ import { useLocationOptions } from "../data/useLocationOptions";
 import { storeTypesApi } from "../api/storeTypes";
 import FilterDropdown from "../components/FilterDropdown";
 import StatusBadge from "../components/StatusBadge";
-import { CalendarField } from "./Merchants";
+import BentoDetailModal from "../components/BentoDetailModal";
 import PhoneInputModule from "react-phone-input-2";
 import "react-phone-input-2/lib/style.css";
 import "../styles/merchant-form.css";
@@ -139,8 +139,8 @@ function Select({ label, value, options, onChange, placeholder, error, ...props 
   );
 }
 
-function Panel({ title, subtitle, children, action, style }) {
-  return <section className="pch-panel" style={style}><div className="pch-panel-heading"><div className="pch-panel-heading-copy"><h2>{title}</h2>{subtitle && <p className="pch-panel-subtitle">{subtitle}</p>}</div>{action}</div>{children}</section>;
+function Panel({ title, children, action }) {
+  return <section className="pch-panel"><div className="pch-panel-heading"><h2>{title}</h2>{action}</div>{children}</section>;
 }
 
 function formatPrice(amount, currency = "USD") {
@@ -203,85 +203,8 @@ function normalizeCycle(value) {
 }
 
 function normalizePhone(value) {
-  const raw = String(value || "").trim();
-  const digits = raw.replace(/\D/g, "");
-  return raw.startsWith("+") ? `+${digits}` : digits;
-}
-
-function phoneInputValue(value, phoneCode) {
-  const raw = String(value || "").trim();
-  const digits = raw.replace(/\D/g, "");
-  const callingCode = String(phoneCode || "").replace(/\D/g, "");
-
-  if (!digits) return callingCode;
-
-  // react-phone-input-2 expects the dial code to be part of `value`.
-  // A national US number such as 5125550101 must be passed as 15125550101;
-  // otherwise the component interprets the leading "51" as Peru (+51).
-  if (!callingCode) return digits;
-
-  const internationalDigits = raw.startsWith("00") ? digits.slice(2) : digits;
-  if (
-    internationalDigits.startsWith(callingCode) &&
-    (raw.startsWith("+") || raw.startsWith("00") || internationalDigits.length > 10)
-  ) {
-    return internationalDigits;
-  }
-
-  return `${callingCode}${internationalDigits}`;
-}
-
-// Merchant APIs may return a national `phone` and an international `contact_no`
-// without a leading '+'. Resolve the phone country from the international prefix,
-// independently of the merchant's business-address country.
-function resolvePhoneDetails(value, countries = [], preferredDialCode = "") {
-  const raw = String(value || "").trim();
-  const digits = raw.replace(/\D/g, "");
-  const hasInternationalForm = raw.startsWith("+") || raw.startsWith("00");
-  const normalizedDigits = raw.startsWith("00") ? digits.slice(2) : digits;
-
-  if (hasInternationalForm) {
-    const matches = countries
-      .map((country) => ({
-        country,
-        dialCode: String(country.phoneCode || country.phone_code || country.dialCode || "").replace(/\D/g, ""),
-      }))
-      .filter(({ dialCode }) => dialCode && normalizedDigits.startsWith(dialCode))
-      .sort((a, b) => b.dialCode.length - a.dialCode.length);
-
-    if (matches.length) {
-      const { country, dialCode } = matches[0];
-      return { country, dialCode, nationalNumber: normalizedDigits.slice(dialCode.length) };
-    }
-  }
-
-  const preferred = String(preferredDialCode || "").replace(/\D/g, "");
-  if (preferred) {
-    const country = countries.find((item) =>
-      String(item.phoneCode || item.phone_code || item.dialCode || "").replace(/\D/g, "") === preferred,
-    );
-    if (country) return { country, dialCode: preferred, nationalNumber: digits };
-  }
-
-  // Never infer the phone country from the merchant's address country.
-  // A national-only number has no reliable country prefix, so leave its
-  // country unresolved instead of displaying a potentially incorrect flag.
-  return { country: null, dialCode: "", nationalNumber: digits };
-}
-
-function merchantPhoneFromRow(merchantRow) {
-  return [
-    merchantRow?._onboarding?.merchant?.phone,
-    merchantRow?.phone,
-    merchantRow?.merchantPhoneNumber,
-    merchantRow?.merchant_phone_number,
-  ]
-    .filter((value) => value != null && String(value).trim() !== "")
-    .sort((left, right) => {
-      const digitDifference = String(right).replace(/\D/g, "").length - String(left).replace(/\D/g, "").length;
-      if (digitDifference) return digitDifference;
-      return Number(String(right).trim().startsWith("+")) - Number(String(left).trim().startsWith("+"));
-    })[0] || "";
+  const phone = String(value || "").replace(/\D/g, "");
+  return phone.length === 10 ? `91${phone}` : phone;
 }
 
 function Header({ editing, onBack }) {
@@ -698,7 +621,7 @@ function MerchantEditor({ merchantId, localMerchants, onSave }) {
             <div className="pch-eyebrow">Step 2 - Plan Selection</div>
             <h1>Choose plan</h1>
             <p className="pch-muted">Select an active plan and billing details.</p>
-            <Panel title="Subscription Plan" subtitle="Choose an active plan and set its billing preferences." style={{ overflow: "visible" }}>
+            <Panel title="Subscription Plan">
               {plansLoading ? <p className="pch-note">Loading plansâ€¦</p> : null}
               {!plansLoading && !plans.length ? <p className="pch-note">No active plans are available.</p> : null}
               <div className="pch-plan-browser">

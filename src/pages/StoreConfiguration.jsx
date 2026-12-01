@@ -8,7 +8,10 @@ import AddStore from "./AddStore";
 import { getActiveSubscriptions, extractActiveSubscription } from "../api/subscriptions_stores";
 
 import PosConfiguration from "./pos/PosConfiguration";
+import Zones from "./pos/restaurant/Zones";
+import Tables from "./pos/restaurant/Tables";
 import Products from "./Products";
+import MenuManagement from "./MenuManagement";
 import Coupons from "./Coupons";
 import Discounts from "./Discounts";
 import DynamicPricing from "./DynamicPricing";
@@ -18,7 +21,7 @@ import FastKeys from "./FastKeys";
 import StoreCategories from "./StoreCategories";
 import StoreTags from "./StoreTags";
 import StoreAttributes from "./StoreAttributes";
-import StoreShifts from "./StoreShifts";
+import StoreShifts from "./StoreShifts"; 
 import SafeDrops from "./SafeDrops";
 import StorePaymentRecords from "./StorePaymentRecords";
 import VendorPayments from "./VendorPayments";
@@ -73,10 +76,9 @@ const navGroups = [
 
   {
     id: "people",
-    label: "People",
+    label: "Users",
     items: [
       ["users", "bi-people", "Employees"],
-      ["attendance", "bi-calendar-check", "Employee Attendance"],
       ["customers", "bi-person-lines-fill", "Customers"],
       ["vendors", "bi-truck", "Vendors"],
     ],
@@ -86,12 +88,23 @@ const navGroups = [
     id: "catalog",
     label: "Catalog",
     items: [
+      ["menu", "bi-journal-richtext", "Menu Management"],
+      ["modifiers", "bi-sliders", "Add-ons & Modifiers"],
       ["categories", "bi-tags", "Categories"],
       ["tags", "bi-hash", "Tags"],
       ["attributes", "bi-sliders", "Attributes"],
       ["products", "bi-box-seam", "Products"],
       ["fastkeys", "bi-key-fill", "Fast Keys"],
     ],
+  },
+  {
+    id: "restaurant",
+    label: "Table Management",
+    items: [
+      ["zones", "bi-grid-3x3-gap", "Zones"],
+      ["tables", "bi-table", "Tables"],
+    ],
+    restaurantOnly: true,
   },
 
   {
@@ -119,10 +132,19 @@ const navGroups = [
     label: "Store Operations",
     items: [
       ["shifts", "bi-clock-history", "Shift Management"],
+      ["attendance", "bi-calendar-check", "Employee Attendance"],
       ["safedrops", "bi-safe", "Safe Drops"],
     ],
   },
 ];
+
+function isRestaurantStore(store) {
+  const candidates = [store?.storeTypeName, store?.store_type_name, store?.storeTypeCode, store?.store_type_code,
+    store?.type?.name, store?.type?.code, store?.storeType?.name, store?.storeType?.code, store?.storeType?.title, store?.storeType?.label,
+    store?.store_type?.name, store?.store_type?.code, store?.store_type?.title, store?.store_type?.label,
+    typeof store?.storeType === "string" ? store.storeType : "", typeof store?.store_type === "string" ? store.store_type : "", typeof store?.type === "string" ? store.type : ""];
+  return candidates.some((value) => /\brestaurants?\b/i.test(String(value || "").replace(/[_-]+/g, " ")));
+}
 
 const sectionIntro = {
   features: ["Features", "Review the features available to this store and update its access when needed."],
@@ -136,6 +158,8 @@ const sectionIntro = {
   categories: ["Categories", "Organize the product categories available at this store."],
   tags: ["Tags", "Manage the tags used to organize products at this store."],
   attributes: ["Attributes", "Manage product attributes and their available terms."],
+  menu: ["Menu Management", "Manage the items and availability shown to dine-in and online order customers."],
+  modifiers: ["Add-ons & Modifiers", "Configure item options and choose which menu items can use them."],
   products: ["Products", "Manage the products listed in this store's catalog."],
   fastkeys: ["Fast Keys", "Configure quick access keys used by the store's point of sale."],
   orders: ["Orders", "Review and manage orders placed through this store."],
@@ -151,8 +175,8 @@ const sectionIntro = {
 // These embedded pages already render their own page heading and description.
 const sectionsWithPageHeading = new Set([
   "features", "roles", "users", "attendance", "customers", "vendors",
-  "overview", "pos", "categories", "products", "fastkeys", "vendorhistory",
-  "paymentrecords", "coupons", "discounts", "dynamic-pricing", "shifts", "safedrops", "orders",
+  "overview", "pos", "categories", "tags", "attributes", "products", "menu", "modifiers", "fastkeys", "zones", "tables", "vendorhistory",
+  "paymentrecords", "coupons", "discounts", "shifts", "safedrops", "orders",
 ]);
 
 /* =========================================================
@@ -312,13 +336,21 @@ export default function StoreConfiguration() {
      SIDEBAR GROUP STATE
      ======================================================= */
 
+  const restaurantStore = isRestaurantStore(store);
+  const visibleNavGroups = useMemo(() => {
+    return navGroups
+      .filter((group) => !group.restaurantOnly || restaurantStore)
+      .map((group) => ({ ...group, items: group.items.filter(([id]) => !(restaurantStore && ["fastkeys", "safedrops"].includes(id)) && !(["menu", "modifiers"].includes(id) && !restaurantStore)) }))
+      .filter((group) => group.items.length > 0);
+  }, [restaurantStore]);
+
   const activeGroupId = useMemo(() => {
     return (
-      navGroups.find((group) =>
+      visibleNavGroups.find((group) =>
         group.items.some(([id]) => id === section)
       )?.id || "store-setup"
     );
-  }, [section]);
+  }, [section, visibleNavGroups]);
   const [openGroups, setOpenGroups] = useState(() => new Set([activeGroupId]));
 
   /* Keep the active section's group open and collapse other groups. */
@@ -333,6 +365,12 @@ export default function StoreConfiguration() {
   const basePath = merchantId
     ? `/merchants/${merchantId}/stores/${storeId}/configuration`
     : `/stores/${storeId}/configuration`;
+
+  useEffect(() => {
+    if (restaurantStore && section === "fastkeys") nav(`${basePath}/products`, { replace: true });
+    if (restaurantStore && section === "safedrops") nav(`${basePath}/shifts`, { replace: true });
+    if (!loading && store && !restaurantStore && ["zones", "tables"].includes(section)) nav(`${basePath}/pos`, { replace: true });
+  }, [basePath, loading, nav, restaurantStore, section, store]);
 
   /* =======================================================
      LOAD STORE
@@ -592,7 +630,7 @@ export default function StoreConfiguration() {
 
             <aside className="store-subnav">
 
-              {navGroups.map((group) => {
+              {visibleNavGroups.map((group) => {
 
                 const isCollapsible = group.collapsible !== false;
                 const isActive = group.items.some(([id]) => id === section);
@@ -776,9 +814,36 @@ export default function StoreConfiguration() {
                   embedded
                 />
 
+              ) : section === "zones" ? (
+
+                <Zones />
+
+              ) : section === "tables" ? (
+
+                <Tables />
+
               /* ===========================================
                  EMPLOYEES
                  =========================================== */
+
+              ) : section === "menu" ? (
+
+                <MenuManagement
+                  merchantId={merchantId}
+                  storeId={storeId}
+                  store={store}
+                />
+
+              ) : section === "modifiers" ? (
+
+                <Products
+                  merchantId={merchantId}
+                  storeId={storeId}
+                  store={store}
+                  menuManagement
+                  menuManagementView="modifiers"
+                  embedded
+                />
 
               ) : section === "products" ? (
 
@@ -819,6 +884,7 @@ export default function StoreConfiguration() {
 
                 <MerchantVendors
                   storeId={store?.uuid || storeId}
+                  store={store}
                   merchantId={merchant?.id || merchant?.merchantId || merchant?.merchant_id || store?.merchantId || store?.merchant_id || store?.merchant?.id || merchantId}
                   currency={store?.currency}
                   currencySymbol={store?.currencySymbol}

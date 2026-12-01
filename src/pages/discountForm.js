@@ -13,8 +13,9 @@ export function storedProductId(discount) {
   });
 }
 
-export function validateDiscountForm(form) {
+export function validateDiscountForm(form, { orderLevel = false } = {}) {
   if (!form?.type) return { tab: "details", message: "Select a discount type." };
+  if (orderLevel && form.type !== "auto") return { tab: "details", message: "Restaurant discounts apply to the entire order; select Auto Discount." };
   if (!String(form.code || "").trim() || !form.discount_type || form.amount === "" || form.amount == null) {
     return { tab: "details", message: "Discount name, discount type, and amount are required." };
   }
@@ -28,17 +29,17 @@ export function validateDiscountForm(form) {
     };
   }
   const productId = Number(form.product);
-  if (!Number.isInteger(productId) || productId <= 0) {
+  if (!orderLevel && (!Number.isInteger(productId) || productId <= 0)) {
     return {
       tab: "rules",
       message: form.type === "mix_match" ? "Choose a main trigger product." : "Select a product.",
     };
   }
   const discountedIds = productIdList(form.discounted_products);
-  if (form.type === "mix_match" && !discountedIds.length) {
+  if (!orderLevel && form.type === "mix_match" && !discountedIds.length) {
     return { tab: "rules", message: "Select at least one discounted product." };
   }
-  if (form.type === "mix_match" && discountedIds.includes(productId)) {
+  if (!orderLevel && form.type === "mix_match" && discountedIds.includes(productId)) {
     return { tab: "rules", message: "The trigger product cannot also be a discounted product." };
   }
   const quantity = Number(form.qty);
@@ -57,7 +58,7 @@ export function validateDiscountForm(form) {
   return { ok: true };
 }
 
-export function buildDiscountPayload(form) {
+export function buildDiscountPayload(form, { orderLevel = false } = {}) {
   const productId = Number(form.product);
   const discountedIds = productIdList(form.discounted_products);
   const payload = {
@@ -65,10 +66,10 @@ export function buildDiscountPayload(form) {
     code: String(form.code).trim(),
     discount_type: form.discount_type,
     amount: Number(form.amount),
-    product_id: productId,
     pinaka_discount_auto_apply: form.auto_apply ? "yes" : "no",
+    ...(!orderLevel ? { product_id: productId } : {}),
   };
-  if (form.type === "mix_match") {
+  if (!orderLevel && form.type === "mix_match") {
     payload.discount_product_ids = discountedIds;
     payload.required_product_ids = [productId];
   }

@@ -8,6 +8,16 @@
     box-sizing: border-box;
 }
 
+.store-payment-preview-note {
+    margin: 0 0 12px;
+    padding: 9px 12px;
+    border: 1px solid #e6e1ff;
+    border-radius: 6px;
+    background: #f8f6ff;
+    color: #5546b5;
+    font-size: 11px;
+}
+
 .store-payment-records-header {
     display: flex;
     align-items: center;
@@ -242,7 +252,7 @@
 .store-payment-records-table td {
     border-right: 0;
     border-bottom: 1px solid #e4e8ef;
-    padding: 32px 16px;
+    padding: 6px 10px;
     text-align: left;
     vertical-align: middle;
     font-size: 13px;

@@ -112,7 +112,102 @@ function lineItemSku(item) {
 function displayPlacedBy(value) {
   if (!value || value === "—") return "—";
   if (typeof value === "object") return value.name || value.fullName || value.full_name || "—";
-  return String(value).trim();
+  const text = String(value).trim();
+  return names[text.toLowerCase()] || names[text.replace(/\D/g, "").replace(/^0+/, "").toLowerCase()] || text;
+}
+
+function buildPreviewOrderView(summary, fallbackCurrency, fallbackCurrencySymbol) {
+  const currency = summary.currency || fallbackCurrency || "INR";
+  const currencySymbol = summary.currencySymbol || fallbackCurrencySymbol || getCurrencySymbol(currency);
+  const totalValue = Number(summary.totalValue) || 0;
+  return {
+    number: summary.wooOrderId || summary.number || "—",
+    status: normalizeOrderStatus(summary.status || "Created"),
+    currency,
+    currencySymbol,
+    timezone: "—",
+    createdAt: displayDate(summary.createdAt),
+    clientOrderId: summary.offlineOrderId || "—",
+    customer: summary.author || "Walk-in Customer",
+    phone: "—",
+    email: "—",
+    paymentMethod: summary.paymentMethod || "—",
+    paymentStatus: "—",
+    deviceId: "—",
+    placedBy: "—",
+    shiftId: "—",
+    payLater: "No",
+    subtotal: formatMoney(totalValue, currency, currencySymbol),
+    discount: formatMoney(0, currency, currencySymbol),
+    tax: formatMoney(0, currency, currencySymbol),
+    total: formatMoney(totalValue, currency, currencySymbol),
+    refundedAmount: null,
+    refundedItemIds: new Set(),
+    lineItems: Array.isArray(summary.lineItems) ? summary.lineItems : [],
+    rawSubtotal: totalValue,
+    rawTotal: totalValue,
+    hasDiscount: false,
+    feeLines: [],
+    taxLines: [],
+    couponLines: [],
+    discountLines: [],
+    payments: [],
+    loyalty: { creditedPoints: 0, redeemedPoints: 0, expiredPoints: 0, availablePoints: 0, overallCreditedPoints: 0, overallRedeemedPoints: 0, overallExpiredPoints: 0, overallAvailablePoints: 0, redeemedValue: 0 },
+    zone: summary.zone || "—",
+    tableNumber: summary.tableNumber || "—",
+    kots: Array.isArray(summary.kots) ? summary.kots : [],
+    kotCount: Number(summary.kotCount) || 0,
+  };
+}
+
+function lineItemsFromKots(kots, orderLineItems = []) {
+  const ticketItems = asArray(kots).flatMap((kot) =>
+    asArray(kot.items || kot.lineItems || kot.line_items || kot.orderItems || kot.order_items),
+  );
+  if (!ticketItems.length) return orderLineItems;
+
+  return ticketItems.map((rawItem) => {
+    const item = typeof rawItem === "string" ? { name: rawItem } : asObject(rawItem);
+    const name = item.name || item.productName || item.product_name || item.title || "Item";
+    const sku = item.sku || item.productSku || item.product_sku || "";
+    const matchedOrderItem = orderLineItems.find((orderItem) =>
+      (sku && String(orderItem.sku || "").toLowerCase() === String(sku).toLowerCase())
+      || String(orderItem.name || "").trim().toLowerCase() === String(name).trim().toLowerCase(),
+    );
+    const quantity = item.quantity ?? item.qty ?? matchedOrderItem?.quantity ?? 1;
+    const unitPrice = item.unitPrice ?? item.unit_price ?? item.price ?? item.regularPrice ?? item.regular_price;
+    const lineTotal = item.lineTotal ?? item.line_total ?? item.totalPrice ?? item.total_price ?? item.total;
+    return {
+      ...(matchedOrderItem || {}),
+      ...item,
+      name,
+      sku: sku || matchedOrderItem?.sku || "",
+      quantity,
+      orderSubtotal: item.orderSubtotal ?? item.subtotal ?? matchedOrderItem?.orderSubtotal ?? unitPrice,
+      orderTotal: item.orderTotal ?? lineTotal ?? matchedOrderItem?.orderTotal ?? (unitPrice != null ? Number(unitPrice) * Number(quantity) : undefined),
+      hasPrice: item.hasPrice ?? matchedOrderItem?.hasPrice ?? (unitPrice != null || lineTotal != null || matchedOrderItem != null),
+    };
+  });
+}
+
+function catalogProductForLineItem(item, productByKey) {
+  const product = item.product || item.productDetails || item.product_details || {};
+  const ids = [
+    item.productId,
+    item.product_id,
+    product.id,
+    product.productId,
+    product.product_id,
+    item.variationId,
+    item.variation_id,
+  ];
+  for (const id of ids) {
+    if (id !== undefined && id !== null && productByKey.has(String(id).trim().toLowerCase())) {
+      return productByKey.get(String(id).trim().toLowerCase());
+    }
+  }
+  const sku = lineItemSku(item);
+  return sku ? productByKey.get(String(sku).trim().toLowerCase()) : undefined;
 }
 
 function numericPrice(...values) {
@@ -371,6 +466,10 @@ function buildView(payload, fallbackCurrency = "USD", fallbackCurrencySymbol) {
     timezone: storeOrder.timezone || storeOrder.time_zone || "UTC",
     createdAt: displayDate(storeOrder.createdAt || storeOrder.created_at || order.createdAt || order.created_at || order.dateCreated || order.date_created || order.created || request.date_created || request.created_at || response.createdAt || response.created_at),
     clientOrderId: storeOrder.clientOrderId || storeOrder.client_order_id || order.clientOrderId || order.client_order_id || metaValue(metadata, "_pos_client_order_id") || "—",
+    zone: storeOrder.zoneName || storeOrder.zone_name || order.zoneName || order.zone_name || order.zone?.name || order.zone || metaValueFrom(metadata, ["zone_name", "dining_zone", "zone"]) || "—",
+    tableNumber: storeOrder.tableNumber || storeOrder.table_number || order.tableNumber || order.table_number || order.tableNo || order.table_no || order.table?.number || order.table?.name || metaValueFrom(metadata, ["table_number", "table_no", "dining_table"]) || "—",
+    kots: asArray(storeOrder.kots || storeOrder.KOTs || storeOrder.kotDetails || storeOrder.kot_details || order.kots || order.KOTs || order.kotDetails || order.kot_details),
+    kotCount: Number(storeOrder.kotCount ?? storeOrder.kot_count ?? order.kotCount ?? order.kot_count) || 0,
     customer: storeOrder.customerName || storeOrder.customer_name || order.customerName || order.customer_name || [billing.first_name, billing.last_name].filter(Boolean).join(" ") || customer.name || "Walk-in Customer",
     phone: storeOrder.customerPhone || storeOrder.customer_phone || storeOrder.phone || order.customerPhone || order.customer_phone || order.phone || order.phoneNumber || order.phone_number || request.customerPhone || request.customer_phone || request.phone || request.phone_number || billing.phone || billing.phoneNumber || billing.phone_number || customer.phone || customer.phoneNumber || customer.phone_number || metaValueFrom(metadata, ["customerPhone", "customer_phone", "billing_phone", "_billing_phone", "phone"]) || "—",
     email: storeOrder.customerEmail || storeOrder.customer_email || storeOrder.email || order.customerEmail || order.customer_email || order.email || request.customerEmail || request.customer_email || request.email || billing.email || customer.email || metaValueFrom(metadata, ["billing_email", "_billing_email", "customer_email", "email"]) || "—",
@@ -420,16 +519,53 @@ function buildView(payload, fallbackCurrency = "USD", fallbackCurrencySymbol) {
   };
 }
 
-export default function OrderDetail({ embedded = false, orderId: providedOrderId, storeId: providedStoreId, orderNumber: providedOrderNumber, currency: providedCurrency, currencySymbol: providedCurrencySymbol, onBack }) {
+function findTotalOrder(payload, orderKeys) {
+  const root = asObject(payload);
+  const data = asObject(root.data);
+  const rows = Array.isArray(root.orders_data) ? root.orders_data
+    : Array.isArray(data.orders_data) ? data.orders_data
+      : Array.isArray(root.orders) ? root.orders
+        : Array.isArray(data.orders) ? data.orders
+          : Array.isArray(root.data) ? root.data : [];
+  return rows.find((row) => [
+    row?.id, row?.order_id, row?.client_order_id, row?.clientOrderId,
+    row?.woo_order_id, row?.order_number, row?.number,
+  ].some((value) => value !== undefined && value !== null && orderKeys.has(String(value).trim().replace(/^#/, "").toLowerCase())));
+}
+
+async function getTotalOrderByKeys(orderKeys, storeId) {
+  const perPage = 100;
+  for (let page = 1; page <= 100; page += 1) {
+    const query = new URLSearchParams({ page: String(page), per_page: String(perPage) });
+    if (storeId) query.set("storeId", storeId);
+    const payload = await apiRequest(`/orders/total-orders?${query}`, {
+      headers: storeId ? { "x-store-id": storeId } : undefined,
+    });
+    const match = findTotalOrder(payload, orderKeys);
+    if (match) return match;
+    const root = asObject(payload);
+    const data = asObject(root.data);
+    const total = Number(root.order_total_count ?? data.order_total_count ?? 0);
+    const perPageValue = Number(root.per_page ?? data.per_page ?? perPage);
+    if (!total || page * perPageValue >= total) break;
+  }
+  return null;
+}
+
+export default function OrderDetail({ embedded = false, orderId: providedOrderId, storeId: providedStoreId, merchantId, orderNumber: providedOrderNumber, currency: providedCurrency, currencySymbol: providedCurrencySymbol, restaurantOrder = false, orderSummary, previewOrder = false, onBack }) {
   const { orderId: routeOrderId } = useParams();
   const location = useLocation();
   const [searchParams] = useSearchParams();
   const orderId = providedOrderId || routeOrderId;
   const storeId = providedStoreId || searchParams.get("store") || "";
   const orderNumber = providedOrderNumber || searchParams.get("number") || "";
+  const isRestaurantOrder = restaurantOrder || searchParams.get("restaurant") === "1";
   const [view, setView] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const displayLineItems = isRestaurantOrder && view?.kots?.length
+    ? lineItemsFromKots(view.kots, view.lineItems)
+    : view?.lineItems || [];
 
   const listQuery = new URLSearchParams();
   if (searchParams.get("merchant")) listQuery.set("merchant", searchParams.get("merchant"));
@@ -440,15 +576,220 @@ export default function OrderDetail({ embedded = false, orderId: providedOrderId
     let active = true;
     setLoading(true);
     setError("");
-    pendingStoreRead(`order-detail:${storeId}:${orderId}`, () => getOrder(orderId, storeId))
-      .then((payload) => {
+    if (previewOrder && orderSummary) {
+      setView(buildPreviewOrderView(orderSummary, providedCurrency, providedCurrencySymbol));
+      setLoading(false);
+      return () => { active = false; };
+    }
+    Promise.all([
+      getOrder(orderId, storeId),
+      storeId ? listStorePosPayments(storeId).catch(() => null) : Promise.resolve(null),
+    ])
+      .then(async ([payload, paymentPayload]) => {
         if (!active) return;
-        const nextView = buildView(
-          payload,
-          providedCurrency || searchParams.get("currency") || "USD",
-          providedCurrencySymbol || searchParams.get("currencySymbol"),
-        );
-        setView(orderNumber ? { ...nextView, number: orderNumber.replace(/^#/, "") } : nextView);
+        let nextView = buildView(payload, providedCurrency || searchParams.get("currency") || "USD", providedCurrencySymbol || searchParams.get("currencySymbol"));
+        if (isRestaurantOrder) {
+          nextView = {
+            ...nextView,
+            zone: orderSummary?.zone || nextView.zone,
+            tableNumber: orderSummary?.tableNumber || nextView.tableNumber,
+            kots: orderSummary?.kots?.length ? orderSummary.kots : nextView.kots,
+            kotCount: orderSummary?.kotCount ?? nextView.kotCount,
+          };
+        }
+        const orderKeys = new Set([
+          orderId, orderNumber, nextView.number, nextView.clientOrderId,
+          payload?.id, payload?.order?.id, payload?.woo_order_id, payload?.order?.woo_order_id,
+        ].filter(Boolean).map((value) => String(value).trim().replace(/^#/, "").toLowerCase()));
+        const totalOrder = nextView.loyalty.redeemedValue > 0 && nextView.loyalty.redeemedPoints > 0
+          ? null
+          : await getTotalOrderByKeys(orderKeys, storeId).catch(() => null);
+        if (totalOrder) {
+          const totalRedeemedPoints = Number(totalOrder.redeem_points ?? totalOrder.order_redeem_points);
+          const totalRedeemedValue = Number(totalOrder.redeem_amount ?? totalOrder.redeemed_value ?? totalOrder.loyalty_amount);
+          nextView = {
+            ...nextView,
+            loyalty: {
+              ...nextView.loyalty,
+              redeemedPoints: nextView.loyalty.redeemedPoints || (Number.isFinite(totalRedeemedPoints) ? totalRedeemedPoints : 0),
+              redeemedValue: nextView.loyalty.redeemedValue || (Number.isFinite(totalRedeemedValue) ? totalRedeemedValue : 0),
+            },
+          };
+        }
+        if (employeeMerchantId && storeId) {
+          try {
+            const loyaltyResponse = await apiRequest("/connector/api/v1/loyalty/get-all-customers", {
+              headers: { "x-merchant-id": employeeMerchantId, "x-store-id": storeId },
+            });
+            const customers = Array.isArray(loyaltyResponse?.data)
+              ? loyaltyResponse.data
+              : Array.isArray(loyaltyResponse?.customers) ? loyaltyResponse.customers : [];
+            const contactCustomer = customers.find((candidate) => {
+              const contact = String(candidate?.contact || "").trim().toLowerCase();
+              return contact && [nextView.phone, nextView.email]
+                .filter((value) => value && value !== "—")
+                .some((value) => String(value).trim().toLowerCase() === contact);
+            });
+            const loyaltyOrderKeys = new Set([orderId, nextView.number, nextView.clientOrderId]
+              .filter(Boolean).map((value) => String(value).trim().toLowerCase()));
+            const matchedCustomerTransactions = customers.flatMap((candidate) => (Array.isArray(candidate?.transactions)
+              ? candidate.transactions : [])
+              .filter((transaction) => loyaltyOrderKeys.has(String(transaction?.order_id ?? transaction?.orderId ?? "").trim().toLowerCase()))
+              .map((transaction) => ({ candidate, transaction })));
+            const customer = matchedCustomerTransactions[0]?.candidate || contactCustomer;
+            const transactions = matchedCustomerTransactions.map(({ transaction }) => transaction);
+            if (transactions.length) {
+              const creditedPoints = transactions.reduce((sum, row) => sum + (Number(row.credited_points) || 0), 0);
+              const redeemedPoints = transactions.reduce((sum, row) => sum + (Number(row.redeemed_points) || 0), 0);
+              const expiredPoints = transactions.reduce((sum, row) => sum + (Number(row.expired_points) || 0), 0);
+              const latest = transactions[transactions.length - 1];
+              nextView = {
+                ...nextView,
+                phone: nextView.phone === "—" && customer?.contact ? String(customer.contact) : nextView.phone,
+                loyalty: {
+                  creditedPoints,
+                  redeemedPoints,
+                  expiredPoints,
+                  availablePoints: Math.max(0, creditedPoints - redeemedPoints - expiredPoints),
+                  overallCreditedPoints: Number(customer?.credited ?? customer?.credited_points) || creditedPoints,
+                  overallRedeemedPoints: Number(customer?.redeemed ?? customer?.redeemed_points) || redeemedPoints,
+                  overallExpiredPoints: Number(customer?.expired ?? customer?.expired_points) || expiredPoints,
+                  overallAvailablePoints: Number(customer?.available_points ?? customer?.available) || Math.max(0, creditedPoints - redeemedPoints - expiredPoints),
+                  redeemedValue: nextView.loyalty.redeemedValue,
+                  status: latest.points_status || nextView.loyalty.status,
+                  createdDate: latest.points_created_date || nextView.loyalty.createdDate,
+                  expiryDate: latest.points_expiry_date || nextView.loyalty.expiryDate,
+                },
+              };
+            }
+            if (customer && !transactions.length) {
+              nextView = {
+                ...nextView,
+                phone: nextView.phone === "—" && customer?.contact ? String(customer.contact) : nextView.phone,
+                loyalty: {
+                  ...nextView.loyalty,
+                  overallCreditedPoints: Number(customer.credited ?? customer.credited_points) || 0,
+                  overallRedeemedPoints: Number(customer.redeemed ?? customer.redeemed_points) || 0,
+                  overallExpiredPoints: Number(customer.expired ?? customer.expired_points) || 0,
+                  overallAvailablePoints: Number(customer.available_points ?? customer.available) || 0,
+                },
+              };
+            }
+          } catch {
+            // Keep the order-local loyalty metadata as a fallback.
+          }
+        }
+        if (!nextView.payments.length) {
+          const paymentRows = Array.isArray(paymentPayload?.payments)
+            ? paymentPayload.payments
+            : Array.isArray(paymentPayload?.data?.payments) ? paymentPayload.data.payments : [];
+          const orderKeys = new Set([orderId, nextView.number, nextView.clientOrderId]
+            .filter(Boolean).map((value) => String(value).trim().toLowerCase()));
+          const matchingPayments = paymentRows.filter((payment) => [
+            payment.order_id, payment.orderId, payment.order_number, payment.orderNumber,
+            payment.client_order_id, payment.clientOrderId,
+          ].filter((value) => value !== undefined && value !== null && value !== "")
+            .some((value) => orderKeys.has(String(value).trim().toLowerCase())));
+          nextView = { ...nextView, payments: matchingPayments };
+        }
+        if (storeId && (nextView.hasDiscount || nextView.lineItems.some((item) => !item.sku))) {
+          try {
+            const [catalog, discountsResponse] = await Promise.all([
+              productsApi.getCatalog(storeId),
+              nextView.hasDiscount
+                ? apiRequest(`/api/v1/stores/${encodeURIComponent(storeId)}/discounts?per_page=100`)
+                : Promise.resolve(null),
+            ]);
+            const productByKey = productCatalogMap(catalog);
+            const discountData = asObject(discountsResponse?.data ?? discountsResponse);
+            const discountRows = asArray(discountsResponse?.data ?? discountsResponse).length
+              ? asArray(discountsResponse?.data ?? discountsResponse)
+              : ["auto", "mix_match", "multipack"].flatMap((type) =>
+                asArray(discountData[type]).map((discount) => ({ ...discount, type })),
+              );
+            const discountByRuleId = new Map();
+            discountRows.forEach((discount) => {
+              const id = discount.id ?? discount.discount_id ?? discount.rule_id;
+              if (id != null) {
+                const keys = [String(id), `${discount.type === "mix_match" ? "MM" : ""}_${id}`];
+                keys.forEach((key) => discountByRuleId.set(key.toLowerCase(), discount));
+              }
+              if (discount.code) discountByRuleId.set(String(discount.code).toLowerCase(), discount);
+            });
+            const discountLines = nextView.discountLines.map((line) => {
+              if (!/mix[\s_-]*match/i.test(line.type)) return line;
+              const item = nextView.lineItems.find((candidate) => candidate.name === line.name
+                && /mix[\s_-]*match/i.test(String(candidate.discountType || candidate.discount_type
+                  || metaValueFrom(candidate.meta_data || candidate.metaData, ["_pos_discount_type", "pos_discount_type"]) || "")));
+              const meta = item?.meta_data || item?.metaData;
+              const ruleId = metaValueFrom(meta, ["_pos_discount_rule_id", "pos_discount_rule_id"]);
+              const rule = discountByRuleId.get(String(ruleId || "").toLowerCase());
+              const productIds = rule?.discount_product_ids ?? rule?.discounted_products ?? rule?.discount_products;
+              const targetIds = (Array.isArray(productIds) ? productIds : String(productIds || "").split(/[,\s]+/))
+                .map((product) => typeof product === "object" ? product.product_id ?? product.id : product)
+                .filter((id) => id != null && id !== "");
+              const targetProduct = targetIds.map((id) => productByKey.get(String(id).toLowerCase())).find(Boolean);
+              return targetProduct?.name ? { ...line, name: targetProduct.name } : line;
+            });
+            nextView = {
+              ...nextView,
+              discountLines,
+              lineItems: nextView.lineItems.map((item) => ({
+                item,
+                catalogProduct: catalogProductForLineItem(item, productByKey),
+              })).map(({ item, catalogProduct }) => {
+                const quantity = Number(item.quantity);
+                const divisor = Number.isFinite(quantity) && quantity > 0 ? quantity : 1;
+                const rawProduct = catalogProduct?.raw || {};
+                const productPayload = catalogProduct?.rawPayload || {};
+                const itemProduct = asObject(item.product || item.productDetails || item.product_details);
+                const itemMeta = asArray(item.meta_data || item.metaData);
+                const subtotal = numericPrice(item.subtotal, item.total);
+                const total = numericPrice(item.total, item.subtotal);
+                const discountAmount = numericPrice(
+                  item.discountAmount,
+                  item.discount_amount,
+                  item.discount,
+                  metaValueFrom(itemMeta, ["_pos_auto_discount", "pos_auto_discount", "discount_amount"]),
+                );
+                let originalUnitPrice = numericPrice(
+                  item.regularPrice,
+                  item.regular_price,
+                  item.originalPrice,
+                  item.original_price,
+                  itemProduct.regularPrice,
+                  itemProduct.regular_price,
+                  metaValueFrom(itemMeta, ["regular_price", "_regular_price", "original_price"]),
+                  rawProduct.regularPrice,
+                  rawProduct.regular_price,
+                  productPayload.regularPrice,
+                  productPayload.regular_price,
+                  item.price,
+                  itemProduct.price,
+                );
+                if (originalUnitPrice === undefined && subtotal !== undefined) {
+                  originalUnitPrice = subtotal / divisor;
+                }
+                const discountedUnitPrice = total === undefined ? undefined : total / divisor;
+                if (discountAmount !== undefined && discountedUnitPrice !== undefined
+                  && (originalUnitPrice === undefined || originalUnitPrice <= discountedUnitPrice)) {
+                  originalUnitPrice = discountedUnitPrice + discountAmount / divisor;
+                }
+                return {
+                  ...item,
+                  sku: item.sku || catalogProduct?.sku || "",
+                  originalUnitPrice,
+                  discountedUnitPrice,
+                };
+              }),
+            };
+          } catch {
+            // Keep the order details available when the catalog cannot be read.
+          }
+        }
+        if (active) {
+          setView(orderNumber ? { ...nextView, number: orderNumber.replace(/^#/, "") } : nextView);
+        }
       })
       .catch((loadError) => {
         if (!active) return;
@@ -461,7 +802,7 @@ export default function OrderDetail({ embedded = false, orderId: providedOrderId
     return () => {
       active = false;
     };
-  }, [orderId, storeId, orderNumber, providedCurrency, providedCurrencySymbol]);
+  }, [orderId, storeId, orderNumber, providedCurrency, providedCurrencySymbol, isRestaurantOrder, orderSummary, previewOrder]);
 
   return (
     <div className="employee-view-page order-detail-page">
@@ -472,7 +813,7 @@ export default function OrderDetail({ embedded = false, orderId: providedOrderId
       <div className="employee-view-header order-detail-heading-row">
         <div>
           <h1>{view ? `Order ${view.number}` : "Order"}</h1>
-          <p>Order, payment, line, and tender details for this sale.</p>
+          <p>{isRestaurantOrder ? "Restaurant order, dining, line item, and kitchen ticket details." : "Order, payment, line, and tender details for this sale."}</p>
         </div>
         <div className={`order-detail-heading-actions${embedded ? " is-embedded" : ""}`}>
           {view && (
@@ -493,7 +834,7 @@ export default function OrderDetail({ embedded = false, orderId: providedOrderId
       {view && (
         <div className="employee-view-sections order-detail-layout">
           <DetailBlock title="Order">
-            <Fields items={[["Order ID", view.number], ["Client order ID", view.clientOrderId], ["Created", view.createdAt], ["Currency", view.currency], ["Timezone", view.timezone], ["Customer", view.customer], ["Phone", view.phone], ["Email", view.email]]} />
+            <Fields items={[["Order ID", view.number], ["Client order ID", view.clientOrderId], ...(isRestaurantOrder ? [["Zone", view.zone], ["Table", view.tableNumber]] : []), ["Created", view.createdAt], ["Currency", view.currency], ["Timezone", view.timezone], ["Customer", view.customer], ["Phone", view.phone], ["Email", view.email]]} />
           </DetailBlock>
 
           <DetailBlock title="Payment and device">
@@ -504,7 +845,7 @@ export default function OrderDetail({ embedded = false, orderId: providedOrderId
             <Fields items={[["Subtotal", view.subtotal], ["Discount", view.discount], ["Tax", view.tax], ["Total", view.total], ...(view.refundedAmount ? [["Refunded amount", view.refundedAmount]] : [])]} />
           </DetailBlock>
 
-          <DetailBlock title="Loyalty points">
+          {!isRestaurantOrder && <DetailBlock title="Loyalty points">
             <Fields items={[
               ["Customer number", view.phone !== "—" ? view.phone : view.email],
               ["Order credited points", view.loyalty.creditedPoints],
@@ -512,13 +853,14 @@ export default function OrderDetail({ embedded = false, orderId: providedOrderId
               ["Order redeemed points", view.loyalty.redeemedPoints],
               ["Amount used", formatMoney(view.loyalty.redeemedValue, view.currency, view.currencySymbol)],
             ]} />
-          </DetailBlock>
+          </DetailBlock>}
 
           <DetailBlock title="Line items">
             <Lines
               columns={["Product", "SKU", "Qty", "Unit price", "Line total"]}
-              rowClassNames={view.lineItems.map((item) => view.refundedItemIds.has(String(item.id ?? item.order_item_id ?? item.orderItemId ?? "")) ? "order-detail-refunded-item" : "")}
-              rows={view.lineItems.map((item) => {
+              hideSku={isRestaurantOrder}
+              rowClassNames={displayLineItems.map((item) => view.refundedItemIds.has(String(item.id ?? item.order_item_id ?? item.orderItemId ?? "")) ? "order-detail-refunded-item" : "")}
+              rows={displayLineItems.map((item) => {
                 const quantity = Number(item.quantity);
                 const divisor = Number.isFinite(quantity) && quantity > 0 ? quantity : 1;
                 const isPayout = /payout/i.test(String(item.name || ""));
@@ -556,11 +898,12 @@ export default function OrderDetail({ embedded = false, orderId: providedOrderId
                   ? Number((lineSubtotal !== undefined && lineSubtotal > lineTotal ? lineSubtotal / divisor : item.originalUnitPrice ?? (discountedUnitPrice + (lineDiscount || 0) / divisor)))
                   : discountedUnitPrice;
                 const displayedLineTotal = lineTotal ?? (discountedUnitPrice * divisor);
+                const itemHasPrice = item.hasPrice !== false;
                 return [
                   item.name || item.productName || "Item",
                   item.sku || "—",
                   item.quantity ?? "—",
-                  <span className="order-line-price">
+                  itemHasPrice ? <span className="order-line-price">
                     {hasDiscount && (
                       <del className="order-line-price-original">
                         {formatMoney(originalUnitPrice, view.currency, view.currencySymbol)}
@@ -569,8 +912,8 @@ export default function OrderDetail({ embedded = false, orderId: providedOrderId
                     <strong className={hasDiscount ? "order-line-price-discounted" : undefined}>
                       {formatMoney(hasDiscount ? discountedUnitPrice : originalUnitPrice, view.currency, view.currencySymbol)}
                     </strong>
-                  </span>,
-                  formatMoney(displayedLineTotal, view.currency, view.currencySymbol),
+                  </span> : "—",
+                  itemHasPrice ? formatMoney(displayedLineTotal, view.currency, view.currencySymbol) : "—",
                 ];
               })}
             />
@@ -660,18 +1003,18 @@ function displayOrderValue(value) {
     : value;
 }
 
-function Lines({ columns, rows, rowClassNames = [] }) {
+function Lines({ columns, rows, rowClassNames = [], hideSku = false }) {
   if (!rows.length) return <p className="order-detail-empty">None</p>;
   return (
     <div className="order-detail-table-wrap">
       <table className="orders-table order-detail-table">
         <thead>
-          <tr>{columns.map((column) => <th key={column}>{column}</th>)}</tr>
+          <tr>{columns.filter((column) => !(hideSku && column === "SKU")).map((column) => <th key={column}>{column}</th>)}</tr>
         </thead>
         <tbody>
           {rows.map((row, index) => (
             <tr key={`${row[0]}-${index}`} className={rowClassNames[index] || undefined}>
-              {row.map((cell, cellIndex) => <td key={`${columns[cellIndex]}-${index}`}>{displayOrderValue(cell)}</td>)}
+              {row.map((cell, cellIndex) => hideSku && columns[cellIndex] === "SKU" ? null : <td key={`${columns[cellIndex]}-${index}`}>{displayOrderValue(cell)}</td>)}
             </tr>
           ))}
         </tbody>

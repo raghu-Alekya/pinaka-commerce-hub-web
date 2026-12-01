@@ -14,6 +14,7 @@ export default function FiltersBar({
     searchAriaLabel = "Search",
     className = "",
     trailingAction = null,
+    clearAfterFilters = false,
 }) {
     return (
         <div className={`filters-bar ${className}`.trim()}>
@@ -75,7 +76,7 @@ export default function FiltersBar({
             </div>
         ))}
 
-        {showClear && onClear && (
+        {showClear && onClear && !clearAfterFilters && (
             <button
                 type="button"
                 className="filter-reset-btn"
@@ -87,6 +88,12 @@ export default function FiltersBar({
         )}
         {trailingAction}
     </div>
+    {showClear && onClear && clearAfterFilters && (
+        <button type="button" className="filter-reset-btn" onClick={onClear}>
+            <i className="bi bi-arrow-counterclockwise" />
+            {clearLabel}
+        </button>
+    )}
 </div>
     );
 }
