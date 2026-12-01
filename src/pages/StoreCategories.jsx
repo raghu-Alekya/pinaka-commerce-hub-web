@@ -2,10 +2,6 @@ import StoreTaxonomy from "./StoreTaxonomy";
 import "../styles/store-categories.css";
 
 
-/* =========================================================
-   TABS
-========================================================= */
-
 const tabs = [
   {
     id: "categories",
@@ -1619,4 +1615,6 @@ export default function StoreCategories({
     </div>
 
   );
+export default function StoreCategories(props) {
+  return <StoreTaxonomy {...props} initialTab="categories" />;
 }

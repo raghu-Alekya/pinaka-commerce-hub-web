@@ -13,6 +13,7 @@ import {
 } from "../api/products";
 import { getStoreCatalogTaxonomies, syncWordpressProducts } from "../api/storeConnector";
 import { formatCurrency } from "../utils/currency";
+import ProductManager from "./ProductManager";
 import "../styles/products.css";
 
 export const normalizeStock = (val) =>
@@ -223,12 +224,14 @@ export default function Products({
     const [modifierPageSize, setModifierPageSize] = useState(5);
 
     // =========================================================
-    // PRODUCT SYNC STATES
+    // PRODUCT LOAD ERROR
     // =========================================================
 
-    const [syncing, setSyncing] = useState("");
-    const [syncMessage, setSyncMessage] = useState("");
-    const [syncError, setSyncError] = useState("");
+    const [loadError, setLoadError] = useState("");
+    const [showProductManager, setShowProductManager] = useState(false);
+    const [productManagerMode, setProductManagerMode] = useState("form");
+    const [actionProduct, setActionProduct] = useState(null);
+    const [productAction, setProductAction] = useState("edit");
 
     // =========================================================
     // VIEW PRODUCT MODAL
@@ -560,30 +563,18 @@ export default function Products({
     // LOAD PRODUCTS FROM API
     // =========================================================
 
-    const loadProducts = async ({
-        showMessage = false,
-        syncWebsite = false,
-    } = {}) => {
+    const loadProducts = async () => {
         if (!storeId) {
             setProducts([]);
-            setSyncError("Store ID is required to load products.");
+            setLoadError("Store ID is required to load products.");
             return;
         }
 
         try {
             setLoading(true);
 
-            if (showMessage) {
-                setSyncing("latest");
-                setSyncMessage("");
-                setSyncError("");
-            }
-
-            if (syncWebsite) await syncWordpressProducts(storeId);
-
-            const response = syncWebsite
-                ? await productsApi.getCatalog(storeId)
-                : await pendingStoreRead(`store-products:${storeId}`, () => productsApi.getCatalog(storeId));
+            setLoadError("");
+            const response = await pendingStoreRead(`store-products:${storeId}`, () => productsApi.getCatalog(storeId));
 
             const catalog =
                 normalizeCatalog(response);
@@ -606,16 +597,12 @@ export default function Products({
 
             setProducts([]);
 
-            setSyncError(
+            setLoadError(
                 error?.message ||
                 "Failed to load products."
             );
         } finally {
             setLoading(false);
-
-            if (showMessage) {
-                setSyncing("");
-            }
         }
     };
 
@@ -802,20 +789,6 @@ export default function Products({
         setStockStatus("");
         setCurrentPage(1);
     };
-
-    // =========================================================
-    // LATEST PRODUCT UPDATES
-    // =========================================================
-
-    const handleLatestProductUpdates =
-        async () => {
-            if (syncing) return;
-
-            await loadProducts({
-                showMessage: true,
-                syncWebsite: true,
-            });
-        };
 
     // =========================================================
     // PRODUCT DETAILS FIELDS
@@ -1008,7 +981,6 @@ export default function Products({
                         </p>
                     </div>
                 </div>
-
                 <div className="products-header-actions">
                     {showMenuManagement && menuView === "items" && <button type="button" className="restaurant-menu-create-button" onClick={() => { setEditingMenuName(""); setEditingChannelId(""); setMenuTypeName(""); setMenuDescription(""); setMenuCategoryNames([]); setMenuTargetChannels(["pos"]); setMenuFormProductIds([]); setExpandedMenuGroups({}); setShowMenuTypeForm(true); }}><i className="bi bi-plus-lg" /> Create Menu</button>}
                     {!showMenuManagement && <button type="button" className="product-manage-btn secondary" onClick={() => { setProductManagerMode("import"); setShowProductManager(true); }}><i className="bi bi-upload" aria-hidden="true" /> Import</button>}
@@ -1017,44 +989,13 @@ export default function Products({
                 </div>
             </div>
 
-            {/* =================================================
-                API / SYNC MESSAGE
-            ================================================= */}
-
-            {(syncMessage ||
-                syncError) && (
-                <div
-                    className={
-                        syncError
-                            ? "products-sync-message error"
-                            : "products-sync-message success"
-                    }
-                >
-
-                    <i
-                        className={
-                            syncError
-                                ? "bi bi-exclamation-circle"
-                                : "bi bi-check-circle"
-                        }
-                    />
-
-                    <span>
-                        {syncError ||
-                            syncMessage}
-                    </span>
-
-                    <button
-                        type="button"
-                        onClick={() => {
-                            setSyncMessage("");
-                            setSyncError("");
-                        }}
-                        aria-label="Close"
-                    >
+            {loadError && (
+                <div className="products-sync-message error" role="alert">
+                    <i className="bi bi-exclamation-circle" />
+                    <span>{loadError}</span>
+                    <button type="button" onClick={() => setLoadError("")} aria-label="Close">
                         <i className="bi bi-x" />
                     </button>
-
                 </div>
             )}
 
@@ -1661,7 +1602,7 @@ function groupProductVariants(products) {
     const productsById = new Map();
 
     products.forEach((product) => {
-        [product.id, product.wordpressId].filter(Boolean).forEach((id) => productsById.set(String(id), product));
+        if (product.id) productsById.set(String(product.id), product);
     });
 
     const attach = (parentId, variant) => {
@@ -1805,6 +1746,7 @@ function ProductRow({
 
     const normalizedStockStatus =
         getProductStockStatus(product);
+    const productImageSource = getProductImageSource(product.image);
 
     const stockClass =
         normalizedStockStatus ===

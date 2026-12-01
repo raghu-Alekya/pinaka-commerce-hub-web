@@ -651,9 +651,9 @@
 
 .products-table-wrapper {
     box-sizing: border-box;
-    width: calc(100% - 24px);
-    max-width: calc(100% - 24px);
-    margin: 0 12px;
+    width: 100%;
+    max-width: 100%;
+    margin: 0;
     overflow-x: auto;
     border: 1px solid #dfe9f4;
     border-radius: 8px;
@@ -709,6 +709,9 @@
     font-size: 13px;
     vertical-align: middle;
 }
+
+.products-table th,
+.products-table td { padding-left: 12px; padding-right: 12px; }
 
 .products-table th,
 .products-table td {
@@ -1023,21 +1026,6 @@
 
 /* =========================================================
    FOOTER
-========================================================= */
-
-
-.products-footer strong {
-    color: #44516a;
-}
-
-.products-source {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    color: #7c879b;
-}
-
-/* =========================================================
    EMPTY
 ========================================================= */
 
@@ -1124,19 +1112,13 @@
         flex: 1;
     }
 
-    .products-footer {
-        align-items: flex-start;
-        flex-direction: column;
-        gap: 8px;
-    }
 }
 
 @media (max-width: 600px) {
     .products-table-wrapper {
-        width: calc(100% - 20px);
-        max-width: calc(100% - 20px);
-        margin-right: 10px;
-        margin-left: 10px;
+        width: 100%;
+        max-width: 100%;
+        margin: 0;
     }
 
     .products-pagination {
@@ -1145,6 +1127,12 @@
         margin-left: 10px;
     }
 }
+
+/* Hide legacy columns if an older product table is still mounted. */
+.products-table:has(col.products-col-updated) th:nth-last-child(3),
+.products-table:has(col.products-col-updated) td:nth-last-child(3),
+.products-table:has(col.products-col-status) th:nth-last-child(2),
+.products-table:has(col.products-col-status) td:nth-last-child(2) { display: none !important; }
 .product-tags {
     display: flex;
     flex-wrap: wrap;

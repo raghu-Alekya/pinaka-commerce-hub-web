@@ -3,10 +3,7 @@ import { Link, useLocation, useParams, useSearchParams } from "react-router-dom"
 import { ArrowLeft, ShoppingBag, CreditCard, CircleDollarSign, Package, ReceiptText, Award } from "lucide-react";
 import { formatMoney, getOrder, normalizeOrderStatus } from "../api/orders";
 import { getCurrencySymbol } from "../utils/currency";
-import { listStorePosPayments } from "../api/storePosPayments";
-import { listStoreEmployees } from "../api/employees";
-import { apiRequest } from "../api/http";
-import { extractProducts, normalizeProduct, productsApi } from "../api/products";
+import { pendingStoreRead } from "../api/http";
 import "../styles/orders.css";
 import "../styles/employee-view.css";
 
@@ -112,50 +109,7 @@ function lineItemSku(item) {
     || "";
 }
 
-function productCatalogMap(response) {
-  const productByKey = new Map();
-  extractProducts(response).forEach((raw) => {
-    const product = normalizeProduct(raw);
-    const catalogProduct = { ...product, raw, rawPayload: asObject(raw.payload) };
-    [product.id, product.wordpressId, product.sku].filter(Boolean).forEach((key) => {
-      productByKey.set(String(key).trim().toLowerCase(), catalogProduct);
-    });
-  });
-  return productByKey;
-}
-
-function employeeNameMap(response) {
-  const rows = findEmployeeRows(response);
-  const names = {};
-  for (const row of Array.isArray(rows) ? rows : []) {
-    const person = row?.employee || row?.user || row;
-    const name = person?.name || person?.fullName || person?.full_name || person?.displayName || person?.display_name ||
-      [person?.firstName ?? person?.first_name, person?.lastName ?? person?.last_name].filter(Boolean).join(" ");
-    if (!name) continue;
-    for (const id of [person.id, person.employeeId, person.employeeCode, person.userId, person.user_id, person.uuid,
-      row.id, row.employeeId, row.employeeCode, row.userId, row.user_id, row.uuid]) {
-      if (id !== undefined && id !== null && id !== "") {
-        const value = String(id).trim().toLowerCase();
-        names[value] = name;
-        const numericSuffix = value.match(/(?:^|\D)(\d+)$/)?.[1];
-        if (numericSuffix) names[String(Number(numericSuffix))] = name;
-      }
-    }
-  }
-  return names;
-}
-
-function findEmployeeRows(value, depth = 0) {
-  if (Array.isArray(value)) return value;
-  if (!value || typeof value !== "object" || depth > 5) return [];
-  for (const key of ["employees", "items", "results", "records", "content", "data"]) {
-    const rows = findEmployeeRows(value[key], depth + 1);
-    if (rows.length) return rows;
-  }
-  return [];
-}
-
-function displayPlacedBy(value, names) {
+function displayPlacedBy(value) {
   if (!value || value === "—") return "—";
   if (typeof value === "object") return value.name || value.fullName || value.full_name || "—";
   const text = String(value).trim();
@@ -604,11 +558,9 @@ export default function OrderDetail({ embedded = false, orderId: providedOrderId
   const [searchParams] = useSearchParams();
   const orderId = providedOrderId || routeOrderId;
   const storeId = providedStoreId || searchParams.get("store") || "";
-  const employeeMerchantId = merchantId || searchParams.get("merchant") || "";
   const orderNumber = providedOrderNumber || searchParams.get("number") || "";
   const isRestaurantOrder = restaurantOrder || searchParams.get("restaurant") === "1";
   const [view, setView] = useState(null);
-  const [employeeNames, setEmployeeNames] = useState({});
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const displayLineItems = isRestaurantOrder && view?.kots?.length
@@ -619,15 +571,6 @@ export default function OrderDetail({ embedded = false, orderId: providedOrderId
   if (searchParams.get("merchant")) listQuery.set("merchant", searchParams.get("merchant"));
   if (searchParams.get("store")) listQuery.set("store", searchParams.get("store"));
   const backTo = location.state?.from || `/orders${listQuery.toString() ? `?${listQuery}` : ""}`;
-
-  useEffect(() => {
-    let active = true;
-    if (!employeeMerchantId || !storeId) { setEmployeeNames({}); return undefined; }
-    listStoreEmployees(employeeMerchantId, storeId)
-      .then((response) => { if (active) setEmployeeNames(employeeNameMap(response)); })
-      .catch(() => { if (active) setEmployeeNames({}); });
-    return () => { active = false; };
-  }, [employeeMerchantId, storeId]);
 
   useEffect(() => {
     let active = true;
@@ -895,7 +838,7 @@ export default function OrderDetail({ embedded = false, orderId: providedOrderId
           </DetailBlock>
 
           <DetailBlock title="Payment and device">
-            <Fields items={[["Payment", view.paymentMethod], ["Pay later", view.payLater], ["Device ID", view.deviceId], ["Placed by", displayPlacedBy(view.placedBy, employeeNames)], ["Shift", view.shiftId]]} />
+            <Fields items={[["Payment", view.paymentMethod], ["Pay later", view.payLater], ["Device ID", view.deviceId], ["Placed by", displayPlacedBy(view.placedBy)], ["Shift", view.shiftId]]} />
           </DetailBlock>
 
           <DetailBlock title="Totals">
