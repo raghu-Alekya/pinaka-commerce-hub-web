@@ -35,6 +35,7 @@
 .dynamic-add-rule { display: inline-flex; align-items: center; gap: 8px; margin: 16px 0 0; padding: 11px 16px; border: 1px solid #f36c35; border-radius: 7px; color: #e85f2a; background: #fff; font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
 .dynamic-add-rule:hover { background: #fff7f3; }
 .dynamic-pricing-table { min-width: 850px; }
+.dynamic-pricing-table tbody td:not(.discount-table-empty) { height: 68px; padding-top: 8px; padding-bottom: 8px; }
 .dynamic-row-actions { white-space: nowrap; }
 .dynamic-row-actions .list-actions { justify-content: center; }
 .dynamic-pricing-page .discount-table-empty p { margin: 7px 0 0; color: #748096; }
@@ -53,6 +54,9 @@
 .dynamic-price-form .dynamic-price-error { display: block; margin-top: 6px; color: #b42318; font-size: 12px; }
 
 .dynamic-pricing-toolbar { display: flex; align-items: center; gap: 14px; }
+.dynamic-pricing-toolbar .filter-options { display: flex; align-items: center; gap: 12px; }
+.dynamic-pricing-toolbar .filter-select-wrapper + .filter-select-wrapper { margin-left: 12px; }
+.dynamic-pricing-toolbar .filter-reset-btn { margin-left: 12px; }
 .dynamic-pricing-toolbar .coupons-search { flex: 1; min-width: 0; }
 .dynamic-status-filter { display: flex; align-items: center; gap: 8px; color: #344054; font-size: 13px; white-space: nowrap; }
 .dynamic-status-filter select { min-height: 40px; padding: 0 10px; border: 1px solid #d7deea; border-radius: 7px; background: #fff; color: #24324a; font: inherit; }
@@ -71,5 +75,5 @@
 .dynamic-pricing-popup p { margin: 0 0 24px; color: #536178; line-height: 1.5; }
 .dynamic-pricing-popup button { min-width: 100px; min-height: 40px; border: 0; border-radius: 7px; background: #5945cf; color: #fff; font: inherit; font-weight: 600; cursor: pointer; }
 .dynamic-pricing-timestamp { display: inline-flex; flex-direction: column; gap: 4px; white-space: nowrap; }
-.dynamic-pricing-timestamp strong { color: #102846; font-size: 13px; font-weight: 600; }
-.dynamic-pricing-timestamp small { color: #667da5; font-size: 12px; }
+.dynamic-pricing-timestamp strong { color: #102d59; font-size: 13px; font-weight: 600; }
+.dynamic-pricing-timestamp small { color: #5f728e; font-size: 12px;font-weight: 400; }

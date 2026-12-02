@@ -26,7 +26,7 @@ function getCategoryIcon(name = "") {
   if (/starter|snack|appetizer|biryani|rice/.test(value)) return "bi-egg-fried";
   return "bi-grid";
 }
-export default function MenuProductPicker({ groups, selectedIds, onToggleProduct, store, storeId }) {
+export default function MenuProductPicker({ groups, selectedIds, onToggleProduct, priceEdits = {}, onChangePrice, store, storeId }) {
   const [catalogGroups, setCatalogGroups] = useState([]);
   const [expandedProducts, setExpandedProducts] = useState({});
   const [selectedOptions, setSelectedOptions] = useState({});
@@ -69,9 +69,14 @@ export default function MenuProductPicker({ groups, selectedIds, onToggleProduct
         const id = String(product.id);
         const productGroups = groupByProduct.get(id) || [];
         const expanded = Boolean(expandedProducts[id]);
+        const price = priceEdits[id] ?? product.price ?? "";
         return <article className="menu-product-picker-product" key={id}>
           <div className="menu-product-picker-product-row">
-            <label><input type="checkbox" checked={selectedIds.includes(id)} onChange={(event) => onToggleProduct(category, event.target.checked, id)} /><span><strong>{product.name}</strong><b>{formatCurrency(product.price, store?.currency, store?.currencySymbol)}</b></span></label>
+            <label><input type="checkbox" checked={selectedIds.includes(id)} onChange={(event) => onToggleProduct(category, event.target.checked, id)} /><span><strong>{product.name}</strong></span></label>
+            <label className="menu-product-picker-price-editor">
+              <span>{store?.currencySymbol || "₹"}</span>
+              <input aria-label={`Menu price for ${product.name}`} type="number" min="0" step="0.01" value={price} onChange={(event) => onChangePrice?.(id, event.target.value)} />
+            </label>
             {productGroups.length > 0 && <button type="button" className={`menu-product-picker-group-toggle${expanded ? " is-open" : ""}`} aria-expanded={expanded} onClick={() => setExpandedProducts((current) => ({ ...current, [id]: !current[id] }))}><i className="bi bi-plus-circle-fill" /> {productGroups.length} {productGroups.length === 1 ? "Group" : "Groups"}<i className={`bi bi-chevron-${expanded ? "up" : "down"}`} /></button>}
           </div>
           {expanded && productGroups.map((group) => {

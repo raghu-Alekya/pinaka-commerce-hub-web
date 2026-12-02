@@ -281,7 +281,7 @@ export default function Orders({
   // Use the server total for the footer and page controls.
   const totalItems = orderTotal;
   const totalPages = Math.max(1, Math.ceil(totalItems / pageSize));
-  const paginatedOrders = orders;
+  const paginatedOrders = filteredOrders;
 
   const completedCount = orders.filter((order) => statusClass(order.status) === "completed").length;
   const pendingCount = orders.filter((order) => statusClass(order.status) === "pending").length;

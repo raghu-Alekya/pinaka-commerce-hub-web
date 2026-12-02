@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import FiltersBar from "../components/FiltersBar";
 import ListActions from "../components/ListActions";
 import Pagination from "../components/Pagination";
@@ -44,9 +44,12 @@ export default function ModifierManagement({ storeId, store }) {
   const [search, setSearch] = useState("");
   const [typeFilter, setTypeFilter] = useState("");
   const [productSearch, setProductSearch] = useState("");
+  const [productDropdownOpen, setProductDropdownOpen] = useState(false);
+  const productPickerRef = useRef(null);
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(5);
   const [formError, setFormError] = useState("");
+  const [viewingRecord, setViewingRecord] = useState(null);
 
   useEffect(() => {
     try {
@@ -90,6 +93,15 @@ export default function ModifierManagement({ storeId, store }) {
       .finally(() => { if (active) setProductsLoading(false); });
     return () => { active = false; };
   }, [storeId]);
+
+  useEffect(() => {
+    if (!productDropdownOpen) return undefined;
+    const closeOnOutsideClick = (event) => {
+      if (!productPickerRef.current?.contains(event.target)) setProductDropdownOpen(false);
+    };
+    document.addEventListener("pointerdown", closeOnOutsideClick);
+    return () => document.removeEventListener("pointerdown", closeOnOutsideClick);
+  }, [productDropdownOpen]);
 
   const modifierRows = useMemo(() => {
     const byName = new Map();
@@ -141,6 +153,7 @@ export default function ModifierManagement({ storeId, store }) {
     setSearch("");
     setTypeFilter("");
     setProductSearch("");
+    setProductDropdownOpen(false);
     setPage(1);
   };
 
@@ -150,6 +163,7 @@ export default function ModifierManagement({ storeId, store }) {
     setEditingGroupId(null);
     setPageMode("group-form");
     setProductSearch("");
+    setProductDropdownOpen(false);
     setFormError("");
   };
   const beginGroupEdit = (group) => {
@@ -157,6 +171,7 @@ export default function ModifierManagement({ storeId, store }) {
     setEditingGroupId(group.id);
     setPageMode("group-form");
     setProductSearch("");
+    setProductDropdownOpen(false);
     setFormError("");
   };
   const saveGroup = () => {
@@ -221,6 +236,26 @@ export default function ModifierManagement({ storeId, store }) {
       ? "Set the modifier price and assign it to one or more groups."
       : tab === "groups" ? "Create and manage groups of product modifiers." : "Create and manage individual product modifiers.";
 
+  if (viewingRecord) {
+    const isGroup = viewingRecord.kind === "group";
+    const record = viewingRecord.row;
+    const assignedIds = isGroup ? (record.assignedItemIds || []) : [...new Set(record.groups.flatMap((group) => group.assignedItemIds || []))];
+    const assignedProducts = assignedIds.map((id) => products.find((product) => String(product.id) === String(id))).filter(Boolean);
+    const modifierOptions = isGroup ? (record.options || []).map(parseModifierOption) : [];
+    return <div className="modifier-management-page modifier-management-detail-page">
+      <header className="products-header modifier-management-header">
+        <div className="products-title-row"><div><h1>{record.name || "Modifier details"}</h1><p>{isGroup ? "Modifier group and assigned menu items." : "Modifier price, availability, and assigned groups."}</p></div></div>
+        <div className="products-header-actions"><span className={`modifier-management-status ${(isGroup ? record.available !== false : record.available) ? "available" : "unavailable"}`}>{(isGroup ? record.available !== false : record.available) ? "Available" : "Unavailable"}</span><button type="button" className="modifier-management-back store-config-back-button" onClick={() => setViewingRecord(null)}><i className="bi bi-arrow-left" aria-hidden="true" /> Back to {isGroup ? "Modifier Groups" : "Modifiers"}</button></div>
+      </header>
+      <section className="modifier-management-detail-card"><h2><i className="bi bi-sliders" /> {isGroup ? "Modifier Group" : "Modifier"}</h2>
+        <div className="modifier-management-detail-fields">{isGroup ? <><div><span>Group name</span><strong>{record.name || "Untitled group"}</strong></div><div><span>Group type</span><strong>{record.kind || "—"}</strong></div><div><span>Selection</span><strong>{record.selection || "Select multiple"}</strong></div><div><span>Modifiers</span><strong>{record.options?.length || 0}</strong></div></> : <><div><span>Modifier name</span><strong>{record.name}</strong></div><div><span>Price</span><strong>{formatCurrency(record.price, store?.currency, store?.currencySymbol)}</strong></div><div><span>Modifier groups</span><strong>{record.groups.map((group) => group.name).join(", ") || "—"}</strong></div></>}</div>
+      </section>
+      {isGroup && <section className="modifier-management-detail-card"><h2><i className="bi bi-box-seam" /> Modifiers ({modifierOptions.length})</h2><div className="modifier-management-detail-table-wrap"><table className="modifier-management-detail-table"><thead><tr><th>Modifier</th><th>Price</th></tr></thead><tbody>{modifierOptions.map((option) => <tr key={option.raw}><td>{option.name}</td><td>{formatCurrency(option.price, store?.currency, store?.currencySymbol)}</td></tr>)}{!modifierOptions.length && <tr><td colSpan="2" className="modifier-management-empty-cell">No modifiers in this group.</td></tr>}</tbody></table></div></section>}
+      <section className="modifier-management-detail-card"><h2><i className="bi bi-box-seam" /> Available menu items ({assignedProducts.length})</h2><div className="modifier-management-detail-table-wrap"><table className="modifier-management-detail-table"><thead><tr><th>Product</th><th>SKU</th><th>Category</th></tr></thead><tbody>{assignedProducts.map((product) => <tr key={product.id}><td>{product.name}</td><td>{product.sku || product.skuCode || product.sku_code || "Not provided"}</td><td>{typeof product.category === "object" ? product.category?.name || "—" : product.category || "—"}</td></tr>)}{!assignedProducts.length && <tr><td colSpan="3" className="modifier-management-empty-cell">No products assigned.</td></tr>}</tbody></table></div></section>
+      <div className="modifier-management-detail-actions"><button type="button" className="restaurant-menu-header-save" onClick={() => { if (isGroup) beginGroupEdit(record); else beginModifierEdit(record); setViewingRecord(null); }}>Edit {isGroup ? "Group" : "Modifier"}</button></div>
+    </div>;
+  }
+
   return <div className="modifier-management-page">
     <header className="products-header modifier-management-header">
       <div className="products-title-row"><div><h1>{heading}</h1><p>{subtitle}</p></div></div>
@@ -245,12 +280,14 @@ export default function ModifierManagement({ storeId, store }) {
         </section>
         <aside className="modifier-management-side">
           <section className="modifier-management-card"><h3>Available Menu Items</h3><p>Select products this group applies to.</p>
-            <input className="modifier-management-search" type="search" value={productSearch} onChange={(event) => setProductSearch(event.target.value)} placeholder="Search products" aria-label="Search menu items" />
-            {productsLoading ? <div className="modifier-management-muted">Loading products…</div> : <div className="modifier-management-product-list">{products.filter((product) => !productSearch || String(product.name || "").toLowerCase().includes(productSearch.toLowerCase())).map((product) => {
+            <div className="modifier-management-product-picker" ref={productPickerRef}>
+            <input className="modifier-management-search" type="search" value={productSearch} onFocus={() => setProductDropdownOpen(true)} onKeyDown={(event) => { if (event.key === "Escape") setProductDropdownOpen(false); }} onChange={(event) => { setProductSearch(event.target.value); setProductDropdownOpen(true); }} placeholder="Search products" aria-label="Search menu items" aria-expanded={productDropdownOpen} aria-haspopup="listbox" />
+            {productDropdownOpen && <div className="modifier-management-product-list" role="listbox" aria-label="Available menu items" aria-multiselectable="true">{productsLoading ? <div className="modifier-management-muted">Loading products...</div> : products.filter((product) => !productSearch || String(product.name || "").toLowerCase().includes(productSearch.toLowerCase())).map((product) => {
               const id = String(product.id);
               const checked = groupDraft.assignedItemIds.includes(id);
-              return <label key={id}><input type="checkbox" checked={checked} onChange={() => setGroupDraft((current) => ({ ...current, assignedItemIds: checked ? current.assignedItemIds.filter((itemId) => itemId !== id) : [...current.assignedItemIds, id] }))} /><span>{product.name}<small>{typeof product.category === "object" ? product.category?.name || "Uncategorized" : product.category || "Uncategorized"}</small></span></label>;
-            })}</div>}
+              return <label key={id} role="option" aria-selected={checked}><input type="checkbox" checked={checked} onChange={() => setGroupDraft((current) => ({ ...current, assignedItemIds: checked ? current.assignedItemIds.filter((itemId) => itemId !== id) : [...current.assignedItemIds, id] }))} /><span>{product.name}<small>{typeof product.category === "object" ? product.category?.name || "Uncategorized" : product.category || "Uncategorized"}</small></span></label>;
+            })}{!productsLoading && !products.some((product) => !productSearch || String(product.name || "").toLowerCase().includes(productSearch.toLowerCase())) && <div className="modifier-management-muted">{products.length ? "No matching products." : "No menu items available for this store."}</div>}</div>}
+            </div>
           </section>
         </aside>
       </div>
@@ -295,14 +332,16 @@ export default function ModifierManagement({ storeId, store }) {
           <thead><tr><th>Modifier Group</th><th>Product Categories</th><th>Modifiers</th><th>Status</th><th>Actions</th></tr></thead>
           <tbody>{pageRows.map((group) => {
             const categories = [...new Set(group.assignedItemIds.map((id) => products.find((product) => String(product.id) === id)?.category).map((category) => typeof category === "object" ? category?.name : category).filter(Boolean))];
-            return <tr key={group.id}><td><strong>{group.name || "Untitled group"}</strong></td><td>{categories.join(", ") || "—"}</td><td>{group.options.length}</td><td><span className={`modifier-management-status ${group.available === false ? "unavailable" : "available"}`}>{group.available === false ? "Unavailable" : "Available"}</span></td><td><ListActions onEdit={() => beginGroupEdit(group)} onDelete={() => deleteGroup(group.id)} editLabel={`Edit ${group.name} group`} deleteLabel={`Delete ${group.name} group`} /></td></tr>;
+            const openView = () => setViewingRecord({ kind: "group", row: group });
+            return <tr key={group.id} className={`modifier-management-selectable-row${viewingRecord?.row.id === group.id ? " is-selected" : ""}`} tabIndex={0} onClick={openView} onKeyDown={(event) => { if (event.target.closest("button, a, input, select, textarea, [role=\'button\']")) return; if (event.key === "Enter" || event.key === " ") { event.preventDefault(); openView(); } }}><td><strong>{group.name || "Untitled group"}</strong></td><td>{categories.join(", ") || "—"}</td><td>{group.options.length}</td><td><span className={`modifier-management-status ${group.available === false ? "unavailable" : "available"}`}>{group.available === false ? "Unavailable" : "Available"}</span></td><td><ListActions onView={openView} onEdit={() => beginGroupEdit(group)} onDelete={() => deleteGroup(group.id)} viewLabel={`View ${group.name} group`} editLabel={`Edit ${group.name} group`} deleteLabel={`Delete ${group.name} group`} /></td></tr>;
           })}</tbody>
         </table></div> : filteredModifiers.length === 0 ? <div className="modifier-management-empty">{modifierRows.length ? "No matching modifiers. Try changing your search or filters." : "No modifiers yet. Add a modifier group first, then add modifiers to it."}</div> : <div className="modifier-management-table-wrap"><table className="modifier-management-table modifier-items-table">
           <thead><tr><th>Modifier</th><th>Modifier Groups</th><th>Price</th><th>Status</th><th>Actions</th></tr></thead>
-          <tbody>{pageRows.map((row) => <tr key={row.id}><td><strong>{row.name}</strong></td><td>{row.groups.map((group) => group.name).join(", ")}</td><td>{formatCurrency(row.price, store?.currency, store?.currencySymbol)}</td><td><span className={`modifier-management-status ${row.available ? "available" : "unavailable"}`}>{row.available ? "Available" : "Unavailable"}</span></td><td><ListActions onEdit={() => beginModifierEdit(row)} onDelete={() => deleteModifier(row)} editLabel={`Edit ${row.name}`} deleteLabel={`Delete ${row.name}`} /></td></tr>)}</tbody>
+          <tbody>{pageRows.map((row) => { const openView = () => setViewingRecord({ kind: "modifier", row }); return <tr key={row.id} className={`modifier-management-selectable-row${viewingRecord?.row.id === row.id ? " is-selected" : ""}`} tabIndex={0} onClick={openView} onKeyDown={(event) => { if (event.target.closest("button, a, input, select, textarea, [role='button']")) return; if (event.key === "Enter" || event.key === " ") { event.preventDefault(); openView(); } }}><td><strong>{row.name}</strong></td><td>{row.groups.map((group) => group.name).join(", ")}</td><td>{formatCurrency(row.price, store?.currency, store?.currencySymbol)}</td><td><span className={`modifier-management-status ${row.available ? "available" : "unavailable"}`}>{row.available ? "Available" : "Unavailable"}</span></td><td><ListActions onView={openView} onEdit={() => beginModifierEdit(row)} onDelete={() => deleteModifier(row)} viewLabel={`View ${row.name}`} editLabel={`Edit ${row.name}`} deleteLabel={`Delete ${row.name}`} /></td></tr>; })}</tbody>
         </table></div>}
         <div className="modifier-management-pagination"><Pagination currentPage={page} totalPages={Math.max(1, Math.ceil(activeRows.length / pageSize))} totalItems={activeRows.length} pageSize={pageSize} itemLabel={tab === "groups" ? "modifier groups" : "modifiers"} showWhenEmpty onPageChange={setPage} onPageSizeChange={(size) => { setPageSize(size); setPage(1); }} /></div>
       </>}
     </>}
+
   </div>;
 }

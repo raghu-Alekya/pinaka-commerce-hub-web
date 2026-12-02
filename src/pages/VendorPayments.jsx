@@ -434,7 +434,7 @@ export default function VendorPayments({ viewMode, merchantId, storeId, store } 
                   </strong>
                 </td>
 
-                <td style={{ whiteSpace: "nowrap", padding: "12px 16px" }}>
+                <td>
                   <span
                     className="vendor-name-cell"
                     onMouseEnter={(e) => {
@@ -453,15 +453,15 @@ export default function VendorPayments({ viewMode, merchantId, storeId, store } 
                   </span>
                 </td>
 
-                <td style={{ whiteSpace: "nowrap", padding: "12px 16px" }}>{payment.purpose}</td>
+                <td>{payment.purpose}</td>
 
-                <td style={{ whiteSpace: "nowrap", padding: "12px 16px" }}>{payment.method}</td>
+                <td>{payment.method}</td>
 
-                <td style={{ whiteSpace: "nowrap", padding: "12px 16px" }}>{formatCurrency(payment.amount, store?.currency, store?.currencySymbol)}</td>
+                <td>{formatCurrency(payment.amount, store?.currency, store?.currencySymbol)}</td>
 
 
-                <td style={{ whiteSpace: "nowrap", padding: "12px 16px" }}>{payment.createdBy || "—"}</td>
-                <td style={{ whiteSpace: "nowrap", padding: "12px 16px" }}>{payment.updatedBy || "—"}</td>
+                <td>{payment.createdBy || "—"}</td>
+                <td>{payment.updatedBy || "—"}</td>
                 <td className="vendor-audit-date-cell">
                   {formatVendorTimestamp(payment.createdAtValue, payment.createdAt || payment.date)}
                 </td>
@@ -469,7 +469,7 @@ export default function VendorPayments({ viewMode, merchantId, storeId, store } 
                   {formatVendorTimestamp(payment.updatedAtValue, payment.updatedAt)}
                 </td>
               </tr>
-            )) : <tr><td colSpan={9} className="vendor-empty-row" style={{ whiteSpace: "nowrap", padding: "12px 16px" }}>{loading ? "Loading vendor payments…" : loadError ? "Vendor payments could not be loaded." : payments.length ? "No vendor payments match these filters." : "No vendor payments found for this store."}</td></tr>}
+            )) : <tr><td colSpan={9} className="vendor-empty-row">{loading ? "Loading vendor payments…" : loadError ? "Vendor payments could not be loaded." : payments.length ? "No vendor payments match these filters." : "No vendor payments found for this store."}</td></tr>}
 
           </tbody>
 

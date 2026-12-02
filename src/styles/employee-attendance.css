@@ -360,8 +360,9 @@ box-sizing: border-box;
   color:#596984; 
 }
 .ea-table td { 
-  color:#273041 !important; 
-  font-size:14px; 
+  color:#102d59 !important; 
+  font-size:13px;
+  font-weight:500; 
 }
 .ea-table tbody tr:last-child td { border-bottom:0; }
 .ea-table tbody tr:hover { background:#fafaff; }

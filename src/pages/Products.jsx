@@ -15,6 +15,7 @@ import {
 import { getStoreCatalogTaxonomies, syncWordpressProducts } from "../api/storeConnector";
 import { formatCurrency } from "../utils/currency";
 import "../styles/products.css";
+import "../styles/employee-view.css";
 
 export const normalizeStock = (val) =>
     String(val ?? "")
@@ -162,6 +163,7 @@ export default function Products({
 }) {
     const [search, setSearch] = useState("");
     const [category, setCategory] = useState("");
+    const [tag, setTag] = useState("");
     const [type, setType] = useState("");
     const [stockStatus, setStockStatus] = useState("");
 
@@ -193,6 +195,8 @@ export default function Products({
     const [menuTypeName, setMenuTypeName] = useState("");
     const [menuFormError, setMenuFormError] = useState("");
     const [menuFormProductIds, setMenuFormProductIds] = useState([]);
+    const [menuFormPriceEdits, setMenuFormPriceEdits] = useState({});
+    const [viewingMenuName, setViewingMenuName] = useState("");
     const [expandedMenuGroups, setExpandedMenuGroups] = useState({});
     const [menuDescription, setMenuDescription] = useState("");
     const [menuDetailsByName, setMenuDetailsByName] = useState({});
@@ -323,6 +327,7 @@ export default function Products({
         setMenuCategoryNames([]);
         setMenuTargetChannels(["pos"]);
         setMenuFormProductIds([]);
+        setMenuFormPriceEdits({});
         setMenuDescription("");
     };
     const beginEditMenuForm = (name) => {
@@ -337,6 +342,9 @@ export default function Products({
         setMenuTargetChannels(menuAssignments[name] || details.channels || ["pos"]);
         const savedSelections = menuItemSelections[`menu:${name}`] || {};
         setMenuFormProductIds(Object.keys(savedSelections).filter((id) => savedSelections[id]));
+        setMenuFormPriceEdits(Object.fromEntries(Object.entries(menuItemEdits[`menu:${name}`] || {})
+            .filter(([, edit]) => edit?.price !== undefined && edit?.price !== null)
+            .map(([id, edit]) => [id, String(edit.price)])));
         setExpandedMenuGroups({});
         setShowMenuTypeForm(true);
     };
@@ -431,12 +439,24 @@ export default function Products({
             next[`menu:${name}`] = productSelection;
             return next;
         });
+        const savedMenuEdits = Object.fromEntries(Object.entries(menuFormPriceEdits).map(([id, price]) => [id, { price }]));
+        setMenuItemEdits((current) => {
+            const next = { ...current };
+            const previous = oldName ? next[`menu:${oldName}`] || {} : {};
+            if (oldName && oldName !== name) delete next[`menu:${oldName}`];
+            next[`menu:${name}`] = { ...previous, ...savedMenuEdits };
+            return next;
+        });
         try {
             const savedItems = JSON.parse(window.localStorage.getItem(menuItemsStorageKey) || "{}");
             const selections = { ...(savedItems.selections || {}) };
+            const edits = { ...(savedItems.edits || {}) };
+            const previousEdits = oldName ? edits[`menu:${oldName}`] || {} : {};
             if (oldName && oldName !== name) delete selections[`menu:${oldName}`];
+            if (oldName && oldName !== name) delete edits[`menu:${oldName}`];
             selections[`menu:${name}`] = productSelection;
-            window.localStorage.setItem(menuItemsStorageKey, JSON.stringify({ ...savedItems, selections }));
+            edits[`menu:${name}`] = { ...previousEdits, ...(edits[`menu:${name}`] || {}), ...savedMenuEdits };
+            window.localStorage.setItem(menuItemsStorageKey, JSON.stringify({ ...savedItems, edits, selections }));
         } catch { /* The form selection remains active for this session. */ }
         if (oldName && oldName !== name) {
             setMenuItemEdits((current) => {
@@ -485,6 +505,10 @@ export default function Products({
     const menuCatalogProducts = showMenuSamplePreview ? sampleMenuProducts : products;
     const activeMenuTaxonomyRows = showMenuSamplePreview ? sampleMenuTaxonomies : menuTaxonomyRows;
     const productGroups = useMemo(() => groupProductVariants(menuCatalogProducts), [menuCatalogProducts]);
+    const availableTags = useMemo(() => [...new Set(productGroups.flatMap(({ product, variants }) =>
+        [product, ...variants].flatMap((item) => Array.isArray(item.tags) ? item.tags : [])
+            .map((itemTag) => String(itemTag || "").trim()).filter(Boolean),
+    ))].sort((a, b) => a.localeCompare(b)), [productGroups]);
     const menuProductGroups = useMemo(() => {
         const grouped = new Map();
         productGroups.forEach(({ product }) => {
@@ -615,6 +639,9 @@ export default function Products({
             const matchesCategory =
                 !category || searchableProducts.some((item) => item.category === category);
 
+            const matchesTag =
+                !tag || searchableProducts.some((item) => Array.isArray(item.tags) && item.tags.includes(tag));
+
             const matchesDiet =
                 !menuDiet || searchableProducts.some((item) => getMenuDietType(item) === menuDiet);
 
@@ -632,6 +659,7 @@ export default function Products({
             return (
                 matchesSearch &&
                 matchesCategory &&
+                matchesTag &&
                 matchesDiet &&
                 matchesType &&
                 matchesStock &&
@@ -642,6 +670,7 @@ export default function Products({
         productGroups,
         search,
         category,
+        tag,
         menuDiet,
         type,
         stockStatus,
@@ -725,6 +754,7 @@ export default function Products({
     const clearFilters = () => {
         setSearch("");
         setCategory("");
+        setTag("");
         setMenuDiet("");
         setType("");
         setStockStatus("");
@@ -889,12 +919,25 @@ export default function Products({
                     </section>
                     <section className="restaurant-menu-create-products" aria-label="Choose menu categories and products">
                             <header className="restaurant-menu-items-heading"><div><div><h3>Categories &amp; Items</h3><p>Choose categories and products to include in this menu.</p></div></div><div><button type="button" onClick={() => { setMenuCategoryNames(menuFormCategories.map((item) => item.name)); setMenuFormProductIds(productGroups.map(({ product }) => String(product.id))); }}>Select All</button><button type="button" onClick={() => { setMenuCategoryNames([]); setMenuFormProductIds([]); }}>Clear All</button></div></header>
-                        {menuProductGroups.length ? <MenuProductPicker groups={menuProductGroups.map((group) => ({ ...group, open: Boolean(expandedMenuGroups[group.key]), onToggle: () => setExpandedMenuGroups((current) => ({ ...current, [group.key]: !current[group.key] })) }))} selectedIds={menuFormProductIds} onToggleProduct={setMenuProductGroupSelected} store={store} storeId={storeId} /> : <div className="restaurant-menu-create-products-empty">No products are available to add.</div>}
+                        {menuProductGroups.length ? <MenuProductPicker groups={menuProductGroups.map((group) => ({ ...group, open: Boolean(expandedMenuGroups[group.key]), onToggle: () => setExpandedMenuGroups((current) => ({ ...current, [group.key]: !current[group.key] })) }))} selectedIds={menuFormProductIds} onToggleProduct={setMenuProductGroupSelected} priceEdits={menuFormPriceEdits} onChangePrice={(id, value) => setMenuFormPriceEdits((current) => ({ ...current, [id]: value }))} store={store} storeId={storeId} /> : <div className="restaurant-menu-create-products-empty">No products are available to add.</div>}
 
                     </section>
                     <div className="restaurant-menu-create-footer"><div className="restaurant-menu-create-summary"><strong>Status: {editingMenuName ? menuDetailsByName[editingMenuName]?.status || "Draft" : "Draft"}</strong><span>·</span><strong>{menuCategoryNames.length} / {menuFormCategories.length} categories</strong><span>·</span><strong>{menuFormProductIds.length} / {productGroups.length} items</strong></div><div className="restaurant-menu-create-actions"><button type="button" onClick={(event) => saveMenuType(event, "Draft")} disabled={!menuTypeName.trim() || !menuCategoryNames.length || !menuTargetChannels.length || menuCategoriesLoading}>Save Draft</button><button type="submit" disabled={!menuTypeName.trim() || !menuCategoryNames.length || !menuTargetChannels.length || menuCategoriesLoading}>Publish Menu</button></div></div>
                 </form>
             </div>
+        </div>;
+    }
+
+    if (showMenuManagement && viewingMenuName) {
+        const details = menuDetailsByName[viewingMenuName] || {};
+        const productIds = Object.entries(menuItemSelections[`menu:${viewingMenuName}`] || {}).filter(([, selected]) => selected).map(([id]) => id);
+        const selectedProducts = productIds.map((id) => menuCatalogProducts.find((product) => String(product.id) === id)).filter(Boolean);
+        const destinations = (menuAssignments[viewingMenuName] || []).map((id) => menuTargetOptions.find((option) => option.id === id)?.label || id);
+        return <div className="products-page employee-view-page order-detail-page restaurant-menu-view-page">
+            <header className="employee-view-header order-detail-heading-row restaurant-menu-view-heading"><div><h1>{viewingMenuName}</h1><p>Menu details and included products.</p></div><div className="restaurant-menu-view-heading-actions"><span className={`restaurant-menu-list-status ${String(details.status || "Draft").toLowerCase()}`}>{details.status || "Draft"}</span><button type="button" className="restaurant-menu-back-button" onClick={() => setViewingMenuName("")}><i className="bi bi-arrow-left" /> Back</button></div></header>
+            <section className="employee-view-card order-detail-block restaurant-menu-view-card"><div className="employee-view-card-header"><span><i className="bi bi-journal-text" /></span><h2>Menu</h2></div><dl className="employee-view-grid"><div className="employee-view-field"><dt>Menu name</dt><dd>{viewingMenuName}</dd></div><div className="employee-view-field"><dt>Status</dt><dd>{details.status || "Draft"}</dd></div><div className="employee-view-field"><dt>Categories</dt><dd>{(menuCategoryAssignments[viewingMenuName] || []).length}</dd></div><div className="employee-view-field"><dt>Show menu on</dt><dd>{destinations.join(", ") || "Not provided"}</dd></div><div className="employee-view-field"><dt>Last updated</dt><dd>{details.updatedAt ? new Date(details.updatedAt).toLocaleString() : "Not provided"}</dd></div><div className="employee-view-field"><dt>Description</dt><dd>{details.description || "Not provided"}</dd></div></dl></section>
+            <section className="restaurant-menu-view-card"><h2><i className="bi bi-box-seam" /> Products</h2><div className="restaurant-menu-view-table-wrap"><table className="restaurant-menu-view-table"><thead><tr><th>Product</th><th>Categories</th><th>Original price</th><th>Changed price</th></tr></thead><tbody>{selectedProducts.map((product) => { const edit = menuItemEdits[`menu:${viewingMenuName}`]?.[String(product.id)] || {}; const originalPrice = Number(product.price) || 0; const changedPrice = Number(edit.price ?? product.menuPrices?.[viewingMenuName] ?? product.menu_prices?.[viewingMenuName] ?? product.price) || 0; const productCategories = getTaxonomyPath(activeMenuTaxonomyRows, product.categoryId ?? product.category_id ?? product.wordpressCategoryId).map((item) => item.name || item.title).filter(Boolean); const categoryLabel = productCategories.join(" / ") || (typeof product.category === "object" ? product.category?.name : product.category) || "Not provided"; return <tr key={product.id}><td>{product.name}</td><td>{categoryLabel}</td><td>{formatCurrency(originalPrice, store?.currency, store?.currencySymbol)}</td><td>{formatCurrency(changedPrice, store?.currency, store?.currencySymbol)}</td></tr>; })}{!selectedProducts.length && <tr><td colSpan="4" className="restaurant-menu-view-empty">No products selected for this menu.</td></tr>}</tbody></table></div></section>
+            <div className="restaurant-menu-view-footer"><button type="button" className="restaurant-menu-header-save" onClick={() => { const name = viewingMenuName; setViewingMenuName(""); beginEditMenuForm(name); }}>Edit Menu</button></div>
         </div>;
     }
 
@@ -914,7 +957,7 @@ export default function Products({
                     </div>
                 </div>
                 <div className="products-header-actions">
-                    {showMenuManagement && <button type="button" className="restaurant-menu-create-button" onClick={() => { setEditingMenuName(""); setEditingChannelId(""); setMenuTypeName(""); setMenuDescription(""); setMenuCategoryNames([]); setMenuTargetChannels(["pos"]); setMenuFormProductIds([]); setExpandedMenuGroups({}); setShowMenuTypeForm(true); }}><i className="bi bi-plus-lg" /> Create Menu</button>}
+                    {showMenuManagement && <button type="button" className="restaurant-menu-create-button" onClick={() => { setEditingMenuName(""); setEditingChannelId(""); setMenuTypeName(""); setMenuDescription(""); setMenuCategoryNames([]); setMenuTargetChannels(["pos"]); setMenuFormProductIds([]); setMenuFormPriceEdits({}); setExpandedMenuGroups({}); setShowMenuTypeForm(true); }}><i className="bi bi-plus-lg" /> Create Menu</button>}
                     {!showMenuManagement && <button type="button" className="product-manage-btn secondary" onClick={() => { setProductManagerMode("import"); setShowProductManager(true); }}><i className="bi bi-upload" aria-hidden="true" /> Import</button>}
                     {!showMenuManagement && <button type="button" className="product-manage-btn primary" onClick={() => { setProductManagerMode("form"); setShowProductManager(true); }}><i className="bi bi-plus-lg" /> Add product</button>}
 
@@ -944,10 +987,11 @@ export default function Products({
                         const hasValidUpdatedAt = updatedAt && !Number.isNaN(updatedAt.getTime());
                         const dateLabel = hasValidUpdatedAt ? updatedAt.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }) : "—";
                         const timeLabel = hasValidUpdatedAt ? updatedAt.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" }) : "";
-                        return <tr key={name}><td><i className={`bi ${getMenuIcon(name)}`} aria-hidden="true" /> <strong>{name}</strong></td><td><span className="restaurant-menu-description-cell" data-tooltip={details.description || undefined}>{details.description || "—"}</span></td><td>{assignedCategories.length}</td><td>{selectedItemIds.length}</td><td><div className="restaurant-menu-list-destinations">{destinations.length > 0 ? <><span>{destinations[0]}</span>{destinations.length > 1 && <span className="restaurant-menu-count-badge">+{destinations.length - 1}</span>}</> : <span className="restaurant-menu-list-none">—</span>}</div></td><td className="restaurant-menu-last-updated"><span>{dateLabel}</span>{timeLabel && <small>{timeLabel}</small>}</td><td><span className={`restaurant-menu-list-status ${String(details.status || "Draft").toLowerCase()}`}>{details.status || "Draft"}</span></td><td><ListActions onEdit={() => beginEditMenuForm(name)} onDelete={() => removeMenu(name)} editLabel={`Edit ${name} menu`} deleteLabel={`Delete ${name} menu`} /></td></tr>;
+                        const openMenuView = () => setViewingMenuName(name); return <tr key={name} className={`restaurant-menu-list-row${viewingMenuName === name ? " is-selected" : ""}`} tabIndex={0} onClick={openMenuView} onKeyDown={(event) => { if (event.target.closest("button, a, input, select, textarea, [role=\'button\']")) return; if (event.key === "Enter" || event.key === " ") { event.preventDefault(); openMenuView(); } }}><td><i className={`bi ${getMenuIcon(name)}`} aria-hidden="true" /> <strong>{name}</strong></td><td><span className="restaurant-menu-description-cell" data-tooltip={details.description || undefined}>{details.description || "—"}</span></td><td>{assignedCategories.length}</td><td>{selectedItemIds.length}</td><td><div className="restaurant-menu-list-destinations">{destinations.length > 0 ? <><span>{destinations[0]}</span>{destinations.length > 1 && <span className="restaurant-menu-count-badge">+{destinations.length - 1}</span>}</> : <span className="restaurant-menu-list-none">—</span>}</div></td><td className="restaurant-menu-last-updated"><span>{dateLabel}</span>{timeLabel && <small>{timeLabel}</small>}</td><td><span className={`restaurant-menu-list-status ${String(details.status || "Draft").toLowerCase()}`}>{details.status || "Draft"}</span></td><td><ListActions onView={openMenuView} onEdit={() => beginEditMenuForm(name)} onDelete={() => removeMenu(name)} viewLabel={`View ${name} menu`} editLabel={`Edit ${name} menu`} deleteLabel={`Delete ${name} menu`} /></td></tr>;
                     })}</tbody></table></div> : <div className="restaurant-menu-list-empty"><i className="bi bi-journal-plus" /><h2>No menus created yet</h2><p>Create a menu to choose its categories, products, and destinations.</p></div>}
                 </section>
             )}
+
 {/* =================================================
                 SUMMARY
             ================================================= */}
@@ -1070,6 +1114,19 @@ export default function Products({
                         options: [
                             { label: "All Categories", value: "" },
                             ...categories.map((item) => ({ label: item, value: item })),
+                        ],
+                    },
+                    {
+                        key: "tag",
+                        label: "Filter products by tag",
+                        value: tag,
+                        onChange: (value) => {
+                            setTag(value);
+                            setCurrentPage(1);
+                        },
+                        options: [
+                            { label: "All Tags", value: "" },
+                            ...availableTags.map((item) => ({ label: item, value: item })),
                         ],
                     },
                     {
