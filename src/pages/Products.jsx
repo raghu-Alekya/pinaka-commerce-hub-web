@@ -184,7 +184,6 @@ export default function Products({
     const [menuCategoryAssignments, setMenuCategoryAssignments] = useState({});
     const [channelMenuDetails, setChannelMenuDetails] = useState({});
     const [menuListChannel, setMenuListChannel] = useState("dinein");
-    const [sampleMenuMode, setSampleMenuMode] = useState(false);
     const menuTypesStorageKey = `restaurant-menu-types:${store?.uuid || store?.id || storeId || "default"}`;
     const menuItemsStorageKey = `restaurant-menu-items:${store?.uuid || store?.id || storeId || "default"}`;
     const channelMenusStorageKey = `restaurant-channel-menus:${store?.uuid || store?.id || storeId || "default"}`;
@@ -404,8 +403,7 @@ export default function Products({
     };
     const removeMenu = (name) => {
         const nextMenus = menuTypes.filter((item) => item !== name);
-        if (sampleMenuMode) setMenuTypes(nextMenus);
-        else saveMenuTypes(nextMenus);
+        saveMenuTypes(nextMenus);
         try { window.localStorage.removeItem(`${menuTypesStorageKey}:details:${name}`); } catch { /* The menu tab is removed for this session. */ }
         setMenuAssignments((current) => { const next = { ...current }; delete next[name]; return next; });
         setMenuCategoryAssignments((current) => { const next = { ...current }; delete next[name]; return next; });
@@ -542,7 +540,7 @@ export default function Products({
         const menuDetails = { ...(menuDetailsByName[oldName] || {}), description: menuDescription.trim(), categoryNames, channels: [...menuTargetChannels], status: menuDetailsByName[oldName]?.status || "Draft", updatedAt: new Date().toISOString() };
         const nextMenus = oldName
             ? menuTypes.map((item) => item === oldName ? name : item)
-            : sampleMenuMode ? [name] : [...menuTypes, name];
+            : [...menuTypes, name];
         saveMenuTypes(nextMenus);
         try {
             if (oldName && oldName !== name) window.localStorage.removeItem(`${menuTypesStorageKey}:details:${oldName}`);
@@ -615,11 +613,9 @@ export default function Products({
         setMenuEditMode(false);
     };
     const saveMenuEdit = () => {
-        if (!sampleMenuMode) {
-            try {
-                window.localStorage.setItem(menuItemsStorageKey, JSON.stringify({ edits: menuItemEdits, selections: menuItemSelections }));
-            } catch { /* Keep the saved values for this session if storage is unavailable. */ }
-        }
+        try {
+            window.localStorage.setItem(menuItemsStorageKey, JSON.stringify({ edits: menuItemEdits, selections: menuItemSelections }));
+        } catch { /* Keep the saved values for this session if storage is unavailable. */ }
         setMenuEditSnapshot(null);
         setMenuEditMode(false);
     };
@@ -789,7 +785,7 @@ export default function Products({
                 : productsApi.getCatalog(storeId));
 
             const catalog =
-                normalizeCatalog(response);
+                normalizeCatalog(response, categoryRows, tagRows);
 
             let loadedProducts = catalog.products || [];
             if (showMenuManagement && loadedProducts.length === 0) {
@@ -1236,7 +1232,6 @@ export default function Products({
                 </div>
             )}
 
-            {showMenuSamplePreview && <div className="products-sample-note" role="status"><i className="bi bi-info-circle" /> Sample menu items are preview data and are not saved to the store catalog.</div>}
 
             {showMenuManagement && menuView === "items" && (
                 <section className="restaurant-menu-panel" aria-label="Restaurant menu channel">

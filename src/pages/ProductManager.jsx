@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { productsApi } from "../api/products";
-import { getStoreCatalogTaxonomies } from "../api/storeConnector";
+import { getStoreCategories, readCategoryPayload } from "../api/categories";
+import { getStoreTags, readTagPayload } from "../api/tags";
+import { uploadStoreImage } from "../api/storeImages";
 import { getPosCurrencyTax } from "./pos/pos/currency-tax/api";
 import "../styles/product-manager.css";
 
@@ -108,6 +110,7 @@ export default function ProductManager({ storeId, products, onSaved, onClose, in
   const [attributeSearch, setAttributeSearch] = useState("");
   const [showAllAttributes, setShowAllAttributes] = useState(false);
   const [partialUpdate, setPartialUpdate] = useState(true);
+  const [productImageFile, setProductImageFile] = useState(null);
   const fileInput = useRef(null);
 
   useEffect(() => {
@@ -115,14 +118,23 @@ export default function ProductManager({ storeId, products, onSaved, onClose, in
     const controller = new AbortController();
     setTaxonomyLoading(true); setTaxonomiesError("");
     Promise.allSettled([
-      getStoreCatalogTaxonomies(storeId, { signal: controller.signal }),
+      Promise.all([
+        getStoreCategories(storeId, { signal: controller.signal }),
+        getStoreTags(storeId, { signal: controller.signal }),
+      ]).then(([categories, tags]) => ({ categories, tags, attributes: [] })),
       getPosCurrencyTax(storeId),
     ]).then(([taxonomyResult, taxResult]) => {
       if (controller.signal.aborted) return;
       if (taxonomyResult.status === "fulfilled") {
         const raw = taxonomyResult.value?.taxonomies || taxonomyResult.value?.data?.taxonomies || taxonomyResult.value?.data || taxonomyResult.value || {};
-        setCategories((Array.isArray(raw.categories) ? raw.categories : []).map((item) => ({ ...item, id: item.id ?? item.slug ?? item.name, name: item.name || item.title || "Unnamed category", parentId: item.parentId ?? item.parent_id ?? "" })));
-        setTags((Array.isArray(raw.tags) ? raw.tags : []).map((item) => ({ ...item, id: item.id ?? item.slug ?? item.name, name: item.name || item.title || "Unnamed tag" })));
+        setCategories((Array.isArray(raw.categories) ? raw.categories : []).map((item) => {
+          const payload = readCategoryPayload(item);
+          return { ...item, id: item.id ?? item.slug ?? item.category_name ?? item.name, name: item.name || item.category_name || item.categoryName || payload.category_name || payload.categoryName || payload.name || item.title || "Unnamed category", parentId: item.parentId ?? item.parent_id ?? item.parent_category_id ?? payload.parent_category_id ?? "" };
+        }));
+        setTags((Array.isArray(raw.tags) ? raw.tags : []).map((item) => {
+          const payload = readTagPayload(item);
+          return { ...item, id: item.id ?? item.tag_id ?? item.slug ?? item.tag_name ?? item.name, name: item.name || item.tag_name || item.tagName || payload.tag_name || payload.tagName || payload.name || item.title || "Unnamed tag" };
+        }));
         setAvailableAttributes((Array.isArray(raw.attributes) ? raw.attributes : []).map(normalizeAttributeCatalog));
       } else if (taxonomyResult.reason?.name !== "AbortError") setTaxonomiesError(taxonomyResult.reason?.message || "Could not load this store’s categories and tags.");
       if (taxResult.status === "fulfilled") {
@@ -178,7 +190,7 @@ export default function ProductManager({ storeId, products, onSaved, onClose, in
       name: draft.name.trim(), slug: generateSlug(draft.name), type: draft.type, sku: draft.sku.trim(), price: draft.type === "simple" ? draft.price : "",
       salePrice: draft.salePrice || "", description: draft.description, category: draft.category, categoryId: draft.categoryIds[0] || draft.categoryId, categoryIds: draft.categoryIds, brand: draft.brand,
       image: draft.image, quantity: draft.manageStock && draft.type === "simple" ? Number(draft.quantity || 0) : null,
-      stockStatus: draft.stockStatus, manageStock: Boolean(draft.manageStock), lowStockAmount: draft.lowStockAmount === "" ? null : Number(draft.lowStockAmount), tags: Array.isArray(draft.tags) ? draft.tags : String(draft.tags).split(",").map((tag) => tag.trim()).filter(Boolean),
+      stockStatus: draft.stockStatus, manageStock: Boolean(draft.manageStock), lowStockAmount: draft.lowStockAmount === "" ? null : Number(draft.lowStockAmount), tags: (Array.isArray(draft.tags) ? draft.tags : String(draft.tags).split(",").map((tag) => tag.trim()).filter(Boolean)).map((tag) => tagOptions.find((option) => option.name.toLowerCase() === String(tag).toLowerCase() || String(option.id) === String(tag))?.id ?? tag),
       taxStatus: draft.taxStatus, taxClass: draft.taxClass, attributes,
       variations: draft.type === "variable" ? draft.variations.map((variant) => ({
         ...(variant.id ? { id: variant.id } : {}), name: variant.name || "", slug: generateSlug(`${draft.name}-${(variant.attributes || []).map((attribute) => attribute.option ?? attribute.value ?? "").join("-")}`), sku: variant.useParentSku ? draft.sku.trim() : variant.sku || "", useParentSku: Boolean(variant.useParentSku), price: variant.price || "", salePrice: variant.salePrice || "",
@@ -188,8 +200,10 @@ export default function ProductManager({ storeId, products, onSaved, onClose, in
     };
     setBusy(true); setError("");
     try {
+      if (productImageFile) payload.image = await uploadStoreImage(storeId, productImageFile, "product");
       if (editingProduct?.id) await productsApi.updateProduct(storeId, editingProduct.id, payload);
       else await productsApi.createProduct(storeId, payload);
+      setProductImageFile(null);
       await onSaved?.();
       close();
     } catch (cause) { setError(cause?.message || "Unable to save this product."); }
@@ -249,6 +263,7 @@ export default function ProductManager({ storeId, products, onSaved, onClose, in
           return payload;
         };
         const payload = toPayload(values);
+        if (Array.isArray(payload.tags)) payload.tags = payload.tags.map((tag) => tagOptions.find((option) => option.name.toLowerCase() === String(tag).toLowerCase() || String(option.id) === String(tag))?.id ?? tag);
         const match = row.id ? products.find((item) => String(item.id) === row.id) : row.sku ? products.find((item) => String(item.sku || "").toLowerCase() === row.sku.toLowerCase()) : null;
         if (match) {
           await productsApi.updateProduct(storeId, match.id, partialUpdate ? payload : { ...blankProduct(), ...payload }); updated += 1; didMutate = true;
@@ -279,7 +294,7 @@ export default function ProductManager({ storeId, products, onSaved, onClose, in
         </header>
 
         {!initialProduct && startMode !== "import" && <nav className="pm-tabs" aria-label="Product management">
-          <button className={mode === "form" ? "active" : ""} onClick={() => { setEditingProduct(null); setMode("form"); setDraft(blankProduct()); }}>Create product</button>
+          <button className={mode === "form" ? "active" : ""} onClick={() => { setEditingProduct(null); setProductImageFile(null); setMode("form"); setDraft(blankProduct()); }}>Create product</button>
           <button className={mode === "import" ? "active" : ""} onClick={() => setMode("import")}>Import</button>
         </nav>}
 
@@ -300,7 +315,7 @@ export default function ProductManager({ storeId, products, onSaved, onClose, in
             <div className="pm-category-picker"><label>Categories</label><div className="pm-category-dropdown"><button type="button" className={`pm-tag-trigger${categoryDropdownOpen ? " open" : ""}`} aria-expanded={categoryDropdownOpen} onClick={() => { setCategoryDropdownOpen((open) => !open); setTagDropdownOpen(false); }}><span className={selectedCategoryNames.length ? "pm-selected-values" : "placeholder"}>{selectedCategoryNames.length ? selectedCategoryNames.join(", ") : "Select category"}</span><i className={`bi ${categoryDropdownOpen ? "bi-chevron-up" : "bi-chevron-down"}`} aria-hidden="true" /></button>{categoryDropdownOpen && <div className="pm-tag-menu"><input aria-label="Search categories" placeholder="Search categories" value={categorySearch} onChange={(e) => setCategorySearch(e.target.value)} autoFocus /><div className="pm-tag-menu-list">{categoryOptions.filter((item) => item.name.toLowerCase().includes(categorySearch.toLowerCase())).map((item) => { const id = String(item.id); const checked = selectedCategoryIds.includes(id); return <label key={id} className="pm-tag-menu-option"><input type="checkbox" checked={checked} onChange={(e) => { const ids = e.target.checked ? [...new Set([...selectedCategoryIds, id])] : selectedCategoryIds.filter((value) => value !== id); const names = categoryOptions.filter((option) => ids.includes(String(option.id))).map((option) => option.name); setDraft((current) => ({ ...current, categoryIds: ids, categoryId: ids[0] || "", category: names.join(", ") })); }} />{item.name}</label>; })}{!categoryOptions.length && <small>No categories are configured for this store.</small>}</div><div className="pm-dropdown-footer"><button type="button" className="pm-reset-selection" onClick={() => { setDraft((current) => ({ ...current, categoryIds: [], categoryId: "", category: "" })); setCategorySearch(""); }}>Reset</button><button type="button" className="pm-tag-done" onClick={() => setCategoryDropdownOpen(false)}>Done</button></div></div>}</div>{taxonomyLoading && <small>Loading store categories…</small>}</div>
             <label>Brand<input value={draft.brand} onChange={(e) => set("brand", e.target.value)} /></label>
             <label>Description<input type="text" placeholder="Enter product description" value={draft.description} onChange={(e) => set("description", e.target.value)} /></label>
-            <div className="pm-image-picker"><label htmlFor="product-image-file">Product image</label><input id="product-image-file" type="file" accept="image/*" onChange={(e) => { const file = e.target.files?.[0]; if (!file) return; if (!file.type.startsWith("image/")) { setError("Choose an image file."); return; } if (file.size > 5 * 1024 * 1024) { setError("Image must be 5 MB or smaller."); return; } const reader = new FileReader(); reader.onload = () => { set("image", String(reader.result || "")); setError(""); }; reader.onerror = () => setError("Could not read that image file."); reader.readAsDataURL(file); }} />{draft.image && <div className="pm-image-preview"><img src={draft.image} alt="Product preview" /><button type="button" className="pm-reset-selection" onClick={() => set("image", "")}>Remove image</button></div>}</div>
+            <div className="pm-image-picker"><label htmlFor="product-image-file">Product image</label><input id="product-image-file" type="file" accept="image/*" onChange={(e) => { const file = e.target.files?.[0]; if (!file) return; if (!file.type.startsWith("image/")) { setError("Choose an image file."); return; } if (file.size > 5 * 1024 * 1024) { setError("Image must be 5 MB or smaller."); return; } setProductImageFile(file); set("image", URL.createObjectURL(file)); setError(""); }} />{draft.image && <div className="pm-image-preview"><img src={draft.image} alt="Product preview" /><button type="button" className="pm-reset-selection" onClick={() => { setProductImageFile(null); set("image", ""); }}>Remove image</button></div>}</div>
             <div className="pm-tag-picker"><label>Tags</label><div className="pm-tag-dropdown"><button type="button" className={`pm-tag-trigger${tagDropdownOpen ? " open" : ""}`} aria-expanded={tagDropdownOpen} onClick={() => { setTagDropdownOpen((open) => !open); setCategoryDropdownOpen(false); }}><span className={selectedTags.length ? "pm-selected-values" : "placeholder"}>{selectedTags.length ? selectedTags.join(", ") : "Select tag"}</span><i className={`bi ${tagDropdownOpen ? "bi-chevron-up" : "bi-chevron-down"}`} aria-hidden="true" /></button>{tagDropdownOpen && <div className="pm-tag-menu"><input aria-label="Search existing tags" placeholder="Search existing tags" value={tagSearch} onChange={(e) => setTagSearch(e.target.value)} autoFocus />{taxonomyLoading ? <small>Loading store tags…</small> : <div className="pm-tag-menu-list">{tagOptions.filter((item) => item.name.toLowerCase().includes(tagSearch.toLowerCase())).map((item) => <label key={item.id} className="pm-tag-menu-option"><input type="checkbox" checked={draft.tags.includes(item.name)} onChange={(e) => set("tags", e.target.checked ? [...draft.tags, item.name] : draft.tags.filter((tag) => tag !== item.name))} />{item.name}</label>)}{!tagOptions.length && <small>No existing tags are configured for this store.</small>}{tagOptions.length > 0 && !tagOptions.some((item) => item.name.toLowerCase().includes(tagSearch.toLowerCase())) && <small>No matching tags.</small>}</div>}<div className="pm-dropdown-footer"><button type="button" className="pm-reset-selection" onClick={() => { set("tags", []); setTagSearch(""); }}>Reset</button><button type="button" className="pm-tag-done" onClick={() => setTagDropdownOpen(false)}>Done</button></div></div>}</div></div>
           </div></div>
           {draft.type === "variable" && <div className="pm-section"><h3>Tax</h3><div className="pm-grid"><label>Tax status<select value={draft.taxStatus} onChange={(e) => set("taxStatus", e.target.value)}><option value="taxable">Taxable</option><option value="shipping">Shipping only</option><option value="none">None</option></select></label><label>Tax class<select value={draft.taxClass} onChange={(e) => set("taxClass", e.target.value)}><option value="">Use store default rate</option>{taxClasses.map((item) => <option key={item.id ?? item.name} value={item.name}>{item.name}{item.rate !== undefined ? ` (${item.rate}%)` : ""}</option>)}</select>{!taxonomyLoading && !taxClasses.length && <small>No tax classes are configured for this store.</small>}</label></div></div>}
