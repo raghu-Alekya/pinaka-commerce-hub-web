@@ -3,9 +3,9 @@ import FiltersBar from "../components/FiltersBar";
 import ListActions from "../components/ListActions";
 import Pagination from "../components/Pagination";
 import { pendingStoreRead } from "../api/http";
-import { normalizeCatalog, productsApi } from "../api/products";
-import { modifierData, modifierGroupsApi, modifiersApi } from "../api/storeModifiers";
+import { normalizeCatalog } from "../api/products";
 import { formatCurrency } from "../utils/currency";
+import { modifierGroupsApi, modifiersApi, modifierData, menusApi } from "../api/storeModifiers";
 import "../styles/modifier-management.css";
 
 function parseModifierOption(option) {
@@ -30,8 +30,7 @@ function cloneGroup(group) {
 
 export default function ModifierManagement({ storeId, store }) {
   const [groups, setGroups] = useState(null);
-  const [loadError, setLoadError] = useState("");
-  const [saving, setSaving] = useState(false);
+  const [modifierRecords, setModifierRecords] = useState([]);
   const [modifierAvailability, setModifierAvailability] = useState({});
   const [products, setProducts] = useState([]);
   const [productsLoading, setProductsLoading] = useState(true);
@@ -53,27 +52,26 @@ export default function ModifierManagement({ storeId, store }) {
 
   useEffect(() => {
     let active = true;
-    if (!storeId) { setGroups([]); return undefined; }
-    setGroups(null);
-    setLoadError("");
-    Promise.all([modifierGroupsApi.list(store?.uuid || storeId), modifiersApi.list(store?.uuid || storeId)])
-      .then(([rows, modifiers]) => {
-        if (!active) return;
-        const modifierStatus = {};
-        (Array.isArray(modifiers) ? modifiers : []).forEach((record) => {
-          const data = modifierData(record);
-          const key = String(data.name || "").toLowerCase();
-          if (key) modifierStatus[key] = data.is_available !== false;
-        });
-        setModifierAvailability(modifierStatus);
-        setGroups((Array.isArray(rows) ? rows : []).map((record) => {
-          const data = modifierData(record);
-          return { id: String(record.id), ...data, name: data.name || "", kind: data.kind || "Add-on", selection: data.selection || "Select multiple", options: Array.isArray(data.options) ? data.options : [], assignedItemIds: (data.product_ids || data.productIds || []).map(String), available: data.is_available !== false };
-        }));
-      })
-      .catch((error) => { if (active) { setGroups([]); setLoadError(error.message || "Could not load modifier groups."); } });
+    if (!storeId) { setGroups([]); return; }
+    Promise.all([modifierGroupsApi.list(storeId), modifiersApi.list(storeId)]).then(([groupRows, modifierRows]) => {
+      if (!active) return;
+      const modifiers = Array.isArray(modifierRows) ? modifierRows : [];
+      setModifierRecords(modifiers);
+      const nextGroups = (Array.isArray(groupRows) ? groupRows : []).map((record) => {
+        const data = modifierData(record);
+        const options = modifiers.filter((item) => (modifierData(item).modifier_group_ids || []).map(String).includes(String(record.id)))
+          .map((item) => formatModifierOption(modifierData(item).name, modifierData(item).price));
+        return { id: record.id, name: data.name || "", kind: data.kind || "Add-on", selection: data.selection || "Select multiple",
+          options, assignedItemIds: (data.product_ids || []).map(String), available: data.is_available !== false };
+      });
+      setGroups(nextGroups);
+      setModifierAvailability(Object.fromEntries(modifiers.map((item) => {
+        const data = modifierData(item);
+        return [formatModifierOption(data.name, data.price).toLowerCase(), data.is_available !== false];
+      })));
+    }).catch((error) => { if (active) { setGroups([]); setFormError(error.message || "Could not load modifiers."); } });
     return () => { active = false; };
-  }, [storeId, store?.uuid]);
+  }, [storeId]);
 
   useEffect(() => {
     let active = true;
@@ -83,7 +81,7 @@ export default function ModifierManagement({ storeId, store }) {
       return undefined;
     }
     setProductsLoading(true);
-    pendingStoreRead(`modifier-products:${storeId}`, () => productsApi.getCatalog(storeId))
+    pendingStoreRead(`modifier-products:${storeId}`, () => menusApi.menuCatalog(storeId))
       .then((response) => {
         if (!active) return;
         const catalog = normalizeCatalog(response);
@@ -110,7 +108,8 @@ export default function ModifierManagement({ storeId, store }) {
         const parsed = parseModifierOption(option);
         const key = parsed.raw.toLowerCase();
         if (!key) return;
-        const row = byName.get(key) || { id: key, raw: parsed.raw, name: parsed.name, price: parsed.price, groupIds: [], groups: [] };
+        const record = modifierRecords.find((item) => formatModifierOption(modifierData(item).name, modifierData(item).price).toLowerCase() === key);
+        const row = byName.get(key) || { id: key, recordId: record?.id, raw: parsed.raw, name: parsed.name, price: parsed.price, groupIds: [], groups: [] };
         if (!row.groupIds.includes(group.id)) {
           row.groupIds.push(group.id);
           row.groups.push(group);
@@ -122,7 +121,7 @@ export default function ModifierManagement({ storeId, store }) {
       ...row,
       available: modifierAvailability[row.id] ?? row.groups.every((group) => group.available !== false),
     }));
-  }, [groups, modifierAvailability]);
+  }, [groups, modifierAvailability, modifierRecords]);
 
   const filteredGroups = useMemo(() => {
     const query = search.trim().toLowerCase();
@@ -176,52 +175,32 @@ export default function ModifierManagement({ storeId, store }) {
   };
   const saveGroup = async () => {
     if (!groupDraft?.name.trim()) { setFormError("Enter a modifier group name."); return; }
-    const payload = { ...groupDraft, name: groupDraft.name.trim(), product_ids: groupDraft.assignedItemIds || [], category_ids: groupDraft.categoryIds || [], is_available: groupDraft.available !== false };
-    delete payload.id; delete payload.assignedItemIds; delete payload.available; delete payload.categoryIds;
-    setSaving(true); setFormError("");
+    const saved = { ...groupDraft, name: groupDraft.name.trim(), updatedAt: new Date().toISOString() };
     try {
-      const saved = editingGroupId
-        ? await modifierGroupsApi.update(store?.uuid || storeId, editingGroupId, payload)
-        : await modifierGroupsApi.create(store?.uuid || storeId, payload);
-      const savedId = String(saved?.id || editingGroupId);
-      const existingModifiers = await modifiersApi.list(store?.uuid || storeId);
-      const managed = (Array.isArray(existingModifiers) ? existingModifiers : []).filter((record) => {
-        const data = modifierData(record);
-        return data.managed_from_group_options === true && (data.modifier_group_ids || []).map(String).includes(savedId);
-      });
-      const used = new Set();
-      for (const raw of groupDraft.options || []) {
-        const parsed = parseModifierOption(raw);
-        if (!parsed.name) continue;
-        const key = parsed.name.toLowerCase(); used.add(key);
-        const existing = managed.find((record) => String(modifierData(record).name || "").toLowerCase() === key);
-        const data = { name: parsed.name, price: parsed.price, is_available: modifierAvailability[key] !== false, modifier_group_ids: [savedId], managed_from_group_options: true };
-        if (existing) await modifiersApi.update(store?.uuid || storeId, existing.id, data);
-        else await modifiersApi.create(store?.uuid || storeId, data);
-      }
-      await Promise.all(managed.filter((record) => !used.has(String(modifierData(record).name || "").toLowerCase())).map((record) => modifiersApi.remove(store?.uuid || storeId, record.id)));
-      const refreshed = await modifierGroupsApi.list(store?.uuid || storeId);
-      setGroups((Array.isArray(refreshed) ? refreshed : []).map((record) => {
-        const data = modifierData(record);
-        return { id: String(record.id), ...data, name: data.name || "", kind: data.kind || "Add-on", selection: data.selection || "Select multiple", options: Array.isArray(data.options) ? data.options : [], assignedItemIds: (data.product_ids || data.productIds || []).map(String), available: data.is_available !== false };
-      }));
-      goToList("groups");
-    } catch (error) { setFormError(error.message || "Could not save modifier group."); }
-    finally { setSaving(false); }
+      const data = { name: saved.name, kind: saved.kind, selection: saved.selection, product_ids: saved.assignedItemIds, category_ids: [], is_available: saved.available };
+      const record = editingGroupId
+        ? await modifierGroupsApi.update(storeId, editingGroupId, data)
+        : await modifierGroupsApi.create(storeId, data);
+      saved.id = record.id || saved.id;
+    } catch (error) { setFormError(error.message || "Could not save modifier group."); return; }
+    setGroups((current) => editingGroupId
+      ? current.map((group) => group.id === editingGroupId ? saved : group)
+      : [...current, saved]);
+    goToList("groups");
   };
   const deleteGroup = async (id) => {
-    try { await modifierGroupsApi.remove(store?.uuid || storeId, id); setGroups((current) => current.filter((group) => group.id !== id)); }
-    catch (error) { setLoadError(error.message || "Could not delete modifier group."); }
+    try { await modifierGroupsApi.remove(storeId, id); setGroups((current) => current.filter((group) => group.id !== id)); }
+    catch (error) { setFormError(error.message || "Could not delete modifier group."); }
   };
 
   const beginModifierCreate = () => {
     setModifierOrigin(null);
-    setModifierDraft({ name: "", price: "", groupIds: groups?.length ? [groups[0].id] : [], available: true });
+    setModifierDraft({ name: "", price: "", groupIds: [], available: true });
     setPageMode("modifier-form");
     setFormError("");
   };
   const beginModifierEdit = (row) => {
-    setModifierOrigin({ raw: row.raw, groupIds: row.groupIds });
+    setModifierOrigin({ raw: row.raw, groupIds: row.groupIds, id: row.recordId });
     setModifierDraft({ name: row.name, price: row.price ? String(row.price) : "", groupIds: [...row.groupIds], available: row.available });
     setPageMode("modifier-form");
     setFormError("");
@@ -234,11 +213,20 @@ export default function ModifierManagement({ storeId, store }) {
     if (price !== "" && (!Number.isFinite(Number(price)) || Number(price) < 0)) { setFormError("Enter a valid price."); return; }
     const value = formatModifierOption(name, price);
     const original = modifierOrigin;
-    const updates = (groups || []).map((group) => {
+    try {
+      const data = { name, price: String(price || 0), modifier_group_ids: modifierDraft.groupIds, is_available: modifierDraft.available };
+      const record = original?.id
+        ? await modifiersApi.update(storeId, original.id, data)
+        : await modifiersApi.create(storeId, data);
+      setModifierRecords((current) => original?.id
+        ? current.map((item) => item.id === original.id ? record : item)
+        : [...current, record]);
+    } catch (error) { setFormError(error.message || "Could not save modifier."); return; }
+    setGroups((current) => (current || []).map((group) => {
       const options = (group.options || []).filter((option) => !(original && original.groupIds.includes(group.id) && option === original.raw));
       if (modifierDraft.groupIds.includes(group.id) && !options.some((option) => option.toLowerCase() === value.toLowerCase())) options.push(value);
       return { ...group, options, updatedAt: new Date().toISOString() };
-    });
+    }));
     setSaving(true); setFormError("");
     try {
       for (const group of updates) {
@@ -265,10 +253,13 @@ export default function ModifierManagement({ storeId, store }) {
     finally { setSaving(false); }
   };
   const deleteModifier = async (row) => {
-    const updates = groups.map((group) => ({
+    try { await modifiersApi.remove(storeId, row.recordId); }
+    catch (error) { setFormError(error.message || "Could not delete modifier."); return; }
+    setModifierRecords((current) => current.filter((item) => item.id !== row.recordId));
+    setGroups((current) => current.map((group) => ({
       ...group,
       options: (group.options || []).filter((option) => !(row.groupIds.includes(group.id) && option.toLowerCase() === row.raw.toLowerCase())),
-    }));
+    })));
     try {
       for (const group of updates.filter((group) => row.groupIds.includes(group.id))) {
         const payload = { ...group, product_ids: group.assignedItemIds || [], category_ids: group.categoryIds || [], is_available: group.available !== false };

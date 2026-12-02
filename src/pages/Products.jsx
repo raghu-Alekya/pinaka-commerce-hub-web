@@ -116,10 +116,12 @@ const restaurantMenuChannels = [
 ];
 
 const menuTargetOptions = [
-    { id: "pos", label: "POS" },
+    { id: "dine-in", label: "DINE-IN" },
+    { id: "takeaway", label: "TAKEAWAY" },
     { id: "kiosk", label: "Kiosk" },
     { id: "orderout", label: "OrderOut" },
     { id: "website", label: "Website" },
+    { id: "mobile", label: "Mobile" },
 ];
 
 function parseModifierOption(option) {
@@ -341,7 +343,7 @@ export default function Products({
         }
         let active = true;
         setMenuCategoriesLoading(true);
-        menusApi.orderOutTemplate(store?.uuid || storeId)
+        menusApi.menuCatalog(store?.uuid || storeId)
             .then((response) => {
                 const rows = Array.isArray(response?.categories) ? response.categories : [];
                 if (active) {
@@ -463,7 +465,15 @@ export default function Products({
                     channel === "website" ? "online" : channel
                 )
                 .filter((channel) =>
-                    ["pos", "kiosk", "orderout", "online"].includes(channel)
+                    [
+                        "pos",
+                        "dine-in",
+                        "takeaway",
+                        "kiosk",
+                        "orderout",
+                        "online",
+                        "mobile"
+                    ].includes(channel)
                 )
         )
     ];
@@ -727,7 +737,13 @@ export default function Products({
             grouped.get(key).products.push(product, ...variants.filter((variant) => String(variant.id) !== String(product.id)));
             });
         });
-        return [...grouped.values()].sort((a, b) => a.pathNames.join(" ").localeCompare(b.pathNames.join(" ")));
+        return [...grouped.values()]
+    .filter((group) => group.products.length > 0)
+    .sort((a, b) =>
+        a.pathNames.join(" ").localeCompare(
+            b.pathNames.join(" ")
+        )
+    );
     }, [productGroups, activeMenuTaxonomyRows]);
     const availableModifierGroupsForProduct = (productId, categoryId) => (modifierGroups || [])
         .filter((group) => group.isAvailable !== false && (
@@ -805,25 +821,21 @@ export default function Products({
             setLoadError("");
             const [response, categoryRows, tagRows] = await Promise.all([
                 pendingStoreRead(`store-products:${storeId}`, () => showMenuManagement
-                    ? api.get(`/stores/${encodeURIComponent(storeId)}/catalog`).catch(() => null)
+                    ? menusApi.menuCatalog(storeId)
                     : productsApi.getCatalog(storeId)),
-                getStoreCategories(storeId).catch(() => []),
-                getStoreTags(storeId).catch(() => []),
+                showMenuManagement ? Promise.resolve([]) : getStoreCategories(storeId).catch(() => []),
+                showMenuManagement ? Promise.resolve([]) : getStoreTags(storeId).catch(() => []),
             ]);
 
-            const catalog = normalizeCatalog(response, categoryRows, tagRows);
+            const catalog = normalizeCatalog(
+                response,
+                showMenuManagement ? response?.categories : categoryRows,
+                showMenuManagement ? response?.tags : tagRows,
+            );
 
             let loadedProducts = catalog.products || [];
             if (showMenuManagement && loadedProducts.length === 0) {
-                const productResponse = await productsApi.getCatalog(storeId).catch(() => null);
-                const productCatalog = normalizeCatalog(productResponse, categoryRows.length ? categoryRows : undefined, tagRows);
-                if (productCatalog.products.length) {
-                    loadedProducts = productCatalog.products;
-                    if (!catalog.categories.length) catalog.categories = productCatalog.categories;
-                }
-            }
-            if (showMenuManagement && loadedProducts.length === 0) {
-                const menuCatalog = await menusApi.orderOutTemplate(storeId);
+                const menuCatalog = await menusApi.menuCatalog(storeId);
                 loadedProducts = (menuCatalog.products || []).map((product) => {
                     const firstCategory = Array.isArray(product.categories) ? product.categories[0] : null;
                     return normalizeProduct({

@@ -42,9 +42,8 @@ export default function MenuProductPicker({ groups = [], selectedIds = [], selec
       </header>
       {open && (category.products.length ? category.products.map((product) => {
         const id = String(product.id);
-        const productGroups = getProductGroups(product);
-        const expanded = Boolean(expandedProducts[id]);
-        const price = priceEdits[id] ?? product.price ?? "";
+        const assigned = (categoryProducts[key] || []).includes(id);
+        const attachedGroups = availableModifierGroupsForProduct(id, key);
         return <article className="menu-product-picker-product" key={id}>
           <div className="menu-product-picker-product-row">
             <label><input type="checkbox" checked={selectedIds.includes(id)} onChange={(event) => onToggleProduct(category, event.target.checked, id)} /><span><strong>{product.name}</strong></span></label>
