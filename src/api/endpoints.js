@@ -36,6 +36,8 @@ export const endpoints = {
     `/store/store-pos-configuration/${encodeURIComponent(storeId)}/images`,
   storePosConfigurationItem: (storeId, configurationName) =>
     `/store/store-pos-configuration/${encodeURIComponent(storeId)}/${encodeURIComponent(configurationName)}`,
+  storePosConfigurationBootstrap: (storeId) =>
+    `/api/v1/store/store-pos-configuration/${encodeURIComponent(storeId)}/bootstrap`,
   storePosConfigurations: (storeId) =>
     `/store/store-pos-configuration/${encodeURIComponent(storeId)}`,
 
