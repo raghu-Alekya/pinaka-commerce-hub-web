@@ -12,7 +12,8 @@ import {
     normalizeCatalog,
     normalizeProduct,
 } from "../api/products";
-import { getStoreCatalogTaxonomies, syncWordpressProducts } from "../api/storeConnector";
+import { getStoreCategories } from "../api/categories";
+import { getStoreTags } from "../api/tags";
 import { formatCurrency } from "../utils/currency";
 import "../styles/products.css";
 
@@ -122,36 +123,6 @@ const menuTargetOptions = [
     { id: "other-platforms", label: "Other online platforms" },
 ];
 
-const sampleMenuProducts = [
-    { id: "sample-paneer-tikka", name: "Paneer Tikka", sku: "SAMPLE-001", type: "simple", category: "Starters", categoryId: "sample-veg-tandoori", tags: ["Vegetarian", "Tandoor"], price: "12.50", quantity: 30, stockStatus: "instock" },
-    { id: "sample-chicken-65", name: "Chicken 65", sku: "SAMPLE-002", type: "simple", category: "Starters", categoryId: "sample-nonveg-starters", tags: ["Non-Veg", "Spicy"], price: "11.00", quantity: 18, stockStatus: "instock" },
-    { id: "sample-veg-biryani", name: "Vegetable Biryani", sku: "SAMPLE-003", type: "simple", category: "Main Course", categoryId: "sample-veg-rice", tags: ["Vegetarian", "Rice"], price: "14.50", quantity: 24, stockStatus: "instock" },
-    { id: "sample-butter-chicken", name: "Butter Chicken", sku: "SAMPLE-004", type: "simple", category: "Main Course", categoryId: "sample-nonveg-curries", tags: ["Non-Veg", "Curry"], price: "16.00", quantity: 12, stockStatus: "instock" },
-    { id: "sample-mango-lassi", name: "Mango Lassi", sku: "SAMPLE-005", type: "simple", category: "Beverages", categoryId: "sample-lassi", tags: ["Vegetarian", "Cold"], price: "4.50", quantity: 40, stockStatus: "instock" },
-    { id: "sample-garlic-naan", name: "Garlic Naan", sku: "SAMPLE-006", type: "simple", category: "Breads", categoryId: "sample-naan", tags: ["Vegetarian", "Freshly baked"], price: "3.50", quantity: 35, stockStatus: "instock" },
-    { id: "sample-gulab-jamun", name: "Gulab Jamun", sku: "SAMPLE-007", type: "simple", category: "Desserts", categoryId: "sample-indian-sweets", tags: ["Vegetarian", "Sweet"], price: "5.00", quantity: 20, stockStatus: "instock" },
-    { id: "sample-masala-papad", name: "Masala Papad", sku: "SAMPLE-008", type: "simple", category: "Sides", categoryId: "sample-papad", tags: ["Vegetarian", "Crispy"], price: "3.00", quantity: 28, stockStatus: "instock" },
-];
-const sampleMenuTaxonomies = [
-    { id: "sample-starters", name: "Starters" },
-    { id: "sample-tandoori", name: "Tandoori", parentId: "sample-starters" },
-    { id: "sample-veg-tandoori", name: "Vegetarian Tandoori", parentId: "sample-tandoori" },
-    { id: "sample-nonveg-starters", name: "Non-Vegetarian Starters", parentId: "sample-starters" },
-    { id: "sample-main-course", name: "Main Course" },
-    { id: "sample-rice", name: "Rice", parentId: "sample-main-course" },
-    { id: "sample-veg-rice", name: "Vegetarian Rice", parentId: "sample-rice" },
-    { id: "sample-curries", name: "Curries", parentId: "sample-main-course" },
-    { id: "sample-nonveg-curries", name: "Non-Vegetarian Curries", parentId: "sample-curries" },
-    { id: "sample-breads", name: "Breads" },
-    { id: "sample-naan", name: "Naan", parentId: "sample-breads" },
-    { id: "sample-sides", name: "Sides" },
-    { id: "sample-papad", name: "Papad", parentId: "sample-sides" },
-    { id: "sample-desserts", name: "Desserts" },
-    { id: "sample-indian-sweets", name: "Indian Sweets", parentId: "sample-desserts" },
-    { id: "sample-beverages", name: "Beverages" },
-    { id: "sample-lassi", name: "Lassi", parentId: "sample-beverages" },
-];
-const sampleMenuCategories = ["Starters", "Main Course", "Breads", "Sides", "Desserts", "Beverages"];
 
 export default function Products({
     embedded = false,
@@ -205,7 +176,6 @@ export default function Products({
     const [menuCategoryAssignments, setMenuCategoryAssignments] = useState({});
     const [channelMenuDetails, setChannelMenuDetails] = useState({});
     const [menuListChannel, setMenuListChannel] = useState("dinein");
-    const [sampleMenuMode, setSampleMenuMode] = useState(false);
     const menuTypesStorageKey = `restaurant-menu-types:${store?.uuid || store?.id || storeId || "default"}`;
     const menuItemsStorageKey = `restaurant-menu-items:${store?.uuid || store?.id || storeId || "default"}`;
     const channelMenusStorageKey = `restaurant-channel-menus:${store?.uuid || store?.id || storeId || "default"}`;
@@ -226,9 +196,7 @@ export default function Products({
     const [selectedProduct, setSelectedProduct] = useState(null);
     const restaurantStore = isRestaurantStore(store);
     const showMenuManagement = menuManagement && restaurantStore;
-    const menuFormCategories = menuCategoryOptions.length
-        ? menuCategoryOptions
-        : sampleMenuCategories.map((name) => ({ id: `sample-${name.toLowerCase().replaceAll(" ", "-")}`, name }));
+    const menuFormCategories = menuCategoryOptions;
     const menuEditScope = `${menuChannel}:${menuChannel === "menu" ? selectedMenuType : ""}`;
     const activeMenuChannel = restaurantMenuChannels.find((channel) => channel.id === menuChannel);
     const activeMenuLabel = (activeMenuChannel && channelMenuDetails[activeMenuChannel.id]?.name) || activeMenuChannel?.label || selectedMenuType || "Menu";
@@ -296,13 +264,13 @@ export default function Products({
         }
         let active = true;
         setMenuCategoriesLoading(true);
-        getStoreCatalogTaxonomies(storeId)
+                getStoreCategories(storeId).then((categories) => ({ categories }))
             .then((response) => {
                 const data = response?.taxonomies || response?.data?.taxonomies || response?.data || response || {};
                 const rows = Array.isArray(data.categories) ? data.categories : [];
                 if (active) {
                     setMenuTaxonomyRows(rows);
-                    const options = rows.map((item) => ({ id: item.id ?? item.wordpressId ?? item.wordpress_id ?? item.slug ?? item.name, name: item.name || item.title || "" })).filter((item) => item.name);
+                    const options = rows.map((item) => ({ id: item.id ?? item.wordpressId ?? item.wordpress_id ?? item.slug ?? item.category_name ?? item.name, name: item.name || item.category_name || item.payload?.category_name || item.title || "" })).filter((item) => item.name);
                     setMenuCategoryOptions(options);
                     setMenuCategoryNames((current) => current.filter((name) => options.some((item) => item.name === name)));
                 }
@@ -360,8 +328,7 @@ export default function Products({
     };
     const removeMenu = (name) => {
         const nextMenus = menuTypes.filter((item) => item !== name);
-        if (sampleMenuMode) setMenuTypes(nextMenus);
-        else saveMenuTypes(nextMenus);
+        saveMenuTypes(nextMenus);
         try { window.localStorage.removeItem(`${menuTypesStorageKey}:details:${name}`); } catch { /* The menu tab is removed for this session. */ }
         setMenuAssignments((current) => { const next = { ...current }; delete next[name]; return next; });
         setMenuCategoryAssignments((current) => { const next = { ...current }; delete next[name]; return next; });
@@ -400,7 +367,7 @@ export default function Products({
         const menuDetails = { ...(menuDetailsByName[oldName] || {}), description: menuDescription.trim(), categoryNames, channels: [...menuTargetChannels], status, updatedAt: new Date().toISOString() };
         const nextMenus = oldName
             ? menuTypes.map((item) => item === oldName ? name : item)
-            : sampleMenuMode ? [name] : [...menuTypes, name];
+            : [...menuTypes, name];
         saveMenuTypes(nextMenus);
         try {
             if (oldName && oldName !== name) window.localStorage.removeItem(`${menuTypesStorageKey}:details:${oldName}`);
@@ -473,17 +440,14 @@ export default function Products({
         setMenuEditMode(false);
     };
     const saveMenuEdit = () => {
-        if (!sampleMenuMode) {
-            try {
-                window.localStorage.setItem(menuItemsStorageKey, JSON.stringify({ edits: menuItemEdits, selections: menuItemSelections }));
-            } catch { /* Keep the saved values for this session if storage is unavailable. */ }
-        }
+        try {
+            window.localStorage.setItem(menuItemsStorageKey, JSON.stringify({ edits: menuItemEdits, selections: menuItemSelections }));
+        } catch { /* Keep the saved values for this session if storage is unavailable. */ }
         setMenuEditSnapshot(null);
         setMenuEditMode(false);
     };
-    const showMenuSamplePreview = showMenuManagement && !loading && products.length === 0;
-    const menuCatalogProducts = showMenuSamplePreview ? sampleMenuProducts : products;
-    const activeMenuTaxonomyRows = showMenuSamplePreview ? sampleMenuTaxonomies : menuTaxonomyRows;
+    const menuCatalogProducts = products;
+    const activeMenuTaxonomyRows = menuTaxonomyRows;
     const productGroups = useMemo(() => groupProductVariants(menuCatalogProducts), [menuCatalogProducts]);
     const menuProductGroups = useMemo(() => {
         const grouped = new Map();
@@ -522,10 +486,18 @@ export default function Products({
             setLoading(true);
 
             setLoadError("");
-            const response = await pendingStoreRead(`store-products:${storeId}`, () => productsApi.getCatalog(storeId));
+            const [productResult, categoryResult, tagResult] = await Promise.allSettled([
+                pendingStoreRead(`store-products:${storeId}`, () => productsApi.getCatalog(storeId)),
+                getStoreCategories(storeId),
+                getStoreTags(storeId),
+            ]);
+            if (productResult.status === "rejected") throw productResult.reason;
+            const response = productResult.value;
+            const categoryRows = categoryResult.status === "fulfilled" ? categoryResult.value : [];
+            const tagRows = tagResult.status === "fulfilled" ? tagResult.value : [];
 
             const catalog =
-                normalizeCatalog(response);
+                normalizeCatalog(response, categoryRows, tagRows);
 
             const loadedProducts = catalog.products || [];
             setProducts(loadedProducts);
@@ -931,7 +903,6 @@ export default function Products({
                 </div>
             )}
 
-            {showMenuSamplePreview && <div className="products-sample-note" role="status"><i className="bi bi-info-circle" /> Sample menu items are preview data and are not saved to the store catalog.</div>}
 
             {showMenuManagement && (
                 <section className="restaurant-menu-panel" aria-label="Restaurant menu channel">

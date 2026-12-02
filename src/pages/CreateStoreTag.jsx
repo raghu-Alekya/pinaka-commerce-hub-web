@@ -1,14 +1,18 @@
 import { useState } from "react";
+import { readTagPayload } from "../api/tags";
 import "../styles/create-store-tag.css";
 
 const slugify = (value) => value.toLowerCase().trim()
   .replace(/[^\w\s-]/g, "").replace(/[\s_-]+/g, "-").replace(/^-+|-+$/g, "");
 
 export default function CreateStoreTag({ tag, onClose, onSubmit }) {
-  const [name, setName] = useState(tag?.name || "");
-  const [slug, setSlug] = useState(tag?.slug && tag.slug !== "â€”" ? tag.slug : "");
-  const [slugEdited, setSlugEdited] = useState(Boolean(tag?.slug && tag.slug !== "â€”"));
-  const [description, setDescription] = useState(tag?.description || "");
+  const payload = readTagPayload(tag);
+  const tagName = tag?.name || tag?.tag_name || tag?.tagName || payload.tag_name || payload.tagName || payload.name || "";
+  const tagSlug = tag?.slug || payload.slug || "";
+  const [name, setName] = useState(tagName);
+  const [slug, setSlug] = useState(tagSlug && tagSlug !== "â€”" ? tagSlug : "");
+  const [slugEdited, setSlugEdited] = useState(Boolean(tagSlug && tagSlug !== "â€”"));
+  const [description, setDescription] = useState(tag?.description || payload.description || "");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
 
