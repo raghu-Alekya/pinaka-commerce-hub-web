@@ -4,6 +4,7 @@ import ListActions from "../components/ListActions";
 import Pagination from "../components/Pagination";
 import { pendingStoreRead } from "../api/http";
 import { normalizeCatalog, productsApi } from "../api/products";
+import { modifierData, modifierGroupsApi, modifiersApi } from "../api/storeModifiers";
 import { formatCurrency } from "../utils/currency";
 import "../styles/modifier-management.css";
 
@@ -28,10 +29,9 @@ function cloneGroup(group) {
 }
 
 export default function ModifierManagement({ storeId, store }) {
-  const storageScope = store?.uuid || store?.id || storeId || "default";
-  const groupsStorageKey = `restaurant-modifier-groups:${storageScope}`;
-  const availabilityStorageKey = `restaurant-modifier-availability:${storageScope}`;
   const [groups, setGroups] = useState(null);
+  const [loadError, setLoadError] = useState("");
+  const [saving, setSaving] = useState(false);
   const [modifierAvailability, setModifierAvailability] = useState({});
   const [products, setProducts] = useState([]);
   const [productsLoading, setProductsLoading] = useState(true);
@@ -52,28 +52,28 @@ export default function ModifierManagement({ storeId, store }) {
   const [viewingRecord, setViewingRecord] = useState(null);
 
   useEffect(() => {
-    try {
-      const saved = JSON.parse(window.localStorage.getItem(groupsStorageKey) || "[]");
-      setGroups(Array.isArray(saved) ? saved : []);
-    } catch {
-      setGroups([]);
-    }
-    try {
-      const saved = JSON.parse(window.localStorage.getItem(availabilityStorageKey) || "{}");
-      setModifierAvailability(saved && typeof saved === "object" ? saved : {});
-    } catch {
-      setModifierAvailability({});
-    }
-  }, [groupsStorageKey, availabilityStorageKey]);
-
-  useEffect(() => {
-    if (groups === null) return;
-    try { window.localStorage.setItem(groupsStorageKey, JSON.stringify(groups)); } catch { /* Keep changes for this session. */ }
-  }, [groups, groupsStorageKey]);
-
-  useEffect(() => {
-    try { window.localStorage.setItem(availabilityStorageKey, JSON.stringify(modifierAvailability)); } catch { /* Keep status changes for this session. */ }
-  }, [modifierAvailability, availabilityStorageKey]);
+    let active = true;
+    if (!storeId) { setGroups([]); return undefined; }
+    setGroups(null);
+    setLoadError("");
+    Promise.all([modifierGroupsApi.list(store?.uuid || storeId), modifiersApi.list(store?.uuid || storeId)])
+      .then(([rows, modifiers]) => {
+        if (!active) return;
+        const modifierStatus = {};
+        (Array.isArray(modifiers) ? modifiers : []).forEach((record) => {
+          const data = modifierData(record);
+          const key = String(data.name || "").toLowerCase();
+          if (key) modifierStatus[key] = data.is_available !== false;
+        });
+        setModifierAvailability(modifierStatus);
+        setGroups((Array.isArray(rows) ? rows : []).map((record) => {
+          const data = modifierData(record);
+          return { id: String(record.id), ...data, name: data.name || "", kind: data.kind || "Add-on", selection: data.selection || "Select multiple", options: Array.isArray(data.options) ? data.options : [], assignedItemIds: (data.product_ids || data.productIds || []).map(String), available: data.is_available !== false };
+        }));
+      })
+      .catch((error) => { if (active) { setGroups([]); setLoadError(error.message || "Could not load modifier groups."); } });
+    return () => { active = false; };
+  }, [storeId, store?.uuid]);
 
   useEffect(() => {
     let active = true;
@@ -174,15 +174,45 @@ export default function ModifierManagement({ storeId, store }) {
     setProductDropdownOpen(false);
     setFormError("");
   };
-  const saveGroup = () => {
+  const saveGroup = async () => {
     if (!groupDraft?.name.trim()) { setFormError("Enter a modifier group name."); return; }
-    const saved = { ...groupDraft, name: groupDraft.name.trim(), updatedAt: new Date().toISOString() };
-    setGroups((current) => editingGroupId
-      ? current.map((group) => group.id === editingGroupId ? saved : group)
-      : [...current, saved]);
-    goToList("groups");
+    const payload = { ...groupDraft, name: groupDraft.name.trim(), product_ids: groupDraft.assignedItemIds || [], category_ids: groupDraft.categoryIds || [], is_available: groupDraft.available !== false };
+    delete payload.id; delete payload.assignedItemIds; delete payload.available; delete payload.categoryIds;
+    setSaving(true); setFormError("");
+    try {
+      const saved = editingGroupId
+        ? await modifierGroupsApi.update(store?.uuid || storeId, editingGroupId, payload)
+        : await modifierGroupsApi.create(store?.uuid || storeId, payload);
+      const savedId = String(saved?.id || editingGroupId);
+      const existingModifiers = await modifiersApi.list(store?.uuid || storeId);
+      const managed = (Array.isArray(existingModifiers) ? existingModifiers : []).filter((record) => {
+        const data = modifierData(record);
+        return data.managed_from_group_options === true && (data.modifier_group_ids || []).map(String).includes(savedId);
+      });
+      const used = new Set();
+      for (const raw of groupDraft.options || []) {
+        const parsed = parseModifierOption(raw);
+        if (!parsed.name) continue;
+        const key = parsed.name.toLowerCase(); used.add(key);
+        const existing = managed.find((record) => String(modifierData(record).name || "").toLowerCase() === key);
+        const data = { name: parsed.name, price: parsed.price, is_available: modifierAvailability[key] !== false, modifier_group_ids: [savedId], managed_from_group_options: true };
+        if (existing) await modifiersApi.update(store?.uuid || storeId, existing.id, data);
+        else await modifiersApi.create(store?.uuid || storeId, data);
+      }
+      await Promise.all(managed.filter((record) => !used.has(String(modifierData(record).name || "").toLowerCase())).map((record) => modifiersApi.remove(store?.uuid || storeId, record.id)));
+      const refreshed = await modifierGroupsApi.list(store?.uuid || storeId);
+      setGroups((Array.isArray(refreshed) ? refreshed : []).map((record) => {
+        const data = modifierData(record);
+        return { id: String(record.id), ...data, name: data.name || "", kind: data.kind || "Add-on", selection: data.selection || "Select multiple", options: Array.isArray(data.options) ? data.options : [], assignedItemIds: (data.product_ids || data.productIds || []).map(String), available: data.is_available !== false };
+      }));
+      goToList("groups");
+    } catch (error) { setFormError(error.message || "Could not save modifier group."); }
+    finally { setSaving(false); }
   };
-  const deleteGroup = (id) => setGroups((current) => current.filter((group) => group.id !== id));
+  const deleteGroup = async (id) => {
+    try { await modifierGroupsApi.remove(store?.uuid || storeId, id); setGroups((current) => current.filter((group) => group.id !== id)); }
+    catch (error) { setLoadError(error.message || "Could not delete modifier group."); }
+  };
 
   const beginModifierCreate = () => {
     setModifierOrigin(null);
@@ -196,7 +226,7 @@ export default function ModifierManagement({ storeId, store }) {
     setPageMode("modifier-form");
     setFormError("");
   };
-  const saveModifier = () => {
+  const saveModifier = async () => {
     const name = modifierDraft.name.trim();
     const price = modifierDraft.price;
     if (!name) { setFormError("Enter a modifier name."); return; }
@@ -204,25 +234,53 @@ export default function ModifierManagement({ storeId, store }) {
     if (price !== "" && (!Number.isFinite(Number(price)) || Number(price) < 0)) { setFormError("Enter a valid price."); return; }
     const value = formatModifierOption(name, price);
     const original = modifierOrigin;
-    setGroups((current) => (current || []).map((group) => {
+    const updates = (groups || []).map((group) => {
       const options = (group.options || []).filter((option) => !(original && original.groupIds.includes(group.id) && option === original.raw));
       if (modifierDraft.groupIds.includes(group.id) && !options.some((option) => option.toLowerCase() === value.toLowerCase())) options.push(value);
       return { ...group, options, updatedAt: new Date().toISOString() };
-    }));
+    });
+    setSaving(true); setFormError("");
+    try {
+      for (const group of updates) {
+        if (!modifierDraft.groupIds.includes(group.id) && !(original?.groupIds || []).includes(group.id)) continue;
+        const payload = { ...group, product_ids: group.assignedItemIds || [], category_ids: group.categoryIds || [], is_available: group.available !== false };
+        delete payload.id; delete payload.assignedItemIds; delete payload.available; delete payload.categoryIds; delete payload.updatedAt;
+        await modifierGroupsApi.update(store?.uuid || storeId, group.id, payload);
+      }
     setModifierAvailability((current) => {
       const next = { ...current };
       if (original) delete next[original.raw.toLowerCase()];
       next[value.toLowerCase()] = modifierDraft.available;
       return next;
     });
-    goToList("modifiers");
+      const allModifiers = await modifiersApi.list(store?.uuid || storeId);
+      const old = (Array.isArray(allModifiers) ? allModifiers : []).find((record) => String(modifierData(record).name || "").toLowerCase() === (original?.raw ? parseModifierOption(original.raw).name.toLowerCase() : "") && modifierData(record).managed_from_group_options === true);
+      const data = { name, price: Number(price || 0), is_available: modifierDraft.available, modifier_group_ids: modifierDraft.groupIds, managed_from_group_options: true };
+      if (old) await modifiersApi.update(store?.uuid || storeId, old.id, data); else await modifiersApi.create(store?.uuid || storeId, data);
+      if (old && String(modifierData(old).name || "").toLowerCase() !== name.toLowerCase()) await modifiersApi.remove(store?.uuid || storeId, old.id);
+      setGroups(updates);
+      setModifierAvailability((current) => ({ ...current, [value.toLowerCase()]: modifierDraft.available }));
+      goToList("modifiers");
+    } catch (error) { setFormError(error.message || "Could not save modifier."); }
+    finally { setSaving(false); }
   };
-  const deleteModifier = (row) => {
-    setGroups((current) => current.map((group) => ({
+  const deleteModifier = async (row) => {
+    const updates = groups.map((group) => ({
       ...group,
       options: (group.options || []).filter((option) => !(row.groupIds.includes(group.id) && option.toLowerCase() === row.raw.toLowerCase())),
-    })));
-    setModifierAvailability((current) => { const next = { ...current }; delete next[row.id]; return next; });
+    }));
+    try {
+      for (const group of updates.filter((group) => row.groupIds.includes(group.id))) {
+        const payload = { ...group, product_ids: group.assignedItemIds || [], category_ids: group.categoryIds || [], is_available: group.available !== false };
+        delete payload.id; delete payload.assignedItemIds; delete payload.available; delete payload.categoryIds;
+        await modifierGroupsApi.update(store?.uuid || storeId, group.id, payload);
+      }
+      const records = await modifiersApi.list(store?.uuid || storeId);
+      const record = (Array.isArray(records) ? records : []).find((item) => String(modifierData(item).name || "").toLowerCase() === row.name.toLowerCase() && modifierData(item).managed_from_group_options === true);
+      if (record) await modifiersApi.remove(store?.uuid || storeId, record.id);
+      setGroups(updates);
+      setModifierAvailability((current) => { const next = { ...current }; delete next[row.id]; return next; });
+    } catch (error) { setLoadError(error.message || "Could not delete modifier."); }
   };
 
   const heading = pageMode === "group-form"
@@ -291,7 +349,7 @@ export default function ModifierManagement({ storeId, store }) {
           </section>
         </aside>
       </div>
-      <div className="modifier-management-form-actions"><button type="button" className="restaurant-menu-header-cancel" onClick={() => goToList("groups")}>Cancel</button><button type="button" className="restaurant-menu-header-save" onClick={saveGroup}>{editingGroupId ? "Save Changes" : "Create Modifier Group"}</button></div>
+      <div className="modifier-management-form-actions"><button type="button" className="restaurant-menu-header-cancel" onClick={() => goToList("groups")} disabled={saving}>Cancel</button><button type="button" className="restaurant-menu-header-save" onClick={saveGroup} disabled={saving}>{saving ? "Saving..." : editingGroupId ? "Save Changes" : "Create Modifier Group"}</button></div>
     </>}
 
     {pageMode === "modifier-form" && <>
@@ -309,10 +367,11 @@ export default function ModifierManagement({ storeId, store }) {
           <div className="modifier-management-product-list">{(groups || []).map((group) => <label key={group.id}><input type="checkbox" checked={modifierDraft.groupIds.includes(group.id)} onChange={(event) => setModifierDraft((current) => ({ ...current, groupIds: event.target.checked ? [...new Set([...current.groupIds, group.id])] : current.groupIds.filter((id) => id !== group.id) }))} /><span>{group.name}<small>{group.kind}</small></span></label>)}</div>
         </section>
       </div>
-      <div className="modifier-management-form-actions"><button type="button" className="restaurant-menu-header-cancel" onClick={() => goToList("modifiers")}>Cancel</button><button type="button" className="restaurant-menu-header-save" onClick={saveModifier}>{modifierOrigin ? "Save Changes" : "Create Modifier"}</button></div>
+      <div className="modifier-management-form-actions"><button type="button" className="restaurant-menu-header-cancel" onClick={() => goToList("modifiers")} disabled={saving}>Cancel</button><button type="button" className="restaurant-menu-header-save" onClick={saveModifier} disabled={saving}>{saving ? "Saving..." : modifierOrigin ? "Save Changes" : "Create Modifier"}</button></div>
     </>}
 
     {pageMode === "list" && <>
+      {loadError && <div className="modifier-management-error" role="alert">{loadError}</div>}
       <nav className="modifier-management-tabs" role="tablist" aria-label="Modifier management sections">
         <button type="button" role="tab" aria-selected={tab === "groups"} className={tab === "groups" ? "active" : ""} onClick={() => { setTab("groups"); clearFilters(); }}>Modifier Groups</button>
         <button type="button" role="tab" aria-selected={tab === "modifiers"} className={tab === "modifiers" ? "active" : ""} onClick={() => { setTab("modifiers"); clearFilters(); }}>Modifiers</button>

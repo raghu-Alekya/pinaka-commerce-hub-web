@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { api } from "../api/http";
-import { getStoreCatalogTaxonomies } from "../api/storeConnector";
+import { getStoreCategories, readCategoryPayload } from "../api/categories";
 import { formatCurrency } from "../utils/currency";
 import ListActions from "../components/ListActions";
 import FiltersBar from "../components/FiltersBar";
@@ -139,12 +139,19 @@ export default function DynamicPricing({ storeId: storeIdProp, store, embedded =
     setRules([]);
     let active = true;
     Promise.all([
-      getStoreCatalogTaxonomies(storeId),
+      getStoreCategories(storeId),
       api.get(pricingPath(storeId)),
     ]).then(([categories, pricingRecords]) => {
       if (!active) return;
-      const taxonomyData = categories?.taxonomies || categories?.data?.taxonomies || categories?.data || categories || {};
-      const nextCatalog = { categories: Array.isArray(taxonomyData.categories) ? taxonomyData.categories : [] };
+      const nextCatalog = { categories: (Array.isArray(categories) ? categories : []).map((category) => {
+        const payload = readCategoryPayload(category);
+        return {
+          ...category,
+          id: category.id ?? category.slug ?? category.category_name ?? category.name,
+          name: category.name || category.category_name || category.categoryName || payload.category_name || payload.categoryName || payload.name || category.title || "Unnamed category",
+          parentId: category.parentId ?? category.parent_id ?? category.parent_category_id ?? payload.parent_category_id ?? "",
+        };
+      }) };
       setCatalog(nextCatalog);
       setRules(pricingRecords.map((record) => fromApi(record, nextCatalog)));
       setCatalogError("");
