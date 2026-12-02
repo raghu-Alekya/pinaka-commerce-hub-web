@@ -21,7 +21,9 @@ export const modifierData = (record) => record?.jsonData ?? record?.json_data ??
 export const menusApi = {
   list: (storeId) => api.get(`/stores/${encodeURIComponent(storeId)}/menus`),
   save: (storeId, data) => api.post(`/stores/${encodeURIComponent(storeId)}/menus`, data),
+  update: (storeId, menuId, data) => api.put(`/stores/${encodeURIComponent(storeId)}/menus/${encodeURIComponent(menuId)}`, data),
   orderOutTemplate: (storeId) => api.get(`/stores/${encodeURIComponent(storeId)}/menus/orderout-template`),
+  sync: (storeId) => api.post(`/stores/${encodeURIComponent(storeId)}/menus/sync`),
   publish: (storeId, menuId) => api.post(`/stores/${encodeURIComponent(storeId)}/menus/${encodeURIComponent(menuId)}/publish`),
   remove: (storeId, menuId) => api.delete(`/stores/${encodeURIComponent(storeId)}/menus/${encodeURIComponent(menuId)}`),
 };

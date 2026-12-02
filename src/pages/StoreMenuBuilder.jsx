@@ -42,13 +42,14 @@ export default function StoreMenuBuilder({ storeId }) {
   const categories = useMemo(() => flattenMenuCategories(catalog.categories), [catalog.categories]);
   const products = Array.isArray(catalog.products) ? catalog.products : [];
   const productsFor = (categoryId) => products.filter((product) => productCategoryIds(product).includes(categoryId));
-  const onlineGroupsFor = (categoryId) => groups.filter((group) => {
+  const availableGroupsFor = (categoryId, productId) => groups.filter((group) => {
     const data = modifierData(group);
-    return data.is_available && data.is_online && (data.category_ids || []).map(String).includes(categoryId);
+    const productIds = (data.product_ids || data.products || []).map((item) => String(typeof item === "object" ? item.id : item));
+    return data.is_available !== false && (productIds.includes(String(productId)) || (data.category_ids || []).map(String).includes(categoryId));
   });
-  const onlineModifiersFor = (groupId) => modifiers.filter((modifier) => {
+  const availableModifiersFor = (groupId) => modifiers.filter((modifier) => {
     const data = modifierData(modifier);
-    return data.is_available && data.is_online && (data.modifier_group_ids || []).includes(groupId);
+    return data.is_available !== false && (data.modifier_group_ids || []).map(String).includes(String(groupId));
   });
   const setCategory = (categoryId, checked) => {
     const ids = productsFor(categoryId).map((product) => String(product.id));
@@ -84,7 +85,7 @@ export default function StoreMenuBuilder({ storeId }) {
   };
 
   return <form className="store-menu-page" onSubmit={saveMenu}>
-    <header><h2>Create Menu</h2><p>Choose destinations, categories, items, and their online modifiers.</p></header>
+    <header><h2>Create Menu</h2><p>Choose destinations, categories, items, and their available modifiers.</p></header>
     {error && <p className="store-menu-error" role="alert">{error}</p>}
     <section className="store-menu-panel">
       <h3>Menu details</h3>
@@ -98,13 +99,12 @@ export default function StoreMenuBuilder({ storeId }) {
         const itemIds = items.map((item) => String(item.id));
         const allSelected = itemIds.length > 0 && itemIds.every((id) => selectedProducts.includes(id));
         const open = expanded.includes(category.id);
-        const onlineGroups = onlineGroupsFor(category.id);
         return <div className="store-menu-category" key={category.id}>
           <div className="store-menu-category-title"><label className="store-menu-check"><input type="checkbox" checked={allSelected} disabled={!items.length} onChange={(event) => setCategory(category.id, event.target.checked)} /> {category.label}</label><button type="button" aria-label={`${open ? "Collapse" : "Expand"} ${category.label}`} onClick={() => setExpanded((current) => open ? current.filter((id) => id !== category.id) : [...current, category.id])}>{open ? "⌃" : "⌄"}</button></div>
           {open && <div className="store-menu-category-body">{!items.length && <p>No catalog items in this category.</p>}{items.map((item) => {
             const id = String(item.id);
             return <div className="store-menu-product" key={id}><label className="store-menu-check"><input type="checkbox" checked={selectedProducts.includes(id)} onChange={() => toggleProduct(id)} /> <span>{item.name || item.title || `Product ${id}`}<small>{item.price ?? item.sale_price ?? ""}</small></span></label>
-              {selectedProducts.includes(id) && onlineGroups.map((group) => <div className="store-menu-modifier-group" key={group.id}><strong>{modifierData(group).name}</strong><ul>{onlineModifiersFor(group.id).map((modifier) => <li key={modifier.id}>{modifierData(modifier).name} · {modifierData(modifier).price}</li>)}</ul>{!onlineModifiersFor(group.id).length && <small>No online modifiers in this group.</small>}</div>)}
+              {selectedProducts.includes(id) && availableGroupsFor(category.id, id).map((group) => <div className="store-menu-modifier-group" key={group.id}><strong>{modifierData(group).name}</strong><ul>{availableModifiersFor(group.id).map((modifier) => <li key={modifier.id}>{modifierData(modifier).name} · {modifierData(modifier).price}</li>)}</ul>{!availableModifiersFor(group.id).length && <small>No available modifiers in this group.</small>}</div>)}
             </div>;
           })}</div>}
         </div>;
