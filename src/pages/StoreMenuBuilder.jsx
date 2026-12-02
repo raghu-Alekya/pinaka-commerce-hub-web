@@ -3,8 +3,24 @@ import { api } from "../api/http";
 import { flattenMenuCategories, modifierData, modifierGroupsApi, modifiersApi, menusApi, productCategoryIds } from "../api/storeModifiers";
 import "../styles/store-menu.css";
 
-const platforms = ["orderout", "pos", "kiosk", "online"];
-const labels = { orderout: "OrderOut", pos: "POS", kiosk: "Kiosk", online: "Online" };
+const platforms = [
+  "dine-in",
+  "takeaway",
+  "kiosk",
+  "orderout",
+  "online",
+  "mobile"
+];
+
+const labels = {
+  orderout: "OrderOut",
+  pos: "POS",
+  kiosk: "Kiosk",
+  online: "Online",
+  "dine-in": "DINE-IN",
+  takeaway: "TAKEAWAY",
+  mobile: "Mobile"
+};
 
 export default function StoreMenuBuilder({ storeId }) {
   const [catalog, setCatalog] = useState({ categories: [], products: [] });
@@ -39,9 +55,48 @@ export default function StoreMenuBuilder({ storeId }) {
     return () => { active = false; };
   }, [storeId]);
 
-  const categories = useMemo(() => flattenMenuCategories(catalog.categories), [catalog.categories]);
-  const products = Array.isArray(catalog.products) ? catalog.products : [];
-  const productsFor = (categoryId) => products.filter((product) => productCategoryIds(product).includes(categoryId));
+  const products = useMemo(
+    () => Array.isArray(catalog.products)
+        ? catalog.products
+        : [],
+    [catalog.products]
+);
+
+const productsFor = useCallback(
+    (categoryId) =>
+        products.filter((product) =>
+            productCategoryIds(product)
+                .map(String)
+                .includes(String(categoryId))
+        ),
+    [products]
+);
+
+const categories = useMemo(() => {
+    const flattened = flattenMenuCategories(
+        catalog.categories
+    );
+
+    const uniqueCategories = new Map();
+
+    flattened.forEach((category) => {
+        if (category.id == null) return;
+
+        const id = String(category.id);
+
+        if (!uniqueCategories.has(id)) {
+            uniqueCategories.set(id, {
+                ...category,
+                id
+            });
+        }
+    });
+
+    return [...uniqueCategories.values()].filter(
+        (category) =>
+            productsFor(category.id).length > 0
+    );
+}, [catalog.categories, productsFor]);
   const availableGroupsFor = (categoryId, productId) => groups.filter((group) => {
     const data = modifierData(group);
     const productIds = (data.product_ids || data.products || []).map((item) => String(typeof item === "object" ? item.id : item));
@@ -56,7 +111,20 @@ export default function StoreMenuBuilder({ storeId }) {
     setSelectedProducts((current) => checked ? [...new Set([...current, ...ids])] : current.filter((id) => !ids.includes(id)));
   };
   const toggleProduct = (id) => setSelectedProducts((current) => current.includes(id) ? current.filter((value) => value !== id) : [...current, id]);
-  const selectedCategoryIds = useMemo(() => categories.filter((category) => productsFor(category.id).some((product) => selectedProducts.includes(String(product.id)))).map((category) => category.id), [categories, products, selectedProducts]);
+  const selectedCategoryIds = useMemo(
+    () =>
+        categories
+            .filter((category) =>
+                productsFor(category.id).some(
+                    (product) =>
+                        selectedProducts.includes(
+                            String(product.id)
+                        )
+                )
+            )
+            .map((category) => category.id),
+    [categories, productsFor, selectedProducts]
+);
   const selectedCategoryCount = selectedCategoryIds.length;
 
   const saveMenu = async (event) => {
