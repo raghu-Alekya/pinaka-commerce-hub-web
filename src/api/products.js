@@ -164,19 +164,23 @@ export function normalizeProduct(
     categories = [],
     tagRows = [],
 ) {
-    let rawPayload = product?.payload ?? {};
-    if (typeof rawPayload === "string") {
-        try { rawPayload = JSON.parse(rawPayload); } catch { rawPayload = {}; }
-    }
-    if (!rawPayload || typeof rawPayload !== "object") rawPayload = {};
+    const rawPayload =
+        product?.payload &&
+        typeof product.payload ===
+            "object"
+            ? product.payload
+            : {};
     const rawCategories = product?.categories ?? rawPayload?.categories ?? [];
-    const categoryIds = Array.isArray(rawCategories) ? rawCategories.map((item) => String(item?.id ?? item)).filter(Boolean) : [];
-    const primaryCategoryId = product?.categoryId ?? product?.category_id ?? categoryIds[0] ?? "";
-    const category = categories.find((item) => String(item?.id) === String(primaryCategoryId));
-    let categoryPayload = category?.payload ?? {};
-    if (typeof categoryPayload === "string") {
-        try { categoryPayload = JSON.parse(categoryPayload); } catch { categoryPayload = {}; }
-    }
+    const categoryReferences = Array.isArray(rawCategories) ? rawCategories : [];
+    const category = categories.find((item) =>
+        String(item?.id) === String(product?.categoryId ?? product?.category_id ?? rawPayload?.categoryId ?? rawPayload?.category_id ?? categoryReferences[0]?.id ?? "")
+        || categoryReferences.some((reference) => String(typeof reference === "object" ? reference?.name : reference).toLowerCase() === String(item?.name ?? "").toLowerCase())
+    );
+    const resolvedCategories = categoryReferences.map((reference) => {
+        if (typeof reference !== "string") return reference;
+        const match = categories.find((item) => String(item?.name ?? "").toLowerCase() === reference.toLowerCase());
+        return match ? { id: match.id, name: match.name } : reference;
+    });
 
     // -----------------------------------------------------
     // BASIC PRODUCT DATA
@@ -333,9 +337,15 @@ export function normalizeProduct(
         categoryId:
             product?.categoryId ??
             product?.category_id ??
-            primaryCategoryId,
+            rawPayload?.categoryId ??
+            rawPayload?.category_id ??
+            product?.categories?.[0]?.id ??
+            rawPayload?.categories?.[0]?.id ??
+            category?.id ??
+            "",
 
-        categoryIds,
+        categories:
+            resolvedCategories,
 
         parentId:
             product?.parentId ??
