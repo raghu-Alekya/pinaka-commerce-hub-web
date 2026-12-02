@@ -182,19 +182,23 @@ export function normalizeProduct(
     product = {},
     categories = []
 ) {
-    const category =
-        categories.find(
-            (item) =>
-                item?.id ===
-                product?.categoryId
-        );
-
     const rawPayload =
         product?.payload &&
         typeof product.payload ===
             "object"
             ? product.payload
             : {};
+    const rawCategories = product?.categories ?? rawPayload?.categories ?? [];
+    const categoryReferences = Array.isArray(rawCategories) ? rawCategories : [];
+    const category = categories.find((item) =>
+        String(item?.id) === String(product?.categoryId ?? product?.category_id ?? rawPayload?.categoryId ?? rawPayload?.category_id ?? categoryReferences[0]?.id ?? "")
+        || categoryReferences.some((reference) => String(typeof reference === "object" ? reference?.name : reference).toLowerCase() === String(item?.name ?? "").toLowerCase())
+    );
+    const resolvedCategories = categoryReferences.map((reference) => {
+        if (typeof reference !== "string") return reference;
+        const match = categories.find((item) => String(item?.name ?? "").toLowerCase() === reference.toLowerCase());
+        return match ? { id: match.id, name: match.name } : reference;
+    });
 
     // -----------------------------------------------------
     // BASIC PRODUCT DATA
@@ -335,7 +339,16 @@ export function normalizeProduct(
 
         categoryId:
             product?.categoryId ??
+            product?.category_id ??
+            rawPayload?.categoryId ??
+            rawPayload?.category_id ??
+            product?.categories?.[0]?.id ??
+            rawPayload?.categories?.[0]?.id ??
+            category?.id ??
             "",
+
+        categories:
+            resolvedCategories,
 
         parentId:
             product?.parentId ??
