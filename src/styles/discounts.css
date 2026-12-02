@@ -81,16 +81,19 @@
   display: block;
 }
 
-.discount-name-cell strong,
+.discount-name-cell,
 .discount-product-cell,
 .discount-amount {
-  color: #202124;
+  color: #102d59;
+  font-size: 13px;
+  font-weight: 600;
 }
 
 .discount-name-cell small {
   margin-top: 4px;
-  color: #727d91;
+  color: #5f728e;
   font-size: 11px;
+  font-weight: 400;
   white-space: nowrap;
 }
 
@@ -198,6 +201,12 @@
   background: #eff9f2;
   color: #276b42;
   font-size: 13px;
+}
+
+.discount-notice.error {
+  border-color: #f2c9c9;
+  background: #fff3f2;
+  color: #a42c2c;
 }
 
 .discount-notice button {

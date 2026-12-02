@@ -1,5 +1,5 @@
 import { isUuid, normalizeStoreForConfiguration } from "../api/storeDetails";
-import { useEffect, useLayoutEffect, useMemo, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { NavLink, useLocation, useNavigate, useParams } from "react-router-dom";
 
 import { getMerchant } from "../api/merchants";
@@ -156,6 +156,11 @@ function isOrderOutFeatureEnabled(...sources) {
     source?.features,
     source?.enabledFeatures,
     source?.enabled_features,
+    source?.storeType?.features,
+    source?.store_type?.features,
+    source?.type?.features,
+    source?.storeTypeFeatures,
+    source?.store_type_features,
     source?.onboardingSetup?.features,
     source?.onboarding_setup?.features,
   ]).filter(Array.isArray);
@@ -164,7 +169,7 @@ function isOrderOutFeatureEnabled(...sources) {
       ? feature
       : feature?.name || feature?.featureName || feature?.feature_name || feature?.featureLabel || feature?.feature_label || feature?.featureKey || feature?.feature_key || feature?.code || "";
     const disabled = feature && typeof feature === "object"
-      && (feature.enabled === false || feature.isEnabled === false || feature.is_enabled === false || feature.active === false || feature.included === false);
+      && (feature.enabled === false || feature.isEnabled === false || feature.is_enabled === false || feature.active === false || feature.included === false || feature.selected === false || feature.isSelected === false || feature.is_selected === false);
     return !disabled && /order[\s_-]*out/i.test(String(name));
   });
 }
@@ -826,15 +831,10 @@ export default function StoreConfiguration() {
                     </form>
                   )}
                   {message && <div className="store-message info" role="status">{message}</div>}
-                  {showOrderOutOnboarding && <SummaryFields
-                    title="Order Out Onboarding"
-                    subtitle="Order Out is enabled for this restaurant store."
-                    items={[
-                      ["Onboarding Status", store.orderOutOnboardingStatus || store.order_out_onboarding_status || storeResponse?.orderOutOnboardingStatus || storeResponse?.order_out_onboarding_status || "Not started"],
-                      ["Store", store.name],
-                      ["Store Code", store.storeCode || store.store_code || store.id],
-                    ]}
-                  />}
+                  {showOrderOutOnboarding && <>
+                    <OrderOutBusinessInformationForm store={store} storeResponse={storeResponse} merchant={merchant} />
+                    <OrderOutSettingsForm store={store} storeResponse={storeResponse} />
+                  </>}
                 </div>
                 <StoreCouponOverview merchantId={merchant?.id || merchant?.merchantId || merchant?.merchant_id || store?.merchantId || store?.merchant_id || store?.merchant?.id || merchantId} storeId={store?.uuid || storeId} />
                 </>
@@ -1070,4 +1070,56 @@ export default function StoreConfiguration() {
       )}
     </div>
   );
+}
+
+function OrderOutBusinessInformationForm({ store = {}, storeResponse = {}, merchant = {} }) {
+  const details = store.orderOutBusinessInformation || store.order_out_business_information ||
+    storeResponse.orderOutBusinessInformation || storeResponse.order_out_business_information || {};
+  const value = (...keys) => keys.map((key) => details[key] ?? store[key] ?? storeResponse[key] ?? merchant[key]).find((item) => item != null) || "";
+  const accountName = value("orderOutAccountName", "order_out_account_name", "accountName", "account_name") ||
+    `(PINAKA) (PINAKA) ${store.name || store.storeName || ""}`.trim();
+  const managerFirstName = value("orderOutAccountManagerFirstName", "order_out_account_manager_first_name", "firstName", "first_name");
+  const managerLastName = value("orderOutAccountManagerLastName", "order_out_account_manager_last_name", "lastName", "last_name");
+
+  return <section className="orderout-business-panel" aria-labelledby="orderout-business-title">
+    <h2 id="orderout-business-title">Pinaka User Business Information</h2>
+    <form className="orderout-business-form" onSubmit={(event) => event.preventDefault()}>
+      <label><span>OrderOut API KEY</span><input type="password" autoComplete="new-password" defaultValue={value("orderOutApiKey", "order_out_api_key", "apiKey", "api_key")} /></label>
+      <label><span>OrderOut Account Id</span><input type="text" defaultValue={value("orderOutAccountId", "order_out_account_id", "accountId", "account_id")} /></label>
+      <div className="orderout-business-note"><span>-</span><p>To create an OrderOut account, please fill in the details below to enable the button.</p></div>
+      <label><span>OrderOut Account Name</span><input type="text" defaultValue={accountName} /></label>
+      <label><span>OrderOut Account Manager Email</span><input type="email" defaultValue={value("orderOutAccountManagerEmail", "order_out_account_manager_email", "email", "merchantEmail", "merchant_email")} /></label>
+      <label><span>OrderOut Account Manager First Name</span><input type="text" defaultValue={managerFirstName} /></label>
+      <label><span>OrderOut Account Manager Last Name</span><input type="text" defaultValue={managerLastName} /></label>
+      <label><span>OrderOut Account Manager Phone</span><input type="tel" defaultValue={value("orderOutAccountManagerPhone", "order_out_account_manager_phone", "phone", "merchantPhoneNumber", "merchant_phone_number")} /></label>
+      <label><span>Store Info</span><input type="text" defaultValue={value("storeInfo", "store_info") || store.name || store.storeName || ""} /></label>
+    </form>
+  </section>;
+}
+
+function OrderOutSettingsForm({ store = {}, storeResponse = {} }) {
+  const formRef = useRef(null);
+  const settings = store.orderOutSettings || store.order_out_settings ||
+    storeResponse.orderOutSettings || storeResponse.order_out_settings || {};
+  const value = (...keys) => keys.map((key) => settings[key] ?? store[key] ?? storeResponse[key]).find((item) => item != null) || "";
+
+  return <section className="orderout-settings-panel" aria-labelledby="orderout-settings-title">
+    <h2 id="orderout-settings-title">OrderOut Settings</h2>
+    <form ref={formRef} className="orderout-settings-form" onSubmit={(event) => event.preventDefault()}>
+      <label><span>OrderOut Restaurant ID</span><input type="text" defaultValue={value("restaurantId", "restaurant_id", "orderOutRestaurantId", "order_out_restaurant_id")} /></label>
+      <label><span>Billing ID</span><input type="text" defaultValue={value("billingId", "billing_id", "orderOutBillingId", "order_out_billing_id")} /></label>
+      <label><span>Point Of Sale ID</span><input type="text" defaultValue={value("pointOfSaleId", "point_of_sale_id", "posId", "pos_id")} /></label>
+      <label><span>Point Of Account ID</span><input type="text" defaultValue={value("pointOfAccountId", "point_of_account_id", "accountId", "account_id")} /></label>
+      <label><span>OrderOut Connected On</span><input type="text" defaultValue={value("connectedOn", "connected_on", "orderOutConnectedOn", "order_out_connected_on")} /></label>
+      <div className="orderout-settings-actions">
+        <button type="button" className="sf-outline" onClick={() => formRef.current?.querySelectorAll("input").forEach((input) => { input.value = ""; })}>Clear</button>
+        <button type="submit" className="store-config-btn">Save Changes</button>
+      </div>
+      <div className="orderout-webhook-divider" aria-hidden="true" />
+      <label className="orderout-webhook-field"><span>Webhook URL</span><div className="orderout-webhook-controls">
+        <input type="url" defaultValue={value("webhookUrl", "webhook_url", "orderOutWebhookUrl", "order_out_webhook_url")} />
+        <button type="button" className="store-config-btn">Connect Webhook</button>
+      </div></label>
+    </form>
+  </section>;
 }

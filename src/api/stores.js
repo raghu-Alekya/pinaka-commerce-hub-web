@@ -103,9 +103,10 @@ export async function listMerchantStores(merchantId) {
     return [];
   };
   return findList(response)
+    .map(normalizeStore)
     .map((store) => ({
-      value: String(store.id || store.uuid || store.storeId || store._id || ""),
-      label: store.name || store.storeName || store.storeId || store.id || "",
+      value: String(store.id || store.storeId || store.storeCode || ""),
+      label: store.storeName || store.storeCode || store.id || "",
     }))
     .filter((store) => store.value && store.label);
 }

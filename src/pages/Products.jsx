@@ -17,6 +17,7 @@ import { getStoreTags } from "../api/tags";
 import { menusApi, modifierGroupsApi, modifiersApi, productCategoryIds } from "../api/storeModifiers";
 import { formatCurrency } from "../utils/currency";
 import "../styles/products.css";
+import "../styles/employee-view.css";
 
 export const normalizeStock = (val) =>
     String(val ?? "")
@@ -139,6 +140,7 @@ export default function Products({
 }) {
     const [search, setSearch] = useState("");
     const [category, setCategory] = useState("");
+    const [tag, setTag] = useState("");
     const [type, setType] = useState("");
     const [stockStatus, setStockStatus] = useState("");
 
@@ -194,6 +196,7 @@ export default function Products({
     const channelMenusStorageKey = `restaurant-channel-menus:${store?.uuid || store?.id || storeId || "default"}`;
     const [menuView, setMenuView] = useState(menuManagementView);
     const [savedMenuRecords, setSavedMenuRecords] = useState([]);
+    const [viewingSavedMenu, setViewingSavedMenu] = useState(null);
     const [publishingMenuId, setPublishingMenuId] = useState("");
     const [menuItemEdits, setMenuItemEdits] = useState({});
     const [menuItemSelections, setMenuItemSelections] = useState({});
@@ -389,6 +392,9 @@ export default function Products({
         setMenuTargetChannels((menuAssignments[name] || details.channels || []).filter((channel) => menuTargetOptions.some((option) => option.id === channel)));
         const savedSelections = menuItemSelections[`menu:${name}`] || {};
         setMenuFormProductIds(Object.keys(savedSelections).filter((id) => savedSelections[id]));
+        setMenuFormPriceEdits(Object.fromEntries(Object.entries(menuItemEdits[`menu:${name}`] || {})
+            .filter(([, edit]) => edit?.price !== undefined && edit?.price !== null)
+            .map(([id, edit]) => [id, String(edit.price)])));
         setExpandedMenuGroups({});
         setShowMenuTypeForm(true);
     };
@@ -590,12 +596,24 @@ export default function Products({
             next[`menu:${name}`] = productSelection;
             return next;
         });
+        const savedMenuEdits = Object.fromEntries(Object.entries(menuFormPriceEdits).map(([id, price]) => [id, { price }]));
+        setMenuItemEdits((current) => {
+            const next = { ...current };
+            const previous = oldName ? next[`menu:${oldName}`] || {} : {};
+            if (oldName && oldName !== name) delete next[`menu:${oldName}`];
+            next[`menu:${name}`] = { ...previous, ...savedMenuEdits };
+            return next;
+        });
         try {
             const savedItems = JSON.parse(window.localStorage.getItem(menuItemsStorageKey) || "{}");
             const selections = { ...(savedItems.selections || {}) };
+            const edits = { ...(savedItems.edits || {}) };
+            const previousEdits = oldName ? edits[`menu:${oldName}`] || {} : {};
             if (oldName && oldName !== name) delete selections[`menu:${oldName}`];
+            if (oldName && oldName !== name) delete edits[`menu:${oldName}`];
             selections[`menu:${name}`] = productSelection;
-            window.localStorage.setItem(menuItemsStorageKey, JSON.stringify({ ...savedItems, selections }));
+            edits[`menu:${name}`] = { ...previousEdits, ...(edits[`menu:${name}`] || {}), ...savedMenuEdits };
+            window.localStorage.setItem(menuItemsStorageKey, JSON.stringify({ ...savedItems, edits, selections }));
         } catch { /* The form selection remains active for this session. */ }
         if (oldName && oldName !== name) {
             setMenuItemEdits((current) => {
@@ -702,6 +720,10 @@ export default function Products({
     const menuCatalogProducts = products;
     const activeMenuTaxonomyRows = menuTaxonomyRows;
     const productGroups = useMemo(() => groupProductVariants(menuCatalogProducts), [menuCatalogProducts]);
+    const availableTags = useMemo(() => [...new Set(productGroups.flatMap(({ product, variants }) =>
+        [product, ...variants].flatMap((item) => Array.isArray(item.tags) ? item.tags : [])
+            .map((itemTag) => String(itemTag || "").trim()).filter(Boolean),
+    ))].sort((a, b) => a.localeCompare(b)), [productGroups]);
     const menuProductGroups = useMemo(() => {
         const grouped = new Map();
         activeMenuTaxonomyRows.forEach((category) => {
@@ -833,7 +855,7 @@ export default function Products({
                 });
             }
             if (showMenuManagement && loadedProducts.length === 0) {
-                throw new Error(`No products were returned for store ${storeId} by either catalog API.`);
+                throw new Error(`No products were returned for store ${storeId} by the catalog, product, or menu template APIs.`);
             }
             if (requestId !== catalogRequestId.current) return;
             if (showMenuManagement) setMenuFullCategoryRows(catalog.categories || []);
@@ -925,6 +947,9 @@ export default function Products({
             const matchesCategory =
                 !category || searchableProducts.some((item) => item.category === category);
 
+            const matchesTag =
+                !tag || searchableProducts.some((item) => Array.isArray(item.tags) && item.tags.includes(tag));
+
             const matchesDiet =
                 !menuDiet || searchableProducts.some((item) => getMenuDietType(item) === menuDiet);
 
@@ -942,6 +967,7 @@ export default function Products({
             return (
                 matchesSearch &&
                 matchesCategory &&
+                matchesTag &&
                 matchesDiet &&
                 matchesType &&
                 matchesStock &&
@@ -952,6 +978,7 @@ export default function Products({
         productGroups,
         search,
         category,
+        tag,
         menuDiet,
         type,
         stockStatus,
@@ -1035,6 +1062,7 @@ export default function Products({
     const clearFilters = () => {
         setSearch("");
         setCategory("");
+        setTag("");
         setMenuDiet("");
         setType("");
         setStockStatus("");
@@ -1209,6 +1237,35 @@ export default function Products({
         </div>;
     }
 
+    if (showMenuManagement && viewingSavedMenu) {
+        const menu = viewingSavedMenu;
+        const data = menu.menu_data || menu.menuData || {};
+        const metaData = menu.meta_data || menu.metaData || {};
+        const platform = menu.platform;
+        const menuName = menu.menu_name || menu.menuName || "Menu";
+        const selection = metaData.selection || data;
+        const categories = Array.isArray(data.categories) ? data.categories : [];
+        const isOrderOut = platform === "ORDEROUT";
+        const itemRows = isOrderOut
+            ? categories.flatMap((category) => (category.entities || []).filter((entity) => entity.type === "ITEM").map((item) => ({ item, category: category.name || category.title || "Not provided" })))
+            : (Array.isArray(selection.items) ? selection.items : (selection.product_ids || []).map((id) => ({ id }))).map((item) => {
+                const id = String(item.id ?? item.product_id ?? item.productId ?? item);
+                const categoryNames = (selection.category_product_ids || {});
+                const assignedCategories = Object.entries(categoryNames).filter(([, ids]) => Array.isArray(ids) && ids.map(String).includes(id)).map(([categoryId]) => menuFormCategories.find((category) => String(category.id) === String(categoryId))?.name).filter(Boolean);
+                const catalogProduct = productGroups.find(({ product }) => String(product.id) === id)?.product;
+                return { item: typeof item === "object" ? item : { id }, category: assignedCategories.join(" / ") || catalogProduct?.category?.name || catalogProduct?.category || "Not provided", catalogProduct };
+            });
+        const destination = menuTargetOptions.find((option) => option.id === (platform === "ONLINE" ? "website" : String(platform || "").toLowerCase()))?.label || platform || "Not provided";
+        const status = isOrderOut ? metaData.orderout_upload_error ? "Upload failed" : (menu.is_published ?? menu.isPublished) ? "Published" : metaData.orderout_menu_id ? "Uploaded draft" : "Upload pending" : (menu.is_published ?? menu.isPublished) ? "Published" : "Draft";
+        const updatedAt = menu.updated_at || menu.updatedAt;
+        return <div className="products-page employee-view-page order-detail-page restaurant-menu-view-page">
+            <header className="employee-view-header order-detail-heading-row restaurant-menu-view-heading"><div><h1>{menuName}</h1><p>Menu details and included products.</p></div><div className="restaurant-menu-view-heading-actions"><span className={"restaurant-menu-list-status " + (status === "Published" ? "published" : "draft")}>{status}</span><button type="button" className="restaurant-menu-back-button" onClick={() => setViewingSavedMenu(null)}><i className="bi bi-arrow-left" /> Back</button></div></header>
+            <section className="employee-view-card order-detail-block restaurant-menu-view-card"><div className="employee-view-card-header"><span><i className="bi bi-journal-text" /></span><h2>Menu</h2></div><dl className="employee-view-grid"><div className="employee-view-field"><dt>Menu name</dt><dd>{menuName}</dd></div><div className="employee-view-field"><dt>Status</dt><dd>{status}</dd></div><div className="employee-view-field"><dt>Categories</dt><dd>{categories.length || (selection.category_ids || []).length}</dd></div><div className="employee-view-field"><dt>Show menu on</dt><dd>{destination}</dd></div><div className="employee-view-field"><dt>Last updated</dt><dd>{updatedAt ? new Date(updatedAt).toLocaleString() : "Not provided"}</dd></div><div className="employee-view-field"><dt>Description</dt><dd>{menu.menu_description || menu.menuDescription || "Not provided"}</dd></div></dl></section>
+            <section className="restaurant-menu-view-card"><h2><i className="bi bi-box-seam" /> Products</h2><div className="restaurant-menu-view-table-wrap"><table className="restaurant-menu-view-table"><thead><tr><th>Product</th><th>Categories</th><th>Original price</th><th>Changed price</th></tr></thead><tbody>{itemRows.map(({ item, category, catalogProduct }) => { const id = String(item.id ?? item.product_id ?? item.productId ?? ""); const product = catalogProduct || productGroups.find(({ product: entry }) => String(entry.id) === id)?.product; const originalPrice = Number(product?.price ?? item.original_price ?? item.originalPrice ?? item.price) || 0; const changedPrice = Number(item.changed_price ?? item.changedPrice ?? item.menu_price ?? menuItemEdits["menu:" + menuName]?.[id]?.price ?? item.price ?? originalPrice) || 0; return <tr key={id}><td>{item.name || item.title || product?.name || "Product " + id}</td><td>{category}</td><td>{formatCurrency(originalPrice, store?.currency, store?.currencySymbol)}</td><td>{formatCurrency(changedPrice, store?.currency, store?.currencySymbol)}</td></tr>; })}{!itemRows.length && <tr><td colSpan="4" className="restaurant-menu-view-empty">No products in this menu.</td></tr>}</tbody></table></div></section>
+            <div className="restaurant-menu-view-footer"><button type="button" className="restaurant-menu-header-save" onClick={() => { setViewingSavedMenu(null); beginEditSavedMenu(menu); }}>Edit Menu</button></div>
+        </div>;
+    }
+
     return (
         <div className={`products-page${showMenuManagement && menuView === "modifiers" ? " restaurant-modifier-management" : showMenuManagement ? " restaurant-menu-management" : ""}`}>
 
@@ -1283,7 +1340,7 @@ export default function Products({
                         const destination = menuTargetOptions.find((option) => option.id === (platform === "ONLINE" ? "website" : platform?.toLowerCase()))?.label || platform;
                         const status = platform === "ORDEROUT" ? metaData.orderout_upload_error ? "Upload failed" : isPublished ? "Published" : metaData.orderout_push_requested_at ? "Push requested" : metaData.orderout_menu_id ? "Uploaded draft" : "Upload pending" : "Draft";
                         const updatedAt = menu.updated_at || menu.updatedAt ? new Date(menu.updated_at || menu.updatedAt) : null;
-                        return <tr key={menuId}><td><i className={`bi ${getMenuIcon(menuName)}`} aria-hidden="true" /> <strong>{menuName}</strong></td><td>{menuDescription || "—"}</td><td>{categoryCount}</td><td>{productCount}</td><td>{modifierCount}</td><td><div className="restaurant-menu-list-destinations"><span>{destination}</span></div></td><td className="restaurant-menu-last-updated">{updatedAt && !Number.isNaN(updatedAt.getTime()) ? updatedAt.toLocaleString() : "—"}</td><td><span className={`restaurant-menu-list-status ${isPublished ? "published" : "draft"}`}>{status}</span></td><td><div className="restaurant-menu-row-actions"><ListActions onEdit={() => beginEditSavedMenu(menu)} onDelete={() => removeSavedMenu(menu)} editLabel={`Edit ${menuName} ${destination} menu`} deleteLabel={`Delete ${menuName} ${destination} menu`} />{platform === "ORDEROUT" && <button type="button" disabled={Boolean(publishingMenuId) || !metaData.orderout_menu_id || Boolean(metaData.orderout_upload_error)} onClick={() => publishSavedOrderOutMenu(menuId)}>{publishingMenuId === menuId ? "Requesting push…" : "Publish"}</button>}</div></td></tr>;
+                        const openView = () => setViewingSavedMenu(menu); const selectRow = (event) => { if (event.target.closest("button, a, input, select, textarea, [role=\'button\']")) return; openView(); }; return <tr key={menuId} className="restaurant-menu-list-row" tabIndex={0} onClick={selectRow} onKeyDown={(event) => { if (event.target.closest("button, a, input, select, textarea, [role=\'button\']")) return; if (event.key === "Enter" || event.key === " ") { event.preventDefault(); openView(); } }}><td><i className={`bi ${getMenuIcon(menuName)}`} aria-hidden="true" /> <strong>{menuName}</strong></td><td>{menuDescription || "—"}</td><td>{categoryCount}</td><td>{productCount}</td><td>{modifierCount}</td><td><div className="restaurant-menu-list-destinations"><span>{destination}</span></div></td><td className="restaurant-menu-last-updated">{updatedAt && !Number.isNaN(updatedAt.getTime()) ? updatedAt.toLocaleString() : "—"}</td><td><span className={`restaurant-menu-list-status ${isPublished ? "published" : "draft"}`}>{status}</span></td><td><div className="restaurant-menu-row-actions"><ListActions onView={openView} onEdit={() => beginEditSavedMenu(menu)} onDelete={() => removeSavedMenu(menu)} viewLabel={`View ${menuName} ${destination} menu`} editLabel={`Edit ${menuName} ${destination} menu`} deleteLabel={`Delete ${menuName} ${destination} menu`} />{platform === "ORDEROUT" && <button type="button" disabled={Boolean(publishingMenuId) || !metaData.orderout_menu_id || Boolean(metaData.orderout_upload_error)} onClick={() => publishSavedOrderOutMenu(menuId)}>{publishingMenuId === menuId ? "Requesting push…" : "Publish"}</button>}</div></td></tr>;
                     })}</tbody></table></div> : <div className="restaurant-menu-list-empty"><i className="bi bi-journal-plus" /><h2>No menus created yet</h2><p>Create a menu to choose its categories, products, and destinations.</p></div>}
                 </section>
             )}
@@ -1503,6 +1560,19 @@ export default function Products({
                         options: [
                             { label: "All Categories", value: "" },
                             ...categories.map((item) => ({ label: item, value: item })),
+                        ],
+                    },
+                    {
+                        key: "tag",
+                        label: "Filter products by tag",
+                        value: tag,
+                        onChange: (value) => {
+                            setTag(value);
+                            setCurrentPage(1);
+                        },
+                        options: [
+                            { label: "All Tags", value: "" },
+                            ...availableTags.map((item) => ({ label: item, value: item })),
                         ],
                     },
                     {

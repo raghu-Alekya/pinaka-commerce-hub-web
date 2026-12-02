@@ -137,7 +137,7 @@ export function FunctionalitySettings() {
         if (cashback && typeof cashback === "object") {
           await updatePosCashback(settings.storeId, {
             enabled: visibleFeatures.cashback,
-            ...(cashback.maxCashback == null ? {} : { maxCashback: cashback.maxCashback }),
+            ...(cashback.maxCashback == null ? {} : { max_cashback: cashback.maxCashback }),
             tiers: Array.isArray(cashback.tiers) ? cashback.tiers : [],
           });
         }

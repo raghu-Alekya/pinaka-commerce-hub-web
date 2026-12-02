@@ -333,8 +333,9 @@
     height: 96px;
     padding: 10px 14px;
     border-bottom: 1px solid #e4e8ef;
-    color: #4d5970;
+    color: #102d59;
     font-size: 13px;
+    font-weight: 600;
     vertical-align: middle;
 }
 
@@ -613,8 +614,9 @@
 
 .coupon-code-cell strong {
     display: block;
-    color: #17202f;
-    font-size: 13px;
+    color: #102d59!important;
+    font-size: 13px!important;
+    font-weight: 600!important;
 }
 
 .coupon-status {
@@ -739,8 +741,10 @@
 ========================================================= */
 
 .coupon-expiry {
-    color: #30343b;
+    color: #102d59;
     white-space: nowrap;
+    font-size: 13px!important;
+    font-weight: 600;
 }
 
 .empty-value {
