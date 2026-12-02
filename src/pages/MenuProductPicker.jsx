@@ -10,7 +10,7 @@ function categoryIcon(name = "") {
   return "bi-grid";
 }
 
-export default function MenuProductPicker({ groups, selectedCategoryIds, categoryProducts, onToggleProduct, onToggleGroup, expandedGroups, availableModifierGroupsForProduct, store }) {
+export default function MenuProductPicker({ groups, selectedCategoryIds, categoryProducts, onToggleProduct, onToggleGroup, expandedGroups, availableModifierGroupsForProduct, productPrices, modifierPrices, onProductPriceChange, onModifierPriceChange, store }) {
   return <div className="menu-product-picker-groups">{groups.map((category) => {
     const key = String(category.key);
     const selected = selectedCategoryIds.includes(key);
@@ -28,7 +28,11 @@ export default function MenuProductPicker({ groups, selectedCategoryIds, categor
         const attachedGroups = availableModifierGroupsForProduct(id, key);
         return <article className="menu-product-picker-product" key={id}>
           <div className="menu-product-picker-product-row"><label><input type="checkbox" checked={assigned} onChange={(event) => onToggleProduct(category, event.target.checked, id)} /><span><strong>{product.name}</strong><b>{formatCurrency(product.price, store?.currency, store?.currencySymbol)}</b></span></label></div>
-          {attachedGroups.map((group) => <div className="restaurant-menu-product-modifiers" key={group.id}><strong>{group.name}</strong><span>{group.modifiers.length ? group.modifiers.map((modifier) => modifier.jsonData?.name ?? modifier.json_data?.name).filter(Boolean).join(", ") : "No available modifiers"}</span></div>)}
+          {assigned && <label className="menu-product-picker-price">Menu price <input type="number" min="0" step="0.01" value={productPrices[id] ?? ""} placeholder={String(product.price ?? "0")} onChange={(event) => onProductPriceChange(id, event.target.value)} /></label>}
+          {attachedGroups.map((group) => <div className="restaurant-menu-product-modifiers" key={group.id}><strong>{group.name}</strong>{group.modifiers.length ? group.modifiers.map((modifier) => {
+            const data = modifier.jsonData ?? modifier.json_data ?? {};
+            return <label className="menu-product-picker-price" key={modifier.id}>{data.name}<input type="number" min="0" step="0.01" value={modifierPrices[String(modifier.id)] ?? ""} placeholder={String(data.price ?? "0")} onChange={(event) => onModifierPriceChange(String(modifier.id), event.target.value)} /></label>;
+          }) : <span>No available modifiers</span>}</div>)}
         </article>;
       }) : <p className="restaurant-menu-create-products-empty">No products in this category.</p>)}
     </section>;
