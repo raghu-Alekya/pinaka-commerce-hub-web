@@ -4,13 +4,19 @@ import ListActions from "../components/ListActions";
 import Pagination from "../components/Pagination";
 import BentoDetailModal from "../components/BentoDetailModal";
 import {
-  createStoreAttribute,
-  createStoreAttributeTerm,
-  updateStoreAttribute,
-  deleteStoreAttribute,
+  getStoreCatalogTaxonomies,
+  syncWordpressAttributes,
 } from "../api/storeConnector";
-import { getStoreCategories, createStoreCategory, updateStoreCategory, deleteStoreCategory, readCategoryPayload } from "../api/categories";
-import { getStoreTags, createStoreTag, updateStoreTag, deleteStoreTag, readTagPayload } from "../api/tags";
+import { createStoreCategory, updateStoreCategory, deleteStoreCategory } from "../api/categories";
+import { createStoreTag, updateStoreTag, deleteStoreTag } from "../api/tags";
+import {
+  createProductAttribute,
+  createProductAttributeTerm,
+  deleteProductAttribute,
+  getProductAttribute,
+  listProductAttributes,
+  updateProductAttribute,
+} from "../api/productAttributes";
 import CreateStoreCategory from "./CreateStoreCategory";
 import CreateStoreTag from "./CreateStoreTag";
 import CreateStoreAttribute from "./CreateStoreAttribute";
@@ -39,7 +45,7 @@ const tabs = [
 ];
 
 function normalizeAttributeTerms(attribute) {
-  const rawTerms = attribute?.terms ?? attribute?.options ?? attribute?.values ?? [];
+  const rawTerms = attribute?.terms ?? attribute?.term_preview ?? attribute?.options ?? attribute?.values ?? [];
   const terms = Array.isArray(rawTerms)
     ? rawTerms
     : Array.isArray(rawTerms?.data)
@@ -55,19 +61,21 @@ function normalizeAttributeTerms(attribute) {
 }
 
 function normalizeAttribute(item) {
+  const terms = normalizeAttributeTerms(item);
   return {
     ...item,
     id: item.id ?? item.wordpressId ?? item.wordpress_id ?? item.slug ?? item.name,
     name: item.name || item.title || "Unnamed attribute",
     slug: item.slug || "—",
     productCount: Number(item.productCount ?? item.product_count ?? item.count ?? 0),
-    terms: normalizeAttributeTerms(item),
+    terms,
+    termCount: Number(item.term_count ?? item.termCount ?? terms.length),
     status: item.status || "Active",
   };
 }
 
 function categoryImageUrl(item) {
-  const image = item?.category_image ?? item?.payload?.category_image ?? item?.image ?? item?.images?.[0] ?? item?.thumbnail;
+  const image = item?.image ?? item?.images?.[0] ?? item?.thumbnail;
   if (typeof image === "string") return image;
   return image?.src || image?.url || image?.sourceUrl || item?.imageUrl || item?.image_url || item?.thumbnailUrl || item?.thumbnail_url || "";
 }
@@ -140,13 +148,18 @@ export default function StoreTaxonomy({
     useState(1);
 
   const [attributePageSize, setAttributePageSize] =
-    useState(5);
+    useState(10);
+  const [attributeTotalItems, setAttributeTotalItems] = useState(0);
+  const [attributeTotalPages, setAttributeTotalPages] = useState(1);
 
   const [categories, setCategories] = useState([]);
   const [tags, setTags] = useState([]);
   const [attributes, setAttributes] = useState([]);
   const [taxonomyLoading, setTaxonomyLoading] = useState(Boolean(storeId));
   const [taxonomyError, setTaxonomyError] = useState("");
+  const [attributeAction, setAttributeAction] = useState("");
+  const [attributeActionMessage, setAttributeActionMessage] = useState("");
+  const [attributeActionError, setAttributeActionError] = useState("");
   const [createCategoryOpen, setCreateCategoryOpen] = useState(false);
   const [editingCategory, setEditingCategory] = useState(null);
   const [createTagOpen, setCreateTagOpen] = useState(false);
@@ -159,25 +172,23 @@ export default function StoreTaxonomy({
   const applyTaxonomies = useCallback((response) => {
     const data = response?.taxonomies || response?.data?.taxonomies || response?.data || response || {};
     const categoryRows = Array.isArray(data.categories) ? data.categories : [];
-    const categoryPayload = readCategoryPayload;
     const categoryId = (item) => item.id ?? item.wordpressId ?? item.wordpress_id ?? item.slug ?? item.name;
-    const categoryName = (item) => item.name || item.category_name || item.categoryName || categoryPayload(item).category_name || categoryPayload(item).categoryName || categoryPayload(item).name || item.title || "Unnamed category";
-    const categoryNames = new Map(categoryRows.map((item) => [String(categoryId(item)), categoryName(item)]));
+    const categoryNames = new Map(categoryRows.map((item) => [String(categoryId(item)), item.name || item.title || ""]));
     const childrenByParent = new Map();
     categoryRows.forEach((item) => {
-      const rawParent = item.parentId ?? item.parent_id ?? item.parentCategoryId ?? item.parent_category_id ?? categoryPayload(item).parent_category_id ?? item.parent;
+      const rawParent = item.parentId ?? item.parent_id ?? item.parentCategoryId ?? item.parent_category_id ?? item.parent;
       const parentId = rawParent && typeof rawParent === "object"
         ? (rawParent.id ?? rawParent.wordpressId ?? rawParent.wordpress_id)
         : rawParent;
       if (parentId == null || parentId === 0 || parentId === "0" || parentId === "") return;
       const key = String(parentId);
       const children = childrenByParent.get(key) || [];
-      children.push(categoryName(item));
+      children.push(item.name || item.title || "Unnamed category");
       childrenByParent.set(key, children);
     });
 
     setCategories(categoryRows.map((item) => {
-      const rawParent = item.parentId ?? item.parent_id ?? item.parentCategoryId ?? item.parent_category_id ?? categoryPayload(item).parent_category_id ?? item.parent;
+      const rawParent = item.parentId ?? item.parent_id ?? item.parentCategoryId ?? item.parent_category_id ?? item.parent;
       const parentId = rawParent && typeof rawParent === "object"
         ? (rawParent.id ?? rawParent.wordpressId ?? rawParent.wordpress_id)
         : rawParent;
@@ -185,8 +196,8 @@ export default function StoreTaxonomy({
       ...item,
       id: categoryId(item),
       parentId: parentId == null || parentId === 0 || parentId === "0" ? "" : String(parentId),
-      name: categoryName(item),
-      slug: item.slug || item.category_slug || categoryPayload(item).slug || "—",
+      name: item.name || item.title || "Unnamed category",
+      slug: item.slug || "—",
       parent: (rawParent && typeof rawParent === "object" ? rawParent.name : null) || categoryNames.get(String(parentId)) || item.parent_name || "",
       subcategories: childrenByParent.get(String(categoryId(item))) || item.subcategories || item.children || [],
       productCount: Number(item.productCount ?? item.product_count ?? item.count ?? 0),
@@ -194,25 +205,92 @@ export default function StoreTaxonomy({
     };}));
     setTags((Array.isArray(data.tags) ? data.tags : []).map((item) => ({
       ...item,
-      id: item.id ?? item.tag_id ?? item.wordpressId ?? item.wordpress_id ?? item.slug ?? item.tag_name ?? item.name,
-      name: item.name || item.tag_name || item.tagName || readTagPayload(item).tag_name || readTagPayload(item).tagName || readTagPayload(item).name || item.title || "Unnamed tag",
-      description: item.description || readTagPayload(item).description || "",
-      slug: item.slug || readTagPayload(item).slug || "—",
+      id: item.id ?? item.wordpressId ?? item.wordpress_id ?? item.slug ?? item.name,
+      name: item.name || item.title || "Unnamed tag",
+      slug: item.slug || "—",
       productCount: Number(item.productCount ?? item.product_count ?? item.count ?? 0),
       status: item.status || "Active",
     })));
-    setAttributes((Array.isArray(data.attributes) ? data.attributes : []).map(normalizeAttribute));
   }, []);
 
   const refreshTaxonomies = useCallback(async (signal) => {
-    const [categories, tags] = await Promise.all([
-      getStoreCategories(storeId, { signal }),
-      getStoreTags(storeId, { signal }),
-    ]);
-    const response = { categories, tags, attributes: [] };
+    const response = await getStoreCatalogTaxonomies(storeId, { signal });
     applyTaxonomies(response);
     return response;
   }, [applyTaxonomies, storeId]);
+
+  const refreshAttributes = useCallback(async (signal) => {
+    if (!merchantId || !storeId) return;
+    const response = await listProductAttributes(merchantId, storeId, {
+      page: attributePage,
+      limit: attributePageSize,
+      search: search.trim(),
+      status: statusFilter ? statusFilter.toLowerCase() : "all",
+      sort: "name",
+      order: "asc",
+      signal,
+    });
+    const body = response?.data && !Array.isArray(response.data) ? response.data : response;
+    const rows = Array.isArray(response?.data) ? response.data : Array.isArray(body?.data) ? body.data : [];
+    const pagination = body?.pagination || response?.pagination || {};
+    setAttributes(rows.map(normalizeAttribute));
+    setAttributeTotalItems(Number(pagination.total ?? rows.length));
+    setAttributeTotalPages(Number(pagination.total_pages ?? Math.max(1, Math.ceil(rows.length / attributePageSize))));
+    return response;
+  }, [merchantId, storeId, attributePage, attributePageSize, search, statusFilter]);
+
+  useEffect(() => {
+    if (activeTab !== "attributes" || !storeId || !merchantId) return undefined;
+    const controller = new AbortController();
+    setTaxonomyLoading(true);
+    setTaxonomyError("");
+    refreshAttributes(controller.signal)
+      .catch((error) => {
+        if (error?.name !== "AbortError") {
+          setTaxonomyError(error?.message || "Could not load this store’s attributes.");
+          setAttributes([]);
+          setAttributeTotalItems(0);
+          setAttributeTotalPages(1);
+        }
+      })
+      .finally(() => { if (!controller.signal.aborted) setTaxonomyLoading(false); });
+    return () => controller.abort();
+  }, [activeTab, merchantId, storeId, refreshAttributes]);
+
+  const handleFetchAttributes = useCallback(async () => {
+    if (!storeId) return;
+    setAttributeAction("fetch");
+    setAttributeActionError("");
+    setAttributeActionMessage("");
+    try {
+      const response = await refreshAttributes();
+      const data = response?.data && !Array.isArray(response.data) ? response.data : response;
+      const rows = Array.isArray(response?.data) ? response.data : Array.isArray(data?.data) ? data.data : [];
+      setAttributeActionMessage(`Attributes refreshed: ${Number(data?.pagination?.total ?? rows.length)} saved for this store.`);
+    } catch (error) {
+      setAttributeActionError(error?.message || "Could not refresh this store’s attributes.");
+    } finally {
+      setAttributeAction("");
+    }
+  }, [refreshAttributes, storeId]);
+
+  const handleSyncAttributes = async () => {
+    if (!storeId) return;
+    setAttributeAction("sync");
+    setAttributeActionError("");
+    setAttributeActionMessage("");
+    try {
+      const response = await syncWordpressAttributes(storeId);
+      const data = response?.data || response || {};
+      const count = Number(data.attributeCount ?? data.count ?? 0);
+      await refreshTaxonomies();
+      setAttributeActionMessage(`Sync succeeded: ${count} attributes saved for this store.`);
+    } catch (error) {
+      setAttributeActionError(error?.message || "Could not sync attributes for this store.");
+    } finally {
+      setAttributeAction("");
+    }
+  };
 
   useEffect(() => {
     if (!storeId) {
@@ -365,12 +443,6 @@ export default function StoreTaxonomy({
         tagPageSize
     );
 
-  const attributeTotalPages =
-    Math.ceil(
-      filteredAttributes.length /
-        attributePageSize
-    );
-
 
   /* =========================================================
      VISIBLE CATEGORIES
@@ -402,13 +474,7 @@ export default function StoreTaxonomy({
      VISIBLE ATTRIBUTES
   ========================================================= */
 
-  const visibleAttributes =
-    filteredAttributes.slice(
-      (attributePage - 1) *
-        attributePageSize,
-      attributePage *
-        attributePageSize
-    );
+  const visibleAttributes = filteredAttributes;
 
 
   /* =========================================================
@@ -470,6 +536,18 @@ export default function StoreTaxonomy({
 
     setSelectedItem(item);
     setSelectedItemType(type);
+  };
+
+  const openAttributeView = async (item) => {
+    setSelectedItem(item);
+    setSelectedItemType("attribute");
+    try {
+      const response = await getProductAttribute(merchantId, storeId, item.id);
+      const detail = response?.data?.data || response?.data || response;
+      if (detail && typeof detail === "object") setSelectedItem(normalizeAttribute({ ...item, ...detail }));
+    } catch (error) {
+      setAttributeActionError(error?.message || "Could not load attribute details.");
+    }
   };
 
 
@@ -1367,16 +1445,13 @@ export default function StoreTaxonomy({
                         )}
 
 
-                        {item.terms?.length >
-                        3 ? (
+                        {Math.max(0, (item.termCount ?? item.terms?.length ?? 0) - Math.min(3, item.terms?.length ?? 0)) > 0 ? (
 
                           <span
                             className="more-terms"
-                            data-tooltip={item.terms.slice(3).map((term) => (typeof term === "object" ? term.name || term.value || "" : String(term))).filter(Boolean).join(", ")}
                           >
                             +
-                            {item.terms.length -
-                              3}
+                            {Math.max(0, (item.termCount ?? item.terms?.length ?? 0) - Math.min(3, item.terms?.length ?? 0))}
                           </span>
 
                         ) : null}
@@ -1433,7 +1508,7 @@ export default function StoreTaxonomy({
 
                       <div className="attribute-row-actions">
                         <ListActions
-                          onView={() => openView(item, "attribute")}
+                          onView={() => openAttributeView(item)}
                           viewLabel={`View ${item.name} attribute`}
                           onEdit={() => { setEditingAttribute(item); setCreateAttributeOpen(true); }}
                           editLabel={`Edit ${item.name} attribute`}
@@ -1441,8 +1516,8 @@ export default function StoreTaxonomy({
                             if (!window.confirm(`Delete the ${item.name} attribute?`)) return;
                             setAttributeActionError("");
                             try {
-                              await deleteStoreAttribute(storeId, item.id);
-                              await refreshTaxonomies();
+                              await deleteProductAttribute(merchantId, storeId, item.id);
+                              await refreshAttributes();
                             } catch (error) {
                               setAttributeActionError(error?.message || "Could not delete this attribute.");
                             }
@@ -1496,7 +1571,7 @@ export default function StoreTaxonomy({
           attributeTotalPages
         }
         totalItems={
-          filteredAttributes.length
+          attributeTotalItems
         }
         itemLabel="attributes"
         showWhenEmpty
@@ -1573,9 +1648,9 @@ export default function StoreTaxonomy({
           attribute={editingAttribute}
           onClose={() => { setCreateAttributeOpen(false); setEditingAttribute(null); }}
           onSubmit={async (payload) => {
-            if (editingAttribute) await updateStoreAttribute(storeId, editingAttribute.id, payload);
-            else await createStoreAttribute(storeId, payload);
-            await refreshTaxonomies();
+            if (editingAttribute) await updateProductAttribute(merchantId, storeId, editingAttribute.id, payload);
+            else await createProductAttribute(merchantId, storeId, payload);
+            await refreshAttributes();
             setAttributePage(1);
             setEditingAttribute(null);
             setCreateAttributeOpen(false);
@@ -1589,11 +1664,17 @@ export default function StoreTaxonomy({
     return <div className={`store-categories-page ${embedded ? "store-categories-embedded" : ""}`}>
       <ConfigureTermsComponent
         attribute={configuringAttribute}
+        merchantId={merchantId}
+        storeId={storeId}
         onClose={() => setConfiguringAttribute(null)}
-        onAddItem={async (name) => {
-          await createStoreAttributeTerm(storeId, configuringAttribute.id, { name });
-          await refreshTaxonomies();
-          setConfiguringAttribute((current) => current ? { ...current, terms: [...current.terms, name] } : current);
+        onMutation={refreshAttributes}
+        onAddItem={async (name, menuOrder) => {
+          const created = await createProductAttributeTerm(merchantId, storeId, configuringAttribute.id, { name, menu_order: menuOrder });
+          await refreshAttributes();
+          const response = await getProductAttribute(merchantId, storeId, configuringAttribute.id);
+          const detail = response?.data?.data || response?.data || response;
+          setConfiguringAttribute(detail ? normalizeAttribute(detail) : configuringAttribute);
+          return created;
         }}
       />
     </div>;
@@ -1710,17 +1791,50 @@ export default function StoreTaxonomy({
               onChange: handleStatusFilterChange,
               options: [
                 { label: "All Statuses", value: "" },
-                ...[...new Set((activeTab === "categories" ? categories : activeTab === "tags" ? tags : attributes)
-                  .map((item) => item.status || "Active"))]
-                  .map((status) => ({ label: status, value: status })),
+                { label: "Active", value: activeTab === "attributes" ? "active" : "Active" },
+                { label: "Inactive", value: activeTab === "attributes" ? "inactive" : "Inactive" },
               ],
             },
           ]}
           onClear={resetFilters}
           clearLabel="Reset"
+          trailingAction={activeTab === "attributes" && (
+            <>
+              {/* <button
+                type="button"
+                className="categories-clear-btn"
+                onClick={handleFetchAttributes}
+                disabled={!storeId || Boolean(attributeAction)}
+              >
+                <i className="bi bi-cloud-download" aria-hidden="true" />
+                {attributeAction === "fetch" ? "Refreshing…" : "Reload Attributes"}
+              </button>
+              <button
+                type="button"
+                className="categories-clear-btn"
+                onClick={handleSyncAttributes}
+                disabled={!storeId || Boolean(attributeAction)}
+              >
+                <i className="bi bi-arrow-repeat" aria-hidden="true" />
+                {attributeAction === "sync" ? "Syncing…" : "Sync Attributes"}
+              </button> */}
+            </>
+          )}
         />
 
         {taxonomyActionError && <div className="store-attribute-sync-message error" role="alert">{taxonomyActionError}</div>}
+
+        {activeTab === "attributes" && attributeActionError && (
+          <div className="store-attribute-sync-message error" role="alert">
+            {attributeActionError}
+          </div>
+        )}
+        {activeTab === "attributes" && attributeActionMessage && (
+          <div className="store-attribute-sync-message success" role="status" aria-live="polite">
+            {attributeActionMessage}
+          </div>
+        )}
+
 
         {/* ===================================================
            CONTENT

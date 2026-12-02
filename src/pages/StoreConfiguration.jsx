@@ -23,9 +23,7 @@ import StoreTags from "./StoreTags";
 import StoreAttributes from "./StoreAttributes";
 import StoreShifts from "./StoreShifts"; 
 import SafeDrops from "./SafeDrops";
-import VoidItems from "./VoidItems";
 import StorePaymentRecords from "./StorePaymentRecords";
-import Tickets from "./Tickets";
 import VendorPayments from "./VendorPayments";
 import MerchantVendors from "./MerchantVendors";
 import EmployeeAttendance, { AttendanceDetails } from "./EmployeeAttendance";
@@ -114,7 +112,6 @@ const navGroups = [
     label: "Sales & Payments",
     items: [
       ["orders", "bi-receipt", "Orders"],
-      ["tickets", "bi-ticket-detailed", "Tickets"],
       ["paymentrecords", "bi-credit-card", "Payment History"],
       ["vendorhistory", "bi-clock-history", "Vendor History"],
     ],
@@ -137,7 +134,6 @@ const navGroups = [
       ["shifts", "bi-clock-history", "Shift Management"],
       ["attendance", "bi-calendar-check", "Employee Attendance"],
       ["safedrops", "bi-safe", "Safe Drops"],
-      ["voiditems", "bi-slash-circle", "Void Items"],
     ],
   },
 ];
@@ -148,24 +144,6 @@ function isRestaurantStore(store) {
     store?.store_type?.name, store?.store_type?.code, store?.store_type?.title, store?.store_type?.label,
     typeof store?.storeType === "string" ? store.storeType : "", typeof store?.store_type === "string" ? store.store_type : "", typeof store?.type === "string" ? store.type : ""];
   return candidates.some((value) => /\brestaurants?\b/i.test(String(value || "").replace(/[_-]+/g, " ")));
-}
-
-function isOrderOutFeatureEnabled(...sources) {
-  const featureLists = sources.flatMap((source) => [
-    source?.features,
-    source?.enabledFeatures,
-    source?.enabled_features,
-    source?.onboardingSetup?.features,
-    source?.onboarding_setup?.features,
-  ]).filter(Array.isArray);
-  return featureLists.flat().some((feature) => {
-    const name = typeof feature === "string"
-      ? feature
-      : feature?.name || feature?.featureName || feature?.feature_name || feature?.featureLabel || feature?.feature_label || feature?.featureKey || feature?.feature_key || feature?.code || "";
-    const disabled = feature && typeof feature === "object"
-      && (feature.enabled === false || feature.isEnabled === false || feature.is_enabled === false || feature.active === false || feature.included === false);
-    return !disabled && /order[\s_-]*out/i.test(String(name));
-  });
 }
 
 const sectionIntro = {
@@ -185,7 +163,6 @@ const sectionIntro = {
   products: ["Products", "Manage the products listed in this store's catalog."],
   fastkeys: ["Fast Keys", "Configure quick access keys used by the store's point of sale."],
   orders: ["Orders", "Review and manage orders placed through this store."],
-  tickets: ["Tickets", "Review customers using Pay Later at this store."],
   paymentrecords: ["Payment History", "Review payment transactions recorded for this store."],
   vendorhistory: ["Vendor History", "Review payment history for this store's vendors."],
   coupons: ["Coupons", "Create and manage coupon offers available at this store."],
@@ -193,15 +170,13 @@ const sectionIntro = {
   "dynamic-pricing": ["Dynamic Pricing", "Set time based prices for products and categories at this store."],
   shifts: ["Shift Management", "Set up and review employee shifts for this store."],
   safedrops: ["Safe Drops", "Review and manage safe drop records for this store."],
-  voiditems: ["Void Items", "Review items voided from transactions at this store."],
 };
 
 // These embedded pages already render their own page heading and description.
 const sectionsWithPageHeading = new Set([
   "features", "roles", "users", "attendance", "customers", "vendors",
-  "overview", "pos", "categories", "products", "fastkeys", "vendorhistory",
-  "paymentrecords", "coupons", "discounts", "dynamic-pricing", "shifts", "safedrops", "voiditems", "orders", "tickets",
-  "tags", "attributes", "menu", "modifiers", "zones", "tables",
+  "overview", "pos", "categories", "tags", "attributes", "products", "menu", "modifiers", "fastkeys", "zones", "tables", "vendorhistory",
+  "paymentrecords", "coupons", "discounts", "shifts", "safedrops", "orders",
 ]);
 
 /* =========================================================
@@ -362,7 +337,6 @@ export default function StoreConfiguration() {
      ======================================================= */
 
   const restaurantStore = isRestaurantStore(store);
-  const showOrderOutOnboarding = restaurantStore && isOrderOutFeatureEnabled(storeResponse, store);
   const visibleNavGroups = useMemo(() => {
     return navGroups
       .filter((group) => !group.restaurantOnly || restaurantStore)
@@ -825,15 +799,6 @@ export default function StoreConfiguration() {
                     </form>
                   )}
                   {message && <div className="store-message info" role="status">{message}</div>}
-                  {showOrderOutOnboarding && <SummaryFields
-                    title="Order Out Onboarding"
-                    subtitle="Order Out is enabled for this restaurant store."
-                    items={[
-                      ["Onboarding Status", store.orderOutOnboardingStatus || store.order_out_onboarding_status || storeResponse?.orderOutOnboardingStatus || storeResponse?.order_out_onboarding_status || "Not started"],
-                      ["Store", store.name],
-                      ["Store Code", store.storeCode || store.store_code || store.id],
-                    ]}
-                  />}
                 </div>
                 <StoreCouponOverview merchantId={merchant?.id || merchant?.merchantId || merchant?.merchant_id || store?.merchantId || store?.merchant_id || store?.merchant?.id || merchantId} storeId={store?.uuid || storeId} />
                 </>
@@ -909,7 +874,13 @@ export default function StoreConfiguration() {
 
               ) : section === "attributes" ? (
 
-                <StoreAttributes key={section} merchantId={merchantId} storeId={storeId} store={store} embedded />
+                <StoreAttributes
+                  key={section}
+                  merchantId={merchant?.id || merchant?.merchantId || merchant?.merchant_id || store?.merchantId || store?.merchant_id || store?.merchant?.id || merchantId}
+                  storeId={store?.uuid || storeId}
+                  store={store}
+                  embedded
+                />
 
               /* ===========================================
                  VENDORS
@@ -975,15 +946,6 @@ export default function StoreConfiguration() {
                   embedded
                 />
 
-              ) : section === "tickets" ? (
-
-                <Tickets
-                  merchantId={merchantId || merchant?.id || store?.merchantId || store?.merchant_id || store?.merchant?.id}
-                  storeId={storeId}
-                  store={store}
-                  embedded
-                />
-
               /* ===========================================
                  FAST KEYS
                  =========================================== */
@@ -1012,10 +974,6 @@ export default function StoreConfiguration() {
                   storeId={storeId}
                   store={store}
                 />
-
-              ) : section === "voiditems" ? (
-
-                <VoidItems store={store} />
 
               ) : section === "attendance" ? (
 

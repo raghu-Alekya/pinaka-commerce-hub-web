@@ -152,3 +152,28 @@ async function postStoreSync(storeId, step) {
 export function syncWordpressDiscounts(storeId) {
   return postStoreSync(storeId, "discounts");
 }
+
+export function syncWordpressAttributes(storeId) {
+  return postStoreSync(storeId, "attributes");
+}
+
+export async function getStoreCatalogTaxonomies(storeId, { signal } = {}) {
+  if (!storeId) return { categories: [], tags: [] };
+  const [categories, tags] = await Promise.all([
+    api.get(`/stores/${encodeURIComponent(storeId)}/product-categories?page=1&limit=100`, { signal }),
+    api.get(`/api/v1/stores/${encodeURIComponent(storeId)}/product-tags?page=1&limit=100`, { signal }),
+  ]);
+  const rows = (response, keys) => {
+    const candidates = [response, response?.data, response?.result, response?.data?.data];
+    for (const candidate of candidates) {
+      if (Array.isArray(candidate)) return candidate;
+      if (!candidate || typeof candidate !== "object") continue;
+      for (const key of keys) if (Array.isArray(candidate[key])) return candidate[key];
+    }
+    return [];
+  };
+  return {
+    categories: rows(categories, ["categories", "productCategories", "product_categories", "items", "rows", "results", "records"]),
+    tags: rows(tags, ["tags", "productTags", "product_tags", "items", "rows", "results", "records"]),
+  };
+}

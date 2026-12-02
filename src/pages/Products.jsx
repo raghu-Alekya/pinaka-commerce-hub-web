@@ -12,7 +12,6 @@ import {
     normalizeCatalog,
     normalizeProduct,
 } from "../api/products";
-import { syncWordpressProducts } from "../api/storeConnector";
 import { menusApi, modifierGroupsApi, modifiersApi, productCategoryIds } from "../api/storeModifiers";
 import { formatCurrency } from "../utils/currency";
 import "../styles/products.css";

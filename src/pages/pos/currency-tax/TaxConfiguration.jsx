@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from "react";
 import FilterDropdown from "../../../components/FilterDropdown";
-import { ApiError } from "../../../api/http";
 import { getCurrencySymbol } from "../../../utils/currency";
 import {
   ConfigBadge, ConfigField, ConfigFooter, ConfigHeader, ConfigSwitch,
@@ -25,6 +24,12 @@ function currencyTaxPayload(values) {
         taxEnabled: values.taxEnabled,
         defaultTaxRate: values.defaultTaxRate === "" ? undefined : Number(values.defaultTaxRate),
         taxCalculation: values.taxCalculation,
+        taxClasses: values.taxClasses.map((item) => ({
+            ...(item.id != null ? { id: item.id } : {}),
+            ...(item.slug ? { slug: item.slug } : {}),
+            name: item.name.trim(),
+            rate: Number(item.rate),
+        })),
     };
 }
 
@@ -151,11 +156,6 @@ export function TaxConfiguration() {
                 else if (active) { setTaxClasses([]); setClassesLoaded(true); }
             } catch (error) {
                 if (!active) return;
-                if (error instanceof ApiError && error.status === 404) {
-                    setTaxClasses([]);
-                    setClassesLoaded(true);
-                    return;
-                }
                 alert(error?.message || "Unable to load currency and tax settings.");
             }
         };
