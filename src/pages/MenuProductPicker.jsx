@@ -25,7 +25,7 @@ export default function MenuProductPicker({ groups, selectedCategoryIds, categor
       {open && (category.products.length ? category.products.map((product) => {
         const id = String(product.id);
         const assigned = (categoryProducts[key] || []).includes(id);
-        const attachedGroups = assigned ? availableModifierGroupsForProduct(id, key) : [];
+        const attachedGroups = availableModifierGroupsForProduct(id, key);
         return <article className="menu-product-picker-product" key={id}>
           <div className="menu-product-picker-product-row"><label><input type="checkbox" checked={assigned} onChange={(event) => onToggleProduct(category, event.target.checked, id)} /><span><strong>{product.name}</strong><b>{formatCurrency(product.price, store?.currency, store?.currencySymbol)}</b></span></label></div>
           {attachedGroups.map((group) => <div className="restaurant-menu-product-modifiers" key={group.id}><strong>{group.name}</strong><span>{group.modifiers.length ? group.modifiers.map((modifier) => modifier.jsonData?.name ?? modifier.json_data?.name).filter(Boolean).join(", ") : "No available modifiers"}</span></div>)}

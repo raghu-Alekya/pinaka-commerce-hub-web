@@ -29,7 +29,7 @@
 .modifier-management-back { box-sizing: border-box; display: inline-flex; align-items: center; gap: 8px; min-height: 35px; margin: 0 0 14px; padding: 0 15px; border: 1px solid #5143bc; border-radius: 6px; background: #fff; color: #5143bc; font: 600 14px Inter, Arial, sans-serif; white-space: nowrap; cursor: pointer; }
 .modifier-management-back:hover { background: #f5f3ff; }
 .modifier-management-back:focus-visible { outline: 3px solid #b9adff; outline-offset: 2px; }
-.modifier-management-form-grid { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(260px, .85fr); align-items: start; gap: 14px; }
+.modifier-management-form-grid { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(260px, .85fr); align-items: stretch; gap: 14px; }
 .modifier-management-modifier-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 14px; }
 .modifier-management-group-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 14px; }
 .modifier-management-side { display: grid; gap: 14px; }
@@ -54,6 +54,7 @@
 .modifier-management-checkbox input, .modifier-management-product-list input { width: 16px; height: 16px; min-height: 0; margin: 0; accent-color: #5c4be0; }
 .modifier-management-search { margin-bottom: 10px; }
 .modifier-management-product-list { display: grid; gap: 7px; max-height: 310px; overflow-y: auto; }
+.modifier-management-form-grid > .modifier-management-card > .modifier-management-product-list { max-height: 161px; }
 .modifier-management-product-list label { display: flex; align-items: flex-start; gap: 9px; padding: 9px 10px; border: 1px solid #e7eaf0; border-radius: 7px; color: #34435f; font-size: 12px; cursor: pointer; }
 .modifier-management-product-list label > input { flex: 0 0 16px; margin-top: 1px; }
 .modifier-management-product-list label span { display: grid; gap: 3px; }

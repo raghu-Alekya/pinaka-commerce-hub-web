@@ -11,6 +11,7 @@ import PosConfiguration from "./pos/PosConfiguration";
 import Zones from "./pos/restaurant/Zones";
 import Tables from "./pos/restaurant/Tables";
 import Products from "./Products";
+import ModifierManagement from "./ModifierManagement";
 import MenuManagement from "./MenuManagement";
 import Coupons from "./Coupons";
 import Discounts from "./Discounts";
@@ -871,14 +872,7 @@ export default function StoreConfiguration() {
 
               ) : section === "modifiers" ? (
 
-                <Products
-                  merchantId={merchantId}
-                  storeId={storeId}
-                  store={store}
-                  menuManagement
-                  menuManagementView="modifiers"
-                  embedded
-                />
+                <ModifierManagement storeId={storeId} store={store} />
 
               ) : section === "products" ? (
 
