@@ -11,6 +11,7 @@ import PosConfiguration from "./pos/PosConfiguration";
 import Zones from "./pos/restaurant/Zones";
 import Tables from "./pos/restaurant/Tables";
 import Products from "./Products";
+import ModifierManagement from "./ModifierManagement";
 import MenuManagement from "./MenuManagement";
 import Coupons from "./Coupons";
 import Discounts from "./Discounts";
@@ -21,11 +22,11 @@ import FastKeys from "./FastKeys";
 import StoreCategories from "./StoreCategories";
 import StoreTags from "./StoreTags";
 import StoreAttributes from "./StoreAttributes";
-import StoreModifiers from "./StoreModifiers";
-import StoreMenuBuilder from "./StoreMenuBuilder";
-import StoreShifts from "./StoreShifts";
+import StoreShifts from "./StoreShifts"; 
 import SafeDrops from "./SafeDrops";
+import VoidItems from "./VoidItems";
 import StorePaymentRecords from "./StorePaymentRecords";
+import Tickets from "./Tickets";
 import VendorPayments from "./VendorPayments";
 import MerchantVendors from "./MerchantVendors";
 import EmployeeAttendance, { AttendanceDetails } from "./EmployeeAttendance";
@@ -114,6 +115,7 @@ const navGroups = [
     label: "Sales & Payments",
     items: [
       ["orders", "bi-receipt", "Orders"],
+      ["tickets", "bi-ticket-detailed", "Tickets"],
       ["paymentrecords", "bi-credit-card", "Payment History"],
       ["vendorhistory", "bi-clock-history", "Vendor History"],
     ],
@@ -136,6 +138,7 @@ const navGroups = [
       ["shifts", "bi-clock-history", "Shift Management"],
       ["attendance", "bi-calendar-check", "Employee Attendance"],
       ["safedrops", "bi-safe", "Safe Drops"],
+      ["voiditems", "bi-slash-circle", "Void Items"],
     ],
   },
 ];
@@ -146,6 +149,24 @@ function isRestaurantStore(store) {
     store?.store_type?.name, store?.store_type?.code, store?.store_type?.title, store?.store_type?.label,
     typeof store?.storeType === "string" ? store.storeType : "", typeof store?.store_type === "string" ? store.store_type : "", typeof store?.type === "string" ? store.type : ""];
   return candidates.some((value) => /\brestaurants?\b/i.test(String(value || "").replace(/[_-]+/g, " ")));
+}
+
+function isOrderOutFeatureEnabled(...sources) {
+  const featureLists = sources.flatMap((source) => [
+    source?.features,
+    source?.enabledFeatures,
+    source?.enabled_features,
+    source?.onboardingSetup?.features,
+    source?.onboarding_setup?.features,
+  ]).filter(Array.isArray);
+  return featureLists.flat().some((feature) => {
+    const name = typeof feature === "string"
+      ? feature
+      : feature?.name || feature?.featureName || feature?.feature_name || feature?.featureLabel || feature?.feature_label || feature?.featureKey || feature?.feature_key || feature?.code || "";
+    const disabled = feature && typeof feature === "object"
+      && (feature.enabled === false || feature.isEnabled === false || feature.is_enabled === false || feature.active === false || feature.included === false);
+    return !disabled && /order[\s_-]*out/i.test(String(name));
+  });
 }
 
 const sectionIntro = {
@@ -163,10 +184,9 @@ const sectionIntro = {
   menu: ["Menu Management", "Manage the items and availability shown to dine-in and online order customers."],
   modifiers: ["Add-ons & Modifiers", "Configure item options and choose which menu items can use them."],
   products: ["Products", "Manage the products listed in this store's catalog."],
-  menu: ["Menu Management", "Choose destinations, categories, and items for this store's menu."],
-  modifiers: ["Add-ons & Modifiers", "Manage category modifier groups and their modifiers."],
   fastkeys: ["Fast Keys", "Configure quick access keys used by the store's point of sale."],
   orders: ["Orders", "Review and manage orders placed through this store."],
+  tickets: ["Tickets", "Review customers using Pay Later at this store."],
   paymentrecords: ["Payment History", "Review payment transactions recorded for this store."],
   vendorhistory: ["Vendor History", "Review payment history for this store's vendors."],
   coupons: ["Coupons", "Create and manage coupon offers available at this store."],
@@ -174,13 +194,15 @@ const sectionIntro = {
   "dynamic-pricing": ["Dynamic Pricing", "Set time based prices for products and categories at this store."],
   shifts: ["Shift Management", "Set up and review employee shifts for this store."],
   safedrops: ["Safe Drops", "Review and manage safe drop records for this store."],
+  voiditems: ["Void Items", "Review items voided from transactions at this store."],
 };
 
 // These embedded pages already render their own page heading and description.
 const sectionsWithPageHeading = new Set([
   "features", "roles", "users", "attendance", "customers", "vendors",
-  "overview", "pos", "categories", "tags", "attributes", "products", "menu", "modifiers", "fastkeys", "zones", "tables", "vendorhistory",
-  "paymentrecords", "coupons", "discounts", "dynamic-pricing", "shifts", "safedrops", "orders",
+  "overview", "pos", "categories", "products", "fastkeys", "vendorhistory",
+  "paymentrecords", "coupons", "discounts", "dynamic-pricing", "shifts", "safedrops", "voiditems", "orders", "tickets",
+  "tags", "attributes", "menu", "modifiers", "zones", "tables",
 ]);
 
 /* =========================================================
@@ -341,6 +363,7 @@ export default function StoreConfiguration() {
      ======================================================= */
 
   const restaurantStore = isRestaurantStore(store);
+  const showOrderOutOnboarding = restaurantStore && isOrderOutFeatureEnabled(storeResponse, store);
   const visibleNavGroups = useMemo(() => {
     return navGroups
       .filter((group) => !group.restaurantOnly || restaurantStore)
@@ -803,6 +826,15 @@ export default function StoreConfiguration() {
                     </form>
                   )}
                   {message && <div className="store-message info" role="status">{message}</div>}
+                  {showOrderOutOnboarding && <SummaryFields
+                    title="Order Out Onboarding"
+                    subtitle="Order Out is enabled for this restaurant store."
+                    items={[
+                      ["Onboarding Status", store.orderOutOnboardingStatus || store.order_out_onboarding_status || storeResponse?.orderOutOnboardingStatus || storeResponse?.order_out_onboarding_status || "Not started"],
+                      ["Store", store.name],
+                      ["Store Code", store.storeCode || store.store_code || store.id],
+                    ]}
+                  />}
                 </div>
                 <StoreCouponOverview merchantId={merchant?.id || merchant?.merchantId || merchant?.merchant_id || store?.merchantId || store?.merchant_id || store?.merchant?.id || merchantId} storeId={store?.uuid || storeId} />
                 </>
@@ -832,11 +864,15 @@ export default function StoreConfiguration() {
 
               ) : section === "menu" ? (
 
-                <StoreMenuBuilder storeId={store?.uuid || storeId} />
+                <MenuManagement
+                  merchantId={merchantId}
+                  storeId={storeId}
+                  store={store}
+                />
 
               ) : section === "modifiers" ? (
 
-                <StoreModifiers storeId={store?.uuid || storeId} />
+                <ModifierManagement storeId={storeId} store={store} />
 
               ) : section === "products" ? (
 
@@ -847,4 +883,191 @@ export default function StoreConfiguration() {
                   embedded
                 />
 
+              /* ===========================================
+                 CATEGORIES
+                 =========================================== */
 
+              ) : section === "categories" ? (
+
+                <StoreCategories
+                  key={section}
+                  merchantId={merchantId}
+                  storeId={storeId}
+                  store={store}
+                  embedded
+                />
+
+              ) : section === "tags" ? (
+
+                <StoreTags key={section} merchantId={merchantId} storeId={storeId} store={store} embedded />
+
+              ) : section === "attributes" ? (
+
+                <StoreAttributes key={section} merchantId={merchantId} storeId={storeId} store={store} embedded />
+
+              /* ===========================================
+                 VENDORS
+                 =========================================== */
+
+              ) : section === "vendors" ? (
+
+                <MerchantVendors
+                  storeId={store?.uuid || storeId}
+                  store={store}
+                  merchantId={merchant?.id || merchant?.merchantId || merchant?.merchant_id || store?.merchantId || store?.merchant_id || store?.merchant?.id || merchantId}
+                  currency={store?.currency}
+                  currencySymbol={store?.currencySymbol}
+                />
+
+              ) : section === "vendorhistory" ? (
+
+                <VendorPayments
+                  key={section}
+                  viewMode="payments"
+                  merchantId={merchantId}
+                  storeId={storeId}
+                  store={store}
+                  embedded
+                />
+
+              /* ===========================================
+                 COUPONS
+                 =========================================== */
+
+              ) : section === "coupons" ? (
+
+                <Coupons
+                  merchantId={merchantId}
+                  storeId={storeId}
+                  store={store}
+                  embedded
+                />
+
+              ) : section === "discounts" ? (
+
+                <Discounts
+                  merchantId={merchantId}
+                  storeId={storeId}
+                  store={store}
+                  embedded
+                />
+
+              ) : section === "dynamic-pricing" ? (
+
+                <DynamicPricing merchantId={merchantId} storeId={storeId} store={store} embedded />
+
+              /* ===========================================
+                 ORDERS
+                 =========================================== */
+
+              ) : section === "orders" ? (
+
+                <Orders
+                  merchantId={merchantId || merchant?.id || store?.merchantId || store?.merchant_id || store?.merchant?.id}
+                  storeId={storeId}
+                  store={store}
+                  embedded
+                />
+
+              ) : section === "tickets" ? (
+
+                <Tickets
+                  merchantId={merchantId || merchant?.id || store?.merchantId || store?.merchant_id || store?.merchant?.id}
+                  storeId={storeId}
+                  store={store}
+                  embedded
+                />
+
+              /* ===========================================
+                 FAST KEYS
+                 =========================================== */
+
+              ) : section === "fastkeys" ? (
+
+                <FastKeys />
+
+              /* ===========================================
+                 SHIFT MANAGEMENT
+                 =========================================== */
+
+              ) : section === "shifts" ? (
+
+                <StoreShifts
+                  merchantId={merchantId || store?.merchantId || store?.merchant_id || merchant?.id}
+                  storeId={storeId}
+                  store={store}
+                  embedded
+                />
+
+              ) : section === "safedrops" ? (
+
+                <SafeDrops
+                  merchantId={merchantId}
+                  storeId={storeId}
+                  store={store}
+                />
+
+              ) : section === "voiditems" ? (
+
+                <VoidItems store={store} />
+
+              ) : section === "attendance" ? (
+
+                <EmployeeAttendance store={store} embedded onViewRecord={setAttendanceDetailRecord} />
+
+              /* ===========================================
+                 PAYMENT RECORDS
+                 =========================================== */
+
+              ) : section === "paymentrecords" ? (
+
+                <StorePaymentRecords
+                  merchantId={merchantId || merchant?.id || store?.merchantId || store?.merchant_id || store?.merchant?.id}
+                  storeId={storeId}
+                  store={store}
+                  embedded
+                />
+
+              /* ===========================================
+                 CUSTOMERS
+                 =========================================== */
+
+              ) : section === "customers" ? (
+
+                <StoreCustomers
+                  merchantId={merchantId}
+                  storeId={storeId}
+                  store={store}
+                  embedded
+                />
+
+              /* ===========================================
+                 FALLBACK
+                 =========================================== */
+
+              ) : (
+
+                <div className="store-panel">
+
+                  <h2>
+                    Store Configuration
+                  </h2>
+
+                  <p>
+                    Select a configuration
+                    section from the sidebar.
+                  </p>
+
+                </div>
+
+              )}
+
+              </div>
+            </section>
+
+          </div>
+        </>
+      )}
+    </div>
+  );
+}

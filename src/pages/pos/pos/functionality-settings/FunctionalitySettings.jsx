@@ -13,7 +13,6 @@ const FEATURE_GROUPS = [
       ["customItems", "Custom Items"],
       ["cardPayments", "Card Payments"],
       ["partialPayments", "Partial Payments"],
-      ["payLater", "Pay Later"],
       ["ebtPayments", "EBT Payments"],
       ["fullRefunds", "Full Refunds"],
       ["partialRefunds", "Partial Refunds"],
@@ -64,7 +63,10 @@ const RESTAURANT_FEATURE_GROUPS = [
     ],
   },
 ];
-const DEFAULTS = Object.fromEntries(FEATURE_GROUPS.flatMap(({ items }) => items.map(([key]) => [key, false])));
+const DEFAULTS = {
+  ...Object.fromEntries(FEATURE_GROUPS.flatMap(({ items }) => items.map(([key]) => [key, false]))),
+  payLater: false,
+};
 const RESTAURANT_FEATURE_KEYS = RESTAURANT_FEATURE_GROUPS.flatMap(({ items }) => items.map(([key]) => key));
 const CONVENIENCE_STORE_RESTRICTED_FEATURES = new Set(["payLater", "weighingScale"]);
  
