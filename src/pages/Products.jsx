@@ -12,7 +12,8 @@ import {
     normalizeCatalog,
     normalizeProduct,
 } from "../api/products";
-import { syncWordpressProducts } from "../api/storeConnector";
+import { getStoreCategories } from "../api/categories";
+import { getStoreTags } from "../api/tags";
 import { menusApi, modifierGroupsApi, modifiersApi, productCategoryIds } from "../api/storeModifiers";
 import { formatCurrency } from "../utils/currency";
 import "../styles/products.css";
@@ -780,12 +781,15 @@ export default function Products({
             setLoading(true);
 
             setLoadError("");
-            const response = await pendingStoreRead(`store-products:${storeId}`, () => showMenuManagement
-                ? api.get(`/stores/${encodeURIComponent(storeId)}/catalog`)
-                : productsApi.getCatalog(storeId));
+            const [response, categoryRows, tagRows] = await Promise.all([
+                pendingStoreRead(`store-products:${storeId}`, () => showMenuManagement
+                    ? api.get(`/stores/${encodeURIComponent(storeId)}/catalog`)
+                    : productsApi.getCatalog(storeId)),
+                getStoreCategories(storeId).catch(() => []),
+                getStoreTags(storeId).catch(() => []),
+            ]);
 
-            const catalog =
-                normalizeCatalog(response, categoryRows, tagRows);
+            const catalog = normalizeCatalog(response, categoryRows, tagRows);
 
             let loadedProducts = catalog.products || [];
             if (showMenuManagement && loadedProducts.length === 0) {
