@@ -48,6 +48,7 @@ export default function ModifierManagement({ storeId, store }) {
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(5);
   const [formError, setFormError] = useState("");
+  const [saving, setSaving] = useState(false);
   const [viewingRecord, setViewingRecord] = useState(null);
 
   useEffect(() => {
@@ -176,6 +177,7 @@ export default function ModifierManagement({ storeId, store }) {
   const saveGroup = async () => {
     if (!groupDraft?.name.trim()) { setFormError("Enter a modifier group name."); return; }
     const saved = { ...groupDraft, name: groupDraft.name.trim(), updatedAt: new Date().toISOString() };
+    setSaving(true);
     try {
       const data = { name: saved.name, kind: saved.kind, selection: saved.selection, product_ids: saved.assignedItemIds, category_ids: [], is_available: saved.available };
       const record = editingGroupId
@@ -183,6 +185,7 @@ export default function ModifierManagement({ storeId, store }) {
         : await modifierGroupsApi.create(storeId, data);
       saved.id = record.id || saved.id;
     } catch (error) { setFormError(error.message || "Could not save modifier group."); return; }
+    finally { setSaving(false); }
     setGroups((current) => editingGroupId
       ? current.map((group) => group.id === editingGroupId ? saved : group)
       : [...current, saved]);
@@ -213,6 +216,8 @@ export default function ModifierManagement({ storeId, store }) {
     if (price !== "" && (!Number.isFinite(Number(price)) || Number(price) < 0)) { setFormError("Enter a valid price."); return; }
     const value = formatModifierOption(name, price);
     const original = modifierOrigin;
+    setSaving(true);
+    setFormError("");
     try {
       const data = { name, price: String(price || 0), modifier_group_ids: modifierDraft.groupIds, is_available: modifierDraft.available };
       const record = original?.id
@@ -221,32 +226,11 @@ export default function ModifierManagement({ storeId, store }) {
       setModifierRecords((current) => original?.id
         ? current.map((item) => item.id === original.id ? record : item)
         : [...current, record]);
-    } catch (error) { setFormError(error.message || "Could not save modifier."); return; }
-    setGroups((current) => (current || []).map((group) => {
-      const options = (group.options || []).filter((option) => !(original && original.groupIds.includes(group.id) && option === original.raw));
-      if (modifierDraft.groupIds.includes(group.id) && !options.some((option) => option.toLowerCase() === value.toLowerCase())) options.push(value);
-      return { ...group, options, updatedAt: new Date().toISOString() };
-    }));
-    setSaving(true); setFormError("");
-    try {
-      for (const group of updates) {
-        if (!modifierDraft.groupIds.includes(group.id) && !(original?.groupIds || []).includes(group.id)) continue;
-        const payload = { ...group, product_ids: group.assignedItemIds || [], category_ids: group.categoryIds || [], is_available: group.available !== false };
-        delete payload.id; delete payload.assignedItemIds; delete payload.available; delete payload.categoryIds; delete payload.updatedAt;
-        await modifierGroupsApi.update(store?.uuid || storeId, group.id, payload);
-      }
-    setModifierAvailability((current) => {
-      const next = { ...current };
-      if (original) delete next[original.raw.toLowerCase()];
-      next[value.toLowerCase()] = modifierDraft.available;
-      return next;
-    });
-      const allModifiers = await modifiersApi.list(store?.uuid || storeId);
-      const old = (Array.isArray(allModifiers) ? allModifiers : []).find((record) => String(modifierData(record).name || "").toLowerCase() === (original?.raw ? parseModifierOption(original.raw).name.toLowerCase() : "") && modifierData(record).managed_from_group_options === true);
-      const data = { name, price: Number(price || 0), is_available: modifierDraft.available, modifier_group_ids: modifierDraft.groupIds, managed_from_group_options: true };
-      if (old) await modifiersApi.update(store?.uuid || storeId, old.id, data); else await modifiersApi.create(store?.uuid || storeId, data);
-      if (old && String(modifierData(old).name || "").toLowerCase() !== name.toLowerCase()) await modifiersApi.remove(store?.uuid || storeId, old.id);
-      setGroups(updates);
+      setGroups((current) => (current || []).map((group) => {
+        const options = (group.options || []).filter((option) => !(original && original.groupIds.includes(group.id) && option === original.raw));
+        if (modifierDraft.groupIds.includes(group.id) && !options.some((option) => option.toLowerCase() === value.toLowerCase())) options.push(value);
+        return { ...group, options };
+      }));
       setModifierAvailability((current) => ({ ...current, [value.toLowerCase()]: modifierDraft.available }));
       goToList("modifiers");
     } catch (error) { setFormError(error.message || "Could not save modifier."); }
@@ -260,18 +244,7 @@ export default function ModifierManagement({ storeId, store }) {
       ...group,
       options: (group.options || []).filter((option) => !(row.groupIds.includes(group.id) && option.toLowerCase() === row.raw.toLowerCase())),
     })));
-    try {
-      for (const group of updates.filter((group) => row.groupIds.includes(group.id))) {
-        const payload = { ...group, product_ids: group.assignedItemIds || [], category_ids: group.categoryIds || [], is_available: group.available !== false };
-        delete payload.id; delete payload.assignedItemIds; delete payload.available; delete payload.categoryIds;
-        await modifierGroupsApi.update(store?.uuid || storeId, group.id, payload);
-      }
-      const records = await modifiersApi.list(store?.uuid || storeId);
-      const record = (Array.isArray(records) ? records : []).find((item) => String(modifierData(item).name || "").toLowerCase() === row.name.toLowerCase() && modifierData(item).managed_from_group_options === true);
-      if (record) await modifiersApi.remove(store?.uuid || storeId, record.id);
-      setGroups(updates);
-      setModifierAvailability((current) => { const next = { ...current }; delete next[row.id]; return next; });
-    } catch (error) { setLoadError(error.message || "Could not delete modifier."); }
+    setModifierAvailability((current) => { const next = { ...current }; delete next[row.id]; return next; });
   };
 
   const heading = pageMode === "group-form"
@@ -362,7 +335,7 @@ export default function ModifierManagement({ storeId, store }) {
     </>}
 
     {pageMode === "list" && <>
-      {loadError && <div className="modifier-management-error" role="alert">{loadError}</div>}
+      {formError && <div className="modifier-management-error" role="alert">{formError}</div>}
       <nav className="modifier-management-tabs" role="tablist" aria-label="Modifier management sections">
         <button type="button" role="tab" aria-selected={tab === "groups"} className={tab === "groups" ? "active" : ""} onClick={() => { setTab("groups"); clearFilters(); }}>Modifier Groups</button>
         <button type="button" role="tab" aria-selected={tab === "modifiers"} className={tab === "modifiers" ? "active" : ""} onClick={() => { setTab("modifiers"); clearFilters(); }}>Modifiers</button>
