@@ -173,6 +173,8 @@ export default function Products({
     const [savingMenu, setSavingMenu] = useState(false);
     const [menuFormProductIds, setMenuFormProductIds] = useState([]);
     const [menuFormCategoryProducts, setMenuFormCategoryProducts] = useState({});
+    const [menuProductPrices, setMenuProductPrices] = useState({});
+    const [menuModifierPrices, setMenuModifierPrices] = useState({});
     const [expandedMenuGroups, setExpandedMenuGroups] = useState({});
     const [menuDescription, setMenuDescription] = useState("");
     const [menuDetailsByName, setMenuDetailsByName] = useState({});
@@ -267,6 +269,8 @@ export default function Products({
         setMenuFormCategoryIds(categoryIds);
         setMenuFormProductIds([...new Set(productIds)]);
         setMenuFormCategoryProducts(assignments);
+        setMenuProductPrices(metaData.price_overrides?.product_prices || {});
+        setMenuModifierPrices(metaData.price_overrides?.modifier_prices || {});
         setExpandedMenuGroups({});
         setMenuFormError("");
         setShowMenuTypeForm(true);
@@ -369,6 +373,8 @@ export default function Products({
         setEditingSavedMenuId("");
         setMenuFormProductIds([]);
         setMenuFormCategoryProducts({});
+        setMenuProductPrices({});
+        setMenuModifierPrices({});
         setMenuDescription("");
     };
     const beginEditMenuForm = (name) => {
@@ -501,6 +507,8 @@ export default function Products({
         category_ids: categoryIds,
         product_ids: assignedProductIds,
         category_product_ids: categoryProductIds,
+        product_prices: Object.fromEntries(Object.entries(menuProductPrices).filter(([id, price]) => assignedProductIds.includes(id) && price !== "")),
+        modifier_prices: Object.fromEntries(Object.entries(menuModifierPrices).filter(([, price]) => price !== "")),
         // Include the full catalog category objects so menu-service can retain
         // WooCommerce fields even when its local category projection is sparse.
         category_data: menuFullCategoryRows.length ? menuFullCategoryRows : menuTaxonomyRows
@@ -723,17 +731,18 @@ export default function Products({
         )
     );
     }, [productGroups, activeMenuTaxonomyRows]);
-    const availableModifierGroupsForProduct = (productId, categoryId) => (modifierGroups || [])
+    const availableModifierGroupsForProduct = (productId, categoryId) => [...new Map((modifierGroups || [])
         .filter((group) => group.isAvailable !== false && (
             (group.assignedItemIds || []).map(String).includes(String(productId))
             || (group.categoryIds || []).map(String).includes(String(categoryId))
         ))
+        .map((group) => [String(group.id), group])).values()]
         .map((group) => ({
             ...group,
-            modifiers: menuModifiers.filter((modifier) => {
+            modifiers: [...new Map(menuModifiers.filter((modifier) => {
                 const data = modifier.jsonData ?? modifier.json_data ?? {};
                 return data.is_available !== false && (data.modifier_group_ids || []).map(String).includes(String(group.id));
-            }),
+            }).map((modifier) => [String(modifier.id), modifier])).values()],
         }));
     const setMenuProductGroupSelected = (group, checked, productId = null) => {
         const key = String(group.key);
@@ -1192,7 +1201,7 @@ export default function Products({
                     </section>
                     <section className="restaurant-menu-create-products" aria-label="Choose menu categories and products">
                             <header className="restaurant-menu-items-heading"><div><div><h3>Categories &amp; Items</h3><p>Choose categories and products to include in this menu.</p></div></div><div><button type="button" onClick={() => { const available = menuProductGroups.filter((group) => group.products.length); const assignments = Object.fromEntries(available.map((group) => [String(group.key), group.products.map((product) => String(product.id))])); setMenuCategoryNames(available.map((group) => group.rootCategory)); setMenuFormCategoryIds(available.map((group) => String(group.key))); setMenuFormCategoryProducts(assignments); setMenuFormProductIds([...new Set(Object.values(assignments).flat())]); }}>Select All</button><button type="button" onClick={() => { setMenuCategoryNames([]); setMenuFormCategoryIds([]); setMenuFormCategoryProducts({}); setMenuFormProductIds([]); }}>Clear All</button></div></header>
-                            {menuProductGroups.length ? <MenuProductPicker groups={menuProductGroups} selectedCategoryIds={menuFormCategoryIds} categoryProducts={menuFormCategoryProducts} onToggleProduct={setMenuProductGroupSelected} onToggleGroup={(key) => setExpandedMenuGroups((current) => ({ ...current, [key]: !(current[key] ?? false) }))} expandedGroups={expandedMenuGroups} availableModifierGroupsForProduct={availableModifierGroupsForProduct} store={store} /> : <div className="restaurant-menu-create-products-empty" role="alert">{loading ? "Loading catalog products…" : loadError ? `Catalog error: ${loadError}` : `No products returned by /connector/api/v1/stores/${storeId}/catalog. Try reloading the page.`}</div>}
+                            {menuProductGroups.length ? <MenuProductPicker groups={menuProductGroups} selectedCategoryIds={menuFormCategoryIds} categoryProducts={menuFormCategoryProducts} onToggleProduct={setMenuProductGroupSelected} onToggleGroup={(key) => setExpandedMenuGroups((current) => ({ ...current, [key]: !(current[key] ?? false) }))} expandedGroups={expandedMenuGroups} availableModifierGroupsForProduct={availableModifierGroupsForProduct} productPrices={menuProductPrices} modifierPrices={menuModifierPrices} onProductPriceChange={(id, value) => setMenuProductPrices((current) => ({ ...current, [id]: value }))} onModifierPriceChange={(id, value) => setMenuModifierPrices((current) => ({ ...current, [id]: value }))} store={store} /> : <div className="restaurant-menu-create-products-empty" role="alert">{loading ? "Loading catalog products…" : loadError ? `Catalog error: ${loadError}` : `No products returned by /connector/api/v1/stores/${storeId}/catalog. Try reloading the page.`}</div>}
                     </section>
                     <div className="restaurant-menu-create-footer"><div className="restaurant-menu-create-summary"><strong>Status: Draft</strong><span>·</span><strong>{menuProductGroups.filter((group) => group.products.some((product) => menuFormProductIds.includes(String(product.id)))).length} / {menuFormCategories.length} categories</strong><span>·</span><strong>{menuFormProductIds.length} / {menuProductGroups.reduce((count, group) => count + group.products.length, 0)} items</strong><span>·</span><strong>{modifierGroups?.length || 0} modifiers</strong></div><div className="restaurant-menu-create-actions"><button type="button" onClick={closeMenuForm}>Cancel</button><button type="submit" disabled={savingMenu || !menuTypeName.trim() || !menuTargetChannels.length || menuCategoriesLoading}>{savingMenu ? "Saving…" : editingSavedMenuId || editingChannelId || editingMenuName ? "Save Changes" : "Create Menu"}</button></div></div>
                 </form>

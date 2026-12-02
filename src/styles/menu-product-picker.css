@@ -16,6 +16,10 @@
 .menu-product-picker-product-row > label > span { display: grid; gap: 4px; }
 .menu-product-picker-product-row > label strong { color: #34435f; font-size: 13px; }
 .menu-product-picker-product-row > label b { color: #5c4be0; font-size: 13px; }
+.menu-product-picker-price { display: inline-flex; align-items: center; gap: 8px; margin: 6px 12px 6px 40px; color: #52617d; font-size: 11px; }
+.menu-product-picker-price input { box-sizing: border-box; width: 82px; min-height: 28px; padding: 3px 6px; border: 1px solid #d7dce6; border-radius: 6px; font: inherit; font-size: 12px; }
+.restaurant-menu-product-modifiers { flex-wrap: wrap; align-items: center; }
+.restaurant-menu-product-modifiers .menu-product-picker-price { margin: 0 4px 0 0; }
 .menu-product-picker-group-toggle { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 0 10px; border: 1px solid #e1e5ed; border-radius: 8px; background: #f5f6f8; color: #68758a; font: inherit; font-size: 11px; font-weight: 650; white-space: nowrap; cursor: pointer; }
 .menu-product-picker-group-toggle > i:first-child { font-size: 12px; }
 .menu-product-picker-group-toggle.is-open { border-color: #e0dcff; background: #f1edff; color: #6332c9; }
