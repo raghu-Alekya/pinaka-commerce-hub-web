@@ -10,7 +10,9 @@ import {
   deleteStoreAttribute,
 } from "../api/storeConnector";
 import { getStoreCategories, createStoreCategory, updateStoreCategory, deleteStoreCategory, readCategoryPayload } from "../api/categories";
+import { pendingStoreRead } from "../api/http";
 import { getStoreTags, createStoreTag, updateStoreTag, deleteStoreTag, readTagPayload } from "../api/tags";
+import { productsApi, extractProducts } from "../api/products";
 import CreateStoreCategory from "./CreateStoreCategory";
 import CreateStoreTag from "./CreateStoreTag";
 import CreateStoreAttribute from "./CreateStoreAttribute";
@@ -67,9 +69,10 @@ function normalizeAttribute(item) {
 }
 
 function categoryImageUrl(item) {
-  const image = item?.category_image ?? item?.payload?.category_image ?? item?.image ?? item?.images?.[0] ?? item?.thumbnail;
+  const payload = readCategoryPayload(item);
+  const image = item?.category_image ?? item?.categoryImage ?? payload.category_image ?? payload.categoryImage ?? item?.image ?? item?.images?.[0] ?? item?.thumbnail;
   if (typeof image === "string") return image;
-  return image?.src || image?.url || image?.sourceUrl || item?.imageUrl || item?.image_url || item?.thumbnailUrl || item?.thumbnail_url || "";
+  return image?.src || image?.url || image?.sourceUrl || image?.image_url || image?.imageUrl || item?.imageUrl || item?.image_url || item?.thumbnailUrl || item?.thumbnail_url || "";
 }
 
 export default function StoreTaxonomy({
@@ -162,6 +165,27 @@ export default function StoreTaxonomy({
     const categoryPayload = readCategoryPayload;
     const categoryId = (item) => item.id ?? item.wordpressId ?? item.wordpress_id ?? item.slug ?? item.name;
     const categoryName = (item) => item.name || item.category_name || item.categoryName || categoryPayload(item).category_name || categoryPayload(item).categoryName || categoryPayload(item).name || item.title || "Unnamed category";
+    const productRows = Array.isArray(data.products) ? data.products : [];
+    const productCounts = new Map();
+    const tagProductCounts = new Map();
+    productRows.forEach((product) => {
+      const payload = product?.payload && typeof product.payload === "object" ? product.payload : {};
+      const references = product?.category_ids ?? payload.category_ids ?? product?.categories ?? payload.categories ?? [];
+      const ids = (Array.isArray(references) ? references : [])
+        .map((reference) => typeof reference === "object" ? reference?.id ?? reference?.category_id : reference)
+        .filter((id) => id != null && id !== "");
+      if (!ids.length) {
+        const fallbackId = product?.categoryId ?? product?.category_id ?? payload.categoryId ?? payload.category_id;
+        if (fallbackId != null && fallbackId !== "") ids.push(fallbackId);
+      }
+      [...new Set(ids.map(String))].forEach((id) => productCounts.set(id, (productCounts.get(id) || 0) + 1));
+
+      const tagReferences = product?.tag_ids ?? payload.tag_ids ?? product?.tags ?? payload.tags ?? [];
+      const tagIds = (Array.isArray(tagReferences) ? tagReferences : [])
+        .map((reference) => typeof reference === "object" ? reference?.id ?? reference?.tag_id : reference)
+        .filter((id) => id != null && id !== "");
+      [...new Set(tagIds.map(String))].forEach((id) => tagProductCounts.set(id, (tagProductCounts.get(id) || 0) + 1));
+    });
     const categoryNames = new Map(categoryRows.map((item) => [String(categoryId(item)), categoryName(item)]));
     const childrenByParent = new Map();
     categoryRows.forEach((item) => {
@@ -176,7 +200,7 @@ export default function StoreTaxonomy({
       childrenByParent.set(key, children);
     });
 
-    setCategories(categoryRows.map((item) => {
+    if (Array.isArray(data.categories)) setCategories(categoryRows.map((item) => {
       const rawParent = item.parentId ?? item.parent_id ?? item.parentCategoryId ?? item.parent_category_id ?? categoryPayload(item).parent_category_id ?? item.parent;
       const parentId = rawParent && typeof rawParent === "object"
         ? (rawParent.id ?? rawParent.wordpressId ?? rawParent.wordpress_id)
@@ -189,30 +213,43 @@ export default function StoreTaxonomy({
       slug: item.slug || item.category_slug || categoryPayload(item).slug || "—",
       parent: (rawParent && typeof rawParent === "object" ? rawParent.name : null) || categoryNames.get(String(parentId)) || item.parent_name || "",
       subcategories: childrenByParent.get(String(categoryId(item))) || item.subcategories || item.children || [],
-      productCount: Number(item.productCount ?? item.product_count ?? item.count ?? 0),
+      productCount: productCounts.get(String(categoryId(item))) ?? Number(item.productCount ?? item.product_count ?? item.count ?? 0),
       status: item.status || "Active",
     };}));
-    setTags((Array.isArray(data.tags) ? data.tags : []).map((item) => ({
+    if (Array.isArray(data.tags)) setTags(data.tags.map((item) => ({
       ...item,
       id: item.id ?? item.tag_id ?? item.wordpressId ?? item.wordpress_id ?? item.slug ?? item.tag_name ?? item.name,
       name: item.name || item.tag_name || item.tagName || readTagPayload(item).tag_name || readTagPayload(item).tagName || readTagPayload(item).name || item.title || "Unnamed tag",
       description: item.description || readTagPayload(item).description || "",
       slug: item.slug || readTagPayload(item).slug || "—",
-      productCount: Number(item.productCount ?? item.product_count ?? item.count ?? 0),
+      productCount: tagProductCounts.get(String(item.id ?? item.tag_id ?? item.wordpressId ?? item.wordpress_id ?? item.slug ?? item.tag_name ?? item.name)) ?? Number(item.productCount ?? item.product_count ?? item.count ?? 0),
       status: item.status || "Active",
     })));
-    setAttributes((Array.isArray(data.attributes) ? data.attributes : []).map(normalizeAttribute));
+    if (Array.isArray(data.attributes)) setAttributes(data.attributes.map(normalizeAttribute));
   }, []);
 
   const refreshTaxonomies = useCallback(async (signal) => {
-    const [categories, tags] = await Promise.all([
-      getStoreCategories(storeId, { signal }),
-      getStoreTags(storeId, { signal }),
+    const wantsCategories = activeTab === "categories";
+    const wantsTags = activeTab === "tags";
+    const wantsProductCounts = wantsCategories || wantsTags;
+    const [categoryRows, tagRows, productResponse] = await Promise.all([
+      wantsCategories
+        ? pendingStoreRead("taxonomy-categories:" + storeId, () => getStoreCategories(storeId))
+        : Promise.resolve(undefined),
+      wantsTags
+        ? pendingStoreRead("taxonomy-tags:" + storeId, () => getStoreTags(storeId))
+        : Promise.resolve(undefined),
+      wantsProductCounts
+        ? pendingStoreRead("store-products:" + storeId, () => productsApi.getCatalog(storeId).catch(() => []))
+        : Promise.resolve(undefined),
     ]);
-    const response = { categories, tags, attributes: [] };
-    applyTaxonomies(response);
+    const response = {};
+    if (categoryRows !== undefined) response.categories = categoryRows;
+    if (tagRows !== undefined) response.tags = tagRows;
+    if (productResponse !== undefined) response.products = extractProducts(productResponse);
+    if (!signal?.aborted) applyTaxonomies(response);
     return response;
-  }, [applyTaxonomies, storeId]);
+  }, [activeTab, applyTaxonomies, storeId]);
 
   useEffect(() => {
     if (!storeId) {
@@ -229,7 +266,7 @@ export default function StoreTaxonomy({
     setTaxonomyError("");
     refreshTaxonomies(controller.signal)
       .catch((error) => {
-        if (error?.name !== "AbortError") {
+        if (!controller.signal.aborted && error?.name !== "AbortError") {
           setTaxonomyError(error?.message || "Could not load this store’s categories, tags, and attributes.");
           setCategories([]);
           setTags([]);

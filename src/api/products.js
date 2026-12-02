@@ -16,53 +16,96 @@ function relationIds(values) {
 }
 
 export function toPchProductPayload(values = {}) {
-    const payload = {};
-    const fields = {
-        name: "name", slug: "slug", type: "type", status: "status", featured: "featured",
-        catalogVisibility: "catalog_visibility", description: "description", shortDescription: "short_description",
-        sku: "sku", globalUniqueId: "global_unique_id", price: "regular_price", regularPrice: "regular_price",
-        salePrice: "sale_price", dateOnSaleFrom: "date_on_sale_from", dateOnSaleTo: "date_on_sale_to",
-        virtual: "virtual", downloadable: "downloadable", taxStatus: "tax_status", taxClass: "tax_class",
-        manageStock: "manage_stock", quantity: "stock_quantity", stockQuantity: "stock_quantity",
-        stockStatus: "stock_status", backorders: "backorders", soldIndividually: "sold_individually",
-        weight: "weight", dimensions: "dimensions", shippingClass: "shipping_class", shippingClassId: "shipping_class_id",
-        reviewsAllowed: "reviews_allowed", purchaseNote: "purchase_note", menuOrder: "menu_order",
-        externalUrl: "external_url", buttonText: "button_text", downloadLimit: "download_limit", downloadExpiry: "download_expiry",
-        lowStockAmount: "low_stock_amount", brand: "brand", defaultAttributes: "default_attributes", metaData: "meta_data",
+    const payload = {
+        sku: values.sku ?? null,
+        name: values.name ?? null,
+        type: values.type ?? "simple",
+        status: values.status ?? "active",
+        featured: values.featured ?? null,
+        catalog_visibility: values.catalog_visibility ?? values.catalogVisibility ?? "visible",
+        description: values.description ?? null,
+        short_description: values.short_description ?? values.shortDescription ?? null,
+        global_unique_id: values.global_unique_id ?? values.globalUniqueId ?? null,
+        regular_price: values.regular_price ?? values.regularPrice ?? values.price ?? null,
+        sale_price: values.sale_price ?? values.salePrice ?? null,
+        date_on_sale_from: values.date_on_sale_from ?? values.dateOnSaleFrom ?? null,
+        date_on_sale_to: values.date_on_sale_to ?? values.dateOnSaleTo ?? null,
+        virtual: values.virtual ?? null,
+        downloadable: values.downloadable ?? null,
+        tax_status: values.tax_status ?? values.taxStatus ?? null,
+        tax_class: values.tax_class ?? values.taxClass ?? null,
+        manage_stock: values.manage_stock ?? values.manageStock ?? null,
+        stock_quantity: values.stock_quantity ?? values.stockQuantity ?? values.quantity ?? null,
+        stock_status: values.stock_status ?? values.stockStatus ?? null,
+        backorders: values.backorders ?? null,
+        sold_individually: values.sold_individually ?? values.soldIndividually ?? null,
+        weight: values.weight ?? null,
+        dimensions: values.dimensions ?? null,
+        shipping_class: values.shipping_class ?? values.shippingClass ?? null,
+        shipping_class_id: values.shipping_class_id ?? values.shippingClassId ?? null,
+        reviews_allowed: values.reviews_allowed ?? values.reviewsAllowed ?? null,
+        purchase_note: values.purchase_note ?? values.purchaseNote ?? null,
+        menu_order: values.menu_order ?? values.menuOrder ?? null,
+        external_url: values.external_url ?? values.externalUrl ?? null,
+        button_text: values.button_text ?? values.buttonText ?? null,
+        download_limit: values.download_limit ?? values.downloadLimit ?? null,
+        download_expiry: values.download_expiry ?? values.downloadExpiry ?? null,
+        low_stock_amount: values.low_stock_amount ?? values.lowStockAmount ?? null,
+        brand: values.brand ?? null,
+        default_attributes: values.default_attributes ?? values.defaultAttributes ?? [],
+        meta_data: values.meta_data ?? values.metaData ?? [],
+        downloads: values.downloads ?? [],
+        categories: [],
+        tags: [],
+        images: [],
+        attributes: values.attributes ?? [],
+        variations: values.variations ?? [],
     };
-    for (const [key, target] of Object.entries(fields)) {
-        if (Object.prototype.hasOwnProperty.call(values, key)) payload[target] = values[key];
+    const categoryIds = values.categories ?? (values.categoryIds?.length ? values.categoryIds : values.categoryId ? [values.categoryId] : []);
+    if (Array.isArray(categoryIds) && categoryIds.length) payload.categories = relationIds(categoryIds);
+    const tagIds = values.tags ?? [];
+    if (Array.isArray(tagIds) && tagIds.length) payload.tags = relationIds(tagIds);
+    const rawImages = values.images ?? values.image;
+    if (Array.isArray(rawImages)) {
+        payload.images = rawImages.map((image) => typeof image === "string" ? { src: image, name: null, alt: null } : ({
+            src: image?.src ?? image?.url ?? null,
+            name: image?.name ?? null,
+            alt: image?.alt ?? null,
+        }));
+    } else if (rawImages) {
+        payload.images = [{
+            src: typeof rawImages === "string" ? rawImages : rawImages.src ?? rawImages.url ?? null,
+            name: typeof rawImages === "object" ? rawImages.name ?? null : null,
+            alt: typeof rawImages === "object" ? rawImages.alt ?? null : null,
+        }];
     }
-    for (const key of Object.keys(fields).map((item) => fields[item])) {
-        if (Object.prototype.hasOwnProperty.call(values, key)) payload[key] = values[key];
+    if (Array.isArray(values.variations)) {
+        payload.variations = values.variations.map((variation) => ({
+            ...(variation.id ? { id: variation.id } : {}),
+            description: variation.description ?? variation.name ?? null,
+            sku: variation.sku ?? null,
+            regular_price: variation.regular_price ?? variation.regularPrice ?? variation.price ?? null,
+            sale_price: variation.sale_price ?? variation.salePrice ?? null,
+            status: variation.status ?? "active",
+            manage_stock: variation.manage_stock ?? variation.manageStock ?? null,
+            stock_quantity: variation.stock_quantity ?? variation.stockQuantity ?? variation.quantity ?? null,
+            stock_status: variation.stock_status ?? variation.stockStatus ?? null,
+            backorders: variation.backorders ?? null,
+            weight: variation.weight ?? null,
+            dimensions: variation.dimensions ?? null,
+            image: variation.image ? (typeof variation.image === "string" ? { src: variation.image, name: null, alt: null } : variation.image) : null,
+            attributes: variation.attributes ?? null,
+            meta_data: variation.meta_data ?? variation.metaData ?? null,
+        }));
     }
-    if (Object.prototype.hasOwnProperty.call(values, "image")) {
-        const image = values.image;
-        payload.images = Array.isArray(image) ? image : image ? [{ src: typeof image === "string" ? image : image.src || image.url, name: image.name, alt: image.alt }] : [];
-    } else if (Object.prototype.hasOwnProperty.call(values, "images")) payload.images = values.images;
-    if (Object.prototype.hasOwnProperty.call(values, "categories")) payload.categories = relationIds(values.categories);
-    else if (Object.prototype.hasOwnProperty.call(values, "categoryIds") || Object.prototype.hasOwnProperty.call(values, "categoryId")) {
-        payload.categories = relationIds(values.categoryIds?.length ? values.categoryIds : values.categoryId ? [values.categoryId] : []);
-    }
-    if (Object.prototype.hasOwnProperty.call(values, "tags")) payload.tags = relationIds(values.tags);
-    if (Object.prototype.hasOwnProperty.call(values, "attributes")) payload.attributes = values.attributes;
-    if (Object.prototype.hasOwnProperty.call(values, "variations")) payload.variations = values.variations.map((variation) => ({
-        ...(variation.id ? { id: variation.id } : {}),
-        description: variation.description || variation.name || "",
-        sku: variation.sku || "",
-        regular_price: variation.regular_price ?? variation.regularPrice ?? variation.price ?? "",
-        sale_price: variation.sale_price ?? variation.salePrice ?? "",
-        status: variation.status || "active",
-        manage_stock: Boolean(variation.manage_stock ?? variation.manageStock),
-        stock_quantity: variation.stock_quantity ?? variation.stockQuantity ?? variation.quantity ?? null,
-        stock_status: variation.stock_status ?? variation.stockStatus ?? "instock",
-        backorders: variation.backorders || "no",
-        weight: variation.weight || "",
-        dimensions: variation.dimensions || {},
-        ...(variation.image ? { image: typeof variation.image === "string" ? { src: variation.image } : variation.image } : {}),
-        attributes: (variation.attributes || []).map((attribute) => ({ name: attribute.name, option: attribute.option ?? attribute.value ?? "" })),
-        ...(variation.meta_data || variation.metaData ? { meta_data: variation.meta_data || variation.metaData } : {}),
-    }));
+    payload.is_variant = values.is_variant ?? (String(payload.type).toLowerCase() === "variable" ? "Yes" : "No");
+    payload.is_combo = values.is_combo ?? null;
+    payload.in_stock = values.in_stock ?? (payload.stock_status === "instock" ? "Yes" : payload.stock_status === "outofstock" ? "No" : null);
+    payload.on_sale = values.on_sale ?? Boolean(payload.sale_price);
+    payload.purchasable = values.purchasable ?? null;
+    payload.backorders_allowed = values.backorders_allowed ?? (payload.backorders == null ? null : String(payload.backorders).toLowerCase() !== "no");
+    payload.permalink = values.permalink ?? null;
+    payload.is_veg = values.is_veg ?? null;
     return payload;
 }
 
@@ -86,6 +129,14 @@ export const productsApi = {
         }
 
         return api.get(`${storeProductsReadPath(storeId)}?page=1&limit=100`, { token });
+    },
+
+    importCsv: (storeId, file) => {
+        if (!storeId || !file) throw new Error("Store and CSV file are required to import products.");
+        const body = new FormData();
+        body.append("file", file);
+        const path = "/api/v1/stores/" + encodeURIComponent(storeId) + "/products/import-csv";
+        return api.post(path, body);
     },
 
     getProduct: (storeId, productId, token) => {
@@ -176,6 +227,16 @@ export function normalizeProduct(
         String(item?.id) === String(product?.categoryId ?? product?.category_id ?? rawPayload?.categoryId ?? rawPayload?.category_id ?? categoryReferences[0]?.id ?? "")
         || categoryReferences.some((reference) => String(typeof reference === "object" ? reference?.name : reference).toLowerCase() === String(item?.name ?? "").toLowerCase())
     );
+    let categoryPayload = category?.payload ?? {};
+    if (typeof categoryPayload === "string") {
+        try { categoryPayload = JSON.parse(categoryPayload); } catch { categoryPayload = {}; }
+    }
+    if (typeof categoryPayload?.payload === "string") {
+        try { categoryPayload = { ...categoryPayload, ...JSON.parse(categoryPayload.payload) }; } catch { /* Keep decoded category payload. */ }
+    } else if (categoryPayload?.payload && typeof categoryPayload.payload === "object") {
+        categoryPayload = { ...categoryPayload, ...categoryPayload.payload };
+    }
+    if (!categoryPayload || typeof categoryPayload !== "object") categoryPayload = {};
     const resolvedCategories = categoryReferences.map((reference) => {
         if (typeof reference !== "string") return reference;
         const match = categories.find((item) => String(item?.name ?? "").toLowerCase() === reference.toLowerCase());
@@ -335,14 +396,15 @@ export function normalizeProduct(
             "",
 
         categoryId:
-            product?.categoryId ??
-            product?.category_id ??
-            rawPayload?.categoryId ??
-            rawPayload?.category_id ??
-            product?.categories?.[0]?.id ??
-            rawPayload?.categories?.[0]?.id ??
-            category?.id ??
-            "",
+            product?.categoryId ?? product?.category_id ?? rawPayload?.categoryId ?? rawPayload?.category_id ??
+            product?.category_ids?.[0]?.id ?? product?.category_ids?.[0] ?? rawPayload?.category_ids?.[0]?.id ?? rawPayload?.category_ids?.[0] ??
+            product?.categories?.[0]?.id ?? rawPayload?.categories?.[0]?.id ?? category?.id ?? "",
+
+        categoryIds: (() => {
+            const refs = product?.category_ids ?? rawPayload?.category_ids;
+            if (Array.isArray(refs) && refs.length) return refs.map((ref) => typeof ref === "object" ? ref?.id : ref).filter((id) => id != null).map(String);
+            return resolvedCategories.map((ref) => typeof ref === "object" ? ref?.id : categories.find((item) => String(item?.name ?? "").toLowerCase() === String(ref ?? "").toLowerCase())?.id).filter((id) => id != null && id !== "").map(String);
+        })(),
 
         categories:
             resolvedCategories,

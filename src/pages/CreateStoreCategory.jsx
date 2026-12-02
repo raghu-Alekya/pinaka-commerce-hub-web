@@ -25,7 +25,7 @@ export default function CreateStoreCategory({ categories = [], category, storeId
   const [image, setImage] = useState(null);
   const [uploadedCategoryImage, setUploadedCategoryImage] = useState(null);
   const [uploadingImage, setUploadingImage] = useState(false);
-  const categoryImage = category?.category_image || categoryPayload.category_image || category?.image || category?.imageUrl || category?.image_url;
+  const categoryImage = category?.category_image || category?.categoryImage || categoryPayload.category_image || categoryPayload.categoryImage || category?.image || category?.imageUrl || category?.image_url;
   const initialImage = typeof categoryImage === "string" ? categoryImage : categoryImage?.src || categoryImage?.url || "";
   const [imagePreview, setImagePreview] = useState(initialImage);
   const [saving, setSaving] = useState(false);
@@ -150,12 +150,12 @@ export default function CreateStoreCategory({ categories = [], category, storeId
         ...(taxRateValue !== "" && taxRateValue != null && Number.isFinite(Number(taxRateValue)) ? { rate: Number(taxRateValue) } : {}),
       } : null;
       const payload = {
-        name: name.trim(),
+        category_name: name.trim(),
         slug: (slug || slugify(name)).trim(),
-        parentId: parentId || null,
+        parent_category_id: parentId || null,
         description: description.trim(),
-        taxClass,
-        categoryImage: uploadedCategoryImage || (categoryImage && typeof categoryImage === "object" ? categoryImage : null),
+        tax_class: taxClass,
+        category_image: uploadedCategoryImage || (categoryImage && typeof categoryImage === "object" ? categoryImage : null),
       };
       await onSubmit(payload);
     } catch (submitError) {
