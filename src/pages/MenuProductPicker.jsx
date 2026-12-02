@@ -1,24 +1,8 @@
-import { useEffect, useMemo, useState } from "react";
+import { useState } from "react";
 import { formatCurrency } from "../utils/currency";
 import "../styles/menu-product-picker.css";
 
-function readCatalogGroups(store, storeId) {
-  const scope = store?.uuid || store?.id || storeId || "default";
-  try {
-    const data = JSON.parse(window.localStorage.getItem(`restaurant-modifier-groups:${scope}`) || "[]");
-    return Array.isArray(data) ? data : [];
-  } catch {
-    return [];
-  }
-}
-
-function parseOption(option) {
-  const raw = String(option || "").trim();
-  const match = raw.match(/\(\s*\+?\s*(?:₹|rs\.?\s*)\s*([\d,]+(?:\.\d{1,2})?)\s*\)\s*$/i);
-  return { id: raw.toLowerCase(), name: match ? raw.slice(0, match.index).trim() : raw, price: match ? Number(match[1].replace(/,/g, "")) || 0 : 0 };
-}
-
-function getCategoryIcon(name = "") {
+function categoryIcon(name = "") {
   const value = name.toLowerCase();
   if (/beverage|drink|juice|mocktail/.test(value)) return "bi-cup-straw";
   if (/soup/.test(value)) return "bi-cup-hot";
@@ -26,26 +10,15 @@ function getCategoryIcon(name = "") {
   if (/starter|snack|appetizer|biryani|rice/.test(value)) return "bi-egg-fried";
   return "bi-grid";
 }
-export default function MenuProductPicker({ groups, selectedIds, onToggleProduct, priceEdits = {}, onChangePrice, store, storeId }) {
-  const [catalogGroups, setCatalogGroups] = useState([]);
+export default function MenuProductPicker({ groups = [], selectedIds = [], selectedCategoryIds = [], onToggleProduct, onToggleGroup, expandedGroups = {}, availableModifierGroupsForProduct, priceEdits = {}, onChangePrice, store }) {
   const [expandedProducts, setExpandedProducts] = useState({});
   const [selectedOptions, setSelectedOptions] = useState({});
 
-  useEffect(() => setCatalogGroups(readCatalogGroups(store, storeId)), [store?.uuid, store?.id, storeId]);
-
-  const groupByProduct = useMemo(() => {
-    const result = new Map();
-    catalogGroups.filter((group) => group.available !== false && Array.isArray(group.options) && group.options.length > 0).forEach((group) => {
-      (group.assignedItemIds || []).forEach((productId) => {
-        const key = String(productId);
-        result.set(key, [...(result.get(key) || []), {
-          ...group,
-          options: (group.options || []).map(parseOption).filter((option) => option.name),
-        }]);
-      });
-    });
-    return result;
-  }, [catalogGroups]);
+  const getProductGroups = (product) => {
+    if (typeof availableModifierGroupsForProduct === "function") return availableModifierGroupsForProduct(product) || [];
+    if (availableModifierGroupsForProduct instanceof Map) return availableModifierGroupsForProduct.get(String(product.id)) || [];
+    return availableModifierGroupsForProduct?.[String(product.id)] || [];
+  };
 
   const toggleOption = (productId, groupId, optionId, checked) => {
     const key = `${productId}:${groupId}`;
@@ -57,17 +30,19 @@ export default function MenuProductPicker({ groups, selectedIds, onToggleProduct
   };
 
   return <div className="menu-product-picker-groups">{groups.map((category) => {
-    const categoryIds = category.products.map((product) => String(product.id));
-    const categorySelected = categoryIds.length > 0 && categoryIds.every((id) => selectedIds.includes(id));
-    const categoryOpen = Boolean(category.open);
-    return <section className="menu-product-picker-category" key={category.key}>
+    const key = String(category.key);
+    const selected = selectedCategoryIds.includes(key);
+    const open = expandedGroups[key] ?? false;
+    const title = category.pathNames[0] || category.rootCategory || "Category";
+    const subtitle = category.pathNames.slice(1).join(" / ");
+    return <section className="menu-product-picker-category" key={key}>
       <header className="menu-product-picker-category-header">
-        <label><input type="checkbox" checked={categorySelected} onChange={(event) => onToggleProduct(category, event.target.checked)} /><i className={`menu-product-picker-category-icon bi ${getCategoryIcon(category.pathNames[0])}`} aria-hidden="true" /><span><strong>{category.pathNames[0]}</strong>{category.pathNames.length > 1 && <small>{category.pathNames.slice(1).join(" / ")}</small>}</span></label>
-        <div className="menu-product-picker-category-meta"><span>{category.products.length} {category.products.length === 1 ? "item" : "items"}</span><button type="button" aria-expanded={categoryOpen} aria-label={`${categoryOpen ? "Collapse" : "Expand"} ${category.pathNames.join(" ")}`} onClick={() => category.onToggle()}><i className={`bi bi-chevron-${categoryOpen ? "up" : "down"}`} /></button></div>
+        <label><input type="checkbox" checked={selected} disabled={!category.products.length && !selected} onChange={(event) => onToggleProduct(category, event.target.checked)} /><i className={`menu-product-picker-category-icon bi ${categoryIcon(title)}`} aria-hidden="true" /><span><strong>{title}</strong>{subtitle && <small>{subtitle}</small>}</span></label>
+        <div className="menu-product-picker-category-meta"><span>{category.products.length} {category.products.length === 1 ? "item" : "items"}</span><button type="button" aria-expanded={open} aria-label={`${open ? "Collapse" : "Expand"} ${category.pathNames.join(" ")}`} onClick={() => onToggleGroup(key)}><i className={`bi bi-chevron-${open ? "up" : "down"}`} /></button></div>
       </header>
-      {categoryOpen && category.products.map((product) => {
+      {open && (category.products.length ? category.products.map((product) => {
         const id = String(product.id);
-        const productGroups = groupByProduct.get(id) || [];
+        const productGroups = getProductGroups(product);
         const expanded = Boolean(expandedProducts[id]);
         const price = priceEdits[id] ?? product.price ?? "";
         return <article className="menu-product-picker-product" key={id}>
@@ -88,7 +63,7 @@ export default function MenuProductPicker({ groups, selectedIds, onToggleProduct
             </section>;
           })}
         </article>;
-      })}
+      }) : <p className="restaurant-menu-create-products-empty">No products in this category.</p>)}
     </section>;
   })}</div>;
 }

@@ -28,7 +28,7 @@ The original CSS was retained and reused rather than replacing the visual system
 
 Start the NestJS merchant service from the backend directory with `node --import tsx apps/merchant-service/src/main.ts`. Configure its database environment as described in the backend setup.
 
-For local React development, set `VITE_API_BASE_URL=/api/v1` and `VITE_API_PROXY_TARGET=http://localhost:3003` in `.env.development.local`, then run `npm run dev`. Existing environment files override the default local proxy. Authentication endpoints still require the configured auth service/reverse proxy; use your combined API proxy when testing login.
+For local React development, start the NestJS services from the backend directory with `npm run start:all:windows`, then run `npm run dev` here. Open `http://localhost:5173`. The development Vite proxy sends API requests to the local NestJS ports (merchant 3003, auth 3010, gateway 3000, and the other service ports). Set `VITE_LOCAL_SERVICES=false` and `VITE_API_PROXY_TARGET` to a remote API origin in `.env.development.local` if you need a remote backend.
 
 Merchant list, create, detail and edit use the existing `/api/v1/merchants` routes. Editing loads saved merchant, store and subscription data. Existing stores are updated and newly added stores are created; existing stores cannot be removed from this form.
 

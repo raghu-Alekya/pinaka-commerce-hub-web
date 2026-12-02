@@ -29,6 +29,8 @@
 .restaurant-menu-create-fields input, .restaurant-menu-create-fields select, .restaurant-menu-create-fields textarea { box-sizing: border-box; width: 100%; min-height: 52px; padding: 0 15px; border: 1px solid #cfd9e9; border-radius: 8px; background: #fff; color: #24334e; font: inherit; font-size: 13px; outline: 0; }
 .restaurant-menu-create-fields input:focus, .restaurant-menu-create-fields select:focus, .restaurant-menu-create-fields textarea:focus { border-color: #6953d8; box-shadow: 0 0 0 3px #6953d81a; }
 .restaurant-menu-create-fields textarea { min-height: 68px; padding: 12px 15px; resize: vertical; }
+.restaurant-menu-product-modifiers { display: flex; gap: 8px; margin: 0 12px 8px 40px; color: #52617d; font-size: 12px; }
+.restaurant-menu-product-modifiers strong { color: #34435f; }
 .restaurant-menu-create-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 22px; }
 .restaurant-menu-create-actions button { min-height: 42px; padding: 0 18px; border: 1px solid #d4dceb; border-radius: 7px; background: #fff; color: #536079; font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
 .restaurant-menu-create-actions button[type="submit"] { border-color: #5c4be0; background: #5c4be0; color: #fff; }
@@ -44,6 +46,10 @@
 .restaurant-menu-list-row { cursor: pointer; }
 .restaurant-menu-list-row:hover td, .restaurant-menu-list-row.is-selected td { background: #f7f5ff; }
 .restaurant-menu-list-row:focus-visible { outline: 2px solid #6953d8; outline-offset: -2px; }
+.restaurant-menu-row-actions { display: flex; align-items: center; gap: 8px; white-space: nowrap; }
+.restaurant-menu-row-actions > button { padding: 7px 10px; border: 1px solid #6953d8; border-radius: 6px; background: #fff; color: #5c4be0; font: inherit; font-weight: 600; cursor: pointer; }
+.restaurant-menu-row-actions > button:disabled { opacity: 0.5; cursor: not-allowed; }
+.restaurant-menu-create-card > form > .restaurant-menu-form-error { padding: 10px 14px; border: 1px solid #f1c6cc; border-radius: 7px; background: #fff3f4; color: #a92f3e; }
 .restaurant-menu-list-table td:first-child { color: #24334e; }
 .restaurant-menu-list-table td:first-child i { margin-right: 7px; color: #5c4be0; }
 .restaurant-menu-list-categories strong, .restaurant-menu-list-categories small { display: block; }

@@ -1,4 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
+import { readCategoryPayload } from "../api/categories";
+import { uploadStoreImage } from "../api/storeImages";
 import "../styles/create-store-category.css";
 import { getPosCurrencyTax, getStoreTaxClasses } from "./pos/currency-tax/api";
 
@@ -6,16 +8,25 @@ const slugify = (value) => value.toLowerCase().trim()
   .replace(/[^\w\s-]/g, "").replace(/[\s_-]+/g, "-").replace(/^-+|-+$/g, "");
 
 export default function CreateStoreCategory({ categories = [], category, storeId, onClose, onSubmit }) {
-  const [name, setName] = useState(category?.name || "");
-  const [slug, setSlug] = useState(category?.slug && category.slug !== "â€”" ? category.slug : "");
-  const [slugEdited, setSlugEdited] = useState(Boolean(category?.slug && category.slug !== "â€”"));
-  const [parentId, setParentId] = useState(category?.parentId ? String(category.parentId) : "");
-  const [description, setDescription] = useState(category?.description || "");
-  const [taxClassSlug, setTaxClassSlug] = useState(category?.taxClass || category?.tax_class || category?.taxClassSlug || category?.tax_class_slug || "standard");
-  const [taxClasses, setTaxClasses] = useState([{ slug: "standard", name: "Standard", rate: "" }]);
+  const categoryPayload = readCategoryPayload(category);
+  const categoryName = category?.name || category?.category_name || category?.categoryName || categoryPayload.category_name || categoryPayload.categoryName || categoryPayload.name || "";
+  const categorySlug = category?.slug || categoryPayload.slug || "";
+  const [name, setName] = useState(categoryName);
+  const [slug, setSlug] = useState(categorySlug && categorySlug !== "â€”" ? categorySlug : "");
+  const [slugEdited, setSlugEdited] = useState(Boolean(categorySlug && categorySlug !== "â€”"));
+  const initialParentId = category?.parentId ?? category?.parent_category_id ?? categoryPayload.parent_category_id;
+  const [parentId, setParentId] = useState(initialParentId ? String(initialParentId) : "");
+  const [description, setDescription] = useState(category?.description || categoryPayload.description || "");
+  const categoryTaxClass = category?.taxClass ?? category?.tax_class ?? categoryPayload.tax_class;
+  const initialTaxClassKey = categoryTaxClass?.slug || categoryTaxClass?.id || categoryTaxClass?.tax_class_id || categoryTaxClass?.name || categoryTaxClass || "";
+  const [taxClassSlug, setTaxClassSlug] = useState(String(initialTaxClassKey || "standard"));
+  const [taxClasses, setTaxClasses] = useState([{ key: "standard", slug: "standard", name: "Standard", rate: "" }]);
   const [taxClassesLoading, setTaxClassesLoading] = useState(Boolean(storeId));
   const [image, setImage] = useState(null);
-  const initialImage = category?.image?.src || category?.image?.url || category?.imageUrl || category?.image_url || "";
+  const [uploadedCategoryImage, setUploadedCategoryImage] = useState(null);
+  const [uploadingImage, setUploadingImage] = useState(false);
+  const categoryImage = category?.category_image || categoryPayload.category_image || category?.image || category?.imageUrl || category?.image_url;
+  const initialImage = typeof categoryImage === "string" ? categoryImage : categoryImage?.src || categoryImage?.url || "";
   const [imagePreview, setImagePreview] = useState(initialImage);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
@@ -27,31 +38,46 @@ export default function CreateStoreCategory({ categories = [], category, storeId
       setTaxClassesLoading(true);
       try {
         const settings = await getPosCurrencyTax(storeId).catch(() => null);
-        let rows = settings?.taxClasses || settings?.tax_classes;
+        let rows = settings?.taxClasses || settings?.tax_classes || settings?.configurationValue?.taxClasses || settings?.configuration_value?.tax_classes;
         if (!Array.isArray(rows) || !rows.length) rows = await getStoreTaxClasses(storeId).catch(() => []);
-        const defaultRate = settings?.defaultTaxRate ?? settings?.default_tax_rate ?? settings?.default_tax_rate_percent ?? "";
-        const normalized = (Array.isArray(rows) ? rows : []).map((row) => ({
-          ...row,
-          slug: row.slug || row.taxClassSlug || row.tax_class_slug || "",
-          name: row.name || row.taxClassName || row.tax_class_name || "",
-          rate: row.rate ?? row.taxRate ?? row.tax_rate ?? "",
-        })).filter((row) => row.slug);
-        const standardIndex = normalized.findIndex((row) => String(row.slug).toLowerCase() === "standard");
+        const defaultRate = settings?.defaultTaxRate ?? settings?.default_tax_rate ?? settings?.default_tax_rate_percent ?? settings?.configurationValue?.defaultTaxRate ?? settings?.configuration_value?.default_tax_rate ?? "";
+        const normalized = (Array.isArray(rows) ? rows : []).map((row) => {
+          const slug = row.slug || row.taxClassSlug || row.tax_class_slug || "";
+          const id = row.id || row.taxClassId || row.tax_class_id || "";
+          const name = row.name || row.taxClassName || row.tax_class_name || "";
+          return {
+            ...row,
+            id,
+            slug,
+            name,
+            key: String(slug || id || name),
+            rate: row.rate ?? row.taxRate ?? row.tax_rate ?? "",
+          };
+        }).filter((row) => row.key && row.name);
+        const standardIndex = normalized.findIndex((row) => String(row.slug).toLowerCase() === "standard" || String(row.name).toLowerCase() === "standard");
         if (standardIndex >= 0) {
-          normalized[standardIndex] = { ...normalized[standardIndex], name: normalized[standardIndex].name || "Standard", rate: normalized[standardIndex].rate || defaultRate };
-        } else normalized.unshift({ slug: "standard", name: "Standard", rate: defaultRate });
-        if (active) setTaxClasses(normalized);
+          normalized[standardIndex] = { ...normalized[standardIndex], rate: normalized[standardIndex].rate === "" ? defaultRate : normalized[standardIndex].rate };
+        } else if (!normalized.length) normalized.push({ id: "", key: "standard", slug: "standard", name: "Standard", rate: defaultRate });
+        if (active) {
+          setTaxClasses(normalized);
+          const matchingClass = normalized.find((row) => String(row.key) === String(initialTaxClassKey)
+            || String(row.slug).toLowerCase() === String(initialTaxClassKey).toLowerCase()
+            || String(row.name).toLowerCase() === String(initialTaxClassKey).toLowerCase());
+          if (matchingClass) setTaxClassSlug(matchingClass.key);
+          else if (!initialTaxClassKey) setTaxClassSlug((normalized.find((row) => row.slug === "standard" || row.name.toLowerCase() === "standard") || normalized[0]).key);
+        }
       } catch {
-        if (active) setTaxClasses([{ slug: "standard", name: "Standard", rate: "" }]);
+        if (active) setTaxClasses([{ id: "", key: "standard", slug: "standard", name: "Standard", rate: "" }]);
       } finally {
         if (active) setTaxClassesLoading(false);
       }
     };
     loadTaxClasses();
     return () => { active = false; };
-  }, [storeId]);
+  }, [storeId, initialTaxClassKey]);
 
-  const selectedTaxClass = taxClasses.find((item) => String(item.slug).toLowerCase() === String(taxClassSlug).toLowerCase());
+  const selectedTaxClass = taxClasses.find((item) => String(item.key) === String(taxClassSlug)
+    || String(item.slug).toLowerCase() === String(taxClassSlug).toLowerCase());
   const taxRate = selectedTaxClass?.rate;
   const displayedTaxRate = taxRate === "" || taxRate == null || !Number.isFinite(Number(taxRate)) ? "" : `${Number(taxRate)}%`;
 
@@ -84,7 +110,7 @@ export default function CreateStoreCategory({ categories = [], category, storeId
     return result;
   }, [categories, category?.id]);
 
-  const handleImage = (file) => {
+  const handleImage = async (file) => {
     setError("");
     if (file && !["image/png", "image/jpeg", "image/webp"].includes(file.type)) {
       setError("Choose a PNG, JPG, or WEBP image.");
@@ -96,20 +122,41 @@ export default function CreateStoreCategory({ categories = [], category, storeId
     }
     setImage(file || null);
     setImagePreview(file ? URL.createObjectURL(file) : "");
+    setUploadedCategoryImage(null);
+    if (!file) return;
+    setUploadingImage(true);
+    try {
+      const uploaded = await uploadStoreImage(storeId, file, "product");
+      if (!uploaded.id) throw new Error("Image uploaded, but the response did not include an image ID required by the category API.");
+      setUploadedCategoryImage(uploaded);
+    } catch (uploadError) {
+      setError(uploadError?.message || "Could not upload the category image.");
+    } finally {
+      setUploadingImage(false);
+    }
   };
 
   const submit = async (event) => {
     event.preventDefault();
     setError("");
     if (!name.trim()) return setError("Enter a category name.");
+    if (image && !uploadedCategoryImage) return setError("Wait for the category image to finish uploading, then save again.");
     setSaving(true);
     try {
-      const payload = image ? new FormData() : {};
-      const values = { name: name.trim(), slug: (slug || slugify(name)).trim(), parentId: parentId || 0, description: description.trim(), taxClass: taxClassSlug };
-      if (image) {
-        Object.entries(values).forEach(([key, value]) => payload.append(key, value));
-        payload.append("image", image);
-      } else Object.assign(payload, values);
+      const taxRateValue = selectedTaxClass?.rate;
+      const taxClass = selectedTaxClass ? {
+        id: selectedTaxClass.id || selectedTaxClass.taxClassId || selectedTaxClass.tax_class_id || selectedTaxClass.slug,
+        name: selectedTaxClass.name || selectedTaxClass.tax_class_name || selectedTaxClass.slug,
+        ...(taxRateValue !== "" && taxRateValue != null && Number.isFinite(Number(taxRateValue)) ? { rate: Number(taxRateValue) } : {}),
+      } : null;
+      const payload = {
+        name: name.trim(),
+        slug: (slug || slugify(name)).trim(),
+        parentId: parentId || null,
+        description: description.trim(),
+        taxClass,
+        categoryImage: uploadedCategoryImage || (categoryImage && typeof categoryImage === "object" ? categoryImage : null),
+      };
       await onSubmit(payload);
     } catch (submitError) {
       setError(submitError?.message || "Could not create the category.");
@@ -134,7 +181,7 @@ export default function CreateStoreCategory({ categories = [], category, storeId
             <label htmlFor="category-tax-class">Assigned Tax Class (POS)</label>
             <div className="create-category-tax-controls">
               <select id="category-tax-class" value={taxClassSlug} onChange={(event) => setTaxClassSlug(event.target.value)} disabled={taxClassesLoading}>
-                {taxClasses.map((taxClass) => <option key={taxClass.slug} value={taxClass.slug}>{taxClass.name || taxClass.slug}</option>)}
+                {taxClasses.map((taxClass) => <option key={taxClass.key} value={taxClass.key}>{taxClass.name}</option>)}
               </select>
               <input type="text" aria-label="Selected tax rate" value={displayedTaxRate} placeholder="—" disabled readOnly />
             </div>
@@ -144,13 +191,13 @@ export default function CreateStoreCategory({ categories = [], category, storeId
             <div className="create-category-image-heading"><span>Category Image</span><p>Upload a PNG, JPG, or WEBP image up to 2 MB.</p></div>
             <div className="create-category-image-row">
               <div className="create-category-image-preview">{imagePreview ? <img src={imagePreview} alt="Category preview" /> : <i className="bi bi-image" aria-hidden="true" />}</div>
-              <label className="create-category-image-input"><span>Image file</span><input type="file" accept="image/png,image/jpeg,image/webp" onChange={(event) => handleImage(event.target.files?.[0])} /></label>
+              <label className="create-category-image-input"><span>Image file</span><input type="file" accept="image/png,image/jpeg,image/webp" disabled={uploadingImage || saving} onChange={(event) => handleImage(event.target.files?.[0])} /><small>{uploadingImage ? "Uploading image…" : uploadedCategoryImage ? "Image uploaded" : "Choose a file to upload"}</small></label>
             </div>
           </div>
         </div>
         {error && <div className="create-category-error" role="alert">{error}</div>}
         </section>
-        <footer className="create-category-footer"><button type="button" className="create-category-cancel" onClick={onClose} disabled={saving}>Cancel</button><button type="submit" className="create-category-submit" disabled={saving}>{saving ? "Creating…" : "Add Category"}</button></footer>
+        <footer className="create-category-footer"><button type="button" className="create-category-cancel" onClick={onClose} disabled={saving || uploadingImage}>Cancel</button><button type="submit" className="create-category-submit" disabled={saving || uploadingImage}>{uploadingImage ? "Uploading image…" : saving ? (category ? "Saving…" : "Creating…") : category ? "Save Changes" : "Add Category"}</button></footer>
       </form>
   </main>;
 }

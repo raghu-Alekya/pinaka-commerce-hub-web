@@ -11,7 +11,6 @@ import PosConfiguration from "./pos/PosConfiguration";
 import Zones from "./pos/restaurant/Zones";
 import Tables from "./pos/restaurant/Tables";
 import Products from "./Products";
-import ModifierManagement from "./ModifierManagement";
 import MenuManagement from "./MenuManagement";
 import Coupons from "./Coupons";
 import Discounts from "./Discounts";
@@ -24,7 +23,9 @@ import StoreTags from "./StoreTags";
 import StoreAttributes from "./StoreAttributes";
 import StoreShifts from "./StoreShifts"; 
 import SafeDrops from "./SafeDrops";
+import VoidItems from "./VoidItems";
 import StorePaymentRecords from "./StorePaymentRecords";
+import Tickets from "./Tickets";
 import VendorPayments from "./VendorPayments";
 import MerchantVendors from "./MerchantVendors";
 import EmployeeAttendance, { AttendanceDetails } from "./EmployeeAttendance";
@@ -113,6 +114,7 @@ const navGroups = [
     label: "Sales & Payments",
     items: [
       ["orders", "bi-receipt", "Orders"],
+      ["tickets", "bi-ticket-detailed", "Tickets"],
       ["paymentrecords", "bi-credit-card", "Payment History"],
       ["vendorhistory", "bi-clock-history", "Vendor History"],
     ],
@@ -135,6 +137,7 @@ const navGroups = [
       ["shifts", "bi-clock-history", "Shift Management"],
       ["attendance", "bi-calendar-check", "Employee Attendance"],
       ["safedrops", "bi-safe", "Safe Drops"],
+      ["voiditems", "bi-slash-circle", "Void Items"],
     ],
   },
 ];
@@ -187,6 +190,7 @@ const sectionIntro = {
   products: ["Products", "Manage the products listed in this store's catalog."],
   fastkeys: ["Fast Keys", "Configure quick access keys used by the store's point of sale."],
   orders: ["Orders", "Review and manage orders placed through this store."],
+  tickets: ["Tickets", "Review customers using Pay Later at this store."],
   paymentrecords: ["Payment History", "Review payment transactions recorded for this store."],
   vendorhistory: ["Vendor History", "Review payment history for this store's vendors."],
   coupons: ["Coupons", "Create and manage coupon offers available at this store."],
@@ -194,13 +198,15 @@ const sectionIntro = {
   "dynamic-pricing": ["Dynamic Pricing", "Set time based prices for products and categories at this store."],
   shifts: ["Shift Management", "Set up and review employee shifts for this store."],
   safedrops: ["Safe Drops", "Review and manage safe drop records for this store."],
+  voiditems: ["Void Items", "Review items voided from transactions at this store."],
 };
 
 // These embedded pages already render their own page heading and description.
 const sectionsWithPageHeading = new Set([
   "features", "roles", "users", "attendance", "customers", "vendors",
-  "overview", "pos", "categories", "tags", "attributes", "products", "menu", "modifiers", "fastkeys", "zones", "tables", "vendorhistory",
-  "paymentrecords", "coupons", "discounts", "dynamic-pricing", "shifts", "safedrops", "orders",
+  "overview", "pos", "categories", "products", "fastkeys", "vendorhistory",
+  "paymentrecords", "coupons", "discounts", "dynamic-pricing", "shifts", "safedrops", "voiditems", "orders", "tickets",
+  "tags", "attributes", "menu", "modifiers", "zones", "tables",
 ]);
 
 /* =========================================================
@@ -865,7 +871,14 @@ export default function StoreConfiguration() {
 
               ) : section === "modifiers" ? (
 
-                <ModifierManagement storeId={storeId} store={store} />
+                <Products
+                  merchantId={merchantId}
+                  storeId={storeId}
+                  store={store}
+                  menuManagement
+                  menuManagementView="modifiers"
+                  embedded
+                />
 
               ) : section === "products" ? (
 
@@ -962,6 +975,15 @@ export default function StoreConfiguration() {
                   embedded
                 />
 
+              ) : section === "tickets" ? (
+
+                <Tickets
+                  merchantId={merchantId || merchant?.id || store?.merchantId || store?.merchant_id || store?.merchant?.id}
+                  storeId={storeId}
+                  store={store}
+                  embedded
+                />
+
               /* ===========================================
                  FAST KEYS
                  =========================================== */
@@ -990,6 +1012,10 @@ export default function StoreConfiguration() {
                   storeId={storeId}
                   store={store}
                 />
+
+              ) : section === "voiditems" ? (
+
+                <VoidItems store={store} />
 
               ) : section === "attendance" ? (
 
