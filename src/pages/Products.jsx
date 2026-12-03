@@ -124,6 +124,17 @@ const menuTargetOptions = [
     { id: "mobile", label: "Mobile" },
 ];
 
+function getSavedMenuStatus(menu = {}) {
+  const metadata = menu.meta_data || menu.metaData || {};
+  const isPublished = menu.is_published ?? menu.isPublished;
+  if (menu.platform !== "ORDEROUT") return "Draft";
+  if (metadata.orderout_upload_error) return "Upload failed";
+  if (isPublished) return "Published";
+  if (metadata.orderout_push_requested_at) return "Push requested";
+  if (metadata.orderout_menu_id) return "Uploaded draft";
+  return "Upload pending";
+}
+
 function parseModifierOption(option) {
     const text = String(option || "").trim();
     const priced = text.match(/^(.*?)\s*\(\+\s*[₹$£€]?\s*(\d+(?:\.\d{1,2})?)\s*\)$/);
@@ -197,7 +208,11 @@ export default function Products({
     const channelMenusStorageKey = `restaurant-channel-menus:${store?.uuid || store?.id || storeId || "default"}`;
     const [menuView, setMenuView] = useState(menuManagementView);
     const [savedMenuRecords, setSavedMenuRecords] = useState([]);
-    const [viewingSavedMenu, setViewingSavedMenu] = useState(null);
+    const [savedMenuSearch, setSavedMenuSearch] = useState("");
+    const [savedMenuPlatform, setSavedMenuPlatform] = useState("");
+    const [savedMenuStatus, setSavedMenuStatus] = useState("");
+    const [savedMenuPage, setSavedMenuPage] = useState(1);
+    const [savedMenuPageSize, setSavedMenuPageSize] = useState(5);
     const [publishingMenuId, setPublishingMenuId] = useState("");
     const [reactivatingMenuId, setReactivatingMenuId] = useState("");
     const [menuItemEdits, setMenuItemEdits] = useState({});
@@ -928,6 +943,35 @@ export default function Products({
         showMenuManagement,
     ]);
 
+    const savedMenuPlatforms = useMemo(() => [...new Set(
+        savedMenuRecords.map((menu) => String(menu.platform || "").trim()).filter(Boolean)
+    )].sort((a, b) => a.localeCompare(b)), [savedMenuRecords]);
+    const savedMenuStatuses = useMemo(() => [...new Set(
+        savedMenuRecords.map(getSavedMenuStatus)
+    )].sort((a, b) => a.localeCompare(b)), [savedMenuRecords]);
+
+    const filteredSavedMenus = useMemo(() => {
+        const query = savedMenuSearch.trim().toLowerCase();
+        return savedMenuRecords.filter((menu) => {
+            const name = menu.menu_name || menu.menuName || "";
+            const description = menu.menu_description ?? menu.menuDescription ?? "";
+            const platform = menu.platform || "";
+            const matchesSearch = !query || `${name} ${description} ${platform}`.toLowerCase().includes(query);
+            return matchesSearch && (!savedMenuPlatform || platform === savedMenuPlatform)
+                && (!savedMenuStatus || getSavedMenuStatus(menu) === savedMenuStatus);
+        });
+    }, [savedMenuRecords, savedMenuSearch, savedMenuPlatform, savedMenuStatus]);
+
+    const savedMenuTotalPages = Math.ceil(filteredSavedMenus.length / savedMenuPageSize);
+    const paginatedSavedMenus = useMemo(() => {
+        const start = (savedMenuPage - 1) * savedMenuPageSize;
+        return filteredSavedMenus.slice(start, start + savedMenuPageSize);
+    }, [filteredSavedMenus, savedMenuPage, savedMenuPageSize]);
+
+    useEffect(() => {
+        setSavedMenuPage((page) => Math.min(page, Math.max(1, savedMenuTotalPages)));
+    }, [savedMenuTotalPages]);
+
     // =========================================================
     // PAGINATION CALCULATIONS
     // =========================================================
@@ -1133,6 +1177,7 @@ export default function Products({
 
     if (showProductManager) return <ProductManager
         key={storeId || "no-store"}
+        merchantId={merchantId || store?.merchantId || store?.merchant_id || store?.merchant?.id}
         storeId={storeId}
         products={products}
         startMode={productManagerMode}
@@ -1142,6 +1187,7 @@ export default function Products({
 
     if (actionProduct) return <ProductManager
         key={`${storeId || "no-store"}-${actionProduct.id}-${productAction}`}
+        merchantId={merchantId || store?.merchantId || store?.merchant_id || store?.merchant?.id}
         storeId={storeId}
         products={products}
         initialProduct={actionProduct}
@@ -1273,7 +1319,40 @@ export default function Products({
 
             {showMenuManagement && menuView === "items" && (
                 <section className="restaurant-menu-panel" aria-label="Restaurant menu channel">
-                    {savedMenuRecords.length > 0 ? <div className="restaurant-menu-list-wrap"><table className="restaurant-menu-list-table"><thead><tr><th>Menu Name</th><th>Description</th><th>Categories</th><th>Products</th><th>Modifiers</th><th>Show Menu On</th><th>Last Updated</th><th>Status</th><th>Actions</th></tr></thead><tbody>{savedMenuRecords.map((menu) => {
+                    {savedMenuRecords.length > 0 ? <>
+                      <FiltersBar
+                        className="products-toolbar restaurant-menu-list-filters"
+                        searchValue={savedMenuSearch}
+                        onSearchChange={(value) => { setSavedMenuSearch(value); setSavedMenuPage(1); }}
+                        searchPlaceholder="Search menus, descriptions..."
+                        searchAriaLabel="Search menus and descriptions"
+                        filters={[{
+                          key: "platform",
+                          label: "Filter by destination",
+                          value: savedMenuPlatform,
+                          onChange: (value) => { setSavedMenuPlatform(value); setSavedMenuPage(1); },
+                          options: [
+                            { label: "All Destinations", value: "" },
+                            ...savedMenuPlatforms.map((platform) => ({
+                              label: menuTargetOptions.find((option) => option.id === (platform === "ONLINE" ? "website" : platform.toLowerCase()))?.label || platform,
+                              value: platform,
+                            })),
+                          ],
+                        }, {
+                          key: "status",
+                          label: "Filter by status",
+                          value: savedMenuStatus,
+                          onChange: (value) => { setSavedMenuStatus(value); setSavedMenuPage(1); },
+                          options: [
+                            { label: "All Statuses", value: "" },
+                            ...savedMenuStatuses.map((status) => ({ label: status, value: status })),
+                          ],
+                        }]}
+                        onClear={() => { setSavedMenuSearch(""); setSavedMenuPlatform(""); setSavedMenuStatus(""); setSavedMenuPage(1); }}
+                        clearLabel="Reset"
+                      />
+                      {filteredSavedMenus.length > 0 ? <>
+                      <div className="restaurant-menu-list-wrap"><table className="restaurant-menu-list-table"><thead><tr><th>Menu Name</th><th>Description</th><th>Categories</th><th>Products</th><th>Modifiers</th><th>Show Menu On</th><th>Last Updated</th><th>Status</th><th>Actions</th></tr></thead><tbody>{paginatedSavedMenus.map((menu) => {
                         const data = menu.menu_data || menu.menuData || {};
                         const metaData = menu.meta_data || menu.metaData || {};
                         const platform = menu.platform;
@@ -1286,6 +1365,7 @@ export default function Products({
                         const productCount = platform === "ORDEROUT" ? (data.categories || []).reduce((count, category) => count + (category.entities || []).length, 0) : (selection.product_ids || []).length;
                         const modifierCount = platform === "ORDEROUT" ? (data.items || []).filter((item) => String(item.id).startsWith("modifier-")).length : (selection.modifiers || []).length;
                         const destination = menuTargetOptions.find((option) => option.id === (platform === "ONLINE" ? "website" : platform?.toLowerCase()))?.label || platform;
+
                         const isInactive = menu.is_deleted ?? menu.isDeleted;
                         const status = isInactive ? "Inactive" : platform === "ORDEROUT" ? metaData.orderout_upload_error ? "Upload failed" : isPublished ? "Published" : metaData.orderout_push_requested_at ? "Push requested" : metaData.orderout_menu_id ? "Uploaded draft" : "Upload pending" : isPublished ? "Published" : "Draft";
                         const updatedAt = menu.updated_at || menu.updatedAt ? new Date(menu.updated_at || menu.updatedAt) : null;
@@ -1306,7 +1386,22 @@ export default function Products({
                                 </>}
                             </div></td>
                         </tr>;
-                    })}</tbody></table></div> : <div className="restaurant-menu-list-empty"><i className="bi bi-journal-plus" /><h2>No menus created yet</h2><p>Create a menu to choose its categories, products, and destinations.</p></div>}
+                    })}</tbody></table></div>
+                      <div className="products-pagination restaurant-menu-list-pagination">
+                        <Pagination
+                          currentPage={savedMenuPage}
+                          totalPages={savedMenuTotalPages}
+                          totalItems={filteredSavedMenus.length}
+                          pageSize={savedMenuPageSize}
+                          itemLabel="menus"
+                          showWhenEmpty
+                          onPageChange={setSavedMenuPage}
+                          onPageSizeChange={(size) => { setSavedMenuPageSize(size); setSavedMenuPage(1); }}
+                        />
+                      </div>
+                      </> : <div className="restaurant-menu-list-empty restaurant-menu-filter-empty"><i className="bi bi-search" /><h2>No matching menus</h2><p>Try changing the search or destination filter.</p></div>}
+                    </> : <div className="restaurant-menu-list-empty"><i className="bi bi-journal-plus" /><h2>No menus created yet</h2><p>Create a menu to choose its categories, products, and destinations.</p></div>}
+
                 </section>
             )}
 

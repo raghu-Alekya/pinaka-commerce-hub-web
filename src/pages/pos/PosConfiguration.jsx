@@ -22,6 +22,7 @@ import { Notifications } from "./notifications/Notifications";
 import { getPosCashRegisters } from "./cash-registers/api";
 import { getPosTerminalMappings } from "./terminal-mappings/api";
 import { PayLaterSettings } from "./pay-later/PayLaterSettings";
+import { isGroceryStore } from "../../utils/storeType";
  
 const configurationCards = [
     {
@@ -293,8 +294,10 @@ export default function PosConfiguration({ merchantId, storeId, store, onCurrenc
         store?.store_type?.name, store?.store_type?.code, store?.store_type?.title, store?.store_type?.label,
         typeof store?.storeType === "string" ? store.storeType : "", typeof store?.store_type === "string" ? store.store_type : "", typeof store?.type === "string" ? store.type : ""];
     const isRestaurant = typeCandidates.some((value) => /\brestaurants?\b/i.test(String(value || "").replace(/[_-]+/g, " ")));
+    const groceryStore = isGroceryStore(store);
     const filteredCards = configurationCards.filter((card) => {
         if (isRestaurant && restaurantHiddenComponents.has(card.component)) return false;
+        if (card.component === "pay-later" && !groceryStore) return false;
         if (card.component === "device-mapping" && !embedded) return false;
         const search = searchQuery.trim().toLowerCase();
  
@@ -310,7 +313,8 @@ export default function PosConfiguration({ merchantId, storeId, store, onCurrenc
 
     useEffect(() => {
         if (isRestaurant && restaurantHiddenComponents.has(selectedConfig)) setSelectedConfig(null);
-    }, [isRestaurant, selectedConfig]);
+        if (selectedConfig === "pay-later" && !groceryStore) setSelectedConfig(null);
+    }, [groceryStore, isRestaurant, selectedConfig]);
  
     const renderSelectedContent = () => {
         switch (selectedConfig) {

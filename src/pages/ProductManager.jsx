@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { productsApi } from "../api/products";
 import { getStoreCategories, readCategoryPayload } from "../api/categories";
 import { getStoreTags, readTagPayload } from "../api/tags";
+import { listProductAttributeTerms, listProductAttributes } from "../api/productAttributes";
 import { uploadStoreImage } from "../api/storeImages";
 import { getPosCurrencyTax } from "./pos/pos/currency-tax/api";
 import "../styles/product-manager.css";
@@ -59,6 +60,44 @@ function normalizeAttributeCatalog(item) {
   };
 }
 
+function attributeRows(response) {
+  const candidates = [response, response?.data, response?.result, response?.attributes, response?.product_attributes,
+    response?.data?.data, response?.data?.attributes, response?.data?.product_attributes,
+    response?.result?.data, response?.result?.attributes, response?.result?.product_attributes];
+  return candidates.find(Array.isArray) || [];
+}
+
+function attributeTerms(response) {
+  const candidates = [response, response?.data, response?.terms, response?.items, response?.result,
+    response?.data?.data, response?.data?.terms, response?.data?.items,
+    response?.result?.data, response?.result?.terms, response?.result?.items];
+  const values = candidates.find(Array.isArray) || [];
+  return normalizeAttributeOptions(values);
+}
+
+async function fetchAttributeCatalog(merchantId, storeId, signal) {
+  if (!merchantId || !storeId) return [];
+  const first = await listProductAttributes(merchantId, storeId, { page: 1, limit: 100, signal });
+  const rows = attributeRows(first);
+  const pagination = first?.data?.pagination || first?.pagination || first?.result?.pagination || {};
+  const totalPages = Math.max(1, Number(pagination.total_pages ?? pagination.totalPages ?? 1));
+  const remaining = await Promise.all(Array.from({ length: Math.min(totalPages - 1, 99) }, (_, index) =>
+    listProductAttributes(merchantId, storeId, { page: index + 2, limit: 100, signal })
+  ));
+  const allRows = [...rows, ...remaining.flatMap(attributeRows)];
+  return Promise.all(allRows.map(async (attribute) => {
+    const normalized = normalizeAttributeCatalog(attribute);
+    if (normalized.terms.length) return normalized;
+    try {
+      const response = await listProductAttributeTerms(merchantId, storeId, normalized.id, { page: 1, limit: 100, signal });
+      return { ...normalized, terms: attributeTerms(response) };
+    } catch (error) {
+      if (error?.name === "AbortError") throw error;
+      return normalized;
+    }
+  }));
+}
+
 function buildVariationCombinations(attributes) {
   return attributes.reduce((combinations, attribute) => combinations.flatMap((combination) =>
     attribute.options.map((option) => [...combination, { id: attribute.id, name: attribute.name, option }])
@@ -69,7 +108,7 @@ function variationKey(attributes = []) {
   return attributes.map((item) => [item.name, item.option ?? item.value ?? ""].join("=")).sort().join("|");
 }
 
-export default function ProductManager({ storeId, products, onSaved, onClose, initialProduct = null, initialAction = "edit", startMode = "form" }) {
+export default function ProductManager({ merchantId, storeId, products, onSaved, onClose, initialProduct = null, initialAction = "edit", startMode = "form" }) {
   const [mode, setMode] = useState(initialProduct ? "edit" : startMode);
   const [editingProduct, setEditingProduct] = useState(initialProduct);
   const [draft, setDraft] = useState(() => readProductForm(initialProduct));
@@ -100,7 +139,8 @@ export default function ProductManager({ storeId, products, onSaved, onClose, in
       Promise.all([
         getStoreCategories(storeId, { signal: controller.signal }),
         getStoreTags(storeId, { signal: controller.signal }),
-      ]).then(([categories, tags]) => ({ categories, tags, attributes: [] })),
+        fetchAttributeCatalog(merchantId, storeId, controller.signal),
+      ]).then(([categories, tags, attributes]) => ({ categories, tags, attributes })),
       getPosCurrencyTax(storeId),
     ]).then(([taxonomyResult, taxResult]) => {
       if (controller.signal.aborted) return;
@@ -122,7 +162,7 @@ export default function ProductManager({ storeId, products, onSaved, onClose, in
       }
     }).finally(() => { if (!controller.signal.aborted) setTaxonomyLoading(false); });
     return () => controller.abort();
-  }, [storeId]);
+  }, [merchantId, storeId]);
 
   const categoryOptions = useMemo(() => {
     const list = [...categories];

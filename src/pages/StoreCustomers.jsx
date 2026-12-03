@@ -4,6 +4,7 @@ import BentoDetailModal from "../components/BentoDetailModal";
 import { apiRequest } from "../api/http";
 import { isUuid } from "../api/storeDetails";
 import "../styles/store-customers.css";
+import { isGroceryStore } from "../utils/storeType";
 
 function formatCustomerDate(value) {
   if (!value || value === "—" || value === "â€”") return "—";
@@ -96,7 +97,9 @@ export default function StoreCustomers({
   merchantId,
   storeId,
   store,
+  allowPayLater: allowPayLaterProp,
 }) {
+  const allowPayLater = allowPayLaterProp ?? isGroceryStore(store);
   // ===================s======================================
   // FILTERSs
   // =========================================================
@@ -142,6 +145,7 @@ export default function StoreCustomers({
   const loadError = selectedCustomerType ? customerTypeErrors[selectedCustomerType] || "" : "";
 
   const loadCustomerType = async (customerType, force = false) => {
+    if (customerType === "paylater" && !allowPayLater) return;
     if (loadedCustomerTypes[customerType] && !force) return;
     if (loadingCustomerTypes[customerType] && !force) return;
     if (!loyaltyMerchantId || !loyaltyStoreId) {
@@ -163,12 +167,21 @@ export default function StoreCustomers({
   };
 
   const openCustomerType = (customerType) => {
+    if (customerType === "paylater" && !allowPayLater) return;
     setSelectedCustomerType(customerType);
     setSearch("");
     setCurrentPage(1);
     loadCustomerType(customerType);
-    if (customerType === "loyalty") loadCustomerType("paylater");
+    if (customerType === "loyalty" && allowPayLater) loadCustomerType("paylater");
   };
+
+  useEffect(() => {
+    if (!allowPayLater && selectedCustomerType === "paylater") {
+      setSelectedCustomerType("");
+      setSelectedCustomer(null);
+      setShowCreateForm(false);
+    }
+  }, [allowPayLater, selectedCustomerType]);
 
   useEffect(() => {
     if (selectedCustomerType || !loyaltyMerchantId || !loyaltyStoreId) return;
@@ -285,7 +298,7 @@ export default function StoreCustomers({
         },
         body: {
           name: newCustomer.name.trim(),
-          email: newCustomer.email.trim(),
+          ...(newCustomer.email.trim() ? { email: newCustomer.email.trim() } : {}),
           mobile: newCustomer.contact.trim(),
           enable_paylater: newCustomer.pay_later_enabled,
         },
@@ -359,12 +372,12 @@ export default function StoreCustomers({
 
       {!selectedCustomerType ? (
         <section className="store-customer-type-chooser" aria-label="Customer types">
-          <button type="button" className="store-customer-type-card paylater-card" onClick={() => openCustomerType("paylater")}>
+          {allowPayLater && <button type="button" className="store-customer-type-card paylater-card" onClick={() => openCustomerType("paylater")}>
             <span className="store-customer-type-card-icon"><i className="bi bi-wallet2" aria-hidden="true" /></span>
             <span className="store-customer-type-card-copy"><strong>Pay Later Customers</strong><small>View customer accounts, orders, payments, and balances.</small></span>
             <span className="store-customer-type-card-count">{payLaterCount !== null ? `${payLaterCount} customers` : loadingCustomerTypes.loyalty ? "Loading…" : "—"}</span>
             <i className="bi bi-arrow-right store-customer-type-card-arrow" aria-hidden="true" />
-          </button>
+          </button>}
           <button type="button" className="store-customer-type-card loyalty-card" onClick={() => openCustomerType("loyalty")}>
             <span className="store-customer-type-card-icon"><i className="bi bi-stars" aria-hidden="true" /></span>
             <span className="store-customer-type-card-copy"><strong>Loyalty Customers</strong><small>View credited, redeemed, expired, and available points.</small></span>

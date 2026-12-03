@@ -54,6 +54,9 @@ export function normalizeOrder(order = {}) {
       : "",
     status: normalizeOrderStatus(order.orderStatus || order.order_status || order.status || "Created"),
     author: order.customerName || order.customer_name || order.customer || metaValue(metadata, "pos_placed_by") || "Walk-in Customer",
+    employeeName: order.employeeName || order.employee_name || order.cashierName || order.cashier_name
+      || order.createdByName || order.created_by_name || metaValue(metadata, "_pos_employee_name")
+      || metaValue(metadata, "pos_placed_by") || "",
     paymentMethod: titleCase(order.paymentMethod || order.payment_method || ""),
     totalValue: Number.isFinite(totalValue) ? totalValue : 0,
     total: formatMoney(totalValue, currency, savedCurrencySymbol),

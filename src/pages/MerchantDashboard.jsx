@@ -58,6 +58,10 @@ function statusTone(status) {
   return "processing";
 }
 
+function OrderStatus({ status }) {
+  return <span className={`merchant-order-status ${statusTone(status)}`}><span className="merchant-order-status-dot" />{status}</span>;
+}
+
 function money(value, currency) {
   return value == null ? "—" : formatCurrency(value, currency || "INR");
 }
@@ -117,6 +121,16 @@ function localDate(value) {
   return Number.isNaN(date.getTime()) ? String(value) : date.toLocaleString(undefined, {
     month: "short", day: "numeric", hour: "numeric", minute: "2-digit",
   });
+}
+
+function orderDateParts(value) {
+  if (!value) return { date: "—", time: "—" };
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return { date: String(value), time: "" };
+  return {
+    date: date.toLocaleDateString("en-US", { month: "short", day: "2-digit", year: "numeric" }),
+    time: date.toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit", hour12: true }),
+  };
 }
 
 function shiftPath(merchantId, storeId) {
@@ -383,6 +397,7 @@ export default function MerchantDashboard() {
         <p>Track store performance, orders, and the shift currently in progress.</p>
       </div>
       {((merchantId && storeId) || isDemo) && <div className="merchant-dashboard-controls">
+        <Link className="merchant-dashboard-report-link" to="/reports"><i className="bi bi-bar-chart-line" /> Reports</Link>
         {storeOptions.length > 0 && <label className="merchant-dashboard-store-picker"><span>Store</span><select value={storeId} onChange={(event) => setStoreId(event.target.value)}>
           <option value="all">All stores</option>
           {storeOptions.map((store) => <option key={store.value} value={store.value}>{store.label}</option>)}
@@ -432,7 +447,7 @@ export default function MerchantDashboard() {
             {visibleOrders.map((order) => <tr key={order.id || order.wooOrderId}>
               <td><strong>#{order.wooOrderId || order.id}</strong></td>{storeId === "all" && <td>{order.dashboardStoreName || "—"}</td>}
               <td>{order.author || "Walk-in customer"}</td><td>{order.total}</td>
-              <td><span className={`merchant-order-status ${statusTone(order.status)}`}>{order.status}</span></td><td>{localDate(order.createdAt)}</td>
+              <td><OrderStatus status={order.status} /></td><td><div className="merchant-order-date"><span>{orderDateParts(order.createdAt).date}</span><span>{orderDateParts(order.createdAt).time}</span></div></td>
             </tr>)}
             {!visibleOrders.length && <tr><td colSpan={storeId === "all" ? 6 : 5} className="merchant-dashboard-empty">{loadingData ? "Loading recent orders…" : "No orders found for this period."}</td></tr>}
           </tbody></table></div>

@@ -36,6 +36,8 @@ import { endpoints } from "../api/endpoints";
 import { getPosCurrencyTax } from "./pos/currency-tax/api";
 import { getCurrencySymbol } from "../utils/currency";
 import { formatPhoneDisplay } from "../utils/formatPhoneDisplay";
+import { isGroceryStore } from "../utils/storeType";
+import { getStoreType } from "../api/storeTypes";
 
 
 import {
@@ -115,7 +117,7 @@ const navGroups = [
     label: "Sales & Payments",
     items: [
       ["orders", "bi-receipt", "Orders"],
-      ["tickets", "bi-ticket-detailed", "Tickets"],
+      ["tickets", "bi-ticket-detailed", "Pay-Later"],
       ["paymentrecords", "bi-credit-card", "Payment History"],
       ["vendorhistory", "bi-clock-history", "Vendor History"],
     ],
@@ -368,13 +370,14 @@ export default function StoreConfiguration() {
      ======================================================= */
 
   const restaurantStore = isRestaurantStore(store);
+  const groceryStore = isGroceryStore(store);
   const showOrderOutOnboarding = restaurantStore && isOrderOutFeatureEnabled(storeResponse, store);
   const visibleNavGroups = useMemo(() => {
     return navGroups
       .filter((group) => !group.restaurantOnly || restaurantStore)
-      .map((group) => ({ ...group, items: group.items.filter(([id]) => !(restaurantStore && ["fastkeys", "safedrops"].includes(id)) && !(["menu", "modifiers"].includes(id) && !restaurantStore)) }))
+      .map((group) => ({ ...group, items: group.items.filter(([id]) => !(restaurantStore && ["fastkeys", "safedrops"].includes(id)) && !(["menu", "modifiers"].includes(id) && !restaurantStore) && !(id === "tickets" && !groceryStore)) }))
       .filter((group) => group.items.length > 0);
-  }, [restaurantStore]);
+  }, [groceryStore, restaurantStore]);
 
   const activeGroupId = useMemo(() => {
     return (
@@ -402,7 +405,8 @@ export default function StoreConfiguration() {
     if (restaurantStore && section === "fastkeys") nav(`${basePath}/products`, { replace: true });
     if (restaurantStore && section === "safedrops") nav(`${basePath}/shifts`, { replace: true });
     if (!loading && store && !restaurantStore && ["zones", "tables"].includes(section)) nav(`${basePath}/pos`, { replace: true });
-  }, [basePath, loading, nav, restaurantStore, section, store]);
+    if (!loading && store && section === "tickets" && !groceryStore) nav(`${basePath}/orders`, { replace: true });
+  }, [basePath, groceryStore, loading, nav, restaurantStore, section, store]);
 
   /* =======================================================
      LOAD STORE
@@ -420,13 +424,27 @@ export default function StoreConfiguration() {
         const raw = response?.store || response?.data?.store || response?.data || response;
         if (!raw || typeof raw !== "object" || ![raw.id,raw.storeId,raw.storeID,raw.storeName,raw.name].some(Boolean)) throw new Error("Store not found.");
         const found = normalizeStoreForConfiguration(raw);
+        const rawStoreType = raw.storeType ?? raw.store_type ?? raw.type;
+        const rawStoreTypeName = raw.storeTypeName || raw.store_type_name || rawStoreType?.name || rawStoreType?.storeTypeName || rawStoreType?.store_type_name;
+        if (rawStoreTypeName) {
+          found.storeTypeName = rawStoreTypeName;
+          found.type = rawStoreTypeName;
+        }
+        const storeTypeId = [raw.storeTypeId, raw.store_type_id, rawStoreType?.id, rawStoreType?.storeTypeId, rawStoreType?.store_type_id, ...(typeof rawStoreType === "string" ? [rawStoreType] : [])].find(isUuid);
         found.uuid = [raw.id, raw._id, raw.storeUUID, raw.storeUuid, raw.store_uuid, raw.uuid, raw.storeId, raw.storeID]
           .find(isUuid) || "";
         const owner = found.merchantId || found.merchant_id || found.merchant?.id || found.merchant_uuid || merchantId;
         const hasMerchantName = Boolean(found.merchantName || found.merchant?.name);
-        const result = owner && !hasMerchantName
-          ? await pendingStoreRead(`merchant:${owner}`, () => getMerchant(owner)).catch(() => null)
-          : null;
+        const [result, storeTypeDetails] = await Promise.all([
+          owner && !hasMerchantName
+            ? pendingStoreRead(`merchant:${owner}`, () => getMerchant(owner)).catch(() => null)
+            : null,
+          storeTypeId ? getStoreType(storeTypeId).catch(() => null) : null,
+        ]);
+        if (storeTypeDetails?.name) {
+          found.storeTypeName = storeTypeDetails.name;
+          found.type = storeTypeDetails.name;
+        }
         if (!cancelled) { setStoreResponse(raw); setStore(found); setMerchant(result?.merchant || {name:found.merchantName || found.merchant?.name || "",id:owner}); }
       } catch (err) {
         if (!cancelled) {
@@ -877,8 +895,8 @@ export default function StoreConfiguration() {
               ) : section === "products" ? (
 
                 <Products
-                  merchantId={merchantId}
-                  storeId={storeId}
+                  merchantId={merchant?.id || merchant?.merchantId || merchant?.merchant_id || store?.merchantId || store?.merchant_id || store?.merchant?.id || merchantId}
+                  storeId={store?.uuid || storeId}
                   store={store}
                   embedded
                 />
@@ -903,7 +921,13 @@ export default function StoreConfiguration() {
 
               ) : section === "attributes" ? (
 
-                <StoreAttributes key={section} merchantId={merchantId} storeId={storeId} store={store} embedded />
+                <StoreAttributes
+                  key={section}
+                  merchantId={merchant?.id || merchant?.merchantId || merchant?.merchant_id || store?.merchantId || store?.merchant_id || store?.merchant?.id || merchantId}
+                  storeId={store?.uuid || storeId}
+                  store={store}
+                  embedded
+                />
 
               /* ===========================================
                  VENDORS
@@ -1039,6 +1063,7 @@ export default function StoreConfiguration() {
                   storeId={storeId}
                   store={store}
                   embedded
+                  allowPayLater={groceryStore}
                 />
 
               /* ===========================================
