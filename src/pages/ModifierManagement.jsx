@@ -60,10 +60,10 @@ export default function ModifierManagement({ storeId, store }) {
       setModifierRecords(modifiers);
       const nextGroups = (Array.isArray(groupRows) ? groupRows : []).map((record) => {
         const data = modifierData(record);
-        const options = modifiers.filter((item) => (modifierData(item).modifier_group_ids || []).map(String).includes(String(record.id)))
+        const options = modifiers.filter((item) => !item.isDeleted && !item.is_deleted && (modifierData(item).modifier_group_ids || []).map(String).includes(String(record.id)))
           .map((item) => formatModifierOption(modifierData(item).name, modifierData(item).price));
         return { id: record.id, name: data.name || "", kind: data.kind || "Add-on", selection: data.selection || "Select multiple",
-          options, assignedItemIds: (data.product_ids || []).map(String), available: data.is_available !== false };
+          options, assignedItemIds: (data.product_ids || []).map(String), available: data.is_available !== false, inactive: Boolean(record.isDeleted ?? record.is_deleted) };
       });
       setGroups(nextGroups);
       setModifierAvailability(Object.fromEntries(modifiers.map((item) => {
@@ -118,6 +118,14 @@ export default function ModifierManagement({ storeId, store }) {
         byName.set(key, row);
       });
     });
+    for (const record of modifierRecords.filter((item) => item.isDeleted ?? item.is_deleted)) {
+      const data = modifierData(record);
+      const raw = formatModifierOption(data.name, data.price);
+      const key = raw.toLowerCase();
+      if (!key || byName.has(key)) continue;
+      const linkedGroups = (groups || []).filter((group) => (data.modifier_group_ids || []).map(String).includes(String(group.id)));
+      byName.set(key, { id: key, recordId: record.id, raw, name: data.name || "", price: data.price || 0, groupIds: linkedGroups.map((group) => group.id), groups: linkedGroups, inactive: true });
+    }
     return [...byName.values()].map((row) => ({
       ...row,
       available: modifierAvailability[row.id] ?? row.groups.every((group) => group.available !== false),
@@ -192,8 +200,12 @@ export default function ModifierManagement({ storeId, store }) {
     goToList("groups");
   };
   const deleteGroup = async (id) => {
-    try { await modifierGroupsApi.remove(storeId, id); setGroups((current) => current.filter((group) => group.id !== id)); }
+    try { await modifierGroupsApi.remove(storeId, id); setGroups((current) => current.map((group) => group.id === id ? { ...group, inactive: true } : group)); }
     catch (error) { setFormError(error.message || "Could not delete modifier group."); }
+  };
+  const reactivateGroup = async (id) => {
+    try { await modifierGroupsApi.reactivate(storeId, id); setGroups((current) => current.map((group) => group.id === id ? { ...group, inactive: false } : group)); }
+    catch (error) { setFormError(error.message || "Could not reactivate modifier group."); }
   };
 
   const beginModifierCreate = () => {
@@ -239,12 +251,19 @@ export default function ModifierManagement({ storeId, store }) {
   const deleteModifier = async (row) => {
     try { await modifiersApi.remove(storeId, row.recordId); }
     catch (error) { setFormError(error.message || "Could not delete modifier."); return; }
-    setModifierRecords((current) => current.filter((item) => item.id !== row.recordId));
+    setModifierRecords((current) => current.map((item) => item.id === row.recordId ? { ...item, isDeleted: true } : item));
     setGroups((current) => current.map((group) => ({
       ...group,
       options: (group.options || []).filter((option) => !(row.groupIds.includes(group.id) && option.toLowerCase() === row.raw.toLowerCase())),
     })));
     setModifierAvailability((current) => { const next = { ...current }; delete next[row.id]; return next; });
+  };
+  const reactivateModifier = async (row) => {
+    try {
+      const record = await modifiersApi.reactivate(storeId, row.recordId);
+      setModifierRecords((current) => current.map((item) => item.id === row.recordId ? record : item));
+      setGroups((current) => current.map((group) => row.groupIds.includes(group.id) && !group.options.includes(row.raw) ? { ...group, options: [...group.options, row.raw] } : group));
+    } catch (error) { setFormError(error.message || "Could not reactivate modifier."); }
   };
 
   const heading = pageMode === "group-form"
@@ -356,11 +375,11 @@ export default function ModifierManagement({ storeId, store }) {
           <tbody>{pageRows.map((group) => {
             const categories = [...new Set(group.assignedItemIds.map((id) => products.find((product) => String(product.id) === id)?.category).map((category) => typeof category === "object" ? category?.name : category).filter(Boolean))];
             const openView = () => setViewingRecord({ kind: "group", row: group });
-            return <tr key={group.id} className={`modifier-management-selectable-row${viewingRecord?.row.id === group.id ? " is-selected" : ""}`} tabIndex={0} onClick={openView} onKeyDown={(event) => { if (event.target.closest("button, a, input, select, textarea, [role=\'button\']")) return; if (event.key === "Enter" || event.key === " ") { event.preventDefault(); openView(); } }}><td><strong>{group.name || "Untitled group"}</strong></td><td>{categories.join(", ") || "—"}</td><td>{group.options.length}</td><td><span className={`modifier-management-status ${group.available === false ? "unavailable" : "available"}`}>{group.available === false ? "Unavailable" : "Available"}</span></td><td><ListActions onView={openView} onEdit={() => beginGroupEdit(group)} onDelete={() => deleteGroup(group.id)} viewLabel={`View ${group.name} group`} editLabel={`Edit ${group.name} group`} deleteLabel={`Delete ${group.name} group`} /></td></tr>;
+            return <tr key={group.id} className={`modifier-management-selectable-row${viewingRecord?.row.id === group.id ? " is-selected" : ""}`} tabIndex={0} onClick={openView} onKeyDown={(event) => { if (event.target.closest("button, a, input, select, textarea, [role=\'button\']")) return; if (event.key === "Enter" || event.key === " ") { event.preventDefault(); openView(); } }}><td><strong>{group.name || "Untitled group"}</strong></td><td>{categories.join(", ") || "—"}</td><td>{group.options.length}</td><td><span className={`modifier-management-status ${group.inactive || group.available === false ? "unavailable" : "available"}`}>{group.inactive ? "Inactive" : group.available === false ? "Unavailable" : "Available"}</span></td><td><ListActions onView={openView} onEdit={group.inactive ? undefined : () => beginGroupEdit(group)} onDelete={group.inactive ? undefined : () => deleteGroup(group.id)} onActivate={group.inactive ? () => reactivateGroup(group.id) : undefined} activateLabel={`Reactivate ${group.name} group`} viewLabel={`View ${group.name} group`} editLabel={`Edit ${group.name} group`} deleteLabel={`Deactivate ${group.name} group`} /></td></tr>;
           })}</tbody>
         </table></div> : filteredModifiers.length === 0 ? <div className="modifier-management-empty">{modifierRows.length ? "No matching modifiers. Try changing your search or filters." : "No modifiers yet. Add a modifier group first, then add modifiers to it."}</div> : <div className="modifier-management-table-wrap"><table className="modifier-management-table modifier-items-table">
           <thead><tr><th>Modifier</th><th>Modifier Groups</th><th>Price</th><th>Status</th><th>Actions</th></tr></thead>
-          <tbody>{pageRows.map((row) => { const openView = () => setViewingRecord({ kind: "modifier", row }); return <tr key={row.id} className={`modifier-management-selectable-row${viewingRecord?.row.id === row.id ? " is-selected" : ""}`} tabIndex={0} onClick={openView} onKeyDown={(event) => { if (event.target.closest("button, a, input, select, textarea, [role='button']")) return; if (event.key === "Enter" || event.key === " ") { event.preventDefault(); openView(); } }}><td><strong>{row.name}</strong></td><td>{row.groups.map((group) => group.name).join(", ")}</td><td>{formatCurrency(row.price, store?.currency, store?.currencySymbol)}</td><td><span className={`modifier-management-status ${row.available ? "available" : "unavailable"}`}>{row.available ? "Available" : "Unavailable"}</span></td><td><ListActions onView={openView} onEdit={() => beginModifierEdit(row)} onDelete={() => deleteModifier(row)} viewLabel={`View ${row.name}`} editLabel={`Edit ${row.name}`} deleteLabel={`Delete ${row.name}`} /></td></tr>; })}</tbody>
+          <tbody>{pageRows.map((row) => { const openView = () => setViewingRecord({ kind: "modifier", row }); return <tr key={row.id} className={`modifier-management-selectable-row${viewingRecord?.row.id === row.id ? " is-selected" : ""}`} tabIndex={0} onClick={openView} onKeyDown={(event) => { if (event.target.closest("button, a, input, select, textarea, [role='button']")) return; if (event.key === "Enter" || event.key === " ") { event.preventDefault(); openView(); } }}><td><strong>{row.name}</strong></td><td>{row.groups.map((group) => group.name).join(", ")}</td><td>{formatCurrency(row.price, store?.currency, store?.currencySymbol)}</td><td><span className={`modifier-management-status ${row.inactive || !row.available ? "unavailable" : "available"}`}>{row.inactive ? "Inactive" : row.available ? "Available" : "Unavailable"}</span></td><td><ListActions onView={openView} onEdit={row.inactive ? undefined : () => beginModifierEdit(row)} onDelete={row.inactive ? undefined : () => deleteModifier(row)} onActivate={row.inactive ? () => reactivateModifier(row) : undefined} activateLabel={`Reactivate ${row.name}`} viewLabel={`View ${row.name}`} editLabel={`Edit ${row.name}`} deleteLabel={`Deactivate ${row.name}`} /></td></tr>; })}</tbody>
         </table></div>}
         <div className="modifier-management-pagination"><Pagination currentPage={page} totalPages={Math.max(1, Math.ceil(activeRows.length / pageSize))} totalItems={activeRows.length} pageSize={pageSize} itemLabel={tab === "groups" ? "modifier groups" : "modifiers"} showWhenEmpty onPageChange={setPage} onPageSizeChange={(size) => { setPageSize(size); setPage(1); }} /></div>
       </>}
