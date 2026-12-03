@@ -379,16 +379,17 @@
 
 .category-name-cell strong {
   display: block;
-  color: #354159;
-  font-size: 14px;
+  color: #102d59;
+  font-size: 13px;
   font-weight: 600;
 }
 
 .category-name-cell span {
   display: block;
   margin-top: 3px;
-  color: #929caf;
+  color: #5f728e;
   font-size: 12px;
+  font-weight: 400;
 }
 
 

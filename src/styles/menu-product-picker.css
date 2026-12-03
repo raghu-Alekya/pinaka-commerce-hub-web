@@ -13,7 +13,8 @@
 .menu-product-picker-product { padding: 12px 14px; border-bottom: 1px solid #edf0f5; }
 .menu-product-picker-product:last-child { border-bottom: 0; }
 .menu-product-picker-product-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 52px; }
-.menu-product-picker-product-row > label > span { display: grid; gap: 4px; }
+.menu-product-picker-product-row > label:first-child { flex: 1 1 auto; }
+.menu-product-picker-product-row > label:first-child > span { display: grid; gap: 4px; }
 .menu-product-picker-product-row > label strong { color: #34435f; font-size: 13px; }
 .menu-product-picker-product-row > label b { color: #5c4be0; font-size: 13px; }
 .menu-product-picker-price { display: inline-flex; align-items: center; gap: 8px; margin: 6px 12px 6px 40px; color: #52617d; font-size: 11px; }

@@ -226,7 +226,8 @@
 
 .vendor-table td strong,
 .vendor-table td .vendor-name-cell {
-  color: #17233e;
+  color: #102d59;
+  font-size: 13px;
   font-weight: 600;
 }
 
@@ -276,15 +277,16 @@
 }
 
 .vendor-audit-timestamp > span {
-  color: #17233e;
+  color: #102d59;
   font-size: 13px;
   font-weight: 600;
 }
 
 .vendor-audit-timestamp > small {
   margin-top: 4px;
-  color: #64748b;
+  color: #5f728e;
   font-size: 12px;
+  font-weight: 400;
 }
 
 .vendor-screen > .pagination-container {

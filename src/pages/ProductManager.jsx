@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { productsApi } from "../api/products";
 import { getStoreCategories, readCategoryPayload } from "../api/categories";
 import { getStoreTags, readTagPayload } from "../api/tags";
+import { listProductAttributeTerms, listProductAttributes } from "../api/productAttributes";
 import { uploadStoreImage } from "../api/storeImages";
 import { getPosCurrencyTax } from "./pos/pos/currency-tax/api";
 import "../styles/product-manager.css";
@@ -27,26 +28,6 @@ const valueOf = (product, ...keys) => keys.map((key) => product?.[key]).find((va
 function csvCell(value) {
   const text = Array.isArray(value) ? JSON.stringify(value) : String(value ?? "");
   return /[",\r\n]/.test(text) ? `"${text.replaceAll('"', '""')}"` : text;
-}
-
-function parseCsv(text) {
-  const rows = [];
-  let row = [], cell = "", quoted = false;
-  for (let i = 0; i < text.length; i += 1) {
-    const char = text[i];
-    if (quoted && char === '"' && text[i + 1] === '"') { cell += '"'; i += 1; }
-    else if (char === '"') quoted = !quoted;
-    else if (char === "," && !quoted) { row.push(cell); cell = ""; }
-    else if ((char === "\n" || char === "\r") && !quoted) {
-      if (char === "\r" && text[i + 1] === "\n") i += 1;
-      row.push(cell); if (row.some((item) => item.trim())) rows.push(row); row = []; cell = "";
-    } else cell += char;
-  }
-  row.push(cell); if (row.some((item) => item.trim())) rows.push(row);
-  if (quoted) throw new Error("The CSV contains an unfinished quoted value.");
-  if (rows.length < 2) return [];
-  const headers = rows.shift().map((item) => item.trim().toLowerCase().replace(/[\s-]+/g, "_"));
-  return rows.map((values) => Object.fromEntries(headers.map((key, index) => [key, values[index] ?? ""])));
 }
 
 function readProductForm(product) {
@@ -79,6 +60,44 @@ function normalizeAttributeCatalog(item) {
   };
 }
 
+function attributeRows(response) {
+  const candidates = [response, response?.data, response?.result, response?.attributes, response?.product_attributes,
+    response?.data?.data, response?.data?.attributes, response?.data?.product_attributes,
+    response?.result?.data, response?.result?.attributes, response?.result?.product_attributes];
+  return candidates.find(Array.isArray) || [];
+}
+
+function attributeTerms(response) {
+  const candidates = [response, response?.data, response?.terms, response?.items, response?.result,
+    response?.data?.data, response?.data?.terms, response?.data?.items,
+    response?.result?.data, response?.result?.terms, response?.result?.items];
+  const values = candidates.find(Array.isArray) || [];
+  return normalizeAttributeOptions(values);
+}
+
+async function fetchAttributeCatalog(merchantId, storeId, signal) {
+  if (!merchantId || !storeId) return [];
+  const first = await listProductAttributes(merchantId, storeId, { page: 1, limit: 100, signal });
+  const rows = attributeRows(first);
+  const pagination = first?.data?.pagination || first?.pagination || first?.result?.pagination || {};
+  const totalPages = Math.max(1, Number(pagination.total_pages ?? pagination.totalPages ?? 1));
+  const remaining = await Promise.all(Array.from({ length: Math.min(totalPages - 1, 99) }, (_, index) =>
+    listProductAttributes(merchantId, storeId, { page: index + 2, limit: 100, signal })
+  ));
+  const allRows = [...rows, ...remaining.flatMap(attributeRows)];
+  return Promise.all(allRows.map(async (attribute) => {
+    const normalized = normalizeAttributeCatalog(attribute);
+    if (normalized.terms.length) return normalized;
+    try {
+      const response = await listProductAttributeTerms(merchantId, storeId, normalized.id, { page: 1, limit: 100, signal });
+      return { ...normalized, terms: attributeTerms(response) };
+    } catch (error) {
+      if (error?.name === "AbortError") throw error;
+      return normalized;
+    }
+  }));
+}
+
 function buildVariationCombinations(attributes) {
   return attributes.reduce((combinations, attribute) => combinations.flatMap((combination) =>
     attribute.options.map((option) => [...combination, { id: attribute.id, name: attribute.name, option }])
@@ -89,7 +108,7 @@ function variationKey(attributes = []) {
   return attributes.map((item) => [item.name, item.option ?? item.value ?? ""].join("=")).sort().join("|");
 }
 
-export default function ProductManager({ storeId, products, onSaved, onClose, initialProduct = null, initialAction = "edit", startMode = "form" }) {
+export default function ProductManager({ merchantId, storeId, products, onSaved, onClose, initialProduct = null, initialAction = "edit", startMode = "form" }) {
   const [mode, setMode] = useState(initialProduct ? "edit" : startMode);
   const [editingProduct, setEditingProduct] = useState(initialProduct);
   const [draft, setDraft] = useState(() => readProductForm(initialProduct));
@@ -109,7 +128,6 @@ export default function ProductManager({ storeId, products, onSaved, onClose, in
   const [categorySearch, setCategorySearch] = useState("");
   const [attributeSearch, setAttributeSearch] = useState("");
   const [showAllAttributes, setShowAllAttributes] = useState(false);
-  const [partialUpdate, setPartialUpdate] = useState(true);
   const [productImageFile, setProductImageFile] = useState(null);
   const fileInput = useRef(null);
 
@@ -121,7 +139,8 @@ export default function ProductManager({ storeId, products, onSaved, onClose, in
       Promise.all([
         getStoreCategories(storeId, { signal: controller.signal }),
         getStoreTags(storeId, { signal: controller.signal }),
-      ]).then(([categories, tags]) => ({ categories, tags, attributes: [] })),
+        fetchAttributeCatalog(merchantId, storeId, controller.signal),
+      ]).then(([categories, tags, attributes]) => ({ categories, tags, attributes })),
       getPosCurrencyTax(storeId),
     ]).then(([taxonomyResult, taxResult]) => {
       if (controller.signal.aborted) return;
@@ -143,7 +162,7 @@ export default function ProductManager({ storeId, products, onSaved, onClose, in
       }
     }).finally(() => { if (!controller.signal.aborted) setTaxonomyLoading(false); });
     return () => controller.abort();
-  }, [storeId]);
+  }, [merchantId, storeId]);
 
   const categoryOptions = useMemo(() => {
     const list = [...categories];
@@ -236,46 +255,18 @@ export default function ProductManager({ storeId, products, onSaved, onClose, in
 
   async function importProducts(event) {
     const file = event.target.files?.[0]; event.target.value = ""; if (!file) return;
+    if (!file.name.toLowerCase().endsWith(".csv") && file.type !== "text/csv") { setError("Choose a CSV file."); return; }
     if (!storeId) { setError("Choose a store before importing products."); return; }
     setBusy(true); setError(""); setNotice("");
-    let didMutate = false;
+    let imported = false;
     try {
-      const rows = parseCsv(await file.text());
-      if (!rows.length) throw new Error("The CSV has no product rows.");
-      const allowed = new Set(["name", "slug", "type", "sku", "price", "sale_price", "description", "category", "category_id", "category_ids", "brand", "image", "quantity", "low_stock_amount", "stock_status", "manage_stock", "tags", "attributes", "variations", "tax_status", "tax_class"]);
-      let created = 0, updated = 0, skipped = 0;
-      for (const row of rows) {
-        const values = Object.fromEntries(Object.entries(row).filter(([key, value]) => allowed.has(key) && value !== ""));
-        if (!Object.keys(values).length) { skipped += 1; continue; }
-        const toPayload = (source) => {
-          const payload = {};
-          const map = { sale_price: "salePrice", stock_status: "stockStatus", manage_stock: "manageStock", tax_status: "taxStatus" };
-          for (const [key, value] of Object.entries(source)) {
-            const target = map[key] || key.replace(/_([a-z])/g, (_, letter) => letter.toUpperCase());
-            if (["attributes", "variations"].includes(key)) payload[target] = JSON.parse(value);
-            else if (key === "tags") payload.tags = value.split("|").map((tag) => tag.trim()).filter(Boolean);
-            else if (key === "quantity") payload.quantity = Number(value);
-            else if (key === "low_stock_amount") payload.lowStockAmount = Number(value);
-            else if (key === "category_ids") payload.categoryIds = value.split("|").map((id) => id.trim()).filter(Boolean);
-            else if (["manage_stock"].includes(key)) payload.manageStock = value.toLowerCase() === "true" || value === "1";
-            else payload[target] = value;
-          }
-          return payload;
-        };
-        const payload = toPayload(values);
-        if (Array.isArray(payload.tags)) payload.tags = payload.tags.map((tag) => tagOptions.find((option) => option.name.toLowerCase() === String(tag).toLowerCase() || String(option.id) === String(tag))?.id ?? tag);
-        const match = row.id ? products.find((item) => String(item.id) === row.id) : row.sku ? products.find((item) => String(item.sku || "").toLowerCase() === row.sku.toLowerCase()) : null;
-        if (match) {
-          await productsApi.updateProduct(storeId, match.id, partialUpdate ? payload : { ...blankProduct(), ...payload }); updated += 1; didMutate = true;
-        } else {
-          if (!payload.name) { skipped += 1; continue; }
-          payload.slug = generateSlug(payload.name);
-          await productsApi.createProduct(storeId, payload); created += 1; didMutate = true;
-        }
-      }
-      setNotice(`Import complete: ${created} created, ${updated} updated, ${skipped} skipped.`);
+      const response = await productsApi.importCsv(storeId, file);
+      imported = true;
+      const result = response?.data?.data ?? response?.data ?? response?.result ?? response ?? {};
+      const message = result?.message ?? result?.detail;
+      setNotice(typeof message === "string" && message ? message : "CSV import completed successfully.");
     } catch (cause) { setError(cause?.message || "Unable to import products."); }
-    finally { if (didMutate) await onSaved?.(); setBusy(false); }
+    finally { if (imported) await onSaved?.(); setBusy(false); }
   }
 
   const modalTitle = mode === "form" || mode === "edit" ? (editingProduct ? "Edit product" : "Add product") : mode === "import" ? "Import products" : "Manage products";
@@ -312,7 +303,7 @@ export default function ProductManager({ storeId, products, onSaved, onClose, in
             <label>Product name *<input required value={draft.name} onChange={(e) => set("name", e.target.value)} /></label>
             <label>Slug<input value={generateSlug(draft.name)} readOnly placeholder="Generated from product name" /><small>URL-friendly identifier generated automatically.</small></label>
             <label>SKU<input value={draft.sku} onChange={(e) => set("sku", e.target.value)} /></label>
-            <div className="pm-category-picker"><label>Categories</label><div className="pm-category-dropdown"><button type="button" className={`pm-tag-trigger${categoryDropdownOpen ? " open" : ""}`} aria-expanded={categoryDropdownOpen} onClick={() => { setCategoryDropdownOpen((open) => !open); setTagDropdownOpen(false); }}><span className={selectedCategoryNames.length ? "pm-selected-values" : "placeholder"}>{selectedCategoryNames.length ? selectedCategoryNames.join(", ") : "Select category"}</span><i className={`bi ${categoryDropdownOpen ? "bi-chevron-up" : "bi-chevron-down"}`} aria-hidden="true" /></button>{categoryDropdownOpen && <div className="pm-tag-menu"><input aria-label="Search categories" placeholder="Search categories" value={categorySearch} onChange={(e) => setCategorySearch(e.target.value)} autoFocus /><div className="pm-tag-menu-list">{categoryOptions.filter((item) => item.name.toLowerCase().includes(categorySearch.toLowerCase())).map((item) => { const id = String(item.id); const checked = selectedCategoryIds.includes(id); return <label key={id} className="pm-tag-menu-option"><input type="checkbox" checked={checked} onChange={(e) => { const ids = e.target.checked ? [...new Set([...selectedCategoryIds, id])] : selectedCategoryIds.filter((value) => value !== id); const names = categoryOptions.filter((option) => ids.includes(String(option.id))).map((option) => option.name); setDraft((current) => ({ ...current, categoryIds: ids, categoryId: ids[0] || "", category: names.join(", ") })); }} />{item.name}</label>; })}{!categoryOptions.length && <small>No categories are configured for this store.</small>}</div><div className="pm-dropdown-footer"><button type="button" className="pm-reset-selection" onClick={() => { setDraft((current) => ({ ...current, categoryIds: [], categoryId: "", category: "" })); setCategorySearch(""); }}>Reset</button><button type="button" className="pm-tag-done" onClick={() => setCategoryDropdownOpen(false)}>Done</button></div></div>}</div>{taxonomyLoading && <small>Loading store categories…</small>}</div>
+            <div className="pm-category-picker"><label>Categories</label><div className="pm-category-dropdown"><button type="button" className={`pm-tag-trigger${categoryDropdownOpen ? " open" : ""}`} aria-expanded={categoryDropdownOpen} onClick={() => { setCategoryDropdownOpen((open) => !open); setTagDropdownOpen(false); }}><span className={selectedCategoryNames.length ? "pm-selected-values" : "placeholder"}>{selectedCategoryNames.length ? selectedCategoryNames.join(", ") : "Select category"}</span><i className={`bi ${categoryDropdownOpen ? "bi-chevron-up" : "bi-chevron-down"}`} aria-hidden="true" /></button>{categoryDropdownOpen && <div className="pm-tag-menu pm-category-menu"><input aria-label="Search categories" placeholder="Search categories" value={categorySearch} onChange={(e) => setCategorySearch(e.target.value)} autoFocus /><div className="pm-tag-menu-list">{categoryOptions.filter((item) => item.name.toLowerCase().includes(categorySearch.toLowerCase())).map((item) => { const id = String(item.id); const checked = selectedCategoryIds.includes(id); return <label key={id} className="pm-tag-menu-option"><input type="checkbox" checked={checked} onChange={(e) => { const ids = e.target.checked ? [...new Set([...selectedCategoryIds, id])] : selectedCategoryIds.filter((value) => value !== id); const names = categoryOptions.filter((option) => ids.includes(String(option.id))).map((option) => option.name); setDraft((current) => ({ ...current, categoryIds: ids, categoryId: ids[0] || "", category: names.join(", ") })); }} />{item.name}</label>; })}{!categoryOptions.length && <small>No categories are configured for this store.</small>}</div><div className="pm-dropdown-footer"><button type="button" className="pm-reset-selection" onClick={() => { setDraft((current) => ({ ...current, categoryIds: [], categoryId: "", category: "" })); setCategorySearch(""); }}>Reset</button><button type="button" className="pm-tag-done" onClick={() => setCategoryDropdownOpen(false)}>Done</button></div></div>}</div>{taxonomyLoading && <small>Loading store categories…</small>}</div>
             <label>Brand<input value={draft.brand} onChange={(e) => set("brand", e.target.value)} /></label>
             <label>Description<input type="text" placeholder="Enter product description" value={draft.description} onChange={(e) => set("description", e.target.value)} /></label>
             <div className="pm-image-picker"><label htmlFor="product-image-file">Product image</label><input id="product-image-file" type="file" accept="image/*" onChange={(e) => { const file = e.target.files?.[0]; if (!file) return; if (!file.type.startsWith("image/")) { setError("Choose an image file."); return; } if (file.size > 5 * 1024 * 1024) { setError("Image must be 5 MB or smaller."); return; } setProductImageFile(file); set("image", URL.createObjectURL(file)); setError(""); }} />{draft.image && <div className="pm-image-preview"><img src={draft.image} alt="Product preview" /><button type="button" className="pm-reset-selection" onClick={() => { setProductImageFile(null); set("image", ""); }}>Remove image</button></div>}</div>
@@ -337,10 +328,8 @@ export default function ProductManager({ storeId, products, onSaved, onClose, in
           <footer className="pm-footer">{editingProduct && <button type="button" className="pm-danger pm-form-delete" onClick={() => setDeleteTarget(editingProduct)}>Delete product</button>}<button type="button" className="pm-secondary" onClick={close}>Cancel</button><button type="submit" className="pm-primary" disabled={busy}>{busy ? "Saving…" : editingProduct ? "Save changes" : "Create product"}</button></footer>
         </form>}
 
-        {mode === "import" && <div className="pm-import"><h3>Import products from CSV</h3><p>Use a CSV exported here or create a file with columns such as <code>sku,name,price,quantity</code>. Rows matching an existing ID or SKU update that product.</p>
-          <label className="pm-check"><input type="checkbox" checked={partialUpdate} onChange={(e) => setPartialUpdate(e.target.checked)} /> Partial update: only change fields supplied in the CSV; keep all other values as they are.</label>
+        {mode === "import" && <div className="pm-import"><h3>Import products from CSV</h3><p>Choose a CSV file to upload and import products for this store. The server processes the file and reports any import errors.</p>
           <input ref={fileInput} type="file" accept=".csv,text/csv" onChange={importProducts} disabled={busy} />
-          <div className="pm-template"><strong>Partial update example</strong><pre>sku,price,quantity{`\n`}SKU-100,12.50,8</pre><span>Only price and quantity are changed for SKU-100.</span></div>
           <footer className="pm-footer"><button className="pm-secondary" type="button" onClick={exportProducts}>Export current products</button><button className="pm-primary" type="button" onClick={() => fileInput.current?.click()} disabled={busy}>{busy ? "Importing…" : "Choose CSV file"}</button></footer>
         </div>}
 

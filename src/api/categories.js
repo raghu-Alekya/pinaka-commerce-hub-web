@@ -35,21 +35,19 @@ export async function getStoreCategories(storeId, { signal } = {}) {
 
 function categoryRequestBody(category) {
   const values = category instanceof FormData ? Object.fromEntries(category.entries()) : (category || {});
-  const taxClass = values.taxClass ?? values.tax_class ?? null;
-  const image = values.categoryImage ?? values.category_image ?? null;
+  const image = values.category_image ?? values.categoryImage ?? null;
   if (values.image && typeof values.image === "object" && values.image.name) {
     throw new Error("The PCH category API needs an uploaded category_image reference; it does not accept a local image file directly.");
   }
   return {
-    category_name: values.name ?? values.category_name ?? "",
-    slug: values.slug ?? "",
-    parent_category_id: values.parentId ?? values.parent_category_id ?? null,
-    description: values.description ?? "",
-    ...(taxClass ? { tax_class: taxClass } : {}),
-    ...(image && typeof image === "object" ? { category_image: image } : {}),
+    category_name: values.category_name ?? values.categoryName ?? values.name ?? null,
+    slug: values.slug ?? null,
+    parent_category_id: values.parent_category_id ?? values.parentCategoryId ?? values.parentId ?? null,
+    description: values.description ?? null,
+    tax_class: values.tax_class ?? values.taxClass ?? null,
+    category_image: image && typeof image === "object" ? image : null,
   };
 }
-
 export function createStoreCategory(storeId, category) {
   if (!storeId) throw new Error("Store ID is required.");
   return api.post(`${storePath(storeId)}/product-categories`, categoryRequestBody(category));

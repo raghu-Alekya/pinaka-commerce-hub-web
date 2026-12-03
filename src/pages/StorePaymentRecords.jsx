@@ -45,6 +45,8 @@ export default function StorePaymentRecords({ store, storeId: storeIdProp, merch
   const [error, setError] = useState("");
   const [search, setSearch] = useState("");
   const [dateFilter, setDateFilter] = useState("");
+  const [statusFilter, setStatusFilter] = useState("");
+  const [typeFilter, setTypeFilter] = useState("");
   const [selectedPayment, setSelectedPayment] = useState(null);
   const [rowsPerPage, setRowsPerPage] = useState(5);
   const [currentPage, setCurrentPage] = useState(1);
@@ -148,23 +150,30 @@ export default function StorePaymentRecords({ store, storeId: storeIdProp, merch
           dateFilter.replaceAll("-", "/")
         );
  
-      return matchesSearch && matchesDate;
+      const matchesStatus = !statusFilter || String(payment.status).toLowerCase() === statusFilter.toLowerCase();
+      const matchesType = !typeFilter || String(payment.paymentMethod).toLowerCase() === typeFilter.toLowerCase();
+
+      return matchesSearch && matchesDate && matchesStatus && matchesType;
     });
-  }, [payments, search, dateFilter]);
+  }, [payments, search, dateFilter, statusFilter, typeFilter]);
   const availableDates = useMemo(
     () => Array.from(new Set(payments.map((payment) => payment.date.slice(0, 10).replaceAll("/", "-"))))
       .filter((date) => date.length === 10),
     [payments],
   );
+  const availableStatuses = useMemo(() => uniquePaymentValues(payments, "status"), [payments]);
+  const availableTypes = useMemo(() => uniquePaymentValues(payments, "paymentMethod"), [payments]);
   const pageCount = Math.max(1, Math.ceil(filteredPayments.length / rowsPerPage));
   const pageStart = (currentPage - 1) * rowsPerPage;
   const paginatedPayments = filteredPayments.slice(pageStart, pageStart + rowsPerPage);
 
-  useEffect(() => setCurrentPage(1), [search, dateFilter, rowsPerPage]);
+  useEffect(() => setCurrentPage(1), [search, dateFilter, statusFilter, typeFilter, rowsPerPage]);
  
   const clearFilters = () => {
     setSearch("");
     setDateFilter("");
+    setStatusFilter("");
+    setTypeFilter("");
   };
  
   return (
@@ -190,7 +199,7 @@ export default function StorePaymentRecords({ store, storeId: storeIdProp, merch
             <input
               type="text"
               value={search}
-              placeholder="Search payments..."
+              placeholder="Search order ID, client ID, accepted by..."
               onChange={(event) => setSearch(event.target.value)}
             />
           </label>
@@ -209,6 +218,22 @@ export default function StorePaymentRecords({ store, storeId: storeIdProp, merch
               </option>
             ))}
           </FilterDropdown>
+          <FilterDropdown
+            aria-label="Filter payments by status"
+            value={statusFilter}
+            onChange={(event) => setStatusFilter(event.target.value)}
+          >
+            <option value="">All statuses</option>
+            {availableStatuses.map((status) => <option key={status} value={status}>{status}</option>)}
+          </FilterDropdown>
+          <FilterDropdown
+            aria-label="Filter payments by type"
+            value={typeFilter}
+            onChange={(event) => setTypeFilter(event.target.value)}
+          >
+            <option value="">All payment types</option>
+            {availableTypes.map((type) => <option key={type} value={type}>{type}</option>)}
+          </FilterDropdown>
  
           <button type="button" className="store-payment-reset-btn" onClick={clearFilters}>
             <i className="bi bi-arrow-counterclockwise" aria-hidden="true" />
@@ -224,7 +249,7 @@ export default function StorePaymentRecords({ store, storeId: storeIdProp, merch
           <table className="store-payment-records-table">
             <thead>
               <tr>
-                <th>Title</th>
+                <th>Payment Type</th>
                 <th>Order ID</th>
                 <th>Client Order ID</th>
                 <th>Order Total</th>
@@ -367,10 +392,24 @@ export default function StorePaymentRecords({ store, storeId: storeIdProp, merch
     </div>
   );
 }
+
+function uniquePaymentValues(payments, key) {
+  const values = new Map();
+  for (const payment of payments) {
+    const value = String(payment[key] || "").trim();
+    if (!value || value === "—") continue;
+    const normalized = value.toLowerCase();
+    if (!values.has(normalized)) values.set(normalized, value);
+  }
+  return [...values.values()].sort((a, b) => a.localeCompare(b));
+}
  
 function mapPaymentRecord(payment, employeeNames = {}) {
-  const orderId = payment.order_number || "—";
-  const clientOrderId = payment.client_order_id || "—";
+  const order = payment.order && typeof payment.order === "object" ? payment.order : {};
+  const orderId = payment.order_number || payment.orderNumber || payment.order_id || payment.orderId ||
+    order.order_number || order.orderNumber || order.number || order.id || "—";
+  const clientOrderId = payment.client_order_id || payment.clientOrderId || payment.client_orderID ||
+    order.client_order_id || order.clientOrderId || "—";
   const method = payment.payment_method_title || payment.payment_method || "Payment";
   const methodName = String(method).trim().replace(/^pos[\s_-]*/i, "").replace(/[_-]+/g, " ")
     .replace(/\s+/g, " ").replace(/\b\w/g, (character) => character.toUpperCase());
@@ -480,7 +519,7 @@ function PaymentRecordRow({ payment, currency = "USD", currencySymbol, onView })
             onView?.();
           }}
         >
-          {payment.title}
+          {payment.paymentMethod}
         </button>
       </td>
  

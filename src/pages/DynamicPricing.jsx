@@ -1,7 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { api } from "../api/http";
+import { getStoreCategories, readCategoryPayload } from "../api/categories";
 import { formatCurrency } from "../utils/currency";
 import ListActions from "../components/ListActions";
+import FiltersBar from "../components/FiltersBar";
+import Pagination from "../components/Pagination";
 import "../styles/coupons.css";
 import "../styles/discounts.css";
 import "../styles/dynamic-pricing.css";
@@ -10,7 +13,7 @@ const blank = () => ({ targetType: "product", targetId: "", scheduleType: "", ty
 const newTypeRule = () => ({ day: "Monday", startTime: "09:00", endTime: "17:00", priceType: "fixed", changeDirection: "increase", dynamicPrice: "", enabled: true });
 const newDateRule = () => ({ startDay: "", endDay: "", startTime: "09:00", endTime: "17:00", priceType: "fixed", changeDirection: "increase", dynamicPrice: "", enabled: true });
 const days = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
-const pricingPath = (storeId) => `${import.meta.env.DEV ? "/merchant-api" : ""}/api/v1/store/${encodeURIComponent(storeId)}/dynamic-pricing`;
+const pricingPath = (storeId) => `/api/v1/store/${encodeURIComponent(storeId)}/dynamic-pricing`;
 const fromApi = (record, catalog) => {
   const targetType = record.product_id ? "product" : "category";
   const targetId = String(record.product_id || record.category_id || "");
@@ -124,6 +127,9 @@ export default function DynamicPricing({ storeId: storeIdProp, store, embedded =
   const [productLoading, setProductLoading] = useState(false);
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
+  const [scheduleFilter, setScheduleFilter] = useState("all");
+  const [currentPage, setCurrentPage] = useState(1);
+  const [pageSize, setPageSize] = useState(5);
   const [catalogError, setCatalogError] = useState("");
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
@@ -133,11 +139,19 @@ export default function DynamicPricing({ storeId: storeIdProp, store, embedded =
     setRules([]);
     let active = true;
     Promise.all([
-      api.get(`${import.meta.env.DEV ? "/merchant-api" : ""}/api/v1/store/${encodeURIComponent(storeId)}/store-categories`),
+      getStoreCategories(storeId),
       api.get(pricingPath(storeId)),
     ]).then(([categories, pricingRecords]) => {
       if (!active) return;
-      const nextCatalog = { categories: Array.isArray(categories) ? categories : [] };
+      const nextCatalog = { categories: (Array.isArray(categories) ? categories : []).map((category) => {
+        const payload = readCategoryPayload(category);
+        return {
+          ...category,
+          id: category.id ?? category.slug ?? category.category_name ?? category.name,
+          name: category.name || category.category_name || category.categoryName || payload.category_name || payload.categoryName || payload.name || category.title || "Unnamed category",
+          parentId: category.parentId ?? category.parent_id ?? category.parent_category_id ?? payload.parent_category_id ?? "",
+        };
+      }) };
       setCatalog(nextCatalog);
       setRules(pricingRecords.map((record) => fromApi(record, nextCatalog)));
       setCatalogError("");
@@ -209,8 +223,13 @@ export default function DynamicPricing({ storeId: storeIdProp, store, embedded =
   };
   const filteredRules = rules.filter((item) => {
     const matchesSearch = `${item.targetName || ""} ${item.targetType || ""} ${item.scheduleType || ""}`.toLowerCase().includes(search.toLowerCase());
-    return matchesSearch && (statusFilter === "all" || pricingStatus(item).toLowerCase() === statusFilter);
+    const matchesStatus = statusFilter === "all" || pricingStatus(item).toLowerCase() === statusFilter;
+    const matchesSchedule = scheduleFilter === "all" || (item.scheduleType || "type") === scheduleFilter;
+    return matchesSearch && matchesStatus && matchesSchedule;
   });
+  const totalPages = Math.max(1, Math.ceil(filteredRules.length / pageSize));
+  const paginatedRules = filteredRules.slice((currentPage - 1) * pageSize, currentPage * pageSize);
+  useEffect(() => setCurrentPage(1), [search, statusFilter, scheduleFilter, pageSize]);
   const currency = store?.currency || "USD";
   const currencySymbol = store?.currencySymbol;
 
@@ -248,12 +267,26 @@ export default function DynamicPricing({ storeId: storeIdProp, store, embedded =
 
   return <div className={`coupons-page discounts-page dynamic-pricing-page ${embedded ? "discounts-embedded" : ""}`}>
     <div className="coupons-header"><div className="coupons-title-area"><div><h1>Dynamic Pricing</h1><p>Create and manage time based prices for products and categories in this store.</p></div></div><div className="coupons-header-actions"><button type="button" className="coupon-create-btn" onClick={() => update("_creating", true)}><i className="bi bi-plus-lg" />Create dynamic price</button></div></div>
-    {(notice || catalogError) && <div className="discount-notice" role="status"><i className="bi bi-info-circle" />{notice || catalogError}</div>}
-    <div className="coupons-card discounts-card"><div className="coupons-toolbar dynamic-pricing-toolbar"><label className="coupons-search"><i className="bi bi-search" /><input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search dynamic prices..." /></label><label className="dynamic-status-filter">Status <select value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)}><option value="all">All</option><option value="active">Active</option><option value="inactive">Inactive</option></select></label></div>
+    {(notice || catalogError) && <div className={`discount-notice${catalogError ? " error" : ""}`} role={catalogError ? "alert" : "status"}><i className="bi bi-info-circle" />{notice || catalogError}</div>}
+    <div className="coupons-card discounts-card"><FiltersBar
+      className="coupons-toolbar dynamic-pricing-toolbar"
+      searchValue={search}
+      onSearchChange={setSearch}
+      searchPlaceholder="Search dynamic prices..."
+      filters={[{ key: "status", label: "Status", value: statusFilter, options: [
+        { label: "All", value: "all" }, { label: "Active", value: "active" }, { label: "Inactive", value: "inactive" },
+      ], onChange: setStatusFilter }, { key: "schedule", label: "Schedule", value: scheduleFilter, options: [
+        { label: "All schedules", value: "all" }, { label: "Day wise", value: "type" }, { label: "Date range based", value: "date" },
+      ], onChange: setScheduleFilter }]}
+      onClear={() => { setSearch(""); setStatusFilter("all"); setScheduleFilter("all"); setCurrentPage(1); }}
+    />
       <div className="coupons-table-wrapper"><table className="coupons-table dynamic-pricing-table"><thead><tr><th>Applies to</th><th>Schedule</th><th>Rules</th><th>Status</th><th>Created At</th><th>Updated At</th><th>Actions</th></tr></thead><tbody>
-        {filteredRules.map((item) => <tr key={item.id}><td>{item.targetType === "category" ? "Category" : "Product"}: {item.targetName}</td><td>{item.scheduleType === "date" ? "Date range based" : "Day wise"}</td><td>{item.scheduleType === "date" ? item.dateRules?.length || 0 : item.typeRules?.length || 0}</td><td><span className={`dynamic-pricing-status ${pricingStatus(item).toLowerCase()}`}>{pricingStatus(item)}</span></td><td><PricingTimestamp value={item.createdAt} /></td><td><PricingTimestamp value={item.updatedAt} /></td><td className="dynamic-row-actions"><ListActions onEdit={item.isDeleted ? undefined : () => startEdit(item)} onActivate={item.isDeleted ? () => setStatus(item.id, true) : undefined} onDelete={item.isDeleted ? undefined : () => setStatus(item.id, false)} editLabel="Edit dynamic price" activateLabel="Activate dynamic price" deleteLabel="Deactivate dynamic price" /></td></tr>)}
+        {paginatedRules.map((item) => <tr key={item.id}><td>{item.targetType === "category" ? "Category" : "Product"}: {item.targetName}</td><td>{item.scheduleType === "date" ? "Date range based" : "Day wise"}</td><td>{item.scheduleType === "date" ? item.dateRules?.length || 0 : item.typeRules?.length || 0}</td><td><span className={`dynamic-pricing-status ${pricingStatus(item).toLowerCase()}`}>{pricingStatus(item)}</span></td><td><PricingTimestamp value={item.createdAt} /></td><td><PricingTimestamp value={item.updatedAt} /></td><td className="dynamic-row-actions"><ListActions onEdit={item.isDeleted ? undefined : () => startEdit(item)} onActivate={item.isDeleted ? () => setStatus(item.id, true) : undefined} onDelete={item.isDeleted ? undefined : () => setStatus(item.id, false)} editLabel="Edit dynamic price" activateLabel="Activate dynamic price" deleteLabel="Deactivate dynamic price" /></td></tr>)}
         {!filteredRules.length && <tr><td className="discount-table-empty" colSpan="7"><strong>{rules.length ? "No matching dynamic prices" : "No dynamic prices yet"}</strong><p>{rules.length ? "Try another status or search term." : "Create a dynamic price to configure product or category schedules."}</p></td></tr>}
-      </tbody></table></div></div>
+      </tbody></table></div>
+      <Pagination currentPage={currentPage} totalPages={totalPages} totalItems={filteredRules.length} pageSize={pageSize}
+        onPageChange={setCurrentPage} onPageSizeChange={setPageSize} itemLabel="dynamic prices" showWhenEmpty />
+    </div>
   </div>;
 }
 

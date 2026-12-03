@@ -113,7 +113,6 @@ export default function Tickets({ embedded = false, merchantId, storeId, store }
   const [appliedDates, setAppliedDates] = useState({ from: "", to: "" });
   const [paymentAmount, setPaymentAmount] = useState("");
   const [paymentMethod, setPaymentMethod] = useState("Cash");
-  const [hiddenCustomerIds, setHiddenCustomerIds] = useState([]);
 
   const payLaterMerchantId = merchantId || store?.merchantId || store?.merchant_id || store?.merchant?.id || store?.merchant?.merchantId || store?.merchant?.merchant_id || "";
   const payLaterStoreId = [store?.uuid, store?.storeUUID, store?.storeUuid, store?.store_uuid, store?.id, storeId].find(isUuid) || "";
@@ -240,14 +239,6 @@ export default function Tickets({ embedded = false, merchantId, storeId, store }
     }
   };
 
-  const hideCustomer = (customerId) => {
-    setHiddenCustomerIds((current) => [...current, customerId]);
-    if (selectedCustomer?.id === customerId) {
-      setSelectedCustomer(null);
-      setActiveCard("");
-    }
-  };
-
   const resetCustomerView = () => {
     setViewedOrder(null);
     setOrderDetails(null);
@@ -350,9 +341,9 @@ export default function Tickets({ embedded = false, merchantId, storeId, store }
     </section>;
   }
 
-  const visibleCustomers = customers.filter((customer) => !hiddenCustomerIds.includes(customer.id));
+  const visibleCustomers = customers;
   return <section className={`tickets-page${embedded ? " tickets-page-embedded" : ""}`}>
-    <h1 className="tickets-title">Tickets</h1>
+    <h1 className="tickets-title">Pay-Later</h1>
     <div className="tickets-summary"><span>Customers With Outstanding Balance:</span><strong>{visibleCustomers.length}</strong></div>
     <div className="tickets-table-wrap">
       <table className="tickets-table tickets-paylater-customers-table">
@@ -362,7 +353,6 @@ export default function Tickets({ embedded = false, merchantId, storeId, store }
             <td>{index + 1}</td><td><strong>{customer.name}</strong></td><td>{customer.mobile || "—"}</td><td>{customer.email || "—"}</td><td className="tickets-balance-due">{money(customer.balance_amount)}</td>
             <td className="tickets-actions">
               <button type="button" disabled={customerLoading} onClick={() => openCustomer(customer)}>View</button>
-              <button type="button" onClick={() => hideCustomer(customer.id)}>Hide</button>
             </td>
           </tr>)}
           {loadingCustomers && <tr><td colSpan="6" className="tickets-state">Loading Pay Later customers...</td></tr>}

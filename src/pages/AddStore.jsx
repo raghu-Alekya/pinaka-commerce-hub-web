@@ -735,6 +735,7 @@ export default function AddStore({ embeddedStep = null, readOnly = false, onEdit
   const [merchants, setMerchants] = useState([]);
   const [merchantInfo, setMerchantInfo] = useState(null);
   const [subscription, setSubscription] = useState(null);
+  const [activeSubscriptions, setActiveSubscriptions] = useState(null);
   const featuresOnly = embeddedStep === 2;
   const embeddedAccess = embeddedStep !== null;
 
@@ -897,17 +898,28 @@ export default function AddStore({ embeddedStep = null, readOnly = false, onEdit
   }, [routeMerchantId, storeId, scopedToMerchant]);
   const activeStoreTypeId =
     store.storeTypeId ||
-    merchantInfo?.typeId ||
-    subscription?.storeTypeId ||
+    (!editing ? merchantInfo?.typeId : "") ||
+    (!editing ? subscription?.storeTypeId : "") ||
     "";
   const selectedType =
-    storeTypes.find((item) => String(item.id) === String(activeStoreTypeId)) ||
+    storeTypes.find((item) => [item.id, item._id, item.storeTypeId, item.store_type_id, item.code, item.storeTypeCode, item.storeTypeName, item.name]
+      .filter(Boolean)
+      .some((value) => String(value).trim().toLowerCase() === String(activeStoreTypeId).trim().toLowerCase())) ||
     storeTypes.find(
-      (item) =>
-        String(item.name).toLowerCase() === String(store.type).toLowerCase(),
+      (item) => [item.name, item.storeTypeName, item.code, item.storeTypeCode]
+        .filter(Boolean)
+        .some((value) => String(value).trim().toLowerCase() === String(store.type).trim().toLowerCase()),
     );
   const typeName =
-    selectedType?.name || store.type || merchantInfo?.typeName || "";
+    (editing && !store.storeTypeId ? store.type : selectedType?.name || store.type) || merchantInfo?.typeName || "";
+  useEffect(() => {
+    if (!editing || !activeSubscriptions || !activeStoreTypeId && !typeName) return;
+    const matchingSubscription = extractActiveSubscription(activeSubscriptions, {
+      id: activeStoreTypeId,
+      name: typeName,
+    });
+    if (matchingSubscription) setSubscription(matchingSubscription);
+  }, [editing, activeSubscriptions, activeStoreTypeId, typeName]);
   const plan =
     subscription?.plan && typeof subscription.plan === "object"
       ? subscription.plan
@@ -1516,6 +1528,7 @@ export default function AddStore({ embeddedStep = null, readOnly = false, onEdit
     let cancelled = false;
     setMerchantInfo(null);
     setSubscription(null);
+    setActiveSubscriptions(null);
     setMerchantStores([]);
     setMerchantError("");
     setRoleDefinitions([]);
@@ -1525,7 +1538,7 @@ export default function AddStore({ embeddedStep = null, readOnly = false, onEdit
 
     async function loadMerchantContext() {
       try {
-        const [result, storesResult] = await Promise.all([
+        const [result, storesResult, subscriptionsResult] = await Promise.all([
           pendingStoreRead(`merchant:${merchantId}`, () => getMerchant(merchantId)).catch(() => ({
             merchant: merchantContext,
             subscription: existingStore?.subscription,
@@ -1533,6 +1546,7 @@ export default function AddStore({ embeddedStep = null, readOnly = false, onEdit
           editing || !embeddedAccess
             ? pendingStoreRead(`merchant-stores:${merchantId}`, () => api.get(endpoints.merchantStores(encodeURIComponent(merchantId)))).catch(() => null)
             : Promise.resolve(null),
+          editing ? getActiveSubscriptions(merchantId).catch(() => null) : Promise.resolve(null),
         ]);
         if (cancelled) return;
 
@@ -1541,7 +1555,8 @@ export default function AddStore({ embeddedStep = null, readOnly = false, onEdit
           throw new Error("Merchant details were not returned.");
         setMerchantInfo(info);
         if (editing) setMerchants([info.owner]);
-        setSubscription(info.subscription);
+        setActiveSubscriptions(subscriptionsResult);
+        setSubscription(extractActiveSubscription(subscriptionsResult) || info.subscription);
         const listed = storeListFromResponse(storesResult);
         const response = result?.raw || result || {};
         const fallback =
