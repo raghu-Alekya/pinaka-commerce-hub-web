@@ -4,12 +4,9 @@ import ListActions from "../components/ListActions";
 import Pagination from "../components/Pagination";
 import BentoDetailModal from "../components/BentoDetailModal";
 import { pendingStoreRead } from "../api/http";
-import {
-  getStoreCatalogTaxonomies,
-  syncWordpressAttributes,
-} from "../api/storeConnector";
-import { createStoreCategory, updateStoreCategory, deleteStoreCategory, readCategoryPayload } from "../api/categories";
-import { createStoreTag, updateStoreTag, deleteStoreTag, readTagPayload } from "../api/tags";
+import { syncWordpressAttributes } from "../api/storeConnector";
+import { createStoreCategory, updateStoreCategory, deleteStoreCategory, getStoreCategories, getCategoryImageUrl, readCategoryPayload } from "../api/categories";
+import { createStoreTag, updateStoreTag, deleteStoreTag, getStoreTags, readTagPayload } from "../api/tags";
 import {
   createProductAttribute,
   createProductAttributeTerm,
@@ -124,12 +121,6 @@ function attributeListResponse(response) {
       ? response.result
       : response;
   return { rows, pagination: body?.pagination || response?.pagination || {} };
-}
-
-function categoryImageUrl(item) {
-  const image = item?.image ?? item?.images?.[0] ?? item?.thumbnail;
-  if (typeof image === "string") return image;
-  return image?.src || image?.url || image?.sourceUrl || item?.imageUrl || item?.image_url || item?.thumbnailUrl || item?.thumbnail_url || "";
 }
 
 export default function StoreTaxonomy({
@@ -271,7 +262,11 @@ export default function StoreTaxonomy({
   }, []);
 
   const refreshTaxonomies = useCallback(async (signal) => {
-    const response = await getStoreCatalogTaxonomies(storeId, { signal });
+    const [categories, tags] = await Promise.all([
+      getStoreCategories(storeId, { signal }),
+      getStoreTags(storeId, { signal }),
+    ]);
+    const response = { categories, tags };
     applyTaxonomies(response);
     return response;
   }, [applyTaxonomies, storeId]);
@@ -303,7 +298,10 @@ export default function StoreTaxonomy({
     refreshAttributes(controller.signal)
       .catch((error) => {
         if (error?.name !== "AbortError") {
-          setTaxonomyError(error?.message || "Could not load this store’s attributes.");
+          const message = String(error?.message || "");
+          setTaxonomyError(/unique constraint|referenced table|database|sql/i.test(message)
+            ? "Product attributes are unavailable because the attributes service returned a database error. Try again later."
+            : message || "Could not load this store’s attributes.");
           setAttributes([]);
           setAttributeTotalItems(0);
           setAttributeTotalPages(1);
@@ -371,7 +369,7 @@ export default function StoreTaxonomy({
     refreshTaxonomies()
       .catch((error) => {
         if (active && error?.name !== "AbortError") {
-          setTaxonomyError(error?.message || "Could not load this store’s categories, tags, and attributes.");
+          setTaxonomyError(error?.message || "Could not load this store’s categories and tags.");
           setCategories([]);
           setTags([]);
           setAttributes([]);
@@ -1000,8 +998,8 @@ export default function StoreTaxonomy({
 
                     <td>
                       <div className="category-list-image">
-                        {categoryImageUrl(item)
-                          ? <img src={categoryImageUrl(item)} alt={`${item.name} category`} loading="lazy" />
+                        {getCategoryImageUrl(item)
+                          ? <img src={getCategoryImageUrl(item)} alt={`${item.name} category`} loading="lazy" />
                           : <i className="bi bi-image" aria-hidden="true" />}
                       </div>
                     </td>
@@ -1622,13 +1620,9 @@ export default function StoreTaxonomy({
                 <td colSpan="7">
 
                   <div className="categories-empty-state">
-                    <h3>
-                      No attributes found
-                    </h3>
+                    <h3>{taxonomyError ? "Attributes unavailable" : "No attributes found"}</h3>
 
-                    <p>
-                      No attributes match your current search.
-                    </p>
+                    <p>{taxonomyError ? "The attributes service could not return this store’s attributes." : "No attributes match your current search."}</p>
 
                   </div>
 
@@ -1758,7 +1752,7 @@ export default function StoreTaxonomy({
             ? { ...current, terms: attributeTermListResponse(response) }
             : current);
           await refreshAttributes();
-          return created;
+          return { created, terms: attributeTermListResponse(response) };
         }}
         onEditItem={async (term, name) => {
           const response = await updateProductAttributeTerm(merchantId, storeId, configuringAttribute.id, term.id, { name });

@@ -490,7 +490,14 @@ export default function StoreCustomers({
                   selectedCustomer.name ||
                   `${selectedCustomer.firstName || ""} ${selectedCustomer.lastName || ""}`.trim() ||
                   "Customer",
-                subtitle: selectedCustomer.contact || "Phone number unavailable",
+                subtitle: [
+                  selectedCustomer.contact || "Phone number unavailable",
+                  selectedLoyaltyCustomer
+                    ? "Pay Later + Loyalty"
+                    : selectedCustomer.customer_type === "paylater"
+                      ? "Pay Later"
+                      : "Loyalty",
+                ].join(" · "),
                 metricLabel: selectedCustomer.customer_type === "paylater" ? "BALANCE" : "AVAILABLE POINTS",
                 metricValue: selectedCustomer.customer_type === "paylater" ? selectedCustomer.balance_amount : selectedCustomer.available,
               }
@@ -530,8 +537,6 @@ export default function StoreCustomers({
                 {
                   title: "CUSTOMER DETAILS",
                   fields: [
-                    { label: "TYPE", value: selectedLoyaltyCustomer ? "Pay Later + Loyalty" : selectedCustomer.customer_type === "paylater" ? "Pay Later" : "Loyalty" },
-                    { label: "CUSTOMER NAME", value: selectedCustomer.name },
                     { label: "PHONE NUMBER", value: selectedCustomer.contact },
                     ...(selectedCustomer.customer_type === "paylater" ? [] : [{ label: "LAST UPDATED", value: selectedCustomer.last_updated }]),
                   ],
