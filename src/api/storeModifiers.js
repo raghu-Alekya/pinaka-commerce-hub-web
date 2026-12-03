@@ -25,6 +25,7 @@ export const menusApi = {
   save: (storeId, data) => api.post(`/stores/${encodeURIComponent(storeId)}/menus`, data),
   update: (storeId, menuId, data) => api.put(`/stores/${encodeURIComponent(storeId)}/menus/${encodeURIComponent(menuId)}`, data),
   menuCatalog: (storeId) => api.get(`/api/v1/stores/${encodeURIComponent(storeId)}/menu-catalog`),
+  menuTemplate: (storeId) => api.get(`${base(storeId, "menus")}/orderout-template`),
   sync: (storeId) => api.post(`/stores/${encodeURIComponent(storeId)}/menus/sync`),
   publish: (storeId, menuId) => api.post(`/stores/${encodeURIComponent(storeId)}/menus/${encodeURIComponent(menuId)}/publish`),
   reactivate: (storeId, menuId) => api.post(`/stores/${encodeURIComponent(storeId)}/menus/${encodeURIComponent(menuId)}/reactivate`),

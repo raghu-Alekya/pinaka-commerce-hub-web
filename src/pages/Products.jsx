@@ -787,7 +787,7 @@ export default function Products({
             setLoadError("");
             const [response, categoryRows, tagRows] = await Promise.all([
                 pendingStoreRead(`store-products:${storeId}`, () => showMenuManagement
-                    ? menusApi.menuCatalog(storeId)
+                    ? menusApi.menuCatalog(storeId).catch(() => productsApi.getCatalog(storeId))
                     : productsApi.getCatalog(storeId)),
                 showMenuManagement ? Promise.resolve([]) : getStoreCategories(storeId).catch(() => []),
                 showMenuManagement ? Promise.resolve([]) : getStoreTags(storeId).catch(() => []),
@@ -801,18 +801,15 @@ export default function Products({
 
             let loadedProducts = catalog.products || [];
             if (showMenuManagement && loadedProducts.length === 0) {
-                const menuCatalog = await menusApi.menuCatalog(storeId);
-                loadedProducts = (menuCatalog.products || []).map((product) => {
-                    const firstCategory = Array.isArray(product.categories) ? product.categories[0] : null;
-                    return normalizeProduct({
-                        ...product,
-                        categoryId: product.categoryId ?? product.category_id ?? firstCategory?.id ?? "",
-                        category: product.category ?? firstCategory?.name ?? "",
-                    }, menuCatalog.categories || []);
-                });
+                for (const lookup of [() => productsApi.getCatalog(storeId), () => menusApi.menuTemplate(storeId)]) {
+                    const fallbackCatalog = await lookup().catch(() => null);
+                    if (!fallbackCatalog) continue;
+                    loadedProducts = normalizeCatalog(fallbackCatalog).products;
+                    if (loadedProducts.length) break;
+                }
             }
             if (showMenuManagement && loadedProducts.length === 0) {
-                throw new Error(`No products were returned for store ${storeId} by the catalog, product, or menu template APIs.`);
+                throw new Error(`No products are available for this store. Add a product in Products, then reopen the menu.`);
             }
             if (requestId !== catalogRequestId.current) return;
             if (showMenuManagement) setMenuFullCategoryRows(catalog.categories || []);
@@ -2028,8 +2025,14 @@ function groupProductVariants(products) {
     parents.forEach((parent) => {
         (Array.isArray(parent.variations) ? parent.variations : []).forEach((variant) => {
             const normalized = normalizeProduct(variant);
-            if (!normalized.id) normalized.id = `${parent.id}-variant-${formatVariantAttributes(normalized.attributes)}`;
-            if (hasVariantDetails(normalized)) attach(parent.id, normalized);
+            if (!hasVariantDetails(normalized)) return;
+            const optionNames = (Array.isArray(variant?.attributes) ? variant.attributes : [])
+                .map((attribute) => typeof attribute === "object" ? attribute?.option ?? attribute?.value : attribute)
+                .filter(Boolean);
+            if (!normalized.name) normalized.name = [parent.name, optionNames.join(" / ") || variant?.sku || "Variation"].filter(Boolean).join(" - ");
+            if (normalized.price === "" || normalized.price == null) normalized.price = variant?.sale_price || variant?.regular_price || variant?.price || "";
+            if (!normalized.id) return;
+            attach(parent.id, normalized);
         });
     });
 
