@@ -8,8 +8,8 @@ import {
   getStoreCatalogTaxonomies,
   syncWordpressAttributes,
 } from "../api/storeConnector";
-import { createStoreCategory, updateStoreCategory, deleteStoreCategory } from "../api/categories";
-import { createStoreTag, updateStoreTag, deleteStoreTag } from "../api/tags";
+import { createStoreCategory, updateStoreCategory, deleteStoreCategory, readCategoryPayload } from "../api/categories";
+import { createStoreTag, updateStoreTag, deleteStoreTag, readTagPayload } from "../api/tags";
 import {
   createProductAttribute,
   createProductAttributeTerm,
@@ -225,8 +225,9 @@ export default function StoreTaxonomy({
   const applyTaxonomies = useCallback((response) => {
     const data = response?.taxonomies || response?.data?.taxonomies || response?.data || response || {};
     const categoryRows = Array.isArray(data.categories) ? data.categories : [];
-    const categoryId = (item) => item.id ?? item.wordpressId ?? item.wordpress_id ?? item.slug ?? item.name;
-    const categoryNames = new Map(categoryRows.map((item) => [String(categoryId(item)), item.name || item.title || ""]));
+    const categoryId = (item) => item.id ?? item.wordpressId ?? item.wordpress_id ?? item.slug ?? item.name ?? item.category_name ?? readCategoryPayload(item).category_name;
+    const categoryName = (item) => item.name || item.category_name || item.categoryName || readCategoryPayload(item).category_name || readCategoryPayload(item).categoryName || readCategoryPayload(item).name || item.title;
+    const categoryNames = new Map(categoryRows.map((item) => [String(categoryId(item)), categoryName(item) || ""]));
     const childrenByParent = new Map();
     categoryRows.forEach((item) => {
       const rawParent = item.parentId ?? item.parent_id ?? item.parentCategoryId ?? item.parent_category_id ?? item.parent;
@@ -236,7 +237,7 @@ export default function StoreTaxonomy({
       if (parentId == null || parentId === 0 || parentId === "0" || parentId === "") return;
       const key = String(parentId);
       const children = childrenByParent.get(key) || [];
-      children.push(item.name || item.title || "Unnamed category");
+      children.push(categoryName(item) || "Unnamed category");
       childrenByParent.set(key, children);
     });
 
@@ -249,21 +250,24 @@ export default function StoreTaxonomy({
       ...item,
       id: categoryId(item),
       parentId: parentId == null || parentId === 0 || parentId === "0" ? "" : String(parentId),
-      name: item.name || item.title || "Unnamed category",
+      name: categoryName(item) || "Unnamed category",
       slug: item.slug || "—",
       parent: (rawParent && typeof rawParent === "object" ? rawParent.name : null) || categoryNames.get(String(parentId)) || item.parent_name || "",
       subcategories: childrenByParent.get(String(categoryId(item))) || item.subcategories || item.children || [],
       productCount: Number(item.productCount ?? item.product_count ?? item.count ?? 0),
       status: item.status || "Active",
     };}));
-    setTags((Array.isArray(data.tags) ? data.tags : []).map((item) => ({
+    setTags((Array.isArray(data.tags) ? data.tags : []).map((item) => {
+      const payload = readTagPayload(item);
+      return ({
       ...item,
-      id: item.id ?? item.wordpressId ?? item.wordpress_id ?? item.slug ?? item.name,
-      name: item.name || item.title || "Unnamed tag",
+      id: item.id ?? item.wordpressId ?? item.wordpress_id ?? item.slug ?? item.name ?? item.tag_name ?? payload.tag_name,
+      name: item.name || item.tag_name || item.tagName || payload.tag_name || payload.tagName || payload.name || item.title || "Unnamed tag",
       slug: item.slug || "—",
       productCount: Number(item.productCount ?? item.product_count ?? item.count ?? 0),
       status: item.status || "Active",
-    })));
+    });
+    }));
   }, []);
 
   const refreshTaxonomies = useCallback(async (signal) => {
