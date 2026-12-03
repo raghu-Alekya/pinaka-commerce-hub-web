@@ -127,10 +127,10 @@ const menuTargetOptions = [
 function getSavedMenuStatus(menu = {}) {
   const metadata = menu.meta_data || menu.metaData || {};
   const isPublished = menu.is_published ?? menu.isPublished;
+  if (menu.is_deleted ?? menu.isDeleted) return "Inactive";
+  if (isPublished) return "Active";
   if (menu.platform !== "ORDEROUT") return "Draft";
   if (metadata.orderout_upload_error) return "Upload failed";
-  if (isPublished) return "Published";
-  if (metadata.orderout_push_requested_at) return "Push requested";
   if (metadata.orderout_menu_id) return "Uploaded draft";
   return "Upload pending";
 }
@@ -208,6 +208,7 @@ export default function Products({
     const channelMenusStorageKey = `restaurant-channel-menus:${store?.uuid || store?.id || storeId || "default"}`;
     const [menuView, setMenuView] = useState(menuManagementView);
     const [savedMenuRecords, setSavedMenuRecords] = useState([]);
+    const [viewingSavedMenu, setViewingSavedMenu] = useState(null);
     const [savedMenuSearch, setSavedMenuSearch] = useState("");
     const [savedMenuPlatform, setSavedMenuPlatform] = useState("");
     const [savedMenuStatus, setSavedMenuStatus] = useState("");
@@ -761,7 +762,7 @@ export default function Products({
         if (!showMenuManagement || !storeId) return;
         Promise.all([modifierGroupsApi.list(store?.uuid || storeId), modifiersApi.list(store?.uuid || storeId)])
             .then(([rows, modifiers]) => {
-                setModifierGroups((Array.isArray(rows) ? rows : []).map((row) => ({ id: row.id, name: row.jsonData?.name || "", kind: row.jsonData?.kind || "Modifier", selection: row.jsonData?.selection || "Select multiple", options: row.jsonData?.options || [], assignedItemIds: row.jsonData?.product_ids || [], categoryIds: row.jsonData?.category_ids || [], isAvailable: row.jsonData?.is_available !== false })));
+                setModifierGroups((Array.isArray(rows) ? rows : []).map((row) => ({ id: row.id, name: row.jsonData?.name || "", kind: row.jsonData?.kind || "Modifier", selection: row.jsonData?.selection || "Select multiple", options: row.jsonData?.options || [], assignedItemIds: row.jsonData?.product_ids || [], categoryIds: row.jsonData?.category_ids || [], isAvailable: row.jsonData?.is_available !== false, inactive: Boolean(row.isDeleted ?? row.is_deleted) })));
                 setMenuModifiers(Array.isArray(modifiers) ? modifiers : []);
             })
             .catch((error) => setLoadError(error.message || "Could not load modifier groups and modifiers."));
@@ -1367,7 +1368,7 @@ export default function Products({
                         const destination = menuTargetOptions.find((option) => option.id === (platform === "ONLINE" ? "website" : platform?.toLowerCase()))?.label || platform;
 
                         const isInactive = menu.is_deleted ?? menu.isDeleted;
-                        const status = isInactive ? "Inactive" : platform === "ORDEROUT" ? metaData.orderout_upload_error ? "Upload failed" : isPublished ? "Published" : metaData.orderout_push_requested_at ? "Push requested" : metaData.orderout_menu_id ? "Uploaded draft" : "Upload pending" : isPublished ? "Published" : "Draft";
+                        const status = getSavedMenuStatus(menu);
                         const updatedAt = menu.updated_at || menu.updatedAt ? new Date(menu.updated_at || menu.updatedAt) : null;
                         return <tr key={menuId} className="restaurant-menu-list-row">
                             <td><i className={"bi " + getMenuIcon(menuName)} aria-hidden="true" /> <strong>{menuName}</strong></td>
@@ -1381,7 +1382,7 @@ export default function Products({
                                 </button> : <>
                                     <ListActions onEdit={() => beginEditSavedMenu(menu)} onDelete={() => removeSavedMenu(menu)} editLabel={"Edit " + menuName + " " + destination + " menu"} deleteLabel={"Deactivate " + menuName + " " + destination + " menu"} />
                                     <button type="button" disabled={Boolean(publishingMenuId) || isPublished || (platform === "ORDEROUT" && (!metaData.orderout_menu_id || Boolean(metaData.orderout_upload_error)))} onClick={() => publishSavedMenu(menuId)}>
-                                        {publishingMenuId === menuId ? (platform === "ORDEROUT" ? "Requesting push…" : "Publishing…") : isPublished ? "Published" : "Publish"}
+                                        {publishingMenuId === menuId ? (platform === "ORDEROUT" ? "Requesting push…" : "Publishing…") : isPublished ? "Active" : "Publish"}
                                     </button>
                                 </>}
                             </div></td>
@@ -1443,11 +1444,13 @@ export default function Products({
                                         <td>{group.name}</td><td>{group.kind}</td><td>{group.selection}</td><td>{group.options.join(", ") || "—"}</td>
                                         <td>{(group.categoryIds || []).map((id) => menuFormCategories.find((category) => String(category.id) === String(id))?.name).filter(Boolean).join(", ") || "None"}</td>
                                         <td>{group.assignedItemIds.map((id) => productGroups.find(({ product }) => String(product.id) === id)?.product.name).filter(Boolean).join(", ") || "None"}</td>
-                                        <td>{group.isAvailable === false ? "No" : "Yes"}</td>
+                                        <td>{group.inactive ? "Inactive" : group.isAvailable === false ? "No" : "Yes"}</td>
                                     </>}
                                     <td><ListActions
-                                        onEdit={editingModifierId === group.id ? undefined : () => beginModifierEdit(group.id)}
-                                        onDelete={async () => { try { await modifierGroupsApi.remove(store?.uuid || storeId, group.id); setModifierGroups((groups) => groups.filter((item) => item.id !== group.id)); setModifierPage((page) => Math.min(page, Math.max(1, Math.ceil((filteredModifierGroups.length - 1) / modifierPageSize)))); } catch (error) { setLoadError(error.message || "Could not delete modifier group."); return; } try { await syncSavedMenus(); } catch (error) { setLoadError(`Modifier group deleted, but menu sync failed: ${error.message}`); } }}
+                                        onEdit={editingModifierId === group.id || group.inactive ? undefined : () => beginModifierEdit(group.id)}
+                                        onDelete={group.inactive ? undefined : async () => { try { await modifierGroupsApi.remove(store?.uuid || storeId, group.id); setModifierGroups((groups) => groups.map((item) => item.id === group.id ? { ...item, inactive: true } : item)); } catch (error) { setLoadError(error.message || "Could not deactivate modifier group."); return; } try { await syncSavedMenus(); } catch (error) { setLoadError(`Modifier group deactivated, but menu sync failed: ${error.message}`); } }}
+                                        onActivate={group.inactive ? async () => { try { await modifierGroupsApi.reactivate(store?.uuid || storeId, group.id); setModifierGroups((groups) => groups.map((item) => item.id === group.id ? { ...item, inactive: false } : item)); } catch (error) { setLoadError(error.message || "Could not reactivate modifier group."); } } : undefined}
+                                        activateLabel={`Reactivate ${group.name}`}
                                         editDisabled={Boolean(editingModifierId)}
                                         deleteDisabled={Boolean(editingModifierId)}
                                         editLabel={`Edit ${group.name}`}

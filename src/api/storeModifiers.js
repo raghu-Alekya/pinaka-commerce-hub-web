@@ -7,6 +7,7 @@ export const modifierGroupsApi = {
   create: (storeId, jsonData) => api.post(base(storeId, "modifier-groups"), { json_data: jsonData }),
   update: (storeId, id, jsonData) => api.put(`${base(storeId, "modifier-groups")}/${encodeURIComponent(id)}`, { json_data: jsonData }),
   remove: (storeId, id) => api.delete(`${base(storeId, "modifier-groups")}/${encodeURIComponent(id)}`),
+  reactivate: (storeId, id) => api.post(`${base(storeId, "modifier-groups")}/${encodeURIComponent(id)}/reactivate`),
 };
 
 export const modifiersApi = {
@@ -14,12 +15,13 @@ export const modifiersApi = {
   create: (storeId, jsonData) => api.post(base(storeId, "modifiers"), { json_data: jsonData }),
   update: (storeId, id, jsonData) => api.put(`${base(storeId, "modifiers")}/${encodeURIComponent(id)}`, { json_data: jsonData }),
   remove: (storeId, id) => api.delete(`${base(storeId, "modifiers")}/${encodeURIComponent(id)}`),
+  reactivate: (storeId, id) => api.post(`${base(storeId, "modifiers")}/${encodeURIComponent(id)}/reactivate`),
 };
 
 export const modifierData = (record) => record?.jsonData ?? record?.json_data ?? {};
 
 export const menusApi = {
-  list: (storeId) => api.get(`/stores/${encodeURIComponent(storeId)}/menus`),
+  list: (storeId) => api.get(`/stores/${encodeURIComponent(storeId)}/menus?include_all=true`),
   save: (storeId, data) => api.post(`/stores/${encodeURIComponent(storeId)}/menus`, data),
   update: (storeId, menuId, data) => api.put(`/stores/${encodeURIComponent(storeId)}/menus/${encodeURIComponent(menuId)}`, data),
   menuCatalog: (storeId) => api.get(`/api/v1/stores/${encodeURIComponent(storeId)}/menu-catalog`),
