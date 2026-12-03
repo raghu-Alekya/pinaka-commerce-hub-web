@@ -207,6 +207,7 @@ export default function Products({
     const channelMenusStorageKey = `restaurant-channel-menus:${store?.uuid || store?.id || storeId || "default"}`;
     const [menuView, setMenuView] = useState(menuManagementView);
     const [savedMenuRecords, setSavedMenuRecords] = useState([]);
+    const [viewingSavedMenu, setViewingSavedMenu] = useState(null);
     const [savedMenuSearch, setSavedMenuSearch] = useState("");
     const [savedMenuPlatform, setSavedMenuPlatform] = useState("");
     const [savedMenuStatus, setSavedMenuStatus] = useState("");
@@ -858,20 +859,6 @@ export default function Products({
             );
 
             let loadedProducts = catalog.products || [];
-            if (showMenuManagement && loadedProducts.length === 0) {
-                const menuCatalog = await menusApi.menuCatalog(storeId);
-                loadedProducts = (menuCatalog.products || []).map((product) => {
-                    const firstCategory = Array.isArray(product.categories) ? product.categories[0] : null;
-                    return normalizeProduct({
-                        ...product,
-                        categoryId: product.categoryId ?? product.category_id ?? firstCategory?.id ?? "",
-                        category: product.category ?? firstCategory?.name ?? "",
-                    }, menuCatalog.categories || []);
-                });
-            }
-            if (showMenuManagement && loadedProducts.length === 0) {
-                throw new Error(`No products were returned for store ${storeId} by the catalog, product, or menu template APIs.`);
-            }
             if (requestId !== catalogRequestId.current) return;
             if (showMenuManagement) setMenuFullCategoryRows(catalog.categories || []);
             setProducts(loadedProducts);
@@ -1419,7 +1406,7 @@ export default function Products({
                         const destination = menuTargetOptions.find((option) => option.id === (platform === "ONLINE" ? "website" : platform?.toLowerCase()))?.label || platform;
                         const status = getSavedMenuStatus(menu);
                         const updatedAt = menu.updated_at || menu.updatedAt ? new Date(menu.updated_at || menu.updatedAt) : null;
-                        return <tr key={menuId}><td><i className={`bi ${getMenuIcon(menuName)}`} aria-hidden="true" /> <strong>{menuName}</strong></td><td>{menuDescription || "—"}</td><td>{categoryCount}</td><td>{productCount}</td><td>{modifierCount}</td><td><div className="restaurant-menu-list-destinations"><span>{destination}</span></div></td><td className="restaurant-menu-last-updated">{updatedAt && !Number.isNaN(updatedAt.getTime()) ? updatedAt.toLocaleString() : "—"}</td><td><span className={`restaurant-menu-list-status ${isPublished ? "published" : "draft"}`}>{status}</span></td><td><div className="restaurant-menu-row-actions"><ListActions onEdit={() => beginEditSavedMenu(menu)} onDelete={() => removeSavedMenu(menu)} editLabel={`Edit ${menuName} ${destination} menu`} deleteLabel={`Delete ${menuName} ${destination} menu`} />{platform === "ORDEROUT" && <button type="button" disabled={Boolean(publishingMenuId) || !metaData.orderout_menu_id || Boolean(metaData.orderout_upload_error)} onClick={() => publishSavedOrderOutMenu(menuId)}>{publishingMenuId === menuId ? "Requesting push…" : "Publish"}</button>}</div></td></tr>;
+                        return <tr key={menuId}><td><i className={`bi ${getMenuIcon(menuName)}`} aria-hidden="true" /> <strong>{menuName}</strong></td><td>{menuDescription || "—"}</td><td>{categoryCount}</td><td>{productCount}</td><td>{modifierCount}</td><td><div className="restaurant-menu-list-destinations"><span>{destination}</span></div></td><td className="restaurant-menu-last-updated">{updatedAt && !Number.isNaN(updatedAt.getTime()) ? updatedAt.toLocaleString() : "—"}</td><td><span className={`restaurant-menu-list-status ${isPublished ? "published" : "draft"}`}>{status}</span></td><td><div className="restaurant-menu-row-actions"><button type="button" className="restaurant-menu-view-action" aria-label={`View ${menuName} ${destination} menu`} title="View menu" onClick={() => setViewingSavedMenu(menu)}><i className="bi bi-eye" /></button><ListActions onEdit={() => beginEditSavedMenu(menu)} onDelete={() => removeSavedMenu(menu)} editLabel={`Edit ${menuName} ${destination} menu`} deleteLabel={`Delete ${menuName} ${destination} menu`} />{platform === "ORDEROUT" && <button type="button" disabled={Boolean(publishingMenuId) || !metaData.orderout_menu_id || Boolean(metaData.orderout_upload_error)} onClick={() => publishSavedOrderOutMenu(menuId)}>{publishingMenuId === menuId ? "Requesting push…" : "Publish"}</button>}</div></td></tr>;
                     })}</tbody></table></div>
                       <div className="products-pagination restaurant-menu-list-pagination">
                         <Pagination

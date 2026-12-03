@@ -145,7 +145,7 @@ function ReportBarChart({ title, labels, values, currency, money = false, legend
   );
 }
 
-export default function Reports() {
+export default function Reports({ merchantId: scopedMerchantId, storeId: scopedStoreId, embedded = false } = {}) {
   const { user } = useAuth();
   const [reportType, setReportType] = useState("sales");
   const [range, setRange] = useState("daily");
@@ -156,7 +156,7 @@ export default function Reports() {
   const [error, setError] = useState("");
   const [truncated, setTruncated] = useState(false);
   const adminView = isUnrestricted(user);
-  const merchantId = merchantIdFromUser(user);
+  const merchantId = scopedMerchantId || merchantIdFromUser(user);
   const reportDate = useMemo(() => {
     const date = new Date(`${selectedDate}T00:00:00`);
     return Number.isNaN(date.getTime()) ? new Date() : date;
@@ -171,7 +171,8 @@ export default function Reports() {
     setTruncated(false);
     (async () => {
       const firstPage = await listScopedOrders({
-        merchantId: adminView ? undefined : merchantId || undefined,
+        merchantId: scopedMerchantId || (adminView ? undefined : merchantId || undefined),
+        storeId: scopedStoreId || undefined,
         page: 1,
         perPage: PAGE_SIZE,
         createdAfter: startDate.toISOString(),
@@ -181,7 +182,8 @@ export default function Reports() {
       for (let start = 2; start <= pageCount; start += 5) {
         const batch = Array.from({ length: Math.min(5, pageCount - start + 1) }, (_, index) => start + index);
         pages.push(...await Promise.all(batch.map((page) => listScopedOrders({
-          merchantId: adminView ? undefined : merchantId || undefined,
+          merchantId: scopedMerchantId || (adminView ? undefined : merchantId || undefined),
+          storeId: scopedStoreId || undefined,
           page,
           perPage: PAGE_SIZE,
           createdAfter: startDate.toISOString(),
@@ -201,7 +203,7 @@ export default function Reports() {
       if (active) setLoading(false);
     });
     return () => { active = false; };
-  }, [adminView, merchantId, reportDate, reportType, salesPeriod.start]);
+  }, [adminView, merchantId, reportDate, reportType, salesPeriod.start, scopedMerchantId, scopedStoreId]);
 
   const employeeRows = useMemo(() => {
     const totals = new Map();
@@ -244,7 +246,7 @@ export default function Reports() {
   const topEmployee = employeeRows[0];
   const periodDescription = range === "monthly" ? "Year to date" : range === "weekly" ? "This month" : "This week";
 
-  return <div className="page-content reports-page">
+  return <div className={`page-content reports-page${embedded ? " is-embedded" : ""}`}>
     <header className="reports-page-header">
       <div className="reports-heading-main">
         <div><h1>Reports</h1><p>Review sales performance and employee results.</p></div>

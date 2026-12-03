@@ -48,6 +48,8 @@
 .restaurant-menu-list-row:focus-visible { outline: 2px solid #6953d8; outline-offset: -2px; }
 .restaurant-menu-row-actions { display: flex; align-items: center; gap: 8px; white-space: nowrap; }
 .restaurant-menu-row-actions > button { padding: 7px 10px; border: 1px solid #6953d8; border-radius: 6px; background: #fff; color: #5c4be0; font: inherit; font-weight: 600; cursor: pointer; }
+.restaurant-menu-row-actions > button.restaurant-menu-view-action { display: inline-grid; width: 32px; height: 32px; place-items: center; padding: 0; border-color: #d9d4f4; color: #5c4be0; }
+.restaurant-menu-row-actions > button.restaurant-menu-view-action:hover { background: #f5f2ff; }
 .restaurant-menu-row-actions > button:disabled { opacity: 0.5; cursor: not-allowed; }
 .restaurant-menu-create-card > form > .restaurant-menu-form-error { padding: 10px 14px; border: 1px solid #f1c6cc; border-radius: 7px; background: #fff3f4; color: #a92f3e; }
 .restaurant-menu-list-table td:first-child { color: #24334e; }
