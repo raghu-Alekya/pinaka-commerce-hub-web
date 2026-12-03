@@ -144,3 +144,31 @@
 
 
 
+
+/* Show both report measures immediately on hover or keyboard focus. */
+.reports-bar-column { position: relative; }
+.reports-bar-column:hover, .reports-bar-column:focus-within { z-index: 5; }
+.reports-bar-tooltip {
+  position: absolute;
+  bottom: 42px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: none;
+  flex-direction: column;
+  gap: 4px;
+  width: max-content;
+  max-width: 220px;
+  padding: 10px 12px;
+  border-radius: 7px;
+  background: #17233e;
+  color: #fff;
+  box-shadow: 0 4px 14px #17233e30;
+  font-size: 12px;
+  line-height: 1.5;
+  pointer-events: none;
+  z-index: 10;
+}
+.reports-bar-column:hover .reports-bar-tooltip,
+.reports-bar-column:focus .reports-bar-tooltip { display: flex; }
+.reports-bar-column:first-child .reports-bar-tooltip { left: 0; transform: none; }
+.reports-bar-column:last-child .reports-bar-tooltip { left: auto; right: 0; transform: none; }
