@@ -1,11 +1,12 @@
 import { loadStorePosConfiguration, saveStorePosConfiguration } from "../storePosConfiguration";
-import { api } from "../../../api/http";
+import { api, pendingStoreRead } from "../../../api/http";
 import { endpoints } from "../../../api/endpoints";
 
 const NAME = "currency_taxes";
 
 export function getPosCurrencyTax(storeId) {
-  return loadStorePosConfiguration(storeId, NAME);
+  if (!storeId) return Promise.resolve(null);
+  return pendingStoreRead(`store-pos-configuration:${storeId}:${NAME}`, () => loadStorePosConfiguration(storeId, NAME));
 }
 
 export function createPosCurrencyTax(storeId, payload) {

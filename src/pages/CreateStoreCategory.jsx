@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { readCategoryPayload } from "../api/categories";
+import { getCategoryImageUrl, readCategoryPayload } from "../api/categories";
 import { uploadStoreImage } from "../api/storeImages";
 import "../styles/create-store-category.css";
 import { getPosCurrencyTax } from "./pos/currency-tax/api";
@@ -26,7 +26,7 @@ export default function CreateStoreCategory({ categories = [], category, storeId
   const [uploadedCategoryImage, setUploadedCategoryImage] = useState(null);
   const [uploadingImage, setUploadingImage] = useState(false);
   const categoryImage = category?.category_image || category?.categoryImage || categoryPayload.category_image || categoryPayload.categoryImage || category?.image || category?.imageUrl || category?.image_url;
-  const initialImage = typeof categoryImage === "string" ? categoryImage : categoryImage?.src || categoryImage?.url || "";
+  const initialImage = getCategoryImageUrl(category);
   const [imagePreview, setImagePreview] = useState(initialImage);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
@@ -126,8 +126,7 @@ export default function CreateStoreCategory({ categories = [], category, storeId
     if (!file) return;
     setUploadingImage(true);
     try {
-      const uploaded = await uploadStoreImage(storeId, file, "product");
-      if (!uploaded.id) throw new Error("Image uploaded, but the response did not include an image ID required by the category API.");
+      const uploaded = await uploadStoreImage(storeId, file, "category");
       setUploadedCategoryImage(uploaded);
     } catch (uploadError) {
       setError(uploadError?.message || "Could not upload the category image.");
@@ -155,7 +154,7 @@ export default function CreateStoreCategory({ categories = [], category, storeId
         parent_category_id: parentId || null,
         description: description.trim(),
         tax_class: taxClass,
-        category_image: uploadedCategoryImage || (categoryImage && typeof categoryImage === "object" ? categoryImage : null),
+        category_image: uploadedCategoryImage || categoryImage || null,
       };
       await onSubmit(payload);
     } catch (submitError) {

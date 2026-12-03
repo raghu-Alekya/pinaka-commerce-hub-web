@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import StoreTaxonomy from "./StoreTaxonomy";
 import "../styles/store-attributes.css";
 
@@ -8,6 +8,7 @@ function ConfigureAttributeTerms({ attribute, loadingTerms, onClose, onAddItem, 
   const [editingTermId, setEditingTermId] = useState(null);
   const [editingName, setEditingName] = useState("");
   const [saving, setSaving] = useState(false);
+  const savingRef = useRef(false);
   const [busyTermId, setBusyTermId] = useState(null);
   const [error, setError] = useState("");
 
@@ -15,17 +16,27 @@ function ConfigureAttributeTerms({ attribute, loadingTerms, onClose, onAddItem, 
 
   const submit = async (event) => {
     event.preventDefault();
-    if (!itemName.trim()) return;
+    if (!itemName.trim() || savingRef.current) return;
+    savingRef.current = true;
     setSaving(true);
     setError("");
     try {
       const response = await onAddItem(itemName.trim());
-      const data = response?.term ?? response?.data?.term ?? response?.data ?? response;
-      setTerms((current) => [...current, data && typeof data === "object" ? { ...data, name: data.name || itemName.trim() } : { name: itemName.trim() }]);
+      if (Array.isArray(response?.terms)) {
+        setTerms(response.terms);
+      } else {
+        const data = response?.created ?? response?.term ?? response?.data?.term ?? response?.data ?? response;
+        const createdTerm = data && typeof data === "object" ? { ...data, name: data.name || itemName.trim() } : { name: itemName.trim() };
+        setTerms((current) => current.some((term) => (createdTerm.id && String(term.id) === String(createdTerm.id))
+          || String(term.name || term.value || "").trim().toLowerCase() === itemName.trim().toLowerCase())
+          ? current
+          : [...current, createdTerm]);
+      }
       setItemName("");
     } catch (submitError) {
       setError(submitError?.message || "Could not add this item.");
     } finally {
+      savingRef.current = false;
       setSaving(false);
     }
   };
