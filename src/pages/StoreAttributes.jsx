@@ -1,11 +1,17 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import StoreTaxonomy from "./StoreTaxonomy";
 import "../styles/store-attributes.css";
 
-function ConfigureAttributeTerms({ attribute, onClose, onAddItem }) {
+function ConfigureAttributeTerms({ attribute, loadingTerms, onClose, onAddItem, onEditItem, onDeleteItem }) {
   const [itemName, setItemName] = useState("");
+  const [terms, setTerms] = useState(attribute.terms || []);
+  const [editingTermId, setEditingTermId] = useState(null);
+  const [editingName, setEditingName] = useState("");
   const [saving, setSaving] = useState(false);
+  const [busyTermId, setBusyTermId] = useState(null);
   const [error, setError] = useState("");
+
+  useEffect(() => setTerms(attribute.terms || []), [attribute.id, attribute.terms]);
 
   const submit = async (event) => {
     event.preventDefault();
@@ -13,12 +19,46 @@ function ConfigureAttributeTerms({ attribute, onClose, onAddItem }) {
     setSaving(true);
     setError("");
     try {
-      await onAddItem(itemName.trim());
+      const response = await onAddItem(itemName.trim());
+      const data = response?.term ?? response?.data?.term ?? response?.data ?? response;
+      setTerms((current) => [...current, data && typeof data === "object" ? { ...data, name: data.name || itemName.trim() } : { name: itemName.trim() }]);
       setItemName("");
     } catch (submitError) {
       setError(submitError?.message || "Could not add this item.");
     } finally {
       setSaving(false);
+    }
+  };
+
+  const saveEdit = async (term) => {
+    const name = editingName.trim();
+    if (!name) return setError("Enter a term name.");
+    setBusyTermId(term.id);
+    setError("");
+    try {
+      await onEditItem(term, name);
+      const slug = name.toLowerCase().trim().replace(/[^\w\s-]/g, "").replace(/[\s_-]+/g, "-").replace(/^-+|-+$/g, "");
+      setTerms((current) => current.map((item) => item.id === term.id ? { ...item, name, slug } : item));
+      setEditingTermId(null);
+      setEditingName("");
+    } catch (submitError) {
+      setError(submitError?.message || "Could not update this term.");
+    } finally {
+      setBusyTermId(null);
+    }
+  };
+
+  const deleteTerm = async (term) => {
+    if (!window.confirm(`Delete the ${term.name} term?`)) return;
+    setBusyTermId(term.id);
+    setError("");
+    try {
+      await onDeleteItem(term);
+      setTerms((current) => current.filter((item) => item.id !== term.id));
+    } catch (submitError) {
+      setError(submitError?.message || "Could not delete this term.");
+    } finally {
+      setBusyTermId(null);
     }
   };
 
@@ -28,7 +68,9 @@ function ConfigureAttributeTerms({ attribute, onClose, onAddItem }) {
       <div className="configure-attribute-card-heading"><span className="configure-attribute-icon"><i className="bi bi-list-check" /></span><div><h3>{attribute.name} items</h3><p>Add terms that can be assigned to products.</p></div></div>
       <form className="configure-attribute-add-form" onSubmit={submit}><label htmlFor="attribute-item-name">Item name</label><div><input id="attribute-item-name" value={itemName} onChange={(event) => setItemName(event.target.value)} placeholder="Enter item name" /><button type="submit" disabled={!itemName.trim() || saving}>{saving ? "Adding…" : "Add item"}</button></div></form>
       {error && <div className="configure-attribute-error" role="alert">{error}</div>}
-      <div className="configure-attribute-items"><h4>Configured items <span>{attribute.terms?.length || 0}</span></h4>{attribute.terms?.length ? <ul>{attribute.terms.map((term, index) => <li key={`${term}-${index}`}>{term}</li>)}</ul> : <p className="configure-attribute-empty">No items have been configured yet.</p>}</div>
+      <div className="configure-attribute-items"><h4>Configured items <span>{terms.length}</span></h4>{loadingTerms ? <p className="configure-attribute-empty">Loading configured items…</p> : terms.length ? <ul>{terms.map((term, index) => <li className="configure-attribute-term-row" key={term.id || `${term.name}-${index}`}>
+        {editingTermId === term.id ? <form className="configure-attribute-term-edit" onSubmit={(event) => { event.preventDefault(); saveEdit(term); }}><input aria-label={`Edit ${term.name}`} value={editingName} onChange={(event) => setEditingName(event.target.value)} autoFocus /><button type="submit" disabled={!editingName.trim() || busyTermId === term.id}>{busyTermId === term.id ? "Saving…" : "Save"}</button><button type="button" onClick={() => { setEditingTermId(null); setEditingName(""); }} disabled={busyTermId === term.id}>Cancel</button></form> : <><span>{term.name || term.value || String(term)}</span><div className="configure-attribute-term-actions"><button type="button" onClick={() => { setEditingTermId(term.id); setEditingName(term.name || term.value || String(term)); setError(""); }} disabled={!term.id || busyTermId === term.id} title={term.id ? "Edit term" : "Term ID unavailable; refresh the attributes list"}>Edit</button><button type="button" className="danger" onClick={() => deleteTerm(term)} disabled={!term.id || busyTermId === term.id} title={term.id ? "Delete term" : "Term ID unavailable; refresh the attributes list"}>{busyTermId === term.id ? "Deleting…" : "Delete"}</button></div></>}
+      </li>)}</ul> : <p className="configure-attribute-empty">No items have been configured yet.</p>}</div>
     </section>
   </main>;
 }
