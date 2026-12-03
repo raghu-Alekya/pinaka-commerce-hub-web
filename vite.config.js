@@ -76,6 +76,12 @@ export default defineConfig(({ mode }) => {
     // directory. Proxy relative /uploads URLs so they do not resolve against
     // the Vite frontend origin in local development.
     proxy["/uploads"] = { target: proxyTarget, changeOrigin: true, secure: false };
+    proxy["/admin-api"] = {
+      target: proxyTarget,
+      changeOrigin: true,
+      secure: false,
+      rewrite: (path) => path.replace(/^\/admin-api(?=\/)/, ""),
+    };
     proxy["/api"] = {
       target: proxyTarget,
       changeOrigin: true,
