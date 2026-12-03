@@ -46,7 +46,6 @@ const sections = [
 
       // ["/pos-configuration", "bi-cpu", "POS Configuration",],
       ["/orders", "bi-receipt", "Orders"],
-      ["/reports", "bi-bar-chart-line", "Reports"],
       // ["/cash-management", "bi-wallet2", "Cash Management"],
       ["/employees", "bi-people", "Employees",],
       ["/devices", "bi-display", "Devices",],
