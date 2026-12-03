@@ -172,6 +172,7 @@ export default function Products({
     const [editingChannelId, setEditingChannelId] = useState("");
     const [menuTypeName, setMenuTypeName] = useState("");
     const [menuFormError, setMenuFormError] = useState("");
+    const [menuSaveNotice, setMenuSaveNotice] = useState("");
     const [savingMenu, setSavingMenu] = useState(false);
     const [menuFormProductIds, setMenuFormProductIds] = useState([]);
     const [menuFormCategoryProducts, setMenuFormCategoryProducts] = useState({});
@@ -198,6 +199,7 @@ export default function Products({
     const [savedMenuRecords, setSavedMenuRecords] = useState([]);
     const [viewingSavedMenu, setViewingSavedMenu] = useState(null);
     const [publishingMenuId, setPublishingMenuId] = useState("");
+    const [reactivatingMenuId, setReactivatingMenuId] = useState("");
     const [menuItemEdits, setMenuItemEdits] = useState({});
     const [menuItemSelections, setMenuItemSelections] = useState({});
     const [menuEditMode, setMenuEditMode] = useState(false);
@@ -241,14 +243,23 @@ export default function Products({
             .catch((error) => { if (active) setLoadError(error.message || "Could not load saved menus."); });
         return () => { active = false; };
     }, [showMenuManagement, storeId, store?.uuid]);
-    const publishSavedOrderOutMenu = async (menuId) => {
+    const publishSavedMenu = async (menuId) => {
         setPublishingMenuId(menuId);
         try {
             await menusApi.publish(store?.uuid || storeId, menuId);
             const rows = await menusApi.list(store?.uuid || storeId);
             setSavedMenuRecords(Array.isArray(rows) ? rows : rows?.menus || []);
-        } catch (error) { setLoadError(error.message || "Could not publish OrderOut menu."); }
+        } catch (error) { setLoadError(error.message || "Could not publish menu."); }
         finally { setPublishingMenuId(""); }
+    };
+    const reactivateSavedMenu = async (menuId) => {
+        setReactivatingMenuId(menuId);
+        try {
+            await menusApi.reactivate(store?.uuid || storeId, menuId);
+            const rows = await menusApi.list(store?.uuid || storeId);
+            setSavedMenuRecords(Array.isArray(rows) ? rows : rows?.menus || []);
+        } catch (error) { setLoadError(error.message || "Could not reactivate menu."); }
+        finally { setReactivatingMenuId(""); }
     };
     const beginEditSavedMenu = (menu) => {
         const data = menu.menu_data || menu.menuData || {};
@@ -430,13 +441,13 @@ export default function Products({
             setMenuChannel(menuListChannel);
         }
     };
-    const saveMenuType = async (event) => {
+    const saveMenuType = async (event, publishAfterSave = false) => {
     event.preventDefault();
 
     setMenuFormError("");
+    setMenuSaveNotice("");
 
     const name = menuTypeName.trim();
-    const categoryNames = menuCategoryNames;
     const resolvedStoreId = store?.uuid || storeId;
 
     if (!resolvedStoreId) {
@@ -522,15 +533,25 @@ export default function Products({
 
     setSavingMenu(true);
     try {
-        const response = editingSavedMenuId
+        const wasEditing = Boolean(editingSavedMenuId);
+        editingSavedMenuId
             ? await menusApi.update(resolvedStoreId, editingSavedMenuId, payload)
             : await menusApi.save(resolvedStoreId, payload);
 
-        const rows = await menusApi.list(resolvedStoreId);
+        if (publishAfterSave && editingSavedMenuId) {
+            await menusApi.publish(resolvedStoreId, editingSavedMenuId);
+        }
 
-        setSavedMenuRecords(
-            Array.isArray(rows) ? rows : rows?.menus || []
-        );
+        closeMenuForm();
+        setViewingSavedMenu(null);
+        setMenuView("items");
+        setMenuSaveNotice(publishAfterSave ? "Menu published successfully." : wasEditing ? "Menu changes saved successfully." : "Menu created successfully.");
+        try {
+            const rows = await menusApi.list(resolvedStoreId);
+            setSavedMenuRecords(Array.isArray(rows) ? rows : rows?.menus || []);
+        } catch (error) {
+            setLoadError(`Menu saved, but the list could not refresh: ${error?.message || "Please reload the page."}`);
+        }
 
     } catch (error) {
         setMenuFormError(
@@ -545,86 +566,6 @@ export default function Products({
         setSavingMenu(false);
     }
 
-    if (editingSavedMenuId || menuTypes.includes(name)) {
-        closeMenuForm();
-        return;
-    }
-
-        if (editingChannelId) {
-            const next = { ...channelMenuDetails, [editingChannelId]: { name, categoryNames, channels: [...menuTargetChannels] } };
-            setChannelMenuDetails(next);
-            try { window.localStorage.setItem(channelMenusStorageKey, JSON.stringify(next)); } catch { /* Channel details remain available for this session. */ }
-            setMenuChannel(editingChannelId);
-            setMenuListChannel(editingChannelId);
-            setSelectedMenuType("");
-            closeMenuForm();
-            return;
-        }
-
-        const oldName = editingMenuName;
-        const menuDetails = { ...(menuDetailsByName[oldName] || {}), description: menuDescription.trim(), categoryNames, channels: [...menuTargetChannels], status: menuDetailsByName[oldName]?.status || "Draft", updatedAt: new Date().toISOString() };
-        const nextMenus = oldName
-            ? menuTypes.map((item) => item === oldName ? name : item)
-            : [...menuTypes, name];
-        saveMenuTypes(nextMenus);
-        try {
-            if (oldName && oldName !== name) window.localStorage.removeItem(`${menuTypesStorageKey}:details:${oldName}`);
-            window.localStorage.setItem(`${menuTypesStorageKey}:details:${name}`, JSON.stringify(menuDetails));
-        } catch { /* Menu name remains available for this session. */ }
-        setMenuAssignments((current) => {
-            const next = { ...current };
-            if (oldName && oldName !== name) delete next[oldName];
-            next[name] = [...menuTargetChannels];
-            return next;
-        });
-        setMenuCategoryAssignments((current) => {
-            const next = { ...current };
-            if (oldName && oldName !== name) delete next[oldName];
-            next[name] = [...categoryNames];
-            return next;
-        });
-        setMenuDetailsByName((current) => {
-            const next = { ...current };
-            if (oldName && oldName !== name) delete next[oldName];
-            next[name] = menuDetails;
-            return next;
-        });
-        const productSelection = Object.fromEntries(menuFormProductIds.map((id) => [String(id), true]));
-        setMenuItemSelections((current) => {
-            const next = { ...current };
-            if (oldName && oldName !== name) delete next[`menu:${oldName}`];
-            next[`menu:${name}`] = productSelection;
-            return next;
-        });
-        const savedMenuEdits = Object.fromEntries(Object.entries(menuFormPriceEdits).map(([id, price]) => [id, { price }]));
-        setMenuItemEdits((current) => {
-            const next = { ...current };
-            const previous = oldName ? next[`menu:${oldName}`] || {} : {};
-            if (oldName && oldName !== name) delete next[`menu:${oldName}`];
-            next[`menu:${name}`] = { ...previous, ...savedMenuEdits };
-            return next;
-        });
-        try {
-            const savedItems = JSON.parse(window.localStorage.getItem(menuItemsStorageKey) || "{}");
-            const selections = { ...(savedItems.selections || {}) };
-            const edits = { ...(savedItems.edits || {}) };
-            const previousEdits = oldName ? edits[`menu:${oldName}`] || {} : {};
-            if (oldName && oldName !== name) delete selections[`menu:${oldName}`];
-            if (oldName && oldName !== name) delete edits[`menu:${oldName}`];
-            selections[`menu:${name}`] = productSelection;
-            edits[`menu:${name}`] = { ...previousEdits, ...(edits[`menu:${name}`] || {}), ...savedMenuEdits };
-            window.localStorage.setItem(menuItemsStorageKey, JSON.stringify({ ...savedItems, edits, selections }));
-        } catch { /* The form selection remains active for this session. */ }
-        if (oldName && oldName !== name) {
-            setMenuItemEdits((current) => {
-                const next = { ...current };
-                if (next[`menu:${oldName}`]) { next[`menu:${name}`] = next[`menu:${oldName}`]; delete next[`menu:${oldName}`]; }
-                return next;
-            });
-        }
-        setSelectedMenuType(name);
-        setMenuChannel("menu");
-        closeMenuForm();
     };
     const updateMenuItem = (product, field, value) => setMenuItemEdits((current) => ({
         ...current,
@@ -1231,7 +1172,7 @@ export default function Products({
                             <header className="restaurant-menu-items-heading"><div><div><h3>Categories &amp; Items</h3><p>Choose categories and products to include in this menu.</p></div></div><div><button type="button" onClick={() => { const available = menuProductGroups.filter((group) => group.products.length); const assignments = Object.fromEntries(available.map((group) => [String(group.key), group.products.map((product) => String(product.id))])); setMenuCategoryNames(available.map((group) => group.rootCategory)); setMenuFormCategoryIds(available.map((group) => String(group.key))); setMenuFormCategoryProducts(assignments); setMenuFormProductIds([...new Set(Object.values(assignments).flat())]); }}>Select All</button><button type="button" onClick={() => { setMenuCategoryNames([]); setMenuFormCategoryIds([]); setMenuFormCategoryProducts({}); setMenuFormProductIds([]); }}>Clear All</button></div></header>
                             {menuProductGroups.length ? <MenuProductPicker groups={menuProductGroups} selectedCategoryIds={menuFormCategoryIds} categoryProducts={menuFormCategoryProducts} onToggleProduct={setMenuProductGroupSelected} onToggleGroup={(key) => setExpandedMenuGroups((current) => ({ ...current, [key]: !(current[key] ?? false) }))} expandedGroups={expandedMenuGroups} availableModifierGroupsForProduct={availableModifierGroupsForProduct} productPrices={menuProductPrices} modifierPrices={menuModifierPrices} onProductPriceChange={(id, value) => setMenuProductPrices((current) => ({ ...current, [id]: value }))} onModifierPriceChange={(id, value) => setMenuModifierPrices((current) => ({ ...current, [id]: value }))} store={store} /> : <div className="restaurant-menu-create-products-empty" role="alert">{loading ? "Loading catalog products…" : loadError ? `Catalog error: ${loadError}` : `No products returned by /connector/api/v1/stores/${storeId}/catalog. Try reloading the page.`}</div>}
                     </section>
-                    <div className="restaurant-menu-create-footer"><div className="restaurant-menu-create-summary"><strong>Status: Draft</strong><span>·</span><strong>{menuProductGroups.filter((group) => group.products.some((product) => menuFormProductIds.includes(String(product.id)))).length} / {menuFormCategories.length} categories</strong><span>·</span><strong>{menuFormProductIds.length} / {menuProductGroups.reduce((count, group) => count + group.products.length, 0)} items</strong><span>·</span><strong>{modifierGroups?.length || 0} modifiers</strong></div><div className="restaurant-menu-create-actions"><button type="button" onClick={closeMenuForm}>Cancel</button><button type="submit" disabled={savingMenu || !menuTypeName.trim() || !menuTargetChannels.length || menuCategoriesLoading}>{savingMenu ? "Saving…" : editingSavedMenuId || editingChannelId || editingMenuName ? "Save Changes" : "Create Menu"}</button></div></div>
+                    <div className="restaurant-menu-create-footer"><div className="restaurant-menu-create-summary"><strong>Status: {editingSavedMenuId && (savedMenuRecords.find((menu) => String(menu.id) === String(editingSavedMenuId))?.is_published ?? savedMenuRecords.find((menu) => String(menu.id) === String(editingSavedMenuId))?.isPublished) ? "Published" : "Draft"}</strong><span>·</span><strong>{menuProductGroups.filter((group) => group.products.some((product) => menuFormProductIds.includes(String(product.id)))).length} / {menuFormCategories.length} categories</strong><span>·</span><strong>{menuFormProductIds.length} / {menuProductGroups.reduce((count, group) => count + group.products.length, 0)} items</strong><span>·</span><strong>{modifierGroups?.length || 0} modifiers</strong></div><div className="restaurant-menu-create-actions"><button type="button" onClick={closeMenuForm}>Cancel</button>{editingSavedMenuId && savedMenuRecords.find((menu) => String(menu.id) === String(editingSavedMenuId))?.platform !== "ORDEROUT" && <button type="button" onClick={(event) => saveMenuType(event, true)} disabled={savingMenu || !menuTypeName.trim() || !menuTargetChannels.length || menuCategoriesLoading}>{savingMenu ? "Publishing…" : "Publish"}</button>}<button type="submit" disabled={savingMenu || !menuTypeName.trim() || !menuTargetChannels.length || menuCategoriesLoading}>{savingMenu ? "Saving…" : editingSavedMenuId || editingChannelId || editingMenuName ? "Save Changes" : "Create Menu"}</button></div></div>
                 </form>
             </div>
         </div>;
@@ -1312,6 +1253,13 @@ export default function Products({
                 </div>
             </div>
 
+            {menuSaveNotice && (
+                <div className="products-sync-message success" role="status">
+                    <i className="bi bi-check-circle" />
+                    <span>{menuSaveNotice}</span>
+                    <button type="button" onClick={() => setMenuSaveNotice("")} aria-label="Close success message"><i className="bi bi-x" /></button>
+                </div>
+            )}
             {loadError && (
                 <div className="products-sync-message error" role="alert">
                     <i className="bi bi-exclamation-circle" />
@@ -1338,9 +1286,26 @@ export default function Products({
                         const productCount = platform === "ORDEROUT" ? (data.categories || []).reduce((count, category) => count + (category.entities || []).length, 0) : (selection.product_ids || []).length;
                         const modifierCount = platform === "ORDEROUT" ? (data.items || []).filter((item) => String(item.id).startsWith("modifier-")).length : (selection.modifiers || []).length;
                         const destination = menuTargetOptions.find((option) => option.id === (platform === "ONLINE" ? "website" : platform?.toLowerCase()))?.label || platform;
-                        const status = platform === "ORDEROUT" ? metaData.orderout_upload_error ? "Upload failed" : isPublished ? "Published" : metaData.orderout_push_requested_at ? "Push requested" : metaData.orderout_menu_id ? "Uploaded draft" : "Upload pending" : "Draft";
+                        const isInactive = menu.is_deleted ?? menu.isDeleted;
+                        const status = isInactive ? "Inactive" : platform === "ORDEROUT" ? metaData.orderout_upload_error ? "Upload failed" : isPublished ? "Published" : metaData.orderout_push_requested_at ? "Push requested" : metaData.orderout_menu_id ? "Uploaded draft" : "Upload pending" : isPublished ? "Published" : "Draft";
                         const updatedAt = menu.updated_at || menu.updatedAt ? new Date(menu.updated_at || menu.updatedAt) : null;
-                        const openView = () => setViewingSavedMenu(menu); const selectRow = (event) => { if (event.target.closest("button, a, input, select, textarea, [role=\'button\']")) return; openView(); }; return <tr key={menuId} className="restaurant-menu-list-row" tabIndex={0} onClick={selectRow} onKeyDown={(event) => { if (event.target.closest("button, a, input, select, textarea, [role=\'button\']")) return; if (event.key === "Enter" || event.key === " ") { event.preventDefault(); openView(); } }}><td><i className={`bi ${getMenuIcon(menuName)}`} aria-hidden="true" /> <strong>{menuName}</strong></td><td>{menuDescription || "—"}</td><td>{categoryCount}</td><td>{productCount}</td><td>{modifierCount}</td><td><div className="restaurant-menu-list-destinations"><span>{destination}</span></div></td><td className="restaurant-menu-last-updated">{updatedAt && !Number.isNaN(updatedAt.getTime()) ? updatedAt.toLocaleString() : "—"}</td><td><span className={`restaurant-menu-list-status ${isPublished ? "published" : "draft"}`}>{status}</span></td><td><div className="restaurant-menu-row-actions"><ListActions onView={openView} onEdit={() => beginEditSavedMenu(menu)} onDelete={() => removeSavedMenu(menu)} viewLabel={`View ${menuName} ${destination} menu`} editLabel={`Edit ${menuName} ${destination} menu`} deleteLabel={`Delete ${menuName} ${destination} menu`} />{platform === "ORDEROUT" && <button type="button" disabled={Boolean(publishingMenuId) || !metaData.orderout_menu_id || Boolean(metaData.orderout_upload_error)} onClick={() => publishSavedOrderOutMenu(menuId)}>{publishingMenuId === menuId ? "Requesting push…" : "Publish"}</button>}</div></td></tr>;
+                        return <tr key={menuId} className="restaurant-menu-list-row">
+                            <td><i className={"bi " + getMenuIcon(menuName)} aria-hidden="true" /> <strong>{menuName}</strong></td>
+                            <td>{menuDescription || "—"}</td><td>{categoryCount}</td><td>{productCount}</td><td>{modifierCount}</td>
+                            <td><div className="restaurant-menu-list-destinations"><span>{destination}</span></div></td>
+                            <td className="restaurant-menu-last-updated">{updatedAt && !Number.isNaN(updatedAt.getTime()) ? updatedAt.toLocaleString() : "—"}</td>
+                            <td><span className={"restaurant-menu-list-status " + (isInactive ? "archived" : isPublished ? "published" : "draft")}>{status}</span></td>
+                            <td><div className="restaurant-menu-row-actions">
+                                {isInactive ? <button type="button" disabled={Boolean(reactivatingMenuId)} onClick={() => reactivateSavedMenu(menuId)} aria-label={"Reactivate " + menuName + " " + destination + " menu"}>
+                                    <i className="bi bi-arrow-counterclockwise" aria-hidden="true" /> {reactivatingMenuId === menuId ? "Reactivating…" : "Reactivate"}
+                                </button> : <>
+                                    <ListActions onEdit={() => beginEditSavedMenu(menu)} onDelete={() => removeSavedMenu(menu)} editLabel={"Edit " + menuName + " " + destination + " menu"} deleteLabel={"Deactivate " + menuName + " " + destination + " menu"} />
+                                    <button type="button" disabled={Boolean(publishingMenuId) || isPublished || (platform === "ORDEROUT" && (!metaData.orderout_menu_id || Boolean(metaData.orderout_upload_error)))} onClick={() => publishSavedMenu(menuId)}>
+                                        {publishingMenuId === menuId ? (platform === "ORDEROUT" ? "Requesting push…" : "Publishing…") : isPublished ? "Published" : "Publish"}
+                                    </button>
+                                </>}
+                            </div></td>
+                        </tr>;
                     })}</tbody></table></div> : <div className="restaurant-menu-list-empty"><i className="bi bi-journal-plus" /><h2>No menus created yet</h2><p>Create a menu to choose its categories, products, and destinations.</p></div>}
                 </section>
             )}

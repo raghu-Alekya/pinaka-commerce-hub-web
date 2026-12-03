@@ -25,6 +25,7 @@ export const menusApi = {
   menuCatalog: (storeId) => api.get(`/api/v1/stores/${encodeURIComponent(storeId)}/menu-catalog`),
   sync: (storeId) => api.post(`/stores/${encodeURIComponent(storeId)}/menus/sync`),
   publish: (storeId, menuId) => api.post(`/stores/${encodeURIComponent(storeId)}/menus/${encodeURIComponent(menuId)}/publish`),
+  reactivate: (storeId, menuId) => api.post(`/stores/${encodeURIComponent(storeId)}/menus/${encodeURIComponent(menuId)}/reactivate`),
   remove: (storeId, menuId) => api.delete(`/stores/${encodeURIComponent(storeId)}/menus/${encodeURIComponent(menuId)}`),
 };
 
