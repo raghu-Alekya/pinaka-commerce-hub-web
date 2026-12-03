@@ -1192,6 +1192,7 @@ export default function Products({
 
     if (showProductManager) return <ProductManager
         key={storeId || "no-store"}
+        merchantId={merchantId || store?.merchantId || store?.merchant_id || store?.merchant?.id}
         storeId={storeId}
         products={products}
         startMode={productManagerMode}
@@ -1201,6 +1202,7 @@ export default function Products({
 
     if (actionProduct) return <ProductManager
         key={`${storeId || "no-store"}-${actionProduct.id}-${productAction}`}
+        merchantId={merchantId || store?.merchantId || store?.merchant_id || store?.merchant?.id}
         storeId={storeId}
         products={products}
         initialProduct={actionProduct}

@@ -154,13 +154,15 @@ export async function apiRequest(
 
   const data = await parseBody(response);
 
-  console.log("[API RESPONSE]", {
+  const responseLog = {
     method,
     url: requestUrl,
     status: response.status,
     ok: response.ok,
     data,
-  });
+  };
+  if (path.includes("product-attributes")) console.log("[PRODUCT ATTRIBUTES API RESPONSE]", JSON.stringify(responseLog));
+  else console.log("[API RESPONSE]", responseLog);
 
   if (
     response.status === 401 &&

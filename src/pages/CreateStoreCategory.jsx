@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { readCategoryPayload } from "../api/categories";
 import { uploadStoreImage } from "../api/storeImages";
 import "../styles/create-store-category.css";
-import { getPosCurrencyTax, getStoreTaxClasses } from "./pos/currency-tax/api";
+import { getPosCurrencyTax } from "./pos/currency-tax/api";
 
 const slugify = (value) => value.toLowerCase().trim()
   .replace(/[^\w\s-]/g, "").replace(/[\s_-]+/g, "-").replace(/^-+|-+$/g, "");
@@ -39,7 +39,7 @@ export default function CreateStoreCategory({ categories = [], category, storeId
       try {
         const settings = await getPosCurrencyTax(storeId).catch(() => null);
         let rows = settings?.taxClasses || settings?.tax_classes || settings?.configurationValue?.taxClasses || settings?.configuration_value?.tax_classes;
-        if (!Array.isArray(rows) || !rows.length) rows = await getStoreTaxClasses(storeId).catch(() => []);
+        if (!Array.isArray(rows)) rows = [];
         const defaultRate = settings?.defaultTaxRate ?? settings?.default_tax_rate ?? settings?.default_tax_rate_percent ?? settings?.configurationValue?.defaultTaxRate ?? settings?.configuration_value?.default_tax_rate ?? "";
         const normalized = (Array.isArray(rows) ? rows : []).map((row) => {
           const slug = row.slug || row.taxClassSlug || row.tax_class_slug || "";
