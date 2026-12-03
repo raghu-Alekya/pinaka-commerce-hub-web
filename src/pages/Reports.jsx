@@ -73,6 +73,18 @@ function getSalesBuckets(range, now) {
   };
 }
 
+function getEmployeeRange(range, date) {
+  const start = new Date(date.getFullYear(), date.getMonth(), date.getDate());
+  if (range === "weekly") {
+    const weekStart = startOfWeek(start);
+    return { start: weekStart, end: new Date(weekStart.getFullYear(), weekStart.getMonth(), weekStart.getDate() + 6, 23, 59, 59, 999) };
+  }
+  if (range === "monthly") {
+    return { start: new Date(start.getFullYear(), start.getMonth(), 1), end: new Date(start.getFullYear(), start.getMonth() + 1, 0, 23, 59, 59, 999) };
+  }
+  return { start, end: new Date(start.getFullYear(), start.getMonth(), start.getDate(), 23, 59, 59, 999) };
+}
+
 function orderDate(order) {
   const date = new Date(order.createdAt || "");
   return Number.isNaN(date.getTime()) ? null : date;
@@ -162,10 +174,12 @@ export default function Reports({ merchantId: scopedMerchantId, storeId: scopedS
     return Number.isNaN(date.getTime()) ? new Date() : date;
   }, [selectedDate]);
   const salesPeriod = useMemo(() => getSalesBuckets(range, new Date()), [range]);
+  const employeePeriod = useMemo(() => getEmployeeRange(range, reportDate), [range, reportDate]);
+  const employeePeriodDescription = range === "weekly" ? "Selected week" : range === "monthly" ? "Selected month" : reportDate.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
 
   useEffect(() => {
     let active = true;
-    const startDate = reportType === "employee-sales" ? reportDate : salesPeriod.start;
+    const startDate = reportType === "employee-sales" ? employeePeriod.start : salesPeriod.start;
     setLoading(true);
     setError("");
     setTruncated(false);
@@ -203,13 +217,13 @@ export default function Reports({ merchantId: scopedMerchantId, storeId: scopedS
       if (active) setLoading(false);
     });
     return () => { active = false; };
-  }, [adminView, merchantId, reportDate, reportType, salesPeriod.start, scopedMerchantId, scopedStoreId]);
+  }, [adminView, employeePeriod.start, merchantId, reportDate, reportType, salesPeriod.start, scopedMerchantId, scopedStoreId]);
 
   const employeeRows = useMemo(() => {
     const totals = new Map();
     for (const order of orders) {
       const date = orderDate(order);
-      if (!date || localDateKey(date) !== selectedDate || !isReportableSale(order)) continue;
+      if (!date || date < employeePeriod.start || date > employeePeriod.end || !isReportableSale(order)) continue;
       const employee = String(order.employeeName || "Unassigned").trim() || "Unassigned";
       const current = totals.get(employee) || { name: employee, sales: 0, orders: 0 };
       current.sales += Number(order.totalValue) || 0;
@@ -217,7 +231,7 @@ export default function Reports({ merchantId: scopedMerchantId, storeId: scopedS
       totals.set(employee, current);
     }
     return [...totals.values()].sort((a, b) => b.sales - a.sales);
-  }, [orders, selectedDate]);
+  }, [employeePeriod, orders]);
 
   const periodValues = useMemo(() => {
     const values = salesPeriod.buckets.map(() => 0);
@@ -242,7 +256,6 @@ export default function Reports({ merchantId: scopedMerchantId, storeId: scopedS
   const employeeLabels = employeeRows.slice(0, 10).map((employee) => employee.name);
   const employeeSales = employeeRows.slice(0, 10).map((employee) => employee.sales);
   const employeeOrders = employeeRows.slice(0, 10).map((employee) => employee.orders);
-  const averageOrderValue = orderTotal ? salesTotal / orderTotal : 0;
   const topEmployee = employeeRows[0];
   const periodDescription = range === "monthly" ? "Year to date" : range === "weekly" ? "This month" : "This week";
 
@@ -259,18 +272,17 @@ export default function Reports({ merchantId: scopedMerchantId, storeId: scopedS
     {reportType === "sales" ? <>
       <section className="reports-toolbar">
         <div><h2>Sales overview</h2></div>
-        <div className="reports-toolbar-controls">
+      </section>
+      <div className="reports-metrics-grid reports-sales-controls-grid">
+        <div className="reports-metric-slot reports-period-slot">
+          <span className="reports-control-label">Period</span>
           <div className="reports-period-tabs" role="group" aria-label="Sales report period">
             {RANGE_OPTIONS.map((option) => <button key={option.value} type="button" className={range === option.value ? "active" : ""} aria-pressed={range === option.value} onClick={() => setRange(option.value)}>{option.label}</button>)}
           </div>
+        </div>
+        <div className="reports-metric-slot reports-type-slot">
           <ReportTypeSelect value={reportType} onChange={(event) => setReportType(event.target.value)} />
         </div>
-      </section>
-      <div className="reports-metrics-grid">
-        <ReportMetric label="Total sales" value={loading ? "…" : formatCurrency(salesTotal, currency)} icon="bi-currency-rupee" tone="purple" detail={periodDescription} />
-        <ReportMetric label="Orders" value={loading ? "…" : orderTotal.toLocaleString()} icon="bi-receipt" tone="blue" detail={periodDescription} />
-        <ReportMetric label="Average order" value={loading ? "…" : formatCurrency(averageOrderValue, currency)} icon="bi-graph-up-arrow" tone="green" detail="Per completed order" />
-        <ReportMetric label="Reporting period" value={range === "monthly" ? String(new Date().getFullYear()) : range === "weekly" ? new Date().toLocaleDateString("en-US", { month: "long" }) : "Current week"} icon="bi-calendar3" tone="orange" detail={range === "daily" ? "Monday to Sunday" : range === "weekly" ? "Week by week" : "Month by month"} />
       </div>
       {loading ? <div className="reports-loading"><span className="sync-spinner" />Loading sales report…</div> : <div className="reports-chart-grid">
         <ReportBarChart title="Sales trend" labels={salesPeriod.buckets.map((bucket) => bucket.label)} values={periodValues.values} currency={currency} money emptyMessage="No sales data for this period" />
@@ -278,25 +290,25 @@ export default function Reports({ merchantId: scopedMerchantId, storeId: scopedS
       </div>}
     </> : <>
       <section className="reports-toolbar reports-employee-toolbar">
-        <div><h2>Employee sales</h2><p>Compare sales and order volume by employee.</p></div>
+        <div><h2>Employee sales</h2></div>
         <div className="reports-toolbar-controls">
+          <div className="reports-employee-period">
+            <span className="reports-control-label">Period</span>
+            <div className="reports-period-tabs" role="group" aria-label="Employee sales report period">
+              {RANGE_OPTIONS.map((option) => <button key={option.value} type="button" className={range === option.value ? "active" : ""} aria-pressed={range === option.value} onClick={() => setRange(option.value)}>{option.label}</button>)}
+            </div>
+          </div>
           <ReportTypeSelect value={reportType} onChange={(event) => setReportType(event.target.value)} />
           <label className="reports-date-filter"><i className="bi bi-calendar3" /><span>Date</span><input type="date" value={selectedDate} max={localDateKey(new Date())} onChange={(event) => setSelectedDate(event.target.value)} /></label>
         </div>
       </section>
-      <div className="reports-metrics-grid">
-        <ReportMetric label="Total sales" value={loading ? "…" : formatCurrency(salesTotal, currency)} icon="bi-currency-rupee" tone="purple" detail={selectedDate} />
-        <ReportMetric label="Orders" value={loading ? "…" : orderTotal.toLocaleString()} icon="bi-receipt" tone="blue" detail="Selected date" />
-        <ReportMetric label="Employees with sales" value={loading ? "…" : employeeRows.length.toLocaleString()} icon="bi-people" tone="green" detail="Selected date" />
-        <ReportMetric label="Top employee" value={loading ? "…" : topEmployee?.name || "—"} icon="bi-award" tone="orange" detail={topEmployee ? formatCurrency(topEmployee.sales, currency) : "No sales yet"} />
-      </div>
       {loading ? <div className="reports-loading"><span className="sync-spinner" />Loading employee report…</div> : <>
         <div className="reports-chart-grid reports-employee-charts">
-          <ReportBarChart title="Sales by employee" labels={employeeLabels} values={employeeSales} currency={currency} money emptyMessage="No sales data for this date" />
-          <ReportBarChart title="Orders by employee" labels={employeeLabels} values={employeeOrders} currency={currency} emptyMessage="No orders for this date" />
+          <ReportBarChart title="Sales by employee" labels={employeeLabels} values={employeeSales} currency={currency} money emptyMessage="No sales data for this period" />
+          <ReportBarChart title="Orders by employee" labels={employeeLabels} values={employeeOrders} currency={currency} emptyMessage="No orders for this period" />
         </div>
         {employeeRows.length > 0 && <section className="reports-card reports-employee-table-card">
-          <div className="reports-card-heading"><div><h2>Employee breakdown</h2><p>Sales totals for {reportDate.toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" })}</p></div><span>{employeeRows.length} employees</span></div>
+          <div className="reports-card-heading"><div><h2>Employee breakdown</h2><p>Sales totals for {employeePeriodDescription}</p></div><span>{employeeRows.length} employees</span></div>
           <div className="reports-table-wrap"><table className="reports-table"><thead><tr><th>Employee</th><th>Orders</th><th>Average order</th><th>Total sales</th></tr></thead><tbody>
             {employeeRows.map((employee) => <tr key={employee.name}><td><span className="reports-employee-avatar">{employee.name.slice(0, 1).toUpperCase()}</span><strong>{employee.name}</strong></td><td>{employee.orders.toLocaleString()}</td><td>{formatCurrency(employee.orders ? employee.sales / employee.orders : 0, currency)}</td><td><strong>{formatCurrency(employee.sales, currency)}</strong></td></tr>)}
           </tbody></table></div>
