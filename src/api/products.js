@@ -106,8 +106,7 @@ export function toPchProductPayload(values = {}) {
     payload.backorders_allowed = values.backorders_allowed ?? (payload.backorders == null ? null : String(payload.backorders).toLowerCase() !== "no");
     payload.permalink = values.permalink ?? null;
     const vegValue = typeof values.is_veg === "string" ? values.is_veg.trim().toLowerCase() : values.is_veg;
-    payload.is_veg = vegValue === true || vegValue === 1 || ["true", "yes", "1"].includes(vegValue)
-        ? true : vegValue === false || vegValue === 0 || ["false", "no", "0"].includes(vegValue) ? false : null;
+    payload.is_veg = vegValue === true || vegValue === 1 || ["true", "yes", "1"].includes(vegValue);
     return payload;
 }
 
@@ -384,6 +383,7 @@ export function normalizeProduct(
     // -----------------------------------------------------
 
     return {
+        is_veg: (product?.is_veg ?? rawPayload?.is_veg) === true,
         id:
             product?.id ??
             rawPayload?.id ??
