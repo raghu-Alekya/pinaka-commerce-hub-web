@@ -14,9 +14,19 @@ function ConfigureAttributeTerms({ attribute, loadingTerms, onClose, onAddItem, 
 
   useEffect(() => setTerms(attribute.terms || []), [attribute.id, attribute.terms]);
 
+  const hasDuplicateTermName = (name, excludedTermId = null) => {
+    const normalizedName = String(name || "").trim().toLowerCase();
+    return terms.some((term) => String(term.name || term.value || term).trim().toLowerCase() === normalizedName
+      && (excludedTermId == null || String(term.id) !== String(excludedTermId)));
+  };
+
   const submit = async (event) => {
     event.preventDefault();
     if (!itemName.trim() || savingRef.current) return;
+    if (hasDuplicateTermName(itemName)) {
+      setError("This item already exists. Enter a different name.");
+      return;
+    }
     savingRef.current = true;
     setSaving(true);
     setError("");
@@ -44,6 +54,10 @@ function ConfigureAttributeTerms({ attribute, loadingTerms, onClose, onAddItem, 
   const saveEdit = async (term) => {
     const name = editingName.trim();
     if (!name) return setError("Enter a term name.");
+    if (hasDuplicateTermName(name, term.id)) {
+      setError("An item with this name already exists. Enter a different name.");
+      return;
+    }
     setBusyTermId(term.id);
     setError("");
     try {

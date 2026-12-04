@@ -2346,8 +2346,10 @@ function ProductRow({
             {onEdit && <td className="product-actions-cell">
                 <div className="product-row-actions" onClick={(event) => event.stopPropagation()}>
                     <button type="button" title="View product" aria-label={`View ${product.name || "product"}`} onClick={onClick}><i className="bi bi-eye" /></button>
-                    <button type="button" title="Edit product" aria-label={`Edit ${product.name || "product"}`} onClick={() => onEdit(product)}><i className="bi bi-pencil" /></button>
-                    <button type="button" className="delete" title="Delete product" aria-label={`Delete ${product.name || "product"}`} onClick={() => onDelete?.(product)}><i className="bi bi-trash" /></button>
+                    {!variant && <>
+                        <button type="button" title="Edit product" aria-label={`Edit ${product.name || "product"}`} onClick={() => onEdit(product)}><i className="bi bi-pencil" /></button>
+                        <button type="button" className="delete" title="Delete product" aria-label={`Delete ${product.name || "product"}`} onClick={() => onDelete?.(product)}><i className="bi bi-trash" /></button>
+                    </>}
                 </div>
             </td>}
 
