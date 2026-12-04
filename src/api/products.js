@@ -408,6 +408,7 @@ export function normalizeProduct(
     // -----------------------------------------------------
 
     return {
+        is_veg: (product?.is_veg ?? rawPayload?.is_veg) === true,
         id:
             product?.id ??
             rawPayload?.id ??
