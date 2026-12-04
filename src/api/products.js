@@ -106,8 +106,9 @@ export function toPchProductPayload(values = {}) {
     payload.backorders_allowed = values.backorders_allowed ?? (payload.backorders == null ? null : String(payload.backorders).toLowerCase() !== "no");
     payload.permalink = values.permalink ?? null;
     const vegValue = typeof values.is_veg === "string" ? values.is_veg.trim().toLowerCase() : values.is_veg;
-    payload.is_veg = vegValue === true || vegValue === 1 || ["true", "yes", "1"].includes(vegValue)
-        ? true : vegValue === false || vegValue === 0 || ["false", "no", "0"].includes(vegValue) ? false : null;
+    // This field is validated as a boolean by the store products endpoint.
+    // Always send a boolean, including when older callers omit the field.
+    payload.is_veg = vegValue === true || vegValue === 1 || ["true", "yes", "1"].includes(vegValue);
     return payload;
 }
 
@@ -120,17 +121,40 @@ export const productsApi = {
     // GET STORE CATALOG
     // -----------------------------------------------------
 
-    getCatalog: (
+    getCatalog: async (
         storeId,
-        token
+        token,
+        { limit = 10 } = {},
     ) => {
         if (!storeId) {
             throw new Error(
                 "Store ID is required to load products."
             );
         }
-
-        return api.get(`${storeProductsReadPath(storeId)}?page=1&limit=100`, { token });
+        const pageLimit = Math.max(1, Number(limit) || 10);
+        const readPage = (page) => {
+            const params = new URLSearchParams({ page: String(page), limit: String(pageLimit) });
+            return api.get(`${storeProductsReadPath(storeId)}?${params}`, { token });
+        };
+        const firstPage = await readPage(1);
+        const firstProducts = extractProducts(firstPage);
+        const pagination = firstPage?.pagination ?? firstPage?.data?.pagination ?? firstPage?.result?.pagination ?? firstPage?.data?.data?.pagination ?? {};
+        const declaredPages = Number(pagination.total_pages ?? pagination.totalPages ?? pagination.pages ?? 0);
+        let pages = [];
+        if (Number.isFinite(declaredPages) && declaredPages > 1) {
+            pages = await Promise.all(Array.from({ length: Math.min(declaredPages - 1, 99) }, (_, index) => readPage(index + 2)));
+        } else if (firstProducts.length >= pageLimit) {
+            for (let page = 2; page <= 100; page += 1) {
+                const nextPage = await readPage(page);
+                const nextProducts = extractProducts(nextPage);
+                if (!nextProducts.length) break;
+                pages.push(nextPage);
+                if (nextProducts.length < pageLimit) break;
+            }
+        }
+        const products = [firstPage, ...pages].flatMap(extractProducts);
+        const uniqueProducts = [...new Map(products.map((product, index) => [String(product?.id ?? product?.product_id ?? `page-row-${index}`), product])).values()];
+        return { ...firstPage, products: uniqueProducts };
     },
 
     importCsv: (storeId, file) => {
@@ -384,6 +408,7 @@ export function normalizeProduct(
     // -----------------------------------------------------
 
     return {
+        is_veg: (product?.is_veg ?? rawPayload?.is_veg) === true,
         id:
             product?.id ??
             rawPayload?.id ??
@@ -480,6 +505,21 @@ export function normalizeProduct(
         quantity,
 
         stockStatus,
+
+        manageStock:
+            product?.manageStock ?? product?.manage_stock ?? rawPayload?.manageStock ?? rawPayload?.manage_stock ?? false,
+
+        lowStockAmount:
+            product?.lowStockAmount ?? product?.low_stock_amount ?? rawPayload?.lowStockAmount ?? rawPayload?.low_stock_amount ?? "",
+
+        is_veg:
+            product?.is_veg ?? product?.isVeg ?? rawPayload?.is_veg ?? rawPayload?.isVeg ?? false,
+
+        is_combo:
+            product?.is_combo ?? product?.isCombo ?? rawPayload?.is_combo ?? rawPayload?.isCombo ?? "No",
+
+        meta_data:
+            product?.meta_data ?? product?.metaData ?? rawPayload?.meta_data ?? rawPayload?.metaData ?? [],
 
         taxStatus,
 

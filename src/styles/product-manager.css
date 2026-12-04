@@ -202,3 +202,4 @@
 .pm-category-dropdown .pm-dropdown-footer{margin-top:0;padding:0 7px 18px}
 .pm-category-dropdown .pm-dropdown-footer .pm-tag-done{background:transparent}
 .pm-category-dropdown .pm-category-menu{border:1px solid #dce2ec;border-radius:9px;background:#fff;box-shadow:0 12px 28px #1b2a461f}
+.pm-alert.warning{background:#fff9e8;color:#80621b;border:1px solid #f0dfa8}

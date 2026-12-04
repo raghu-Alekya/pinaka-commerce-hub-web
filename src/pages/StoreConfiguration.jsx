@@ -872,11 +872,11 @@ export default function StoreConfiguration() {
 
               ) : section === "zones" ? (
 
-                <Zones />
+                <Zones storeId={storeId} merchantId={merchantId || store?.merchantId || store?.merchant_id || merchant?.id} />
 
               ) : section === "tables" ? (
 
-                <Tables />
+                <Tables storeId={storeId} merchantId={merchantId || store?.merchantId || store?.merchant_id || merchant?.id} />
 
               /* ===========================================
                  EMPLOYEES
@@ -998,6 +998,7 @@ export default function StoreConfiguration() {
               ) : section === "reports" ? (
 
                 <Reports
+                  store={store}
                   merchantId={merchantId || merchant?.id || store?.merchantId || store?.merchant_id || store?.merchant?.id}
                   storeId={store?.uuid || storeId}
                   embedded

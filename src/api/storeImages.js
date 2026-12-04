@@ -39,5 +39,6 @@ export async function uploadStoreImage(storeId, file, imageFor = "product") {
     ...(id ? { id } : {}),
     name: name || file.name,
     url,
+    src: url,
   };
 }
