@@ -362,8 +362,17 @@ export default function ProductManager({ merchantId, storeId, products, onSaved,
       const response = await productsApi.importCsv(storeId, file);
       imported = true;
       const result = response?.data?.data ?? response?.data ?? response?.result ?? response ?? {};
-      const message = result?.message ?? result?.detail;
-      setNotice(typeof message === "string" && message ? message : "CSV import completed successfully.");
+      const summary = result?.summary ?? {};
+      const succeeded = Number(summary.success_count ?? 0);
+      const failed = Number(summary.failed_count ?? 0);
+      const warningCount = Number(summary.warning_count ?? 0);
+      const total = Number(summary.total_rows ?? succeeded + failed);
+      const warningMessage = [...new Set((result?.warnings ?? []).map((item) => item.message).filter(Boolean))][0];
+      setNotice(`CSV processed: ${succeeded} imported${failed ? `, ${failed} failed` : ""}${warningCount ? `, ${warningCount} warning(s): ${warningMessage || "review image values"}` : ""} (${total} rows).`);
+      if (failed) {
+        const details = (result?.errors ?? []).slice(0, 5).map((item) => `Row ${item.row}${item.sku ? `, SKU ${item.sku}` : ""}${item.field ? `, ${item.field}` : ""}: ${item.message}`).join("\n");
+        setError(`${details || `${failed} row(s) could not be imported.`}${summary.errors_truncated ? "\nMore errors were omitted by the server." : ""}`);
+      }
     } catch (cause) { setError(cause?.message || "Unable to import products."); }
     finally { if (imported) await onSaved?.(); setBusy(false); }
   }
