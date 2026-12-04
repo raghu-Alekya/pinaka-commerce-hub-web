@@ -564,8 +564,6 @@ export default function Dashboard() {
           <SectionHeader
             icon="bi-heart-pulse"
             title="Platform Health"
-            action="Diagnostics"
-            onAction={() => nav("/reports")}
           />
 
           {healthLoadError && <p className="dashboard-data-error">Platform Health: {healthLoadError}</p>}
@@ -945,38 +943,6 @@ export default function Dashboard() {
         </div>
 
       </section>
-
-      {/* =====================================================
-          GROWTH / REPORTS
-      ===================================================== */}
-
-      <div className="dashboard-growth">
-
-        <div className="growth-icon">
-          <i className="bi bi-rocket-takeoff" />
-        </div>
-
-        <div>
-
-          <strong>
-            Platform growing steadily!
-          </strong>
-
-          <span>
-            Keep your merchants, stores and teams
-            connected for the best experience.
-          </span>
-
-        </div>
-
-        <button
-          onClick={() => nav("/reports")}
-        >
-          View Reports
-          <i className="bi bi-arrow-right" />
-        </button>
-
-      </div>
 
     </div>
   );

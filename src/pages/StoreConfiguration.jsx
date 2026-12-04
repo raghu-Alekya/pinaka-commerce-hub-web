@@ -30,6 +30,7 @@ import Tickets from "./Tickets";
 import VendorPayments from "./VendorPayments";
 import MerchantVendors from "./MerchantVendors";
 import EmployeeAttendance, { AttendanceDetails } from "./EmployeeAttendance";
+import Reports from "./Reports";
 
 import { api, ApiError, pendingStoreRead } from "../api/http";
 import { endpoints } from "../api/endpoints";
@@ -117,6 +118,7 @@ const navGroups = [
     label: "Sales & Payments",
     items: [
       ["orders", "bi-receipt", "Orders"],
+      ["reports", "bi-bar-chart-line", "Reports"],
       ["tickets", "bi-ticket-detailed", "Pay-Later"],
       ["paymentrecords", "bi-credit-card", "Payment History"],
       ["vendorhistory", "bi-clock-history", "Vendor History"],
@@ -209,7 +211,7 @@ const sectionsWithPageHeading = new Set([
   "features", "roles", "users", "attendance", "customers", "vendors",
   "overview", "pos", "categories", "products", "fastkeys", "vendorhistory",
   "paymentrecords", "coupons", "discounts", "dynamic-pricing", "shifts", "safedrops", "voiditems", "orders", "tickets",
-  "tags", "attributes", "menu", "modifiers", "zones", "tables",
+  "tags", "attributes", "menu", "modifiers", "zones", "tables", "reports",
 ]);
 
 /* =========================================================
@@ -990,6 +992,14 @@ export default function StoreConfiguration() {
                   merchantId={merchantId || merchant?.id || store?.merchantId || store?.merchant_id || store?.merchant?.id}
                   storeId={storeId}
                   store={store}
+                  embedded
+                />
+
+              ) : section === "reports" ? (
+
+                <Reports
+                  merchantId={merchantId || merchant?.id || store?.merchantId || store?.merchant_id || store?.merchant?.id}
+                  storeId={store?.uuid || storeId}
                   embedded
                 />
 

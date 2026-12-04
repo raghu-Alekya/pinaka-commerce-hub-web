@@ -1,9 +1,8 @@
 import { api } from "./http";
 
-function attributePath(merchantId, storeId, attributeId = "") {
-  if (!merchantId || !storeId) throw new Error("Merchant and store are required.");
-  const apiPrefix = import.meta.env.DEV ? "/merchant-api" : "";
-  const root = `${apiPrefix}/api/v1/merchants/${encodeURIComponent(merchantId)}/stores/${encodeURIComponent(storeId)}/product-attributes`;
+function attributePath(_merchantId, storeId, attributeId = "") {
+  if (!_merchantId || !storeId) throw new Error("Merchant and store are required.");
+  const root = `/connector/api/v1/merchants/${encodeURIComponent(_merchantId)}/stores/${encodeURIComponent(storeId)}/product-attributes`;
   return attributeId ? `${root}/${encodeURIComponent(attributeId)}` : root;
 }
 

@@ -397,7 +397,6 @@ export default function MerchantDashboard() {
         <p>Track store performance, orders, and the shift currently in progress.</p>
       </div>
       {((merchantId && storeId) || isDemo) && <div className="merchant-dashboard-controls">
-        <Link className="merchant-dashboard-report-link" to="/reports"><i className="bi bi-bar-chart-line" /> Reports</Link>
         {storeOptions.length > 0 && <label className="merchant-dashboard-store-picker"><span>Store</span><select value={storeId} onChange={(event) => setStoreId(event.target.value)}>
           <option value="all">All stores</option>
           {storeOptions.map((store) => <option key={store.value} value={store.value}>{store.label}</option>)}
