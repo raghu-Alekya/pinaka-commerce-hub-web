@@ -13,10 +13,10 @@ function categoryIcon(name = "") {
 export default function MenuProductPicker({ groups, selectedCategoryIds, categoryProducts, onToggleProduct, onToggleGroup, expandedGroups, availableModifierGroupsForProduct, productPrices, modifierPrices, onProductPriceChange, onModifierPriceChange, store }) {
   return <div className="menu-product-picker-groups">{groups.map((category) => {
     const key = String(category.key);
-    const selected = selectedCategoryIds.includes(key);
+    const selected = category.categoryIds?.length ? category.categoryIds.some((id) => selectedCategoryIds.includes(String(id))) : selectedCategoryIds.includes(key);
     const open = expandedGroups[key] ?? false;
     const title = category.pathNames[0] || category.rootCategory || "Category";
-    const subtitle = category.pathNames.slice(1).join(" / ");
+    const subtitle = (category.subCategoryNames || category.pathNames.slice(1)).join(" / ");
     return <section className="menu-product-picker-category" key={key}>
       <header className="menu-product-picker-category-header">
         <label><input type="checkbox" checked={selected} disabled={!category.products.length && !selected} onChange={(event) => onToggleProduct(category, event.target.checked)} /><i className={`menu-product-picker-category-icon bi ${categoryIcon(title)}`} aria-hidden="true" /><span><strong>{title}</strong>{subtitle && <small>{subtitle}</small>}</span></label>
@@ -24,8 +24,8 @@ export default function MenuProductPicker({ groups, selectedCategoryIds, categor
       </header>
       {open && (category.products.length ? category.products.map((product) => {
         const id = String(product.id);
-        const assigned = (categoryProducts[key] || []).includes(id);
-        const attachedGroups = availableModifierGroupsForProduct(id, key);
+        const assigned = (category.productCategoryIds?.[id] || [key]).some((categoryId) => (categoryProducts[String(categoryId)] || []).includes(id));
+        const attachedGroups = availableModifierGroupsForProduct(id, category.productModifierCategoryIds?.[id] || category.categoryIds);
         return <article className="menu-product-picker-product" key={id}>
           <div className="menu-product-picker-product-row"><label><input type="checkbox" checked={assigned} onChange={(event) => onToggleProduct(category, event.target.checked, id)} /><span><strong>{product.name}</strong><b>{formatCurrency(product.price, store?.currency, store?.currencySymbol)}</b></span></label></div>
           {assigned && <div className="menu-product-picker-details"><label className="menu-product-picker-price">Menu price <input type="number" min="0" step="0.01" value={productPrices[id] ?? ""} placeholder={String(product.price ?? "0")} onChange={(event) => onProductPriceChange(id, event.target.value)} /></label>

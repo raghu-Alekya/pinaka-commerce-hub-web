@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import FiltersBar from "../components/FiltersBar";
+import FilterDropdown from "../components/FilterDropdown";
 import ListActions from "../components/ListActions";
 import Pagination from "../components/Pagination";
 import { pendingStoreRead } from "../api/http";
@@ -42,6 +43,7 @@ export default function ModifierManagement({ storeId, store }) {
   const [modifierOrigin, setModifierOrigin] = useState(null);
   const [search, setSearch] = useState("");
   const [typeFilter, setTypeFilter] = useState("");
+  const [statusFilter, setStatusFilter] = useState("");
   const [productSearch, setProductSearch] = useState("");
   const [productDropdownOpen, setProductDropdownOpen] = useState(false);
   const productPickerRef = useRef(null);
@@ -136,21 +138,27 @@ export default function ModifierManagement({ storeId, store }) {
     const query = search.trim().toLowerCase();
     return (groups || []).filter((group) => {
       const searchable = [group.name, ...(Array.isArray(group.options) ? group.options : [])];
+      const status = group.inactive ? "inactive" : group.available === false ? "unavailable" : "available";
       return (!query || searchable.some((value) => String(value).toLowerCase().includes(query)))
-        && (!typeFilter || String(group.kind || "").toLowerCase() === typeFilter.toLowerCase());
+        && (!typeFilter || String(group.kind || "").toLowerCase() === typeFilter.toLowerCase())
+        && (!statusFilter || status === statusFilter);
     });
-  }, [groups, search, typeFilter]);
+  }, [groups, search, typeFilter, statusFilter]);
 
   const filteredModifiers = useMemo(() => {
     const query = search.trim().toLowerCase();
-    return modifierRows.filter((row) => (!query || row.name.toLowerCase().includes(query) || row.groups.some((group) => group.name.toLowerCase().includes(query)))
-      && (!typeFilter || row.groups.some((group) => String(group.kind || "").toLowerCase() === typeFilter.toLowerCase())));
-  }, [modifierRows, search, typeFilter]);
+    return modifierRows.filter((row) => {
+      const status = row.inactive ? "inactive" : row.available ? "available" : "unavailable";
+      return (!query || row.name.toLowerCase().includes(query) || row.groups.some((group) => group.name.toLowerCase().includes(query)))
+        && (!typeFilter || row.groups.some((group) => String(group.kind || "").toLowerCase() === typeFilter.toLowerCase()))
+        && (!statusFilter || status === statusFilter);
+    });
+  }, [modifierRows, search, typeFilter, statusFilter]);
 
   const activeRows = tab === "groups" ? filteredGroups : filteredModifiers;
   const pageRows = activeRows.slice((page - 1) * pageSize, page * pageSize);
 
-  const clearFilters = () => { setSearch(""); setTypeFilter(""); setPage(1); };
+  const clearFilters = () => { setSearch(""); setTypeFilter(""); setStatusFilter(""); setPage(1); };
   const goToList = (nextTab = tab) => {
     setTab(nextTab);
     setPageMode("list");
@@ -302,8 +310,8 @@ export default function ModifierManagement({ storeId, store }) {
       <div className="products-title-row"><div><h1>{heading}</h1><p>{subtitle}</p></div></div>
       <div className="products-header-actions">
         {pageMode === "list"
-          ? tab === "groups" ? <button type="button" className="modifier-management-create" onClick={beginGroupCreate}><i className="bi bi-plus-lg" /> Add New Modifier Group</button>
-            : <button type="button" className="modifier-management-create" onClick={beginModifierCreate} disabled={!groups?.length}><i className="bi bi-plus-lg" /> Add New Modifier</button>
+          ? tab === "groups" ? <button type="button" className="modifier-management-create" onClick={beginGroupCreate}><i className="bi bi-plus-lg" /> Add Modifier Group</button>
+            : <button type="button" className="modifier-management-create" onClick={beginModifierCreate} disabled={!groups?.length}><i className="bi bi-plus-lg" /> Add Modifier</button>
           : <button type="button" className="modifier-management-back store-config-back-button" onClick={() => goToList(tab)}><i className="bi bi-arrow-left" aria-hidden="true" /> Back to {tab === "groups" ? "Modifier Groups" : "Modifiers"}</button>}
       </div>
     </header>
@@ -314,7 +322,7 @@ export default function ModifierManagement({ storeId, store }) {
           <h2>Modifier Group Details</h2><p>Set up the group and choose the products that can use it.</p>
           <div className="modifier-management-group-fields">
             <label className="modifier-management-field"><span className="modifier-management-field-label">Group name <b>*</b></span><input autoFocus value={groupDraft.name} onChange={(event) => { setGroupDraft((current) => ({ ...current, name: event.target.value })); setFormError(""); }} placeholder="Enter modifier group name" maxLength={80} /></label>
-            <label className="modifier-management-field">Group type<select value={groupDraft.kind} onChange={(event) => setGroupDraft((current) => ({ ...current, kind: event.target.value }))}><option>Add-on</option><option>Modifier</option></select></label>
+            <label className="modifier-management-field">Group type<FilterDropdown aria-label="Group type" className="modifier-management-type-select" value={groupDraft.kind} onChange={(event) => setGroupDraft((current) => ({ ...current, kind: event.target.value }))}><option value="Add-on">Add-on</option><option value="Modifier">Modifier</option></FilterDropdown></label>
             <div className="modifier-management-availability"><span className="modifier-management-field-label">Availability</span><button type="button" role="switch" aria-checked={groupDraft.available !== false} className={`modifier-management-switch${groupDraft.available !== false ? " is-on" : ""}`} onClick={() => setGroupDraft((current) => ({ ...current, available: current.available === false }))}><span className="modifier-management-switch-thumb" /><span>{groupDraft.available !== false ? "Available" : "Unavailable"}</span></button></div>
           </div>
           {formError && <p className="modifier-management-error" role="alert">{formError}</p>}
@@ -329,6 +337,14 @@ export default function ModifierManagement({ storeId, store }) {
               return <label key={id} role="option" aria-selected={checked}><input type="checkbox" checked={checked} onChange={() => setGroupDraft((current) => ({ ...current, assignedItemIds: checked ? current.assignedItemIds.filter((itemId) => itemId !== id) : [...current.assignedItemIds, id] }))} /><span>{product.name}<small>{typeof product.category === "object" ? product.category?.name || "Uncategorized" : product.category || "Uncategorized"}</small></span></label>;
             })}{!productsLoading && !products.some((product) => !productSearch || String(product.name || "").toLowerCase().includes(productSearch.toLowerCase())) && <div className="modifier-management-muted">{products.length ? "No matching products." : "No menu items available for this store."}</div>}</div>}
             </div>
+            {groupDraft.assignedItemIds.length > 0 && <div className="modifier-management-selected-products">
+              <div className="modifier-management-selected-products-heading"><strong>Added products</strong><span>{groupDraft.assignedItemIds.length}</span></div>
+              <ul>{groupDraft.assignedItemIds.map((id) => {
+                const product = products.find((item) => String(item.id) === String(id));
+                const category = typeof product?.category === "object" ? product.category?.name : product?.category;
+                return <li key={id}><span><strong>{product?.name || `Product ${id}`}</strong><small>{category || "Uncategorized"}</small></span><button type="button" aria-label={`Remove ${product?.name || `product ${id}`}`} onClick={() => setGroupDraft((current) => ({ ...current, assignedItemIds: current.assignedItemIds.filter((itemId) => String(itemId) !== String(id)) }))}><i className="bi bi-x-lg" /></button></li>;
+              })}</ul>
+            </div>}
           </section>
         </aside>
       </div>
@@ -366,7 +382,10 @@ export default function ModifierManagement({ storeId, store }) {
           onSearchChange={(value) => { setSearch(value); setPage(1); }}
           searchPlaceholder={tab === "groups" ? "Search modifier groups..." : "Search modifiers..."}
           searchAriaLabel={tab === "groups" ? "Search modifier groups" : "Search modifiers"}
-          filters={[{ key: "type", label: "Type", value: typeFilter, onChange: (value) => { setTypeFilter(value); setPage(1); }, options: [{ label: "All Types", value: "" }, ...[...new Set(groups.map((group) => group.kind))].map((kind) => ({ label: kind, value: kind }))] }]}
+          filters={[
+            { key: "type", label: "Type", value: typeFilter, onChange: (value) => { setTypeFilter(value); setPage(1); }, options: [{ label: "All Types", value: "" }, ...[...new Set(groups.map((group) => group.kind))].map((kind) => ({ label: kind, value: kind }))] },
+            { key: "status", label: "Status", value: statusFilter, onChange: (value) => { setStatusFilter(value); setPage(1); }, options: [{ label: "All Statuses", value: "" }, { label: "Available", value: "available" }, { label: "Unavailable", value: "unavailable" }, { label: "Inactive", value: "inactive" }] },
+          ]}
           onClear={clearFilters}
           clearLabel="Reset"
         />
@@ -375,11 +394,11 @@ export default function ModifierManagement({ storeId, store }) {
           <tbody>{pageRows.map((group) => {
             const categories = [...new Set(group.assignedItemIds.map((id) => products.find((product) => String(product.id) === id)?.category).map((category) => typeof category === "object" ? category?.name : category).filter(Boolean))];
             const openView = () => setViewingRecord({ kind: "group", row: group });
-            return <tr key={group.id} className={`modifier-management-selectable-row${viewingRecord?.row.id === group.id ? " is-selected" : ""}`} tabIndex={0} onClick={openView} onKeyDown={(event) => { if (event.target.closest("button, a, input, select, textarea, [role=\'button\']")) return; if (event.key === "Enter" || event.key === " ") { event.preventDefault(); openView(); } }}><td><strong>{group.name || "Untitled group"}</strong></td><td>{categories.join(", ") || "—"}</td><td>{group.options.length}</td><td><span className={`modifier-management-status ${group.inactive || group.available === false ? "unavailable" : "available"}`}>{group.inactive ? "Inactive" : group.available === false ? "Unavailable" : "Available"}</span></td><td><ListActions onView={openView} onEdit={group.inactive ? undefined : () => beginGroupEdit(group)} onDelete={group.inactive ? undefined : () => deleteGroup(group.id)} onActivate={group.inactive ? () => reactivateGroup(group.id) : undefined} activateLabel={`Reactivate ${group.name} group`} viewLabel={`View ${group.name} group`} editLabel={`Edit ${group.name} group`} deleteLabel={`Deactivate ${group.name} group`} /></td></tr>;
+            return <tr key={group.id} className={`modifier-management-selectable-row${viewingRecord?.row.id === group.id ? " is-selected" : ""}`} tabIndex={0} onClick={openView} onKeyDown={(event) => { if (event.target.closest("button, a, input, select, textarea, [role=\'button\']")) return; if (event.key === "Enter" || event.key === " ") { event.preventDefault(); openView(); } }}><td><span>{group.name || "Untitled group"}</span></td><td>{categories.length || "—"}</td><td>{group.options.length}</td><td><span className={`modifier-management-status ${group.inactive || group.available === false ? "unavailable" : "available"}`}>{group.inactive ? "Inactive" : group.available === false ? "Unavailable" : "Available"}</span></td><td><ListActions onView={openView} onEdit={group.inactive ? undefined : () => beginGroupEdit(group)} onDelete={group.inactive ? undefined : () => deleteGroup(group.id)} onActivate={group.inactive ? () => reactivateGroup(group.id) : undefined} activateLabel={`Reactivate ${group.name} group`} viewLabel={`View ${group.name} group`} editLabel={`Edit ${group.name} group`} deleteLabel={`Deactivate ${group.name} group`} /></td></tr>;
           })}</tbody>
         </table></div> : filteredModifiers.length === 0 ? <div className="modifier-management-empty">{modifierRows.length ? "No matching modifiers. Try changing your search or filters." : "No modifiers yet. Add a modifier group first, then add modifiers to it."}</div> : <div className="modifier-management-table-wrap"><table className="modifier-management-table modifier-items-table">
           <thead><tr><th>Modifier</th><th>Modifier Groups</th><th>Price</th><th>Status</th><th>Actions</th></tr></thead>
-          <tbody>{pageRows.map((row) => { const openView = () => setViewingRecord({ kind: "modifier", row }); return <tr key={row.id} className={`modifier-management-selectable-row${viewingRecord?.row.id === row.id ? " is-selected" : ""}`} tabIndex={0} onClick={openView} onKeyDown={(event) => { if (event.target.closest("button, a, input, select, textarea, [role='button']")) return; if (event.key === "Enter" || event.key === " ") { event.preventDefault(); openView(); } }}><td><strong>{row.name}</strong></td><td>{row.groups.map((group) => group.name).join(", ")}</td><td>{formatCurrency(row.price, store?.currency, store?.currencySymbol)}</td><td><span className={`modifier-management-status ${row.inactive || !row.available ? "unavailable" : "available"}`}>{row.inactive ? "Inactive" : row.available ? "Available" : "Unavailable"}</span></td><td><ListActions onView={openView} onEdit={row.inactive ? undefined : () => beginModifierEdit(row)} onDelete={row.inactive ? undefined : () => deleteModifier(row)} onActivate={row.inactive ? () => reactivateModifier(row) : undefined} activateLabel={`Reactivate ${row.name}`} viewLabel={`View ${row.name}`} editLabel={`Edit ${row.name}`} deleteLabel={`Deactivate ${row.name}`} /></td></tr>; })}</tbody>
+          <tbody>{pageRows.map((row) => { const openView = () => setViewingRecord({ kind: "modifier", row }); return <tr key={row.id} className={`modifier-management-selectable-row${viewingRecord?.row.id === row.id ? " is-selected" : ""}`} tabIndex={0} onClick={openView} onKeyDown={(event) => { if (event.target.closest("button, a, input, select, textarea, [role='button']")) return; if (event.key === "Enter" || event.key === " ") { event.preventDefault(); openView(); } }}><td><span>{row.name}</span></td><td>{row.groups.map((group) => group.name).join(", ")}</td><td>{formatCurrency(row.price, store?.currency, store?.currencySymbol)}</td><td><span className={`modifier-management-status ${row.inactive || !row.available ? "unavailable" : "available"}`}>{row.inactive ? "Inactive" : row.available ? "Available" : "Unavailable"}</span></td><td><ListActions onView={openView} onEdit={row.inactive ? undefined : () => beginModifierEdit(row)} onDelete={row.inactive ? undefined : () => deleteModifier(row)} onActivate={row.inactive ? () => reactivateModifier(row) : undefined} activateLabel={`Reactivate ${row.name}`} viewLabel={`View ${row.name}`} editLabel={`Edit ${row.name}`} deleteLabel={`Deactivate ${row.name}`} /></td></tr>; })}</tbody>
         </table></div>}
         <div className="modifier-management-pagination"><Pagination currentPage={page} totalPages={Math.max(1, Math.ceil(activeRows.length / pageSize))} totalItems={activeRows.length} pageSize={pageSize} itemLabel={tab === "groups" ? "modifier groups" : "modifiers"} showWhenEmpty onPageChange={setPage} onPageSizeChange={(size) => { setPageSize(size); setPage(1); }} /></div>
       </>}
