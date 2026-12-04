@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { getCategoryImageUrl, readCategoryPayload } from "../api/categories";
 import { uploadStoreImage } from "../api/storeImages";
+import FilterDropdown from "../components/FilterDropdown";
 import "../styles/create-store-category.css";
 import { getPosCurrencyTax } from "./pos/currency-tax/api";
 
@@ -174,29 +175,26 @@ export default function CreateStoreCategory({ categories = [], category, storeId
         <div className="create-category-fields">
           <label><span className="create-category-field-label">Category name <b className="create-category-required">*</b></span><input autoFocus required value={name} onChange={(event) => { setName(event.target.value); if (!slugEdited) setSlug(slugify(event.target.value)); }} placeholder="Enter category name" /></label>
           <label><span className="create-category-field-label">Slug</span><input value={slug} onChange={(event) => { setSlugEdited(true); setSlug(slugify(event.target.value)); }} placeholder="Enter category slug" /></label>
-          <label className="create-category-parent"><span className="create-category-field-label">Parent category</span><select value={parentId} onChange={(event) => setParentId(event.target.value)}><option value="">None</option>{parentOptions.map((categoryOption) => <option key={categoryOption.id} value={categoryOption.id}>{`${"— ".repeat(categoryOption.depth)}${categoryOption.name}`}</option>)}</select></label>
-          <label className="create-category-description"><span className="create-category-field-label">Description <small>Optional</small></span><textarea rows={4} value={description} onChange={(event) => setDescription(event.target.value)} placeholder="Enter category description" /></label>
+          <label className="create-category-parent"><span className="create-category-field-label">Parent category</span><FilterDropdown aria-label="Parent category" value={parentId} onChange={(event) => setParentId(event.target.value)}><option value="">None</option>{parentOptions.map((categoryOption) => <option key={categoryOption.id} value={categoryOption.id}>{`${"— ".repeat(categoryOption.depth)}${categoryOption.name}`}</option>)}</FilterDropdown></label>
+          <label className="create-category-description"><span className="create-category-field-label">Description</span><textarea rows={4} value={description} onChange={(event) => setDescription(event.target.value)} placeholder="Enter category description" /></label>
           <div className="create-category-tax">
-            <label htmlFor="category-tax-class">Assigned Tax Class (POS)</label>
+            <label className="create-category-tax-label">Assigned Tax Class (POS)</label>
             <div className="create-category-tax-controls">
-              <select id="category-tax-class" value={taxClassSlug} onChange={(event) => setTaxClassSlug(event.target.value)} disabled={taxClassesLoading}>
+              <FilterDropdown id="category-tax-class" aria-label="Assigned Tax Class (POS)" value={taxClassSlug} onChange={(event) => setTaxClassSlug(event.target.value)} disabled={taxClassesLoading}>
                 {taxClasses.map((taxClass) => <option key={taxClass.key} value={taxClass.key}>{taxClass.name}</option>)}
-              </select>
+              </FilterDropdown>
               <input type="text" aria-label="Selected tax rate" value={displayedTaxRate} placeholder="—" disabled readOnly />
             </div>
             <small>Select tax class for POS custom items/products.</small>
           </div>
           <div className="create-category-image">
-            <div className="create-category-image-heading"><span>Category Image</span><p>Upload a PNG, JPG, or WEBP image up to 2 MB.</p></div>
-            <div className="create-category-image-row">
-              <div className="create-category-image-preview">{imagePreview ? <img src={imagePreview} alt="Category preview" /> : <i className="bi bi-image" aria-hidden="true" />}</div>
-              <label className="create-category-image-input"><span>Image file</span><input type="file" accept="image/png,image/jpeg,image/webp" disabled={uploadingImage || saving} onChange={(event) => handleImage(event.target.files?.[0])} /><small>{uploadingImage ? "Uploading image…" : uploadedCategoryImage ? "Image uploaded" : "Choose a file to upload"}</small></label>
-            </div>
+            <label className="create-category-image-input"><span>Category image</span><input type="file" accept="image/png,image/jpeg,image/webp" disabled={uploadingImage || saving} onChange={(event) => handleImage(event.target.files?.[0])} /><small>{uploadingImage ? "Uploading image…" : uploadedCategoryImage ? "Image uploaded" : "Upload a PNG, JPG, or WEBP image up to 2 MB."}</small></label>
+            {imagePreview && <div className="create-category-image-preview"><img src={imagePreview} alt="Category preview" /></div>}
           </div>
         </div>
         {error && <div className="create-category-error" role="alert">{error}</div>}
-        </section>
         <footer className="create-category-footer"><button type="button" className="create-category-cancel" onClick={onClose} disabled={saving || uploadingImage}>Cancel</button><button type="submit" className="create-category-submit" disabled={saving || uploadingImage}>{uploadingImage ? "Uploading image…" : saving ? (category ? "Saving…" : "Creating…") : category ? "Save Changes" : "Add Category"}</button></footer>
+        </section>
       </form>
   </main>;
 }

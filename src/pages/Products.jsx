@@ -1,23 +1,4 @@
-import { api, pendingStoreRead } from "../api/http";
-import FiltersBar from "../components/FiltersBar";
-import { Fragment, useEffect, useMemo, useRef, useState } from "react";
-import Pagination from "../components/Pagination";
-import ListActions from "../components/ListActions";
-import BentoDetailModal from "../components/BentoDetailModal";
-import StatusBadge from "../components/StatusBadge";
-import ProductManager from "./ProductManager";
-import MenuProductPicker from "./MenuProductPicker";
-import {
-    productsApi,
-    normalizeCatalog,
-    normalizeProduct,
-} from "../api/products";
-import { getStoreCategories } from "../api/categories";
-import { getStoreTags } from "../api/tags";
-import { menusApi, modifierGroupsApi, modifiersApi, productCategoryIds } from "../api/storeModifiers";
-import { formatCurrency } from "../utils/currency";
-import "../styles/products.css";
-import "../styles/employee-view.css";
+import MenuManagement from "./MenuManagement";
 
 export const normalizeStock = (val) =>
     String(val ?? "")
