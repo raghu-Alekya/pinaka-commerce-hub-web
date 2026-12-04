@@ -3,8 +3,23 @@ import { useAuth } from "../auth/AuthContext";
 import { isUnrestricted } from "../auth/permissions";
 import { getSalesReport, getShiftSalesReport } from "../api/reports";
 import FilterDropdown from "../components/FilterDropdown";
-import { formatCurrency } from "../utils/currency";
+import { formatCurrency as formatFullCurrency } from "../utils/currency";
 import "../styles/reports.css";
+
+function formatCurrency(value, currency, currencySymbol) {
+  const amount = Number(value) || 0;
+  if (Math.abs(amount) < 1000) return formatFullCurrency(amount, currency, currencySymbol);
+  try {
+    return new Intl.NumberFormat("en-US", {
+      style: "currency",
+      currency: currency || "USD",
+      notation: "compact",
+      maximumFractionDigits: 1,
+    }).formatToParts(amount).map(part => part.type === "currency" && currencySymbol ? currencySymbol : part.value).join("");
+  } catch {
+    return formatFullCurrency(amount, currency, currencySymbol);
+  }
+}
 
 const PAGE_SIZE = 100;
 const MAX_REPORT_PAGES = 50;
@@ -110,26 +125,17 @@ function ReportTypeSelect({ value, onChange }) {
   </label>;
 }
 
-function ReportBarChart({ title, labels, values, salesValues = [], orderValues = [], currency, money = false, legend, emptyMessage = "No data for this period" }) {
+function ReportBarChart({ title, labels, values, salesValues = [], orderValues = [], currency, currencySymbol, money = false, legend, emptyMessage = "No data for this period" }) {
   const maxValue = Math.max(0, ...values);
   const magnitude = maxValue > 0 ? 10 ** Math.floor(Math.log10(maxValue)) : 1;
   const step = maxValue > 0 ? Math.ceil(maxValue / (magnitude * 4)) * magnitude : 1;
   const chartMaximum = step * 4;
   const hasData = values.some((value) => value > 0);
   const ticks = Array.from({ length: 5 }, (_, index) => chartMaximum - index * step);
-  const formatTick = (value) => money ? formatCurrency(value, currency) : Number(value).toLocaleString();
-  const formatAxisTick = (value) => {
-    if (!money) return Number(value).toLocaleString();
-    try {
-      return new Intl.NumberFormat("en-IN", {
-        style: "currency",
-        currency: currency || "INR",
-        maximumFractionDigits: 0,
-      }).format(value);
-    } catch {
-      return formatCurrency(value, currency);
-    }
-  };
+  const formatTick = (value) => money ? formatCurrency(value, currency, currencySymbol) : Number(value).toLocaleString();
+  const formatAxisTick = (value) => money
+    ? formatCurrency(value, currency, currencySymbol)
+    : Number(value).toLocaleString();
 
   return (
     <section className="reports-card reports-chart-card">
@@ -160,14 +166,16 @@ function ReportBarChart({ title, labels, values, salesValues = [], orderValues =
   );
 }
 
-export default function Reports({ merchantId: scopedMerchantId, storeId: scopedStoreId, embedded = false } = {}) {
+export default function Reports({ merchantId: scopedMerchantId, storeId: scopedStoreId, store, embedded = false } = {}) {
   const { user } = useAuth();
   const [reportType, setReportType] = useState("sales");
   const [range, setRange] = useState("daily");
   const [selectedDate, setSelectedDate] = useState(() => localDateKey(new Date()));
   const [employeeReport, setEmployeeReport] = useState({ totalSales: 0, totalOrders: 0, shifts: [] });
   const [salesReport, setSalesReport] = useState({ totalSales: 0, totalOrders: 0, chart: [] });
-  const [currency, setCurrency] = useState("INR");
+  const [reportCurrency, setReportCurrency] = useState();
+  const currency = store?.currency || reportCurrency;
+  const currencySymbol = store?.currencySymbol;
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [truncated, setTruncated] = useState(false);
@@ -191,14 +199,14 @@ export default function Reports({ merchantId: scopedMerchantId, storeId: scopedS
         const report = await getSalesReport({ type: range, merchantId: scopedMerchantId || (adminView ? undefined : merchantId || undefined), storeId: scopedStoreId || undefined });
         if (active) {
           setSalesReport(report);
-          setCurrency(report.currency || "INR");
+          setReportCurrency(report.currency);
         }
         return;
       }
       const report = await getShiftSalesReport({ date: selectedDate, merchantId: scopedMerchantId || (adminView ? undefined : merchantId || undefined), storeId: scopedStoreId || undefined });
       if (active) {
         setEmployeeReport(report);
-        setCurrency(report.currency || "INR");
+        setReportCurrency(report.currency);
       }
     })().catch((loadError) => {
       if (active) {
@@ -257,8 +265,8 @@ export default function Reports({ merchantId: scopedMerchantId, storeId: scopedS
         </div>
       </div>
       {loading ? <div className="reports-loading"><span className="sync-spinner" />Loading sales report…</div> : <div className="reports-chart-grid">
-        <ReportBarChart title="Sales trend" labels={salesReport.chart.map(row => row.label)} values={periodValues.values} salesValues={periodValues.values} orderValues={periodValues.counts} currency={currency} money emptyMessage="No sales data for this period" />
-        <ReportBarChart title="Orders trend" labels={salesReport.chart.map(row => row.label)} values={periodValues.counts} salesValues={periodValues.values} orderValues={periodValues.counts} currency={currency} emptyMessage="No orders for this period" />
+        <ReportBarChart title="Sales trend" labels={salesReport.chart.map(row => row.label)} values={periodValues.values} salesValues={periodValues.values} orderValues={periodValues.counts} currency={currency} currencySymbol={currencySymbol} money emptyMessage="No sales data for this period" />
+        <ReportBarChart title="Orders trend" labels={salesReport.chart.map(row => row.label)} values={periodValues.counts} salesValues={periodValues.values} orderValues={periodValues.counts} currency={currency} currencySymbol={currencySymbol} emptyMessage="No orders for this period" />
       </div>}
     </> : <>
       <section className="reports-toolbar reports-employee-toolbar">
@@ -270,13 +278,13 @@ export default function Reports({ merchantId: scopedMerchantId, storeId: scopedS
       </section>
       {loading ? <div className="reports-loading"><span className="sync-spinner" />Loading employee report…</div> : <>
         <div className="reports-chart-grid reports-employee-charts">
-          <ReportBarChart title="Sales by employee" labels={employeeLabels} values={employeeSales} salesValues={employeeSales} orderValues={employeeOrders} currency={currency} money emptyMessage="No sales data for this period" />
-          <ReportBarChart title="Orders by employee" labels={employeeLabels} values={employeeOrders} salesValues={employeeSales} orderValues={employeeOrders} currency={currency} emptyMessage="No orders for this period" />
+          <ReportBarChart title="Sales by employee" labels={employeeLabels} values={employeeSales} salesValues={employeeSales} orderValues={employeeOrders} currency={currency} currencySymbol={currencySymbol} money emptyMessage="No sales data for this period" />
+          <ReportBarChart title="Orders by employee" labels={employeeLabels} values={employeeOrders} salesValues={employeeSales} orderValues={employeeOrders} currency={currency} currencySymbol={currencySymbol} emptyMessage="No orders for this period" />
         </div>
         {employeeRows.length > 0 && <section className="reports-card reports-employee-table-card">
           <div className="reports-card-heading"><div><h2>Employee breakdown</h2><p>Sales totals for {employeePeriodDescription}</p></div><span>{employeeRows.length} employees</span></div>
           <div className="reports-table-wrap"><table className="reports-table"><thead><tr><th>Employee</th><th>Orders</th><th>Average order</th><th>Total sales</th></tr></thead><tbody>
-            {employeeRows.map((employee) => <tr key={employee.id}><td><span className="reports-employee-avatar">{employee.name.slice(0, 1).toUpperCase()}</span><strong>{employee.name}</strong></td><td>{employee.orders.toLocaleString()}</td><td>{formatCurrency(employee.orders ? employee.sales / employee.orders : 0, currency)}</td><td><strong>{formatCurrency(employee.sales, currency)}</strong></td></tr>)}
+            {employeeRows.map((employee) => <tr key={employee.id}><td><span className="reports-employee-avatar">{employee.name.slice(0, 1).toUpperCase()}</span><strong>{employee.name}</strong></td><td>{employee.orders.toLocaleString()}</td><td>{formatCurrency(employee.orders ? employee.sales / employee.orders : 0, currency, currencySymbol)}</td><td><strong>{formatCurrency(employee.sales, currency, currencySymbol)}</strong></td></tr>)}
           </tbody></table></div>
         </section>}
       </>}

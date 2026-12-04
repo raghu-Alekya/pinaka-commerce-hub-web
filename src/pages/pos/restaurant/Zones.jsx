@@ -1,21 +1,33 @@
-import { useMemo, useState } from "react";
+import { listStoreZones } from "../../../api/zones";
+import { useEffect, useMemo, useState } from "react";
 import FiltersBar from "../../../components/FiltersBar";
 import ListActions from "../../../components/ListActions";
 import Pagination from "../../../components/Pagination";
 import StatusBadge from "../../../components/StatusBadge";
 
-const zones = [
-  { id: "zone-indoor", name: "Indoor Dining", status: "Active", createdAt: "Apr 28, 2025, 10:30 AM", updatedAt: "May 02, 2025, 11:45 AM" },
-  { id: "zone-outdoor", name: "Outdoor Seating", status: "Active", createdAt: "Apr 25, 2025, 02:15 PM", updatedAt: "Apr 29, 2025, 03:20 PM" },
-  { id: "zone-private", name: "Private Room", status: "Inactive", createdAt: "Apr 20, 2025, 11:20 AM", updatedAt: "Apr 22, 2025, 01:10 PM" },
-];
-
 function DateTimeCell({ value }) {
-  const [date, year, time] = String(value || "").split(", ");
-  return <div className="store-table-datetime"><strong>{date && year ? `${date}, ${year}` : "—"}</strong>{time && <small>{time}</small>}</div>;
+  const date = value ? new Date(value) : null;
+  if (!date || !Number.isFinite(date.getTime())) return <span>—</span>;
+  return <div className="store-table-datetime"><strong>{date.toLocaleDateString("en-US", { month: "short", day: "2-digit", year: "numeric" })}</strong><small>{date.toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit", hour12: true })}</small></div>;
 }
 
-export default function Zones() {
+export default function Zones({ merchantId, storeId }) {
+  const [zones, setZones] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [attempt, setAttempt] = useState(0);
+  useEffect(() => {
+    const controller = new AbortController();
+    setZones([]);
+    setPage(1);
+    setLoading(true);
+    setError("");
+    listStoreZones(merchantId, storeId, { signal: controller.signal })
+      .then(rows => { if (!controller.signal.aborted) setZones(rows); })
+      .catch(err => { if (!controller.signal.aborted) setError(err.message || "Unable to load zones."); })
+      .finally(() => { if (!controller.signal.aborted) setLoading(false); });
+    return () => controller.abort();
+  }, [merchantId, storeId, attempt]);
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState("");
   const [page, setPage] = useState(1);
@@ -26,7 +38,7 @@ export default function Zones() {
       const matchesSearch = !query || zone.name.toLowerCase().includes(query);
       return matchesSearch && (!status || zone.status.toLowerCase() === status.toLowerCase());
     });
-  }, [search, status]);
+  }, [zones, search, status]);
 
   const resetFilters = () => {
     setSearch("");
@@ -48,6 +60,7 @@ export default function Zones() {
         </div>
       </div>
 
+      {error && <div role="alert">{error} <button type="button" onClick={() => setAttempt(value => value + 1)}>Retry</button></div>}
       <div className="stores-card restaurant-listing-card restaurant-zones-listing-card" style={{ paddingBottom: 24 }}>
         <FiltersBar
           searchValue={search}
@@ -82,7 +95,7 @@ export default function Zones() {
                   <td><ListActions onEdit={() => {}} onDelete={() => {}} editDisabled deleteDisabled editLabel={`Edit zone ${zone.name}`} deleteLabel={`Delete zone ${zone.name}`} /></td>
                 </tr>
               ))}
-              {!filteredZones.length && <tr><td colSpan={5} style={{ textAlign: "center", padding: 40 }}>No matching zones. Try changing your search or filters.</td></tr>}
+              {!filteredZones.length && <tr><td colSpan={5} style={{ textAlign: "center", padding: 40 }}>{loading ? "Loading zones…" : error ? "Zones could not be loaded." : zones.length ? "No matching zones. Try changing your search or filters." : "No zones found for this store."}</td></tr>}
             </tbody>
           </table>
         </div>
