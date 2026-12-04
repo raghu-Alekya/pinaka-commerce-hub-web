@@ -95,7 +95,7 @@ const navGroups = [
     label: "Catalog",
     items: [
       ["menu", "bi-journal-richtext", "Menu Management"],
-      ["modifiers", "bi-sliders", "Add-ons & Modifiers"],
+      ["modifiers", "bi-sliders", "Modifiers"],
       ["categories", "bi-tags", "Categories"],
       ["tags", "bi-hash", "Tags"],
       ["attributes", "bi-sliders", "Attributes"],
