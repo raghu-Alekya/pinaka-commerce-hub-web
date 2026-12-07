@@ -293,20 +293,31 @@ export default function MenuManagement({
         const assignments = platform === "ORDEROUT"
             ? Object.fromEntries((data.categories || []).map((category) => [String(category.id), (category.entities || []).filter((entity) => entity.type === "ITEM").map((entity) => String(entity.id))]))
             : selection.category_product_ids || Object.fromEntries(categoryIds.map((id) => [id, (selection.items || []).filter((item) => productCategoryIds(item).includes(id)).map((item) => String(item.id))]));
+        const catalogById = new Map(products.map((product) => [String(product.id), product]));
+        const currentCategoryIds = new Set(menuFormCategories.map((category) => String(category.id)));
+        const canReconcile = catalogById.size > 0 && currentCategoryIds.size > 0;
+        const currentAssignments = canReconcile
+            ? Object.fromEntries(Object.entries(assignments).filter(([id]) => currentCategoryIds.has(String(id))).map(([id, ids]) => [String(id), ids.map(String).filter((productId) => {
+                return catalogById.has(productId);
+            })]).filter(([, ids]) => ids.length))
+            : assignments;
+        const assignmentsChanged = canReconcile && JSON.stringify(currentAssignments) !== JSON.stringify(assignments);
+        const currentSelectedCategoryIds = canReconcile ? categoryIds.filter((id) => currentCategoryIds.has(id)) : categoryIds;
+        const currentProductIds = canReconcile ? [...new Set(Object.values(currentAssignments).flat())] : productIds;
         setEditingSavedMenuId(menu.id);
         setEditingMenuName(menu.menu_name || menu.menuName || "");
         setEditingChannelId("");
         setMenuTypeName(menu.menu_name || menu.menuName);
         setMenuDescription(menu.menu_description || menu.menuDescription || "");
         setMenuTargetChannels([platform === "ONLINE" ? "website" : platform.toLowerCase()]);
-        setMenuCategoryNames(menuFormCategories.filter((category) => categoryIds.includes(String(category.id))).map((category) => category.name));
-        setMenuFormCategoryIds(categoryIds);
-        setMenuFormProductIds([...new Set(productIds)]);
-        setMenuFormCategoryProducts(assignments);
+        setMenuCategoryNames(menuFormCategories.filter((category) => currentSelectedCategoryIds.includes(String(category.id))).map((category) => category.name));
+        setMenuFormCategoryIds(currentSelectedCategoryIds);
+        setMenuFormProductIds(currentProductIds);
+        setMenuFormCategoryProducts(currentAssignments);
         setMenuProductPrices(metaData.price_overrides?.product_prices || {});
         setMenuModifierPrices(metaData.price_overrides?.modifier_prices || {});
         setExpandedMenuGroups({});
-        setMenuFormError("");
+        setMenuFormError(assignmentsChanged ? "Some saved menu categories or products are no longer in this store catalog. Review the selection before saving." : "");
         setShowMenuTypeForm(true);
     };
     const removeSavedMenu = async (menu) => {
@@ -696,9 +707,12 @@ export default function MenuManagement({
                 const root = path[0];
                 const rootCategory = pathNames[0] || product.category || "Uncategorized";
                 const rootId = root ? String(root.id ?? root.wordpressId ?? root.wordpress_id ?? root.slug ?? rootCategory) : rootCategory.toLowerCase();
-                if (!grouped.has(rootId)) grouped.set(rootId, { key: rootId, rootCategory, pathNames: [rootCategory], subCategoryNames: [], categoryIds: [], productCategoryIds: {}, productModifierCategoryIds: {}, products: [] });
+                if (!grouped.has(rootId)) grouped.set(rootId, { key: rootId, rootCategory, pathNames: [rootCategory], subCategoryNames: [], categoryIds: [], categoryPaths: {}, productCategoryIds: {}, productModifierCategoryIds: {}, products: [] });
                 const group = grouped.get(rootId);
                 if (!group.categoryIds.includes(String(categoryId))) group.categoryIds.push(String(categoryId));
+                group.categoryPaths[String(categoryId)] = path.length
+                    ? path.map((item) => ({ id: String(item.id ?? item.wordpressId ?? item.wordpress_id ?? item.slug), name: item.name || item.title || "Category" }))
+                    : [{ id: String(categoryId), name: product.category || "Uncategorized" }];
                 pathNames.slice(1).forEach((name) => { if (!group.subCategoryNames.includes(name)) group.subCategoryNames.push(name); });
                 [product, ...variants.filter((variant) => String(variant.id) !== String(product.id))].forEach((entry) => {
                     const id = String(entry.id);
@@ -710,6 +724,14 @@ export default function MenuManagement({
         });
         return [...grouped.values()].filter((group) => group.products.length > 0).sort((a, b) => a.rootCategory.localeCompare(b.rootCategory));
     }, [productGroups, activeMenuTaxonomyRows]);
+    const selectedMenuProductIds = [...new Set(Object.values(menuFormCategoryProducts).flat().map(String))];
+    const totalMenuProductCount = new Set(menuProductGroups.flatMap((group) => group.products.map((product) => String(product.id)))).size;
+    const selectedMenuCategoryCount = new Set(Object.entries(menuFormCategoryProducts)
+        .filter(([, ids]) => ids?.length)
+        .flatMap(([id]) => {
+            const path = getTaxonomyPath(activeMenuTaxonomyRows, id);
+            return path.length ? path.map((item) => String(item.id ?? item.wordpressId ?? item.wordpress_id)) : [String(id)];
+        })).size;
     const availableModifierGroupsForProduct = (productId, categoryIds = []) => {
         const assignedCategoryIds = (Array.isArray(categoryIds) ? categoryIds : [categoryIds]).map(String);
         return [...new Map((modifierGroups || []).filter((group) => group.isAvailable !== false && (
@@ -1221,9 +1243,9 @@ export default function MenuManagement({
                     </section>
                     <section className="restaurant-menu-create-products" aria-label="Choose menu categories and products">
                             <header className="restaurant-menu-items-heading"><div><div><h3>Categories &amp; Items</h3><p>Choose categories and products to include in this menu.</p></div></div><div><button type="button" onClick={() => { const available = menuProductGroups.filter((group) => group.products.length); const assignments = Object.fromEntries(available.flatMap((group) => group.categoryIds.map((categoryId) => [String(categoryId), group.products.filter((product) => (group.productCategoryIds[String(product.id)] || []).includes(String(categoryId))).map((product) => String(product.id))]))); setMenuCategoryNames([...new Set(available.map((group) => group.rootCategory))]); setMenuFormCategoryIds(available.flatMap((group) => group.categoryIds.map(String))); setMenuFormCategoryProducts(assignments); setMenuFormProductIds([...new Set(Object.values(assignments).flat())]); }}>Select All</button><button type="button" className="restaurant-menu-clear-all" onClick={() => { setMenuCategoryNames([]); setMenuFormCategoryIds([]); setMenuFormCategoryProducts({}); setMenuFormProductIds([]); }}>Clear All</button></div></header>
-                            {menuProductGroups.length ? <MenuProductPicker groups={menuProductGroups} selectedCategoryIds={menuFormCategoryIds} categoryProducts={menuFormCategoryProducts} onToggleProduct={setMenuProductGroupSelected} onToggleDietGroup={(group, ids, checked) => setMenuProductGroupSelected(group, checked, null, ids)} onToggleGroup={(key) => setExpandedMenuGroups((current) => ({ ...current, [key]: !(current[key] ?? false) }))} expandedGroups={expandedMenuGroups} availableModifierGroupsForProduct={availableModifierGroupsForProduct} productPrices={menuProductPrices} modifierPrices={menuModifierPrices} onProductPriceChange={(id, value) => setMenuProductPrices((current) => ({ ...current, [id]: value }))} onModifierPriceChange={(id, value) => setMenuModifierPrices((current) => ({ ...current, [id]: value }))} store={store} /> : <div className="restaurant-menu-create-products-empty" role="alert">{loading ? "Loading catalog products..." : loadError ? `Catalog error: ${loadError}` : `No products returned by /connector/api/v1/stores/${storeId}/catalog. Try reloading the page.`}</div>}
+                            {menuProductGroups.length ? <MenuProductPicker groups={menuProductGroups} selectedCategoryIds={menuFormCategoryIds} categoryProducts={menuFormCategoryProducts} onToggleProduct={setMenuProductGroupSelected} onToggleGroup={(key) => setExpandedMenuGroups((current) => ({ ...current, [key]: !(current[key] ?? false) }))} expandedGroups={expandedMenuGroups} availableModifierGroupsForProduct={availableModifierGroupsForProduct} productPrices={menuProductPrices} modifierPrices={menuModifierPrices} onProductPriceChange={(id, value) => setMenuProductPrices((current) => ({ ...current, [id]: value }))} onModifierPriceChange={(id, value) => setMenuModifierPrices((current) => ({ ...current, [id]: value }))} store={store} /> : <div className="restaurant-menu-create-products-empty" role="alert">{loading ? "Loading catalog products..." : loadError ? `Catalog error: ${loadError}` : `No products returned by /connector/api/v1/stores/${storeId}/catalog. Try reloading the page.`}</div>}
                     </section>
-                    <div className="restaurant-menu-create-footer"><div className="restaurant-menu-create-summary"><strong>Status: {editingSavedMenuId && (savedMenuRecords.find((menu) => String(menu.id) === String(editingSavedMenuId))?.is_published ?? savedMenuRecords.find((menu) => String(menu.id) === String(editingSavedMenuId))?.isPublished) ? "Published" : "Draft"}</strong><span aria-hidden="true">{"\u00b7"}</span><strong>{menuProductGroups.filter((group) => group.products.some((product) => menuFormProductIds.includes(String(product.id)))).length} / {menuFormCategories.length} categories</strong><span aria-hidden="true">{"\u00b7"}</span><strong>{menuFormProductIds.length} / {menuProductGroups.reduce((count, group) => count + group.products.length, 0)} items</strong><span aria-hidden="true">{"\u00b7"}</span><strong>{modifierGroups?.length || 0} modifiers</strong></div><div className="restaurant-menu-create-actions"><button type="button" onClick={closeMenuForm}>Cancel</button>{editingSavedMenuId && savedMenuRecords.find((menu) => String(menu.id) === String(editingSavedMenuId))?.platform !== "ORDEROUT" && <button type="button" onClick={(event) => saveMenuType(event, true)} disabled={savingMenu || !menuTypeName.trim() || !menuTargetChannels.length || menuCategoriesLoading}>{savingMenu ? "Publishing..." : "Publish"}</button>}<button type="submit" disabled={savingMenu || !menuTypeName.trim() || !menuTargetChannels.length || menuCategoriesLoading}>{savingMenu ? "Saving..." : editingSavedMenuId || editingChannelId || editingMenuName ? "Save Changes" : "Create Menu"}</button></div></div>
+                    <div className="restaurant-menu-create-footer"><div className="restaurant-menu-create-summary"><strong>Status: {editingSavedMenuId && (savedMenuRecords.find((menu) => String(menu.id) === String(editingSavedMenuId))?.is_published ?? savedMenuRecords.find((menu) => String(menu.id) === String(editingSavedMenuId))?.isPublished) ? "Published" : "Draft"}</strong><span aria-hidden="true">{"\u00b7"}</span><strong>{selectedMenuCategoryCount} / {menuFormCategories.length} categories</strong><span aria-hidden="true">{"\u00b7"}</span><strong>{selectedMenuProductIds.length} / {totalMenuProductCount} items</strong><span aria-hidden="true">{"\u00b7"}</span><strong>{modifierGroups?.length || 0} modifiers</strong></div><div className="restaurant-menu-create-actions"><button type="button" onClick={closeMenuForm}>Cancel</button>{editingSavedMenuId && savedMenuRecords.find((menu) => String(menu.id) === String(editingSavedMenuId))?.platform !== "ORDEROUT" && <button type="button" onClick={(event) => saveMenuType(event, true)} disabled={savingMenu || !menuTypeName.trim() || !menuTargetChannels.length || menuCategoriesLoading}>{savingMenu ? "Publishing..." : "Publish"}</button>}<button type="submit" disabled={savingMenu || !menuTypeName.trim() || !menuTargetChannels.length || menuCategoriesLoading}>{savingMenu ? "Saving..." : editingSavedMenuId || editingChannelId || editingMenuName ? "Save Changes" : "Create Menu"}</button></div></div>
                 </form>
             </div>
         </div>;
