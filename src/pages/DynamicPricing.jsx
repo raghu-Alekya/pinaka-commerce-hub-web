@@ -5,8 +5,7 @@ import { formatCurrency } from "../utils/currency";
 import ListActions from "../components/ListActions";
 import FiltersBar from "../components/FiltersBar";
 import Pagination from "../components/Pagination";
-import "../styles/coupons.css";
-import "../styles/discounts.css";
+import FilterDropdown from "../components/FilterDropdown";
 import "../styles/dynamic-pricing.css";
 
 const blank = () => ({ targetType: "product", targetId: "", scheduleType: "", typeRules: [], dateRules: [] });
@@ -116,7 +115,7 @@ function flattenCategories(categories = []) {
   return ordered;
 }
 
-export default function DynamicPricing({ storeId: storeIdProp, store, embedded = false }) {
+function DynamicPricing({ storeId: storeIdProp, store, embedded = false }) {
   const storeId = storeIdProp || store?.uuid || store?.id;
   const [rules, setRules] = useState([]);
   const [form, setForm] = useState(blank);
@@ -234,9 +233,9 @@ export default function DynamicPricing({ storeId: storeIdProp, store, embedded =
   const currencySymbol = store?.currencySymbol;
 
   if (form.name || editingId || form.targetId || form.typeRules.length || form.dateRules.length || form._creating) {
-    return <div className={`coupons-page discounts-page dynamic-pricing-page ${embedded ? "discounts-embedded" : ""}`}>
-      <div className="coupons-header coupon-editor-heading"><div><h1>{editingId ? "Edit dynamic price" : "Create dynamic price"}</h1><p>Configure time based pricing rules for a product or category.</p></div>
-        <button className="coupon-form-cancel coupon-editor-back store-config-back-button" type="button" onClick={startCreate}><i className="bi bi-arrow-left" /> Back to Dynamic Pricing</button></div>
+    return <div className={`dynamic-pricing-page${embedded ? " is-embedded" : ""}`}>
+      <div className="dynamic-pricing-header is-editor"><div><h1>{editingId ? "Edit dynamic price" : "Create dynamic price"}</h1><p>Configure time based pricing rules for a product or category.</p></div>
+        <button className="dynamic-pricing-back" type="button" onClick={startCreate}><i className="bi bi-arrow-left" /> Back to Dynamic Pricing</button></div>
       {notice && <div className="dynamic-pricing-popup-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setNotice(""); }}>
         <div className="dynamic-pricing-popup" role="alertdialog" aria-modal="true" aria-labelledby="dynamic-pricing-popup-title" aria-describedby="dynamic-pricing-popup-message" onKeyDown={(event) => { if (event.key === "Escape") setNotice(""); }}>
           <div className="dynamic-pricing-popup-icon"><i className="bi bi-exclamation-circle" aria-hidden="true" /></div>
@@ -245,31 +244,31 @@ export default function DynamicPricing({ storeId: storeIdProp, store, embedded =
           <button type="button" autoFocus onClick={() => setNotice("")}>OK</button>
         </div>
       </div>}
-      <form className="discount-editor-layout" onSubmit={save} autoComplete="off"><div className="discount-editor-main"><section className="discount-editor-body dynamic-price-form">
-        <h2>Dynamic price details</h2><div className="coupon-editor-grid">
+      <form className="dynamic-pricing-form" onSubmit={save} autoComplete="off"><section className="dynamic-pricing-form-card dynamic-price-form">
+           <div className="dynamic-pricing-field-grid">
         
-          <div className="dynamic-target-row"><label className="coupon-form-field"><span>Dynamic price for <b>*</b></span><select value={form.targetType} onChange={(e) => { const targetType = e.target.value; setForm((previous) => ({ ...previous, targetType, targetId: "", targetName: "", targetPrice: "", typeRules: previous.typeRules.map((rule) => targetType === "category" ? { ...rule, priceType: "percentage", dynamicPrice: rule.priceType === "fixed" ? "" : rule.dynamicPrice } : rule), dateRules: previous.dateRules.map((rule) => targetType === "category" ? { ...rule, priceType: "percentage", dynamicPrice: rule.priceType === "fixed" ? "" : rule.dynamicPrice } : rule) })); setTargetSearch(""); }}><option value="product">Product</option><option value="category">Category</option></select></label>
-          <div className="coupon-form-field"><span>{form.targetType === "product" ? "Select product" : "Select category"} <b>*</b></span>
+          <div className="dynamic-target-row"><label className="dynamic-pricing-field"><span>Dynamic price for <b>*</b></span><FilterDropdown aria-label="Dynamic price for" value={form.targetType} onChange={(e) => { const targetType = e.target.value; setForm((previous) => ({ ...previous, targetType, targetId: "", targetName: "", targetPrice: "", typeRules: previous.typeRules.map((rule) => targetType === "category" ? { ...rule, priceType: "percentage", dynamicPrice: rule.priceType === "fixed" ? "" : rule.dynamicPrice } : rule), dateRules: previous.dateRules.map((rule) => targetType === "category" ? { ...rule, priceType: "percentage", dynamicPrice: rule.priceType === "fixed" ? "" : rule.dynamicPrice } : rule) })); setTargetSearch(""); }}><option value="product">Product</option><option value="category">Category</option></FilterDropdown></label>
+          <div className="dynamic-pricing-field"><span>{form.targetType === "product" ? "Select product" : "Select category"} <b>*</b></span>
             <TargetPicker type={form.targetType} selected={selectedTarget} options={visibleTargets} search={targetSearch} onSearch={setTargetSearch}
               onSelect={(item) => setForm((previous) => ({ ...previous, targetId: String(item.id), targetName: item.name, targetPrice: item.price ?? "" }))}
               loading={form.targetType === "product" && productLoading} currency={currency} symbol={currencySymbol} />
-            <small>{catalogError || (form.targetType === "product" ? "Search by product name, SKU, or ID. Showing up to 10 results." : "Search categories. Showing up to 10 results.")}</small>
+            <small>{catalogError || (form.targetType === "product" ? "" : "Search categories. Showing up to 10 results.")}</small>
           </div>
-          <label className="coupon-form-field"><span>Pricing schedule <b>*</b></span><select required value={form.scheduleType} onChange={(e) => selectSchedule(e.target.value)}><option value="">Choose a schedule type</option><option value="type">Day wise (day of week)</option><option value="date">Date range based</option></select></label></div>
+          <label className="dynamic-pricing-field"><span>Pricing schedule <b>*</b></span><FilterDropdown aria-label="Pricing schedule" required value={form.scheduleType} onChange={(e) => selectSchedule(e.target.value)} placeholder="Choose a schedule type"><option value="type">Day wise (day of week)</option><option value="date">Date range based</option></FilterDropdown></label></div>
         </div>
         {form.scheduleType === "type" && <RuleSection rows={form.typeRules} kind="typeRules" onChange={updateRule} onAdd={() => update("typeRules", [...form.typeRules, { ...newTypeRule(), priceType: form.targetType === "category" ? "percentage" : "fixed" }])} onRemove={(index) => update("typeRules", form.typeRules.filter((_, rowIndex) => index !== rowIndex))} currency={currency} symbol={currencySymbol} existingPrice={form.targetType === "product" ? selectedTarget?.price : undefined} targetType={form.targetType} />}
         {form.scheduleType === "date" && <RuleSection rows={form.dateRules} kind="dateRules" onChange={updateRule} onAdd={() => update("dateRules", [...form.dateRules, { ...newDateRule(), priceType: form.targetType === "category" ? "percentage" : "fixed" }])} onRemove={(index) => update("dateRules", form.dateRules.filter((_, rowIndex) => index !== rowIndex))} currency={currency} symbol={currencySymbol} existingPrice={form.targetType === "product" ? selectedTarget?.price : undefined} targetType={form.targetType} />}
       </section>
-      <div className="coupon-editor-actions"><button type="button" className="coupon-form-cancel" onClick={startCreate}>Cancel</button><button className="coupon-form-save" type="submit" disabled={!selectedTarget || busy}>{busy ? "Saving..." : "Save dynamic price"}</button></div>
-      </div></form>
+      <div className="dynamic-pricing-form-actions"><button type="button" className="dynamic-pricing-cancel" onClick={startCreate}>Cancel</button><button className="dynamic-pricing-save" type="submit" disabled={!selectedTarget || busy}>{busy ? "Saving..." : "Save dynamic price"}</button></div>
+      </form>
     </div>;
   }
 
-  return <div className={`coupons-page discounts-page dynamic-pricing-page ${embedded ? "discounts-embedded" : ""}`}>
-    <div className="coupons-header"><div className="coupons-title-area"><div><h1>Dynamic Pricing</h1><p>Create and manage time based prices for products and categories in this store.</p></div></div><div className="coupons-header-actions"><button type="button" className="coupon-create-btn" onClick={() => update("_creating", true)}><i className="bi bi-plus-lg" />Create dynamic price</button></div></div>
-    {(notice || catalogError) && <div className={`discount-notice${catalogError ? " error" : ""}`} role={catalogError ? "alert" : "status"}><i className="bi bi-info-circle" />{notice || catalogError}</div>}
-    <div className="coupons-card discounts-card"><FiltersBar
-      className="coupons-toolbar dynamic-pricing-toolbar"
+  return <div className={`dynamic-pricing-page${embedded ? " is-embedded" : ""}`}>
+    <div className="dynamic-pricing-header"><div><h1>Dynamic Pricing</h1><p>Create and manage time based prices for products and categories in this store.</p></div><button type="button" className="dynamic-pricing-create" onClick={() => update("_creating", true)}><i className="bi bi-plus-lg" />Create dynamic price</button></div>
+    {(notice || catalogError) && <div className={`dynamic-pricing-notice${catalogError ? " error" : ""}`} role={catalogError ? "alert" : "status"}><i className="bi bi-info-circle" />{notice || catalogError}</div>}
+    <div className="dynamic-pricing-card dynamic-pricing-list-card"><FiltersBar
+      className="dynamic-pricing-toolbar"
       searchValue={search}
       onSearchChange={setSearch}
       searchPlaceholder="Search dynamic prices..."
@@ -280,12 +279,12 @@ export default function DynamicPricing({ storeId: storeIdProp, store, embedded =
       ], onChange: setScheduleFilter }]}
       onClear={() => { setSearch(""); setStatusFilter("all"); setScheduleFilter("all"); setCurrentPage(1); }}
     />
-      <div className="coupons-table-wrapper"><table className="coupons-table dynamic-pricing-table"><thead><tr><th>Applies to</th><th>Schedule</th><th>Rules</th><th>Status</th><th>Created At</th><th>Updated At</th><th>Actions</th></tr></thead><tbody>
+      <div className="dynamic-pricing-table-wrapper"><table className="dynamic-pricing-table"><thead><tr><th>Applies to</th><th>Schedule</th><th>Rules</th><th>Status</th><th>Created At</th><th>Updated At</th><th>Actions</th></tr></thead><tbody>
         {paginatedRules.map((item) => <tr key={item.id}><td>{item.targetType === "category" ? "Category" : "Product"}: {item.targetName}</td><td>{item.scheduleType === "date" ? "Date range based" : "Day wise"}</td><td>{item.scheduleType === "date" ? item.dateRules?.length || 0 : item.typeRules?.length || 0}</td><td><span className={`dynamic-pricing-status ${pricingStatus(item).toLowerCase()}`}>{pricingStatus(item)}</span></td><td><PricingTimestamp value={item.createdAt} /></td><td><PricingTimestamp value={item.updatedAt} /></td><td className="dynamic-row-actions"><ListActions onEdit={item.isDeleted ? undefined : () => startEdit(item)} onActivate={item.isDeleted ? () => setStatus(item.id, true) : undefined} onDelete={item.isDeleted ? undefined : () => setStatus(item.id, false)} editLabel="Edit dynamic price" activateLabel="Activate dynamic price" deleteLabel="Deactivate dynamic price" /></td></tr>)}
-        {!filteredRules.length && <tr><td className="discount-table-empty" colSpan="7"><strong>{rules.length ? "No matching dynamic prices" : "No dynamic prices yet"}</strong><p>{rules.length ? "Try another status or search term." : "Create a dynamic price to configure product or category schedules."}</p></td></tr>}
+        {!filteredRules.length && <tr><td className="dynamic-pricing-empty" colSpan="7"><strong>{rules.length ? "No matching dynamic prices" : "No dynamic prices yet"}</strong><p>{rules.length ? "Try another status or search term." : "Create a dynamic price to configure product or category schedules."}</p></td></tr>}
       </tbody></table></div>
       <Pagination currentPage={currentPage} totalPages={totalPages} totalItems={filteredRules.length} pageSize={pageSize}
-        onPageChange={setCurrentPage} onPageSizeChange={setPageSize} itemLabel="dynamic prices" showWhenEmpty />
+        onPageChange={setCurrentPage} onPageSizeChange={(size) => { setPageSize(size); setCurrentPage(1); }} itemLabel="dynamic prices" showWhenEmpty />
     </div>
   </div>;
 }
@@ -293,21 +292,21 @@ export default function DynamicPricing({ storeId: storeIdProp, store, embedded =
 function RuleSection({ rows, kind, onChange, onAdd, onRemove, currency, symbol, existingPrice, targetType }) {
   return <div className="dynamic-inline-rule-list">{rows.map((row, index) => <div className="dynamic-inline-rule" key={index}>
       {index > 0 && <button className="dynamic-remove-rule" type="button" onClick={() => onRemove(index)}><i className="bi bi-trash" /> Remove rule</button>}
-      <div className="coupon-editor-grid dynamic-rule-fields">
-        {kind === "typeRules" ? <label className="coupon-form-field"><span>Type (day) <b>*</b></span><select value={row.day} onChange={(e) => onChange(kind, index, "day", e.target.value)}>{days.map((day) => <option key={day}>{day}</option>)}</select></label> : <>
-          <label className="coupon-form-field"><span>Start Day <b>*</b></span><input type="date" value={row.startDay} onChange={(e) => onChange(kind, index, "startDay", e.target.value)} required /></label>
-          <label className="coupon-form-field"><span>End Day <b>*</b></span><input type="date" value={row.endDay} onChange={(e) => onChange(kind, index, "endDay", e.target.value)} required /></label>
+      <div className="dynamic-pricing-rule-fields">
+        {kind === "typeRules" ? <label className="dynamic-pricing-field"><span>Type (day) <b>*</b></span><select value={row.day} onChange={(e) => onChange(kind, index, "day", e.target.value)}>{days.map((day) => <option key={day}>{day}</option>)}</select></label> : <>
+          <label className="dynamic-pricing-field"><span>Start Day <b>*</b></span><input type="date" value={row.startDay} onChange={(e) => onChange(kind, index, "startDay", e.target.value)} required /></label>
+          <label className="dynamic-pricing-field"><span>End Day <b>*</b></span><input type="date" value={row.endDay} onChange={(e) => onChange(kind, index, "endDay", e.target.value)} required /></label>
         </>}
-        <label className="coupon-form-field"><span>Start Time <b>*</b></span><input type="time" step="60" required value={row.startTime} onChange={(e) => onChange(kind, index, "startTime", e.target.value)} /></label>
-        <label className="coupon-form-field"><span>End Time <b>*</b></span><input type="time" step="60" required value={row.endTime} onChange={(e) => onChange(kind, index, "endTime", e.target.value)} /></label>
-        {targetType === "product" && <label className="coupon-form-field"><span>Price (Existing)</span><input value={price(existingPrice, currency, symbol)} disabled readOnly /></label>}
-        {targetType === "product" && <label className="coupon-form-field"><span>Dynamic price type <b>*</b></span><select value={row.priceType || "fixed"} onChange={(e) => onChange(kind, index, "priceType", e.target.value)}><option value="fixed">Fixed</option><option value="percentage">Percentage</option></select></label>}
-        {(targetType === "category" || (row.priceType || "fixed") === "percentage") && <label className="coupon-form-field"><span>Change direction <b>*</b></span><select value={row.changeDirection || "increase"} onChange={(e) => onChange(kind, index, "changeDirection", e.target.value)}><option value="increase">Increase</option><option value="decrease">Decrease</option></select></label>}
-        <label className="coupon-form-field"><span>{targetType === "category" || (row.priceType || "fixed") === "percentage" ? "Change (%)" : "New price"} <b>*</b></span><input type="number" min="0" max={(targetType === "category" || (row.priceType || "fixed") === "percentage") && row.changeDirection === "decrease" ? "100" : undefined} step="0.01" required value={row.dynamicPrice} onChange={(e) => onChange(kind, index, "dynamicPrice", e.target.value)} placeholder="0.00" />{priceError(existingPrice, row, targetType) && <small className="dynamic-price-error" role="alert">{priceError(existingPrice, row, targetType)}</small>}</label>
-        {targetType === "product" && (row.priceType || "fixed") === "percentage" && <label className="coupon-form-field"><span>New price</span><input value={effectiveRulePrice(existingPrice, row, currency, symbol)} disabled readOnly /></label>}
-        {targetType === "product" && <label className="coupon-form-field"><span>Changed amount</span><input value={changedRuleAmount(existingPrice, row, currency, symbol)} disabled readOnly /></label>}
+        <label className="dynamic-pricing-field"><span>Start Time <b>*</b></span><input type="time" step="60" required value={row.startTime} onChange={(e) => onChange(kind, index, "startTime", e.target.value)} /></label>
+        <label className="dynamic-pricing-field"><span>End Time <b>*</b></span><input type="time" step="60" required value={row.endTime} onChange={(e) => onChange(kind, index, "endTime", e.target.value)} /></label>
+        {targetType === "product" && <label className="dynamic-pricing-field"><span>Price (Existing)</span><input value={price(existingPrice, currency, symbol)} disabled readOnly /></label>}
+        {targetType === "product" && <label className="dynamic-pricing-field"><span>Dynamic price type <b>*</b></span><select value={row.priceType || "fixed"} onChange={(e) => onChange(kind, index, "priceType", e.target.value)}><option value="fixed">Fixed</option><option value="percentage">Percentage</option></select></label>}
+        {(targetType === "category" || (row.priceType || "fixed") === "percentage") && <label className="dynamic-pricing-field"><span>Change direction <b>*</b></span><select value={row.changeDirection || "increase"} onChange={(e) => onChange(kind, index, "changeDirection", e.target.value)}><option value="increase">Increase</option><option value="decrease">Decrease</option></select></label>}
+        <label className="dynamic-pricing-field"><span>{targetType === "category" || (row.priceType || "fixed") === "percentage" ? "Change (%)" : "New price"} <b>*</b></span><input type="number" min="0" max={(targetType === "category" || (row.priceType || "fixed") === "percentage") && row.changeDirection === "decrease" ? "100" : undefined} step="0.01" required value={row.dynamicPrice} onChange={(e) => onChange(kind, index, "dynamicPrice", e.target.value)} placeholder="0.00" />{priceError(existingPrice, row, targetType) && <small className="dynamic-price-error" role="alert">{priceError(existingPrice, row, targetType)}</small>}</label>
+        {targetType === "product" && (row.priceType || "fixed") === "percentage" && <label className="dynamic-pricing-field"><span>New price</span><input value={effectiveRulePrice(existingPrice, row, currency, symbol)} disabled readOnly /></label>}
+        {targetType === "product" && <label className="dynamic-pricing-field"><span>Changed amount</span><input value={changedRuleAmount(existingPrice, row, currency, symbol)} disabled readOnly /></label>}
       </div>
-      <label className="coupon-form-toggle dynamic-status-toggle"><input type="checkbox" checked={row.enabled} onChange={(e) => onChange(kind, index, "enabled", e.target.checked)} /><span>{row.enabled ? "Active" : "Inactive"}</span></label>
+      <label className="dynamic-pricing-toggle dynamic-status-toggle"><input type="checkbox" checked={row.enabled} onChange={(e) => onChange(kind, index, "enabled", e.target.checked)} /><span>{row.enabled ? "Active" : "Inactive"}</span></label>
     </div>)}<button className="dynamic-add-rule" type="button" onClick={onAdd}><i className="bi bi-plus-lg" /> Add another rule</button></div>;
 }
 
@@ -337,3 +336,5 @@ function TargetPicker({ type, selected, options, search, onSearch, onSelect, loa
     </div>}
   </div>;
 }
+
+export default DynamicPricing;

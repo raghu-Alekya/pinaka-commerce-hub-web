@@ -1099,11 +1099,34 @@ input {
 
 .order-detail-breadcrumb a:hover,
 .order-detail-breadcrumb button:hover { color: #392a9e; }
-.order-detail-breadcrumb [aria-current="page"] { color: #17233e; font-weight: 600; }
+.order-detail-breadcrumb [aria-current="page"] { 
+   color: #17233e; 
+   font-weight: 600; 
+}
 
-.order-detail-heading-actions { display:flex; align-items:center; justify-content:flex-end; gap:14px; }
+.order-detail-heading-actions { 
+   display:flex; 
+   align-items:center; 
+   justify-content:flex-end; 
+   gap:14px; 
+}
 .order-detail-heading-actions.is-embedded { gap:10px; }
-.order-detail-back-button { display:inline-flex; align-items:center; justify-content:center; gap:6px; height:34px; padding:0 12px; border:1px solid #5143bc; border-radius:8px; background:#f5f7fb; color:#5143bc; font:inherit; font-size:13px; font-weight:600; cursor:pointer; }
+.order-detail-back-button { 
+   display:inline-flex; 
+   align-items:center; 
+   justify-content:center; 
+   gap:6px; 
+   height:34px; 
+   padding:0 12px; 
+   border:1px solid #5143bc; 
+   border-radius:8px; 
+   background:#fff; 
+   color:#5143bc; 
+   font:inherit; 
+   font-size:13px; 
+   font-weight:600; 
+   cursor:pointer; }
+   
 .order-detail-back-button:hover { background:#f7f5ff; border-color:#bdb3f5; }
 
 .order-detail-heading-row {
