@@ -40,11 +40,11 @@ export default function CreateStoreTag({ tag, onClose, onSubmit }) {
     </header>
     <form className="create-tag-form" onSubmit={submit}>
       <section className="create-tag-card">
-        <div className="create-tag-section-heading"><span className="create-tag-icon"><i className="bi bi-tags" /></span><div><h3>Tag Information</h3><p>Enter the basic details of the tag.</p></div></div>
+        <div className="create-tag-section-heading"></div>
         <div className="create-tag-fields">
           <label><span className="create-tag-field-label">Tag name <b>*</b></span><input autoFocus required value={name} onChange={(event) => { setName(event.target.value); if (!slugEdited) setSlug(slugify(event.target.value)); }} placeholder="Enter tag name" /></label>
           <label><span className="create-tag-field-label">Slug</span><input value={slug} onChange={(event) => { setSlugEdited(true); setSlug(slugify(event.target.value)); }} placeholder="Enter tag slug" /></label>
-          <label className="create-tag-description"><span className="create-tag-field-label">Description <small>Optional</small></span><textarea rows={4} value={description} onChange={(event) => setDescription(event.target.value)} placeholder="Enter tag description" /></label>
+          <label className="create-tag-description"><span className="create-tag-field-label">Description </span><textarea rows={4} value={description} onChange={(event) => setDescription(event.target.value)} placeholder="Enter tag description" /></label>
         </div>
         {error && <div className="create-tag-error" role="alert">{error}</div>}
       </section>

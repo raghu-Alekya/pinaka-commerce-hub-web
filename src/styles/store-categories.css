@@ -9,6 +9,20 @@
   width: 100%;
 }
 
+.store-category-detail-page { padding: 18px 24px 28px; }
+.store-category-detail-page.store-categories-embedded { padding: 0; background: transparent; min-height: auto; }
+.store-category-detail-page .order-detail-heading-row { display: flex; align-items: center; justify-content: space-between; gap: 18px; padding-bottom: 18px; border-bottom: 1px solid #dfe3eb; }
+.store-category-detail-page .order-detail-heading-actions { display: flex; align-items: center; gap: 12px; }
+.store-category-detail-page .order-detail-heading-actions .category-status { display: inline-flex; align-items: center; gap: 8px; padding: 10px 16px; border-radius: 999px; background: #e9fbf3; color: #087b53; font-size: 13px; font-weight: 600; white-space: nowrap; }
+.store-category-detail-page .order-detail-heading-actions .category-status i { font-size: 10px; }
+.store-category-detail-page .order-detail-back-button { display: inline-flex; align-items: center; gap: 7px; height: 40px; padding: 0 15px; border: 1px solid #5143bc; border-radius: 9px; background: #f5f7fb; color: #5143bc; font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
+.store-category-detail-page .order-detail-back-button:hover { background: #f7f5ff; }
+.store-category-detail-sections { margin-top: 0; }
+.store-category-detail-grid { margin-top: 0; }
+.store-category-detail-grid .wide { grid-column: 1 / -1; }
+.store-category-detail-grid .wide dd { min-height: 42px; }
+@media (max-width: 700px) { .store-category-detail-page { padding: 14px; } .store-category-detail-page .order-detail-heading-row { align-items: flex-start; flex-direction: column; } .store-category-detail-page .order-detail-heading-actions { width: 100%; justify-content: space-between; } .store-category-detail-grid .wide { grid-column: auto; } }
+
    HEADER
 
 .store-categories-header {
@@ -21,7 +35,7 @@
 
 .store-categories-header h2 {
   margin: 0;
-  color: #1e2740;
+  color: #17233e;
   line-height: 1.4;
   font-size: 18px;
   font-weight: 600;
@@ -29,8 +43,8 @@
 
 .store-categories-header p {
   margin: 6px 0 0;
-  color: #7d889a;
-  font-size: 13px;
+  color: #73809a;
+  font-size: 14px;
 }
 
 .categories-store-context {

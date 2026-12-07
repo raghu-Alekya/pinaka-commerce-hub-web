@@ -21,6 +21,7 @@ import {
 import CreateStoreCategory from "./CreateStoreCategory";
 import CreateStoreTag from "./CreateStoreTag";
 import CreateStoreAttribute from "./CreateStoreAttribute";
+import "../styles/employee-view.css";
 
 
 /* =========================================================
@@ -932,6 +933,50 @@ export default function StoreTaxonomy({
 
     return "Attribute Details";
   };
+
+  if (selectedItem && selectedItemType === "category") {
+    const parentName = selectedItem.parent || "None (Root Category)";
+    const subcategories = Array.isArray(selectedItem.subcategories)
+      ? selectedItem.subcategories.map((item) => typeof item === "object" ? item.name : item).filter(Boolean)
+      : [];
+    return (
+      <div className={`employee-view-page order-detail-page store-category-detail-page${embedded ? " store-categories-embedded" : ""}`}>
+        {!embedded && <header className="employee-view-topbar"><button type="button" onClick={closeView}><i className="bi bi-arrow-left" /> Categories</button><span>/</span><strong>View Category</strong></header>}
+        <div className="employee-view-header order-detail-heading-row">
+          <div><h1>{selectedItem.name || "Category"}</h1><p>Category details and organization for this store.</p></div>
+          <div className={`order-detail-heading-actions${embedded ? " is-embedded" : ""}`}>
+            <span className={`category-status ${String(selectedItem.status || "Active").toLowerCase().replace(/\s+/g, "-")}`}><i className="bi bi-circle-fill" />{selectedItem.status || "Active"}</span>
+            <button type="button" className="order-detail-back-button" onClick={closeView}><i className="bi bi-arrow-left" /> Back</button>
+          </div>
+        </div>
+        <div className="employee-view-sections order-detail-layout store-category-detail-sections">
+          <section className="employee-view-card order-detail-block">
+            <div className="employee-view-card-header"><span><i className="bi bi-folder2-open" /></span><h2>Category</h2></div>
+            <div className="employee-view-grid store-category-detail-grid">
+              <dl className="employee-view-field"><dt>Category ID</dt><dd>{selectedItem.id || "—"}</dd></dl>
+              <dl className="employee-view-field"><dt>Slug</dt><dd>{selectedItem.slug || "—"}</dd></dl>
+              <dl className="employee-view-field"><dt>Parent category</dt><dd>{parentName}</dd></dl>
+              <dl className="employee-view-field"><dt>Products</dt><dd>{selectedItem.productCount ?? 0}</dd></dl>
+              <dl className="employee-view-field"><dt>Visibility</dt><dd>{selectedItem.visibility || (String(selectedItem.status || "").toLowerCase() === "inactive" ? "Hidden" : "Visible")}</dd></dl>
+              <dl className="employee-view-field"><dt>Display order</dt><dd>{selectedItem.displayOrder ?? selectedItem.menu_order ?? selectedItem.order ?? 0}</dd></dl>
+              <dl className="employee-view-field wide"><dt>Subcategories</dt><dd>{subcategories.length ? subcategories.join(", ") : "No subcategories"}</dd></dl>
+              <dl className="employee-view-field wide"><dt>Description</dt><dd>{selectedItem.description || "No description provided."}</dd></dl>
+            </div>
+          </section>
+        </div>
+        {createCategoryOpen && <CreateStoreCategory categories={categories} category={editingCategory} storeId={storeId} onClose={() => { setCreateCategoryOpen(false); setEditingCategory(null); }} onSubmit={async (payload) => {
+          if (editingCategory) await updateStoreCategory(storeId, editingCategory.id, payload);
+          else await createStoreCategory(storeId, payload);
+          await refreshTaxonomies();
+          setCategoryPage(1);
+          setEditingCategory(null);
+          setCreateCategoryOpen(false);
+          setSelectedItem(null);
+          setSelectedItemType("");
+        }} />}
+      </div>
+    );
+  }
 
 
   /* =========================================================

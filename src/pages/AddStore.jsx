@@ -918,19 +918,16 @@ export default function AddStore({ embeddedStep = null, readOnly = false, onEdit
       id: activeStoreTypeId,
       name: typeName,
     });
-    if (matchingSubscription) setSubscription(matchingSubscription);
+    setSubscription(matchingSubscription);
   }, [editing, activeSubscriptions, activeStoreTypeId, typeName]);
   const plan =
-    subscription?.plan && typeof subscription.plan === "object"
-      ? subscription.plan
-      : null;
-  const planName =
-    subscription?.planName ||
-    subscription?.planCode ||
-    plan?.name ||
-    plan?.planName ||
-    merchant?.plan ||
-    "No active plan";
+    subscription?.planDetails && typeof subscription.planDetails === "object"
+      ? subscription.planDetails
+      : subscription?.plan_details && typeof subscription.plan_details === "object"
+        ? subscription.plan_details
+        : subscription?.plan && typeof subscription.plan === "object"
+          ? subscription.plan
+          : null;
   const planPrice =
     subscription?.price ??
     subscription?.agreementPrice ??
@@ -961,16 +958,43 @@ export default function AddStore({ embeddedStep = null, readOnly = false, onEdit
     )
       .trim()
       .toLowerCase();
+    const typeRefs = [store.storeTypeId, selectedType?.id, selectedType?.storeTypeId,
+      selectedType?.code, selectedType?.storeTypeCode, selectedType?.name, store.type, typeName]
+      .filter(Boolean).map((value) => String(value).trim().toLowerCase());
+    const getPlanTypeRefs = (candidate) => {
+      const rawType = candidate?.applicableStoreType ?? candidate?.storeType ?? candidate?.store_type ?? candidate?.store_type_id;
+      const nested = rawType && typeof rawType === "object"
+        ? [rawType.id, rawType.storeTypeId, rawType.store_type_id, rawType.code, rawType.storeTypeCode, rawType.name, rawType.storeTypeName]
+        : [rawType];
+      return [candidate?.storeTypeId, candidate?.store_type_id, candidate?.storeTypeName, candidate?.store_type_name, ...nested]
+        .filter(Boolean).map((value) => String(value).trim().toLowerCase());
+    };
+    const storeTypePlans = editing && typeRefs.length
+      ? masterPlans.filter((candidate) => getPlanTypeRefs(candidate).some((value) => typeRefs.includes(value)))
+      : [];
+    if (storeTypePlans.length === 1) return storeTypePlans[0];
     if (!target) return null;
-    return (
-      masterPlans.find(
-        (p) =>
-          String(p.id).toLowerCase() === target ||
-          String(p.code || "").toLowerCase() === target ||
-          String(p.name || "").toLowerCase() === target,
-      ) || null
-    );
-  }, [masterPlans, subscription, plan, merchant]);
+    return masterPlans.find((candidate) =>
+      [candidate.id, candidate.planId, candidate.code, candidate.planCode, candidate.name, candidate.planName]
+        .filter(Boolean).some((value) => String(value).trim().toLowerCase() === target),
+    ) || null;
+  }, [masterPlans, subscription, plan, merchant, editing, store.storeTypeId, selectedType, store.type, typeName]);
+
+  const planName =
+    matchedPlan?.name ||
+    matchedPlan?.planName ||
+    plan?.name ||
+    plan?.planName ||
+    subscription?.planName ||
+    subscription?.plan_name ||
+    subscription?.planCode ||
+    subscription?.plan_code ||
+    (typeof subscription?.plan === "string" ? subscription.plan : "") ||
+    merchant?.plan ||
+    "No active plan";
+  const displayedPlanPrice = editing && matchedPlan
+    ? matchedPlan.basePrice ?? matchedPlan.base_price ?? matchedPlan.price ?? planPrice
+    : planPrice;
 
   const billingModel = formatBillingLabel(
     subscription?.billingModel ||
@@ -2736,13 +2760,18 @@ export default function AddStore({ embeddedStep = null, readOnly = false, onEdit
   const subscriptionScreen = () => {
     const used = activeMerchantStoreCount;
     const limit = Number.isFinite(storeLimit) ? storeLimit : "—";
-    const planTypeValue =
+    const planTypeValue = editing
+      ? selectedType?.name || selectedType?.storeTypeName || store.type || typeName
+      :
       matchedPlan?.applicableStoreType ??
       matchedPlan?.storeType ??
       plan?.applicableStoreType ??
       plan?.storeType ??
+      subscription?.subscriptionPlan?.storeType ??
+      subscription?.subscription_plan?.store_type ??
       subscription?.storeType ??
       subscription?.storeTypeName ??
+      subscription?.store_type_name ??
       "";
     const planTypeKey =
       planTypeValue && typeof planTypeValue === "object"
@@ -2828,7 +2857,7 @@ export default function AddStore({ embeddedStep = null, readOnly = false, onEdit
               <thead><tr><th>Plan</th><th>Price</th><th>Billing Type</th><th>Stores Used</th><th>Remaining to Map</th><th>Status</th><th>Key Features</th></tr></thead>
               <tbody><tr>
                 <td><span className="sf-plan-details-name"><span className="" /><strong title={planName} data-tooltip={planName}>{planName}</strong></span></td>
-                <td>{planPrice == null ? "—" : `${subscription?.currency || currencyCode} ${planPrice}`}</td>
+                <td>{displayedPlanPrice == null ? "—" : `${matchedPlan?.currency || subscription?.currency || currencyCode} ${displayedPlanPrice}`}</td>
                 <td>{billingType}</td>
                 <td>{used} / {limit}</td>
                 <td>{Number.isFinite(storeLimit) ? Math.max(0, storeLimit - used) : "—"}</td>

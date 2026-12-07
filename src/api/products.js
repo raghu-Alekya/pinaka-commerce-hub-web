@@ -511,7 +511,7 @@ export function normalizeProduct(
             product?.lowStockAmount ?? product?.low_stock_amount ?? rawPayload?.lowStockAmount ?? rawPayload?.low_stock_amount ?? "",
 
         is_veg:
-            product?.is_veg ?? product?.isVeg ?? rawPayload?.is_veg ?? rawPayload?.isVeg ?? false,
+            product?.is_veg ?? product?.isVeg ?? rawPayload?.is_veg ?? rawPayload?.isVeg ?? null,
 
         is_combo:
             product?.is_combo ?? product?.isCombo ?? rawPayload?.is_combo ?? rawPayload?.isCombo ?? "No",

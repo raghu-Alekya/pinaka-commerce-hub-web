@@ -6,12 +6,12 @@
     align-items:center;
     min-height:auto;
     gap:6px;
-    font-size:14px;
-    font-weight:400;
+    font-size:14px !important;
+    font-weight:400!important;
     cursor:pointer
 }
 .product-manage-btn.primary,.pm-primary{border:1px solid #5143bc;background:#5143bc;color:#fff}
-.product-manage-btn.secondary,.pm-secondary{border:1px solid #d8deea;background:#fff;color:#273653}
+.product-manage-btn.secondary,.pm-secondary{border:1px solid #5143bc;background:#fff;color:#5143bc}
 .pm-overlay{position:fixed;inset:0;z-index:1200;background:rgba(17,27,48,.5);display:flex;align-items:center;justify-content:center;padding:22px}
 .pm-modal{position:relative;background:#fff;width:min(960px,100%);max-height:92vh;overflow:auto;border-radius:16px;box-shadow:0 24px 80px #121a2a40;color:#17243c}
 .pm-header{position:sticky;top:0;z-index:2;background:#fff;padding:24px 28px 18px;border-bottom:1px solid #e9edf4;display:flex;justify-content:space-between;align-items:flex-start}

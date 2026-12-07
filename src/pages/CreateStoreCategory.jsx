@@ -171,7 +171,7 @@ export default function CreateStoreCategory({ categories = [], category, storeId
       </header>
       <form className="create-category-form" onSubmit={submit}>
         <section className="create-category-card">
-          <div className="create-category-section-heading"><span className="create-category-icon"><i className="bi bi-folder-plus" /></span><div><h3>Category Information</h3><p>Enter the basic details of the category.</p></div></div>
+          <div className="create-category-section-heading"></div>
         <div className="create-category-fields">
           <label><span className="create-category-field-label">Category name <b className="create-category-required">*</b></span><input autoFocus required value={name} onChange={(event) => { setName(event.target.value); if (!slugEdited) setSlug(slugify(event.target.value)); }} placeholder="Enter category name" /></label>
           <label><span className="create-category-field-label">Slug</span><input value={slug} onChange={(event) => { setSlugEdited(true); setSlug(slugify(event.target.value)); }} placeholder="Enter category slug" /></label>

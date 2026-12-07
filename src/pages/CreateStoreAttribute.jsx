@@ -28,7 +28,6 @@ export default function CreateStoreAttribute({ attribute, onClose, onSubmit }) {
     <header className="create-attribute-header"><div><h2>{attribute ? "Edit Attribute" : "Add Attribute"}</h2><p>Enter the details of the attribute.</p></div><button type="button" className="create-attribute-back" onClick={onClose}><i className="bi bi-arrow-left" /> Back to Attributes</button></header>
     <form className="create-attribute-form" onSubmit={submit}>
       <section className="create-attribute-card">
-        <div className="create-attribute-section-heading"><span className="create-attribute-icon"><i className="bi bi-sliders" /></span><div><h3>Attribute Information</h3><p>Enter the basic details of the attribute.</p></div></div>
         <div className="create-attribute-fields">
           <label><span className="create-attribute-field-label">Attribute name <b>*</b></span><input autoFocus required value={name} onChange={(event) => { setName(event.target.value); if (!slugEdited) setSlug(slugify(event.target.value)); }} placeholder="Enter attribute name" /></label>
           <label><span className="create-attribute-field-label">Slug</span><input value={slug} onChange={(event) => { setSlugEdited(true); setSlug(slugify(event.target.value)); }} placeholder="Enter attribute slug" /></label>
