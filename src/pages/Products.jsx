@@ -1,4 +1,23 @@
-import MenuManagement from "./MenuManagement";
+import { api, pendingStoreRead } from "../api/http";
+import FiltersBar from "../components/FiltersBar";
+import { Fragment, useEffect, useMemo, useRef, useState } from "react";
+import Pagination from "../components/Pagination";
+import ListActions from "../components/ListActions";
+import BentoDetailModal from "../components/BentoDetailModal";
+import StatusBadge from "../components/StatusBadge";
+import ProductManager from "./ProductManager";
+import MenuProductPicker from "./MenuProductPicker";
+import {
+    productsApi,
+    normalizeCatalog,
+    normalizeProduct,
+} from "../api/products";
+import { getStoreCategories } from "../api/categories";
+import { getStoreTags } from "../api/tags";
+import { menusApi, modifierGroupsApi, modifiersApi, productCategoryIds } from "../api/storeModifiers";
+import { formatCurrency } from "../utils/currency";
+import "../styles/products.css";
+import "../styles/employee-view.css";
 
 export const normalizeStock = (val) =>
     String(val ?? "")
@@ -2088,7 +2107,7 @@ function ProductGroupRows({ product, variants, currency, currencySymbol, expande
         />
         {expanded && variants.map((variant) => {
             const childName = getChildProductName(product.name, variant.name);
-            const childProduct = { ...variant, name: childName };
+            const childProduct = { ...variant, name: childName, type: "Variation" };
             return (
                 <ProductRow
                     key={variant.id}
@@ -2325,13 +2344,11 @@ function ProductRow({
             </td>
 
             {onEdit && <td className="product-actions-cell">
-                <div className="product-row-actions" onClick={(event) => event.stopPropagation()}>
+                {!variant && <div className="product-row-actions" onClick={(event) => event.stopPropagation()}>
                     <button type="button" title="View product" aria-label={`View ${product.name || "product"}`} onClick={onClick}><i className="bi bi-eye" /></button>
-                    {!variant && <>
-                        <button type="button" title="Edit product" aria-label={`Edit ${product.name || "product"}`} onClick={() => onEdit(product)}><i className="bi bi-pencil" /></button>
-                        <button type="button" className="delete" title="Delete product" aria-label={`Delete ${product.name || "product"}`} onClick={() => onDelete?.(product)}><i className="bi bi-trash" /></button>
-                    </>}
-                </div>
+                    <button type="button" title="Edit product" aria-label={`Edit ${product.name || "product"}`} onClick={() => onEdit(product)}><i className="bi bi-pencil" /></button>
+                    <button type="button" className="delete" title="Delete product" aria-label={`Delete ${product.name || "product"}`} onClick={() => onDelete?.(product)}><i className="bi bi-trash" /></button>
+                </div>}
             </td>}
 
         </tr>
