@@ -1359,8 +1359,8 @@ export default function Products({
                                     <i className="bi bi-arrow-counterclockwise" aria-hidden="true" /> {reactivatingMenuId === menuId ? "Reactivating…" : "Reactivate"}
                                 </button> : <>
                                     <ListActions onEdit={() => beginEditSavedMenu(menu)} onDelete={() => removeSavedMenu(menu)} editLabel={"Edit " + menuName + " " + destination + " menu"} deleteLabel={"Deactivate " + menuName + " " + destination + " menu"} />
-                                    <button type="button" disabled={Boolean(publishingMenuId) || isPublished || (platform === "ORDEROUT" && (!metaData.orderout_menu_id || Boolean(metaData.orderout_upload_error)))} onClick={() => publishSavedMenu(menuId)}>
-                                        {publishingMenuId === menuId ? (platform === "ORDEROUT" ? "Requesting push…" : "Publishing…") : isPublished ? "Active" : "Publish"}
+                                    <button type="button" disabled={Boolean(publishingMenuId) || isPublished} onClick={() => publishSavedMenu(menuId)}>
+                                        {publishingMenuId === menuId ? "Publishing…" : isPublished ? "Active" : "Publish"}
                                     </button>
                                 </>}
                             </div></td>
