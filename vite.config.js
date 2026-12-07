@@ -87,6 +87,11 @@ export default defineConfig(({ mode }) => {
       changeOrigin: true,
       secure: false,
     };
+    proxy["/connector/api/v1/orderout"] = {
+      target: "http://127.0.0.1:3001",
+      changeOrigin: true,
+      rewrite: (path) => path.replace(/^\/connector(?=\/)/, ""),
+    };
     proxy["/connector"] = {
       target: proxyTarget,
       changeOrigin: true,

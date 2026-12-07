@@ -253,9 +253,22 @@ export default function MenuManagement({
     const publishSavedMenu = async (menuId) => {
         setPublishingMenuId(menuId);
         try {
-            await menusApi.publish(store?.uuid || storeId, menuId);
-            const rows = await menusApi.list(store?.uuid || storeId);
-            setSavedMenuRecords(Array.isArray(rows) ? rows : rows?.menus || []);
+            const menu = savedMenuRecords.find((row) => String(row.id) === String(menuId));
+            if (menu?.platform === "ORDEROUT") {
+                const published = await api.post(`/connector/api/v1/orderout/stores/${encodeURIComponent(store?.uuid || storeId)}/menus/${encodeURIComponent(menuId)}/publish`);
+                setSavedMenuRecords((current) => current.map((row) => String(row.id) === String(menuId) ? {
+                    ...row,
+                    is_published: true,
+                    isPublished: true,
+                    meta_data: { ...(row.meta_data || row.metaData || {}), orderout_menu_id: published.orderout_menu_id, orderout_restaurant_id: published.orderout_restaurant_id, orderout_publish_status: "UPLOADED" },
+                    metaData: { ...(row.metaData || row.meta_data || {}), orderout_menu_id: published.orderout_menu_id, orderout_restaurant_id: published.orderout_restaurant_id, orderout_publish_status: "UPLOADED" },
+                } : row));
+                setMenuSaveNotice("Menu published to the OrderOut store.");
+            } else {
+                await menusApi.publish(store?.uuid || storeId, menuId);
+                const rows = await menusApi.list(store?.uuid || storeId);
+                setSavedMenuRecords(Array.isArray(rows) ? rows : rows?.menus || []);
+            }
         } catch (error) { setLoadError(error.message || "Could not publish menu."); }
         finally { setPublishingMenuId(""); }
     };
@@ -1372,8 +1385,8 @@ export default function MenuManagement({
                                     <i className="bi bi-arrow-counterclockwise" aria-hidden="true" /> {reactivatingMenuId === menuId ? "Reactivating..." : "Reactivate"}
                                 </button> : <>
                                     <ListActions onEdit={() => beginEditSavedMenu(menu)} onDelete={() => removeSavedMenu(menu)} editLabel={"Edit " + menuName + " " + destination + " menu"} deleteLabel={"Deactivate " + menuName + " " + destination + " menu"} />
-                                    <button type="button" disabled={Boolean(publishingMenuId) || isPublished || (platform === "ORDEROUT" && (!metaData.orderout_menu_id || Boolean(metaData.orderout_upload_error)))} onClick={() => publishSavedMenu(menuId)}>
-                                        {publishingMenuId === menuId ? (platform === "ORDEROUT" ? "Requesting push..." : "Publishing...") : isPublished ? "Active" : "Publish"}
+                                    <button type="button" disabled={Boolean(publishingMenuId) || isPublished} onClick={() => publishSavedMenu(menuId)}>
+                                        {publishingMenuId === menuId ? "Publishing..." : isPublished ? "Active" : "Publish"}
                                     </button>
                                 </>}
                             </div></td>

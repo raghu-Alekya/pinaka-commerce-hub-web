@@ -10,7 +10,7 @@ import "../styles/product-manager.css";
 const blankProduct = () => ({
   name: "", type: "simple", status: "active", sku: "", price: "", salePrice: "", description: "",
   category: "", categoryId: "", categoryIds: [], brand: "", image: "", quantity: "", stockStatus: "instock",
-  manageStock: true, lowStockAmount: "", isVeg: false, isCombo: "No", discountAutoApply: "no",
+  manageStock: true, lowStockAmount: "", isCombo: "No", discountAutoApply: "no",
   mixMatchDiscountType: "", mixMatchDiscountAmount: "0", metaData: [], tags: [], attributes: [], variations: [], taxStatus: "taxable", taxClass: "",
 });
 
@@ -44,19 +44,20 @@ function readProductForm(product) {
     if (Array.isArray(metadata)) return metadata.find((item) => item?.key === key)?.value ?? fallback;
     return metadata?.[key] ?? fallback;
   };
-  const rawIsVeg = product.is_veg ?? product.isVeg ?? false;
-  return {
+ return {
     ...blankProduct(), ...product,
     status: product.status || "active",
-    isVeg: typeof rawIsVeg === "string" ? rawIsVeg.toLowerCase() === "true" || rawIsVeg.toLowerCase() === "yes" : Boolean(rawIsVeg),
-    isCombo: String(product.is_combo ?? product.isCombo ?? "No").toLowerCase() === "yes" || product.is_combo === true || product.isCombo === true ? "Yes" : "No",
+   isCombo: String(product.is_combo ?? product.isCombo ?? "No").toLowerCase() === "yes" || product.is_combo === true || product.isCombo === true ? "Yes" : "No",
     discountAutoApply: String(metadataValue("_pinaka_discount_auto_apply", "no")),
     mixMatchDiscountType: String(metadataValue("_mix_match_discount_type", "")),
     mixMatchDiscountAmount: String(metadataValue("_mix_match_discount_amount", "0")),
     metaData: Array.isArray(metadata) ? metadata : Object.entries(metadata || {}).map(([key, value]) => ({ key, value })),
     type: String(product.type || "simple").toLowerCase() === "variable" ? "variable" : "simple",
-    tags: Array.isArray(product.tags) ? product.tags : String(product.tags || "").split(",").map((tag) => tag.trim()).filter(Boolean),
-    categoryIds: Array.isArray(product.categoryIds) ? product.categoryIds.map(String) : product.categoryId ? [String(product.categoryId)] : [],
+    tags: (Array.isArray(product.tags) ? product.tags : String(product.tags || "").split(","))
+      .map(tagDisplayName).filter(Boolean),
+    categoryIds: Array.isArray(product.categoryIds) && product.categoryIds.length ? product.categoryIds.map(String)
+      : product.categoryId ? [String(product.categoryId)]
+      : Array.isArray(product.categories) ? product.categories.map((item) => String(item?.id ?? item?.name ?? item ?? "")).filter(Boolean) : [],
     attributes: Array.isArray(product.attributes) ? product.attributes.map((a) => ({
       id: a.id ?? a.attributeId ?? a.attribute_id ?? a.slug ?? a.name,
       name: a.name || a.title || "",
@@ -158,6 +159,8 @@ export default function ProductManager({ merchantId, storeId, products, onSaved,
   const [mode, setMode] = useState(initialProduct ? "edit" : startMode);
   const [editingProduct, setEditingProduct] = useState(initialProduct);
   const [draft, setDraft] = useState(() => readProductForm(initialProduct));
+  const [categoriesTouched, setCategoriesTouched] = useState(false);
+  const [tagsTouched, setTagsTouched] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
@@ -168,6 +171,7 @@ export default function ProductManager({ merchantId, storeId, products, onSaved,
   const [taxClasses, setTaxClasses] = useState([]);
   const [taxonomyLoading, setTaxonomyLoading] = useState(true);
   const [taxonomiesError, setTaxonomiesError] = useState("");
+  const [categoriesLoadFailed, setCategoriesLoadFailed] = useState(false);
   const [attributeOptionsUnavailable, setAttributeOptionsUnavailable] = useState(false);
   const [tagSearch, setTagSearch] = useState("");
   const [tagDropdownOpen, setTagDropdownOpen] = useState(false);
@@ -181,7 +185,7 @@ export default function ProductManager({ merchantId, storeId, products, onSaved,
   useEffect(() => {
     if (!storeId) { setCategories([]); setTags([]); setAvailableAttributes([]); setTaxClasses([]); setTaxonomyLoading(false); return undefined; }
     const controller = new AbortController();
-    setTaxonomyLoading(true); setTaxonomiesError(""); setAttributeOptionsUnavailable(false);
+    setTaxonomyLoading(true); setTaxonomiesError(""); setCategoriesLoadFailed(false); setAttributeOptionsUnavailable(false);
     Promise.allSettled([
       getStoreCategories(storeId, { signal: controller.signal }),
       getStoreTags(storeId, { signal: controller.signal }),
@@ -192,8 +196,10 @@ export default function ProductManager({ merchantId, storeId, products, onSaved,
       if (categoriesResult.status === "fulfilled") {
         setCategories((Array.isArray(categoriesResult.value) ? categoriesResult.value : []).map((item) => {
           const payload = readCategoryPayload(item);
-          return { ...item, id: item.id ?? item.slug ?? item.category_name ?? item.name, name: item.name || item.category_name || item.categoryName || payload.category_name || payload.categoryName || payload.name || item.title || "Unnamed category", parentId: item.parentId ?? item.parent_id ?? item.parent_category_id ?? payload.parent_category_id ?? "" };
+          return { ...item, id: item.id ?? item.slug ?? item.category_name ?? item.name, name: item.name || item.category_name || item.categoryName || payload.category_name || payload.categoryName || payload.name || item.title || "Unnamed category", parentId: item.parentId ?? item.parentCategoryId ?? item.parent_id ?? item.parent_category_id ?? item.parent ?? payload.parent_category_id ?? payload.parent ?? "" };
         }));
+      } else if (categoriesResult.reason?.name !== "AbortError") {
+        setCategoriesLoadFailed(true);
       }
       if (tagsResult.status === "fulfilled") {
         setTags((Array.isArray(tagsResult.value) ? tagsResult.value : []).map((item, index) => {
@@ -207,8 +213,10 @@ export default function ProductManager({ merchantId, storeId, products, onSaved,
       if (attributesResult.status === "fulfilled") {
         setAvailableAttributes((Array.isArray(attributesResult.value) ? attributesResult.value : []).map(normalizeAttributeCatalog));
       } else if (attributesResult.reason?.name !== "AbortError") setAttributeOptionsUnavailable(true);
-      const catalogOptionsFailed = [categoriesResult, tagsResult].some((result) => result.status === "rejected" && result.reason?.name !== "AbortError");
-      if (catalogOptionsFailed) setTaxonomiesError("Some store catalog options could not be loaded. You can still enter product details and save.");
+      const failedOptions = [["Categories", categoriesResult], ["Tags", tagsResult]]
+        .filter(([, result]) => result.status === "rejected" && result.reason?.name !== "AbortError")
+        .map(([name, result]) => `${name}: ${result.reason?.message || "request failed"}`);
+      if (failedOptions.length) setTaxonomiesError(`Store catalog options could not be loaded. ${failedOptions.join("; ")}`);
       if (taxResult.status === "fulfilled") {
         setTaxClasses(extractTaxClasses(taxResult.value));
       } else if (taxResult.reason?.name !== "AbortError") {
@@ -238,9 +246,26 @@ export default function ProductManager({ merchantId, storeId, products, onSaved,
     const list = [...categories];
     products.forEach((product) => {
       if (product.category && !list.some((item) => String(item.name).toLowerCase() === String(product.category).toLowerCase())) list.push({ id: product.categoryId || product.category, name: product.category });
+      (Array.isArray(product.categories) ? product.categories : []).forEach((category) => {
+        const name = typeof category === "object" ? category?.name : category;
+        const id = typeof category === "object" ? category?.id ?? name : name;
+        if (name && !list.some((item) => String(item.id) === String(id) || String(item.name).toLowerCase() === String(name).toLowerCase())) list.push({ id, name, parentId: category?.parentId ?? category?.parentCategoryId ?? category?.parent_id ?? category?.parent_category_id ?? category?.parent ?? "" });
+      });
     });
     return list;
   }, [categories, products]);
+  const categoryPath = (category) => {
+    const names = [];
+    const visited = new Set();
+    let current = category;
+    while (current && !visited.has(String(current.id))) {
+      visited.add(String(current.id));
+      names.unshift(current.name);
+      const parent = current.parentId;
+      current = parent ? categoryOptions.find((item) => String(item.id) === String(parent) || String(item.name).toLowerCase() === String(parent).toLowerCase()) : null;
+    }
+    return names.join(" › ");
+  };
   const tagOptions = useMemo(() => {
     const list = tags.map((tag, index) => ({
       ...tag,
@@ -273,24 +298,30 @@ export default function ProductManager({ merchantId, storeId, products, onSaved,
   async function saveProduct(event) {
     event.preventDefault();
     if (!storeId) { setError("Choose a store before saving products."); return; }
+    if (categoriesLoadFailed && categoriesTouched) { setError("Categories could not be loaded. Reload and retry before changing this product's categories."); return; }
     if (!draft.name.trim()) { setError("Product name is required."); return; }
     if (draft.type === "variable" && !draft.variations.length) { setError("Add an attribute and its options, then generate at least one variation before saving."); return; }
     const attributes = draft.attributes.filter((item) => item.name.trim()).map((item) => ({
       ...(item.id ? { id: item.id } : {}), name: item.name.trim(), options: item.options, variation: true,
     }));
+    const selectedTagNames = draft.tags.map(tagDisplayName).map((name) => name.trim().toLowerCase());
+    const vegTags = selectedTagNames.filter((name) => ["veg", "vegetarian", "non-veg", "non veg", "nonvegetarian", "non-vegetarian"].includes(name));
+    if (vegTags.some((name) => ["veg", "vegetarian"].includes(name)) && vegTags.some((name) => !["veg", "vegetarian"].includes(name))) {
+      setError("Choose either a Veg or Non-veg tag, not both.");
+      return;
+    }
     const payload = {
       name: draft.name.trim(), slug: generateSlug(draft.name), type: draft.type, status: draft.status, sku: draft.sku.trim(), price: draft.type === "simple" ? draft.price : "",
-      salePrice: draft.salePrice || "", description: draft.description, category: draft.category, categoryId: draft.categoryIds[0] || draft.categoryId, categoryIds: draft.categoryIds, brand: draft.brand,
+      salePrice: draft.salePrice || "", description: draft.description, brand: draft.brand,
       image: draft.image, quantity: draft.manageStock && draft.type === "simple" ? Number(draft.quantity || 0) : null,
       stockStatus: draft.stockStatus, manageStock: Boolean(draft.manageStock), lowStockAmount: draft.lowStockAmount === "" ? null : Number(draft.lowStockAmount),
-      is_veg: Boolean(draft.isVeg), is_combo: draft.isCombo,
+      is_combo: draft.isCombo,
       meta_data: [
         ...(Array.isArray(draft.metaData) ? draft.metaData : []).filter((item) => !["_pinaka_discount_auto_apply", "_mix_match_discount_type", "_mix_match_discount_amount"].includes(item?.key)),
         { key: "_pinaka_discount_auto_apply", value: draft.discountAutoApply },
         { key: "_mix_match_discount_type", value: draft.mixMatchDiscountType },
         { key: "_mix_match_discount_amount", value: draft.mixMatchDiscountAmount === "" ? "0" : String(draft.mixMatchDiscountAmount) },
       ],
-      tags: (Array.isArray(draft.tags) ? draft.tags : String(draft.tags).split(",").map((tag) => tag.trim()).filter(Boolean)).map((tag) => tagOptions.find((option) => option.name.toLowerCase() === String(tag).toLowerCase() || String(option.id) === String(tag))?.id ?? tag),
       taxStatus: draft.taxStatus, taxClass: draft.taxClass, attributes,
       variations: draft.type === "variable" ? draft.variations.map((variant) => ({
         ...(variant.id ? { id: variant.id } : {}), name: variant.name || "", slug: generateSlug(`${draft.name}-${(variant.attributes || []).map((attribute) => attribute.option ?? attribute.value ?? "").join("-")}`), sku: variant.useParentSku ? draft.sku.trim() : variant.sku || "", useParentSku: Boolean(variant.useParentSku), regular_price: variant.price ?? "", salePrice: variant.salePrice || "",
@@ -298,6 +329,15 @@ export default function ProductManager({ merchantId, storeId, products, onSaved,
         useParentTax: variant.useParentTax !== false, taxStatus: variant.useParentTax === false ? (variant.taxStatus || draft.taxStatus) : draft.taxStatus, taxClass: variant.useParentTax === false ? (variant.taxClass ?? draft.taxClass) : draft.taxClass,
       })) : [],
     };
+    if (!editingProduct || categoriesTouched) {
+      payload.category = draft.category;
+      payload.categoryId = selectedCategoryIds[0] || "";
+      payload.categoryIds = selectedCategoryIds;
+    }
+    if (!editingProduct || tagsTouched) {
+      payload.tags = draft.tags.map((tag) => tagOptions.find((option) => option.name.toLowerCase() === String(tag).toLowerCase() || String(option.id) === String(tag))?.id ?? tag);
+      payload.is_veg = vegTags.length ? ["veg", "vegetarian"].includes(vegTags[0]) : null;
+    }
     setBusy(true); setError("");
     try {
       if (productImageFile) payload.image = await uploadStoreImage(storeId, productImageFile, "product");
@@ -362,15 +402,27 @@ export default function ProductManager({ merchantId, storeId, products, onSaved,
       const response = await productsApi.importCsv(storeId, file);
       imported = true;
       const result = response?.data?.data ?? response?.data ?? response?.result ?? response ?? {};
-      const message = result?.message ?? result?.detail;
-      setNotice(typeof message === "string" && message ? message : "CSV import completed successfully.");
+      const summary = result?.summary ?? {};
+      const succeeded = Number(summary.success_count ?? 0);
+      const failed = Number(summary.failed_count ?? 0);
+      const warningCount = Number(summary.warning_count ?? 0);
+      const total = Number(summary.total_rows ?? succeeded + failed);
+      const warningMessage = [...new Set((result?.warnings ?? []).map((item) => item.message).filter(Boolean))][0];
+      setNotice(`CSV processed: ${succeeded} imported${failed ? `, ${failed} failed` : ""}${warningCount ? `, ${warningCount} warning(s): ${warningMessage || "review image values"}` : ""} (${total} rows).`);
+      if (failed) {
+        const details = (result?.errors ?? []).slice(0, 5).map((item) => `Row ${item.row}${item.sku ? `, SKU ${item.sku}` : ""}${item.field ? `, ${item.field}` : ""}: ${item.message}`).join("\n");
+        setError(`${details || `${failed} row(s) could not be imported.`}${summary.errors_truncated ? "\nMore errors were omitted by the server." : ""}`);
+      }
     } catch (cause) { setError(cause?.message || "Unable to import products."); }
     finally { if (imported) await onSaved?.(); setBusy(false); }
   }
 
   const modalTitle = mode === "form" || mode === "edit" ? (editingProduct ? "Edit product" : "Add product") : mode === "import" ? "Import products" : "Manage products";
-  const selectedCategoryIds = draft.categoryIds.length ? draft.categoryIds : draft.categoryId ? [String(draft.categoryId)] : categoryOptions.filter((item) => String(item.name).toLowerCase() === String(draft.category).toLowerCase()).map((item) => String(item.id));
-  const selectedCategoryNames = categoryOptions.filter((item) => selectedCategoryIds.includes(String(item.id))).map((item) => item.name).filter(Boolean);
+  const categoryReferences = draft.categoryIds.length ? draft.categoryIds : draft.categoryId ? [draft.categoryId] : [draft.category];
+  const selectedCategoryIds = [...new Set(categoryReferences.flatMap((reference) => categoryOptions.filter((item) =>
+    String(item.id) === String(reference) || String(item.name).toLowerCase() === String(reference).toLowerCase()
+  ).map((item) => String(item.id))))];
+  const selectedCategoryNames = categoryOptions.filter((item) => selectedCategoryIds.includes(String(item.id))).map(categoryPath).filter(Boolean);
   const selectedTags = draft.tags.map(tagDisplayName).filter(Boolean);
   const filteredAttributes = availableAttributes.filter((attribute) => attribute.name.toLowerCase().includes(attributeSearch.trim().toLowerCase()));
   const visibleAttributes = attributeSearch.trim() || showAllAttributes ? filteredAttributes : filteredAttributes.slice(0, 6);
@@ -402,12 +454,11 @@ export default function ProductManager({ merchantId, storeId, products, onSaved,
             <label>Product name *<input required value={draft.name} onChange={(e) => set("name", e.target.value)} /></label>
             <label>Slug<input value={generateSlug(draft.name)} readOnly placeholder="Generated from product name" /><small>URL-friendly identifier generated automatically.</small></label>
             <label>SKU<input value={draft.sku} onChange={(e) => set("sku", e.target.value)} /></label>
-            <div className="pm-category-picker"><label>Categories</label><div className="pm-category-dropdown"><button type="button" className={`pm-tag-trigger${categoryDropdownOpen ? " open" : ""}`} aria-expanded={categoryDropdownOpen} onClick={() => { setCategoryDropdownOpen((open) => !open); setTagDropdownOpen(false); }}><span className={selectedCategoryNames.length ? "pm-selected-values" : "placeholder"}>{selectedCategoryNames.length ? selectedCategoryNames.join(", ") : "Select category"}</span><i className={`bi ${categoryDropdownOpen ? "bi-chevron-up" : "bi-chevron-down"}`} aria-hidden="true" /></button>{categoryDropdownOpen && <div className="pm-tag-menu pm-category-menu"><input aria-label="Search categories" placeholder="Search categories" value={categorySearch} onChange={(e) => setCategorySearch(e.target.value)} autoFocus /><div className="pm-tag-menu-list">{categoryOptions.filter((item) => item.name.toLowerCase().includes(categorySearch.toLowerCase())).map((item) => { const id = String(item.id); const checked = selectedCategoryIds.includes(id); return <label key={id} className="pm-tag-menu-option"><input type="checkbox" checked={checked} onChange={(e) => { const ids = e.target.checked ? [...new Set([...selectedCategoryIds, id])] : selectedCategoryIds.filter((value) => value !== id); const names = categoryOptions.filter((option) => ids.includes(String(option.id))).map((option) => option.name); setDraft((current) => ({ ...current, categoryIds: ids, categoryId: ids[0] || "", category: names.join(", ") })); }} />{item.name}</label>; })}{!categoryOptions.length && <small>No categories are configured for this store.</small>}</div><div className="pm-dropdown-footer"><button type="button" className="pm-reset-selection" onClick={() => { setDraft((current) => ({ ...current, categoryIds: [], categoryId: "", category: "" })); setCategorySearch(""); }}>Reset</button><button type="button" className="pm-tag-done" onClick={() => setCategoryDropdownOpen(false)}>Done</button></div></div>}</div>{taxonomyLoading && <small>Loading store categories…</small>}</div>
+            <div className="pm-category-picker"><label>Categories</label><div className="pm-category-dropdown"><button type="button" className={`pm-tag-trigger${categoryDropdownOpen ? " open" : ""}`} aria-expanded={categoryDropdownOpen} onClick={() => { setCategoryDropdownOpen((open) => !open); setTagDropdownOpen(false); }}><span className={selectedCategoryNames.length ? "pm-selected-values" : "placeholder"}>{selectedCategoryNames.length ? selectedCategoryNames.join(", ") : "Select category"}</span><i className={`bi ${categoryDropdownOpen ? "bi-chevron-up" : "bi-chevron-down"}`} aria-hidden="true" /></button>{categoryDropdownOpen && <div className="pm-tag-menu pm-category-menu"><input aria-label="Search categories" placeholder="Search categories" value={categorySearch} onChange={(e) => setCategorySearch(e.target.value)} autoFocus /><div className="pm-tag-menu-list">{categoryOptions.slice().sort((a, b) => categoryPath(a).localeCompare(categoryPath(b))).filter((item) => categoryPath(item).toLowerCase().includes(categorySearch.toLowerCase())).map((item) => { const id = String(item.id); const checked = selectedCategoryIds.includes(id); return <label key={id} className={`pm-tag-menu-option ${item.parentId ? "pm-category-child" : "pm-category-parent"}`}><input type="checkbox" checked={checked} onChange={(e) => { setCategoriesTouched(true); const ids = e.target.checked ? [...new Set([...selectedCategoryIds, id])] : selectedCategoryIds.filter((value) => value !== id); const names = categoryOptions.filter((option) => ids.includes(String(option.id))).map((option) => option.name); setDraft((current) => ({ ...current, categoryIds: ids, categoryId: ids[0] || "", category: names.join(", ") })); }} />{item.parentId ? "— " : ""}{item.name}</label>; })}{!categoryOptions.length && <small>No categories are configured for this store.</small>}</div><div className="pm-dropdown-footer"><button type="button" className="pm-reset-selection" onClick={() => { setCategoriesTouched(true); setDraft((current) => ({ ...current, categoryIds: [], categoryId: "", category: "" })); setCategorySearch(""); }}>Reset</button><button type="button" className="pm-tag-done" onClick={() => setCategoryDropdownOpen(false)}>Done</button></div></div>}</div>{taxonomyLoading && <small>Loading store categories…</small>}</div>
             <label>Brand<input value={draft.brand} onChange={(e) => set("brand", e.target.value)} /></label>
             <label>Description<input type="text" placeholder="Enter product description" value={draft.description} onChange={(e) => set("description", e.target.value)} /></label>
-            <label>Vegetarian<select value={draft.is_veg ? "yes" : "no"} onChange={(e) => set("is_veg", e.target.value === "yes")}><option value="no">No</option><option value="yes">Yes</option></select></label>
             <div className="pm-image-picker"><label htmlFor="product-image-file">Product image</label><input id="product-image-file" type="file" accept="image/*" onChange={(e) => { const file = e.target.files?.[0]; if (!file) return; if (!file.type.startsWith("image/")) { setError("Choose an image file."); return; } if (file.size > 5 * 1024 * 1024) { setError("Image must be 5 MB or smaller."); return; } setProductImageFile(file); set("image", URL.createObjectURL(file)); setError(""); }} />{draft.image && <div className="pm-image-preview"><img src={draft.image} alt="Product preview" /><button type="button" className="pm-reset-selection" onClick={() => { setProductImageFile(null); set("image", ""); }}>Remove image</button></div>}</div>
-            <div className="pm-tag-picker"><label>Tags</label><div className="pm-tag-dropdown"><button type="button" className={`pm-tag-trigger${tagDropdownOpen ? " open" : ""}`} aria-expanded={tagDropdownOpen} onClick={() => { setTagDropdownOpen((open) => !open); setCategoryDropdownOpen(false); }}><span className={selectedTags.length ? "pm-selected-values" : "placeholder"}>{selectedTags.length ? selectedTags.join(", ") : "Select tag"}</span><i className={`bi ${tagDropdownOpen ? "bi-chevron-up" : "bi-chevron-down"}`} aria-hidden="true" /></button>{tagDropdownOpen && <div className="pm-tag-menu"><input aria-label="Search existing tags" placeholder="Search existing tags" value={tagSearch} onChange={(e) => setTagSearch(e.target.value)} autoFocus />{taxonomyLoading ? <small>Loading store tags…</small> : <div className="pm-tag-menu-list">{tagOptions.filter((item) => item.name.toLowerCase().includes(tagSearch.toLowerCase())).map((item) => <label key={item.id} className="pm-tag-menu-option"><input type="checkbox" checked={selectedTags.includes(item.name)} onChange={(e) => set("tags", e.target.checked ? [...selectedTags, item.name] : selectedTags.filter((tag) => tag !== item.name))} />{item.name}</label>)}{!tagOptions.length && <small>No existing tags are configured for this store.</small>}{tagOptions.length > 0 && !tagOptions.some((item) => item.name.toLowerCase().includes(tagSearch.toLowerCase())) && <small>No matching tags.</small>}</div>}<div className="pm-dropdown-footer"><button type="button" className="pm-reset-selection" onClick={() => { set("tags", []); setTagSearch(""); }}>Reset</button><button type="button" className="pm-tag-done" onClick={() => setTagDropdownOpen(false)}>Done</button></div></div>}</div></div>
+            <div className="pm-tag-picker"><label>Tags</label><div className="pm-tag-dropdown"><button type="button" className={`pm-tag-trigger${tagDropdownOpen ? " open" : ""}`} aria-expanded={tagDropdownOpen} onClick={() => { setTagDropdownOpen((open) => !open); setCategoryDropdownOpen(false); }}><span className={selectedTags.length ? "pm-selected-values" : "placeholder"}>{selectedTags.length ? selectedTags.join(", ") : "Select tag"}</span><i className={`bi ${tagDropdownOpen ? "bi-chevron-up" : "bi-chevron-down"}`} aria-hidden="true" /></button>{tagDropdownOpen && <div className="pm-tag-menu"><input aria-label="Search existing tags" placeholder="Search existing tags" value={tagSearch} onChange={(e) => setTagSearch(e.target.value)} autoFocus />{taxonomyLoading ? <small>Loading store tags…</small> : <div className="pm-tag-menu-list">{tagOptions.filter((item) => item.name.toLowerCase().includes(tagSearch.toLowerCase())).map((item) => <label key={item.id} className="pm-tag-menu-option"><input type="checkbox" checked={selectedTags.includes(item.name)} onChange={(e) => { setTagsTouched(true); set("tags", e.target.checked ? [...selectedTags, item.name] : selectedTags.filter((tag) => tag !== item.name)); }} />{item.name}</label>)}{!tagOptions.length && <small>No existing tags are configured for this store.</small>}{tagOptions.length > 0 && !tagOptions.some((item) => item.name.toLowerCase().includes(tagSearch.toLowerCase())) && <small>No matching tags.</small>}</div>}<div className="pm-dropdown-footer"><button type="button" className="pm-reset-selection" onClick={() => { setTagsTouched(true); set("tags", []); setTagSearch(""); }}>Reset</button><button type="button" className="pm-tag-done" onClick={() => setTagDropdownOpen(false)}>Done</button></div></div>}</div></div>
           </div></div>
           {draft.type === "variable" && <div className="pm-section"><h3>Tax</h3><div className="pm-grid"><label>Tax status<select value={draft.taxStatus} onChange={(e) => set("taxStatus", e.target.value)}><option value="taxable">Taxable</option><option value="shipping">Shipping only</option><option value="none">None</option></select></label><label>Tax class<select value={draft.taxClass} onChange={(e) => set("taxClass", e.target.value)}><option value="">Use store default rate</option>{taxClasses.map((item) => <option key={item.id ?? item.name} value={item.name}>{item.name}{item.rate !== undefined ? ` (${item.rate}%)` : ""}</option>)}</select>{!taxonomyLoading && !taxClasses.length && <small>No tax classes are configured for this store.</small>}</label></div></div>}
           {draft.type === "simple" ? <div className="pm-section"><h3>Pricing and inventory</h3><div className="pm-grid">
