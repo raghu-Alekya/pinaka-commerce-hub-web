@@ -814,6 +814,20 @@ function avatarClass(index) {
   return ["purple-avatar", "blue-avatar", "green-avatar"][index % 3];
 }
 
+function merchantStoreTypes(merchant) {
+  const raw = merchant?._raw || merchant || {};
+  const nested = [raw.stores, raw.merchant?.stores, raw.data?.stores, raw._onboarding?.stores]
+    .filter(Array.isArray).flat();
+  const labels = [
+    ...nested.map((store) => store?.storeTypeName || store?.store_type_name || store?.storeType || store?.store_type || store?.type),
+    raw.storeTypeName, raw.store_type_name, raw.storeType, raw.store_type,
+  ].map((value) => {
+    if (value && typeof value === "object") return value.name || value.storeTypeName || value.store_type_name || value.storeTypeCode || value.code || "";
+    return value;
+  }).filter((value) => value && !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(String(value).trim()));
+  return [...new Set(labels.map((value) => String(value).trim()).filter(Boolean))];
+}
+
 function monthKey(value) {
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return "";
@@ -995,7 +1009,7 @@ const [statusFilter, setStatusFilter] = useState("");
   const [plan, setPlan] = useState("");
   const [location, setLocation] = useState("");
   const [joinedRange, setJoinedRange] = useState("");
-  const [storeCount, setStoreCount] = useState("");
+  const [storeType, setStoreType] = useState("");
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(5);
 
@@ -1074,14 +1088,14 @@ const [statusFilter, setStatusFilter] = useState("");
               .toLowerCase()
               .includes(q.toLowerCase())) &&
           (!status || String(m.status || '').toLowerCase() === String(status).toLowerCase()) &&
-          (!plan || m.plan === plan) && (!storeCount || (storeCount === 'none' ? Number(m.stores) === 0 : storeCount === 'one' ? Number(m.stores) === 1 : Number(m.stores) > 1)) && (!location || `${countryNameFor(m.country, countryRecords)} ${m.state || ''}`.trim().toLowerCase() === location.toLowerCase()) && (!joinedRange || dateRangeMatch(m, joinedRange, dateFrom, dateTo)),
+          (!plan || m.plan === plan) && (!storeType || merchantStoreTypes(m).some((value) => value.toLowerCase() === storeType.toLowerCase())) && (!location || `${countryNameFor(m.country, countryRecords)} ${m.state || ''}`.trim().toLowerCase() === location.toLowerCase()) && (!joinedRange || dateRangeMatch(m, joinedRange, dateFrom, dateTo)),
       ),
-    [merchants, q, status, plan, joinedRange, storeCount, location, dateFrom, dateTo],
+    [merchants, q, status, plan, joinedRange, storeType, location, dateFrom, dateTo],
   );
   const pageCount = Math.max(1, Math.ceil(rows.length / pageSize));
   const currentPage = Math.min(page, pageCount);
   const visibleRows = rows.slice((currentPage - 1) * pageSize, currentPage * pageSize);
-  useEffect(() => { setPage(1); }, [q, status, plan, joinedRange, storeCount, location, dateFrom, dateTo]);
+  useEffect(() => { setPage(1); }, [q, status, plan, joinedRange, storeType, location, dateFrom, dateTo]);
   useEffect(() => { setPage(previous => Math.min(previous, pageCount)); }, [pageCount]);
 
   const now = new Date();
@@ -1160,6 +1174,7 @@ const [statusFilter, setStatusFilter] = useState("");
   ];
   const statuses = ["Pending Setup", "Active", "Suspended", "Inactive"];
   const locations = [...new Set(merchants.map(m => `${countryNameFor(m.country, countryRecords)} ${m.state || ''}`.trim()).filter(Boolean))];
+  const storeTypes = [...new Set(merchants.flatMap(merchantStoreTypes))].sort((a, b) => a.localeCompare(b));
 
   if (viewedId && (!scopedToMerchant || merchants.some(item => [item.id, item.merchantId, item.merchantCode].some(value => String(value) === viewedId)))) return <MerchantReadOnly masterTenders={masterTenders} tenderAssignments={tenderAssignments} onSaveTenderAssignments={onSaveTenderAssignments} tendersLoading={tendersLoading} tendersError={tendersError} masterVendors={masterVendors} vendorAssignments={vendorAssignments} onSaveVendorAssignments={onSaveVendorAssignments} vendorsLoading={vendorsLoading} vendorsError={vendorsError} key={viewedId} merchantId={viewedId} onSaveEmployee={onSaveEmployee} onSaveDevice={onSaveDevice}
     merchant={merchants.find(item => String(item.id) === viewedId || String(item.merchantId) === viewedId || String(item.merchantCode) === viewedId)} onBack={closeView}
@@ -1263,17 +1278,15 @@ const [statusFilter, setStatusFilter] = useState("");
             },
         },
         {
-            key: "storeCount",
-            label: "Store Count",
-            value: storeCount,
+            key: "storeType",
+            label: "Store Type",
+            value: storeType,
             options: [
-                { label: "Any Store Count", value: "" },
-                { label: "No Stores", value: "none" },
-                { label: "1 Store", value: "one" },
-                { label: "Multiple Stores", value: "multiple" },
+                { label: "All Store Types", value: "" },
+                ...storeTypes.map((item) => ({ label: item, value: item })),
             ],
             onChange: (value) => {
-                setStoreCount(value);
+                setStoreType(value);
                 setPage(1);
             },
         },
@@ -1318,7 +1331,7 @@ const [statusFilter, setStatusFilter] = useState("");
         setStatus("");
         setPlan("");
         setLocation("");
-        setStoreCount("");
+        setStoreType("");
         setJoinedRange("");
         setDateFrom("");
         setDateTo("");
