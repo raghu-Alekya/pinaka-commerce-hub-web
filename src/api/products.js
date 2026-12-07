@@ -55,16 +55,14 @@ export function toPchProductPayload(values = {}) {
         default_attributes: values.default_attributes ?? values.defaultAttributes ?? [],
         meta_data: values.meta_data ?? values.metaData ?? [],
         downloads: values.downloads ?? [],
-        categories: [],
-        tags: [],
         images: [],
         attributes: values.attributes ?? [],
         variations: values.variations ?? [],
     };
-    const categoryIds = values.categories ?? (values.categoryIds?.length ? values.categoryIds : values.categoryId ? [values.categoryId] : []);
-    if (Array.isArray(categoryIds) && categoryIds.length) payload.categories = relationIds(categoryIds);
-    const tagIds = values.tags ?? [];
-    if (Array.isArray(tagIds) && tagIds.length) payload.tags = relationIds(tagIds);
+    const categoryIds = values.categories ?? (Array.isArray(values.categoryIds) ? values.categoryIds : values.categoryId !== undefined ? [values.categoryId].filter(Boolean) : undefined);
+    if (Array.isArray(categoryIds)) payload.categories = relationIds(categoryIds);
+    const tagIds = values.tags;
+    if (Array.isArray(tagIds)) payload.tags = relationIds(tagIds);
     const rawImages = values.images ?? values.image;
     if (Array.isArray(rawImages)) {
         payload.images = rawImages.map((image) => typeof image === "string" ? { src: image, name: null, alt: null } : ({
@@ -106,9 +104,9 @@ export function toPchProductPayload(values = {}) {
     payload.backorders_allowed = values.backorders_allowed ?? (payload.backorders == null ? null : String(payload.backorders).toLowerCase() !== "no");
     payload.permalink = values.permalink ?? null;
     const vegValue = typeof values.is_veg === "string" ? values.is_veg.trim().toLowerCase() : values.is_veg;
-    // This field is validated as a boolean by the store products endpoint.
-    // Always send a boolean, including when older callers omit the field.
-    payload.is_veg = vegValue === true || vegValue === 1 || ["true", "yes", "1"].includes(vegValue);
+    if (vegValue !== undefined) {
+        payload.is_veg = vegValue === null ? null : vegValue === true || vegValue === 1 || ["true", "yes", "1"].includes(vegValue);
+    }
     return payload;
 }
 
