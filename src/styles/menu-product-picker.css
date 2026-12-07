@@ -1,17 +1,32 @@
 .menu-product-picker-groups { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
 .menu-product-picker-category { overflow: hidden; border: 1px solid #e1e5ed; border-radius: 10px; background: #fff; box-shadow: 0 2px 4px #18233a0b; }
+.menu-product-picker-items.has-overflow { max-height: 430px; overflow-y: auto; overscroll-behavior-y: auto; scrollbar-gutter: stable; }
+.menu-product-picker-items.has-overflow::-webkit-scrollbar { width: 8px; }
+.menu-product-picker-items.has-overflow::-webkit-scrollbar-thumb { border: 2px solid #fff; border-radius: 8px; background: #c8ceda; }
 .menu-product-picker-category-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 68px; padding: 10px 14px; border-bottom: 1px solid #edf0f5; }
 .menu-product-picker-category-header label, .menu-product-picker-product-row > label { display: flex; align-items: center; gap: 12px; min-width: 0; cursor: pointer; }
 .menu-product-picker-category-header label > span { display: grid; gap: 3px; min-width: 0; }
 .menu-product-picker-category-header strong { color: #1d2c48; font-size: 14px; }
 .menu-product-picker-category-header small { color: #8792a6; font-size: 11px; }
 .menu-product-picker-category-icon { display: inline-grid; width: 28px; height: 28px; flex: 0 0 28px; place-items: center; border-radius: 50%; background: #f1edff; color: #6652cf; font-size: 14px; }
-.menu-product-picker-category-meta { display: flex; align-items: center; gap: 8px; color: #8792a6; font-size: 11px; white-space: nowrap; }
+.menu-product-picker-category-meta { display: flex; align-items: center; gap: 8px; color: #8792a6; font-size: 12px; white-space: nowrap; }
 .menu-product-picker-category input, .menu-product-picker-product input { width: 17px; height: 17px; flex: 0 0 auto; accent-color: #6953d8; }
 .menu-product-picker-category-meta > button { appearance: none; display: inline-grid; width: 30px; height: 30px; padding: 0; place-items: center; border: 0; border-radius: 6px; background: transparent; box-shadow: none; color: #8792a6; cursor: pointer; }
 .menu-product-picker-category-meta > button:hover { background: #f1edff; color: #5c4be0; }
 .menu-product-picker-product { padding: 12px 14px; border-bottom: 1px solid #edf0f5; }
 .menu-product-picker-product:last-child { border-bottom: 0; }
+.menu-product-picker-diet-group { border-bottom: 1px solid #e6e9ef; }
+.menu-product-picker-diet-group:last-child { border-bottom: 0; }
+.menu-product-picker-diet-group > header { display: flex; align-items: center; justify-content: space-between; min-height: 42px; padding: 0 14px; border-bottom: 1px solid #e6e9ef; background: #f8f9fc; color: #596981; }
+.menu-product-picker-diet-group > header label { display: inline-flex; align-items: center; gap: 10px; cursor: pointer; }
+.menu-product-picker-diet-group > header input { width: 17px; height: 17px; margin: 0; accent-color: #168346; }
+.menu-product-picker-diet-group > header strong { display: inline-flex; align-items: center; gap: 8px; color: #596981; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .35px; }
+.menu-product-picker-diet-group > header strong i { width: 13px; height: 13px; border: 1px solid currentColor; border-radius: 3px; position: relative; }
+.menu-product-picker-diet-group > header strong i::after { content: ""; position: absolute; width: 5px; height: 5px; left: 3px; top: 3px; border-radius: 50%; background: currentColor; }
+.menu-product-picker-diet-group.veg > header strong { color: #168346; }
+.menu-product-picker-diet-group.nonveg > header strong { color: #d33b3b; }
+.menu-product-picker-diet-group.unspecified > header strong { color: #778399; }
+.menu-product-picker-diet-group > header > span { color: #7f8ba0; font-size: 11px; font-weight: 600; text-transform: uppercase; }
 .menu-product-picker-product-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 52px; }
 .menu-product-picker-product-row > label:first-child { flex: 1 1 auto; }
 .menu-product-picker-product-row > label:first-child > span { display: grid; gap: 4px; }

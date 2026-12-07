@@ -714,15 +714,21 @@ export default function MenuManagement({
             return { ...group, modifiers };
         });
     };
-    const setMenuProductGroupSelected = (group, checked, productId = null) => {
-        const targetIds = productId == null ? group.products.map((product) => String(product.id)) : [String(productId)];
-        const targetCategoryIds = productId == null ? group.categoryIds : (group.productCategoryIds[String(productId)] || group.categoryIds);
+    const setMenuProductGroupSelected = (group, checked, productId = null, productIds = null) => {
+        const productIdSet = productIds ? new Set(productIds.map(String)) : null;
+        const targetProducts = group.products.filter((product) => productId != null
+            ? String(product.id) === String(productId)
+            : !productIdSet || productIdSet.has(String(product.id)));
         const nextAssignments = { ...menuFormCategoryProducts };
-        targetCategoryIds.forEach((categoryId) => {
-            const categoryKey = String(categoryId);
-            const idsForCategory = productId == null ? group.products.filter((product) => (group.productCategoryIds[String(product.id)] || []).includes(categoryKey)).map((product) => String(product.id)) : targetIds;
-            const nextIds = checked ? [...new Set([...(nextAssignments[categoryKey] || []), ...idsForCategory])] : (nextAssignments[categoryKey] || []).filter((id) => !idsForCategory.includes(id));
-            if (nextIds.length) nextAssignments[categoryKey] = nextIds; else delete nextAssignments[categoryKey];
+        targetProducts.forEach((product) => {
+            const id = String(product.id);
+            const categoryIds = group.productCategoryIds[id] || group.categoryIds;
+            categoryIds.forEach((categoryId) => {
+                const categoryKey = String(categoryId);
+                const currentIds = nextAssignments[categoryKey] || [];
+                const nextIds = checked ? [...new Set([...currentIds, id])] : currentIds.filter((selectedId) => selectedId !== id);
+                if (nextIds.length) nextAssignments[categoryKey] = nextIds; else delete nextAssignments[categoryKey];
+            });
         });
         const nextCategoryIds = Object.keys(nextAssignments).filter((id) => nextAssignments[id]?.length);
         setMenuFormCategoryProducts(nextAssignments);
@@ -1202,7 +1208,7 @@ export default function MenuManagement({
                     </section>
                     <section className="restaurant-menu-create-products" aria-label="Choose menu categories and products">
                             <header className="restaurant-menu-items-heading"><div><div><h3>Categories &amp; Items</h3><p>Choose categories and products to include in this menu.</p></div></div><div><button type="button" onClick={() => { const available = menuProductGroups.filter((group) => group.products.length); const assignments = Object.fromEntries(available.flatMap((group) => group.categoryIds.map((categoryId) => [String(categoryId), group.products.filter((product) => (group.productCategoryIds[String(product.id)] || []).includes(String(categoryId))).map((product) => String(product.id))]))); setMenuCategoryNames([...new Set(available.map((group) => group.rootCategory))]); setMenuFormCategoryIds(available.flatMap((group) => group.categoryIds.map(String))); setMenuFormCategoryProducts(assignments); setMenuFormProductIds([...new Set(Object.values(assignments).flat())]); }}>Select All</button><button type="button" className="restaurant-menu-clear-all" onClick={() => { setMenuCategoryNames([]); setMenuFormCategoryIds([]); setMenuFormCategoryProducts({}); setMenuFormProductIds([]); }}>Clear All</button></div></header>
-                            {menuProductGroups.length ? <MenuProductPicker groups={menuProductGroups} selectedCategoryIds={menuFormCategoryIds} categoryProducts={menuFormCategoryProducts} onToggleProduct={setMenuProductGroupSelected} onToggleGroup={(key) => setExpandedMenuGroups((current) => ({ ...current, [key]: !(current[key] ?? false) }))} expandedGroups={expandedMenuGroups} availableModifierGroupsForProduct={availableModifierGroupsForProduct} productPrices={menuProductPrices} modifierPrices={menuModifierPrices} onProductPriceChange={(id, value) => setMenuProductPrices((current) => ({ ...current, [id]: value }))} onModifierPriceChange={(id, value) => setMenuModifierPrices((current) => ({ ...current, [id]: value }))} store={store} /> : <div className="restaurant-menu-create-products-empty" role="alert">{loading ? "Loading catalog products..." : loadError ? `Catalog error: ${loadError}` : `No products returned by /connector/api/v1/stores/${storeId}/catalog. Try reloading the page.`}</div>}
+                            {menuProductGroups.length ? <MenuProductPicker groups={menuProductGroups} selectedCategoryIds={menuFormCategoryIds} categoryProducts={menuFormCategoryProducts} onToggleProduct={setMenuProductGroupSelected} onToggleDietGroup={(group, ids, checked) => setMenuProductGroupSelected(group, checked, null, ids)} onToggleGroup={(key) => setExpandedMenuGroups((current) => ({ ...current, [key]: !(current[key] ?? false) }))} expandedGroups={expandedMenuGroups} availableModifierGroupsForProduct={availableModifierGroupsForProduct} productPrices={menuProductPrices} modifierPrices={menuModifierPrices} onProductPriceChange={(id, value) => setMenuProductPrices((current) => ({ ...current, [id]: value }))} onModifierPriceChange={(id, value) => setMenuModifierPrices((current) => ({ ...current, [id]: value }))} store={store} /> : <div className="restaurant-menu-create-products-empty" role="alert">{loading ? "Loading catalog products..." : loadError ? `Catalog error: ${loadError}` : `No products returned by /connector/api/v1/stores/${storeId}/catalog. Try reloading the page.`}</div>}
                     </section>
                     <div className="restaurant-menu-create-footer"><div className="restaurant-menu-create-summary"><strong>Status: {editingSavedMenuId && (savedMenuRecords.find((menu) => String(menu.id) === String(editingSavedMenuId))?.is_published ?? savedMenuRecords.find((menu) => String(menu.id) === String(editingSavedMenuId))?.isPublished) ? "Published" : "Draft"}</strong><span aria-hidden="true">{"\u00b7"}</span><strong>{menuProductGroups.filter((group) => group.products.some((product) => menuFormProductIds.includes(String(product.id)))).length} / {menuFormCategories.length} categories</strong><span aria-hidden="true">{"\u00b7"}</span><strong>{menuFormProductIds.length} / {menuProductGroups.reduce((count, group) => count + group.products.length, 0)} items</strong><span aria-hidden="true">{"\u00b7"}</span><strong>{modifierGroups?.length || 0} modifiers</strong></div><div className="restaurant-menu-create-actions"><button type="button" onClick={closeMenuForm}>Cancel</button>{editingSavedMenuId && savedMenuRecords.find((menu) => String(menu.id) === String(editingSavedMenuId))?.platform !== "ORDEROUT" && <button type="button" onClick={(event) => saveMenuType(event, true)} disabled={savingMenu || !menuTypeName.trim() || !menuTargetChannels.length || menuCategoriesLoading}>{savingMenu ? "Publishing..." : "Publish"}</button>}<button type="submit" disabled={savingMenu || !menuTypeName.trim() || !menuTargetChannels.length || menuCategoriesLoading}>{savingMenu ? "Saving..." : editingSavedMenuId || editingChannelId || editingMenuName ? "Save Changes" : "Create Menu"}</button></div></div>
                 </form>

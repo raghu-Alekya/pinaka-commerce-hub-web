@@ -248,8 +248,8 @@
   border-radius: 9px;
   background: #5143bc;
   color: #fff;
-  font-size: 13px;
-  font-weight: 600;
+  font-size: 14px !important;
+  font-weight: 400 !important;
   white-space: nowrap;
   cursor: pointer;
 }
