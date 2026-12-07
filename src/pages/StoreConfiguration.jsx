@@ -1,5 +1,5 @@
 import { isUuid, normalizeStoreForConfiguration } from "../api/storeDetails";
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useState } from "react";
 import { NavLink, useLocation, useNavigate, useParams } from "react-router-dom";
 
 import { getMerchant } from "../api/merchants";
@@ -851,10 +851,15 @@ export default function StoreConfiguration() {
                     </form>
                   )}
                   {message && <div className="store-message info" role="status">{message}</div>}
-                  {showOrderOutOnboarding && <>
-                    <OrderOutBusinessInformationForm store={store} storeResponse={storeResponse} merchant={merchant} />
-                    <OrderOutSettingsForm store={store} storeResponse={storeResponse} />
-                  </>}
+                  {showOrderOutOnboarding && (
+                    <OrderOutStorePublish
+                      merchantId={merchant?.id || merchant?.merchantId || merchant?.merchant_id || store?.merchantId || store?.merchant_id || merchantId}
+                      storeId={store?.uuid || storeId}
+                      store={store}
+                      storeResponse={storeResponse}
+                      merchant={merchant}
+                    />
+                  )}
                 </div>
                 <StoreCouponOverview merchantId={merchant?.id || merchant?.merchantId || merchant?.merchant_id || store?.merchantId || store?.merchant_id || store?.merchant?.id || merchantId} storeId={store?.uuid || storeId} />
                 </>
@@ -1108,54 +1113,97 @@ export default function StoreConfiguration() {
   );
 }
 
-function OrderOutBusinessInformationForm({ store = {}, storeResponse = {}, merchant = {} }) {
-  const details = store.orderOutBusinessInformation || store.order_out_business_information ||
-    storeResponse.orderOutBusinessInformation || storeResponse.order_out_business_information || {};
-  const value = (...keys) => keys.map((key) => details[key] ?? store[key] ?? storeResponse[key] ?? merchant[key]).find((item) => item != null) || "";
-  const accountName = value("orderOutAccountName", "order_out_account_name", "accountName", "account_name") ||
-    `(PINAKA) (PINAKA) ${store.name || store.storeName || ""}`.trim();
-  const managerFirstName = value("orderOutAccountManagerFirstName", "order_out_account_manager_first_name", "firstName", "first_name");
-  const managerLastName = value("orderOutAccountManagerLastName", "order_out_account_manager_last_name", "lastName", "last_name");
-
-  return <section className="orderout-business-panel" aria-labelledby="orderout-business-title">
-    <h2 id="orderout-business-title">Pinaka User Business Information</h2>
-    <form className="orderout-business-form" onSubmit={(event) => event.preventDefault()}>
-      <label><span>OrderOut API KEY</span><input type="password" autoComplete="new-password" defaultValue={value("orderOutApiKey", "order_out_api_key", "apiKey", "api_key")} /></label>
-      <label><span>OrderOut Account Id</span><input type="text" defaultValue={value("orderOutAccountId", "order_out_account_id", "accountId", "account_id")} /></label>
-      <div className="orderout-business-note"><span>-</span><p>To create an OrderOut account, please fill in the details below to enable the button.</p></div>
-      <label><span>OrderOut Account Name</span><input type="text" defaultValue={accountName} /></label>
-      <label><span>OrderOut Account Manager Email</span><input type="email" defaultValue={value("orderOutAccountManagerEmail", "order_out_account_manager_email", "email", "merchantEmail", "merchant_email")} /></label>
-      <label><span>OrderOut Account Manager First Name</span><input type="text" defaultValue={managerFirstName} /></label>
-      <label><span>OrderOut Account Manager Last Name</span><input type="text" defaultValue={managerLastName} /></label>
-      <label><span>OrderOut Account Manager Phone</span><input type="tel" defaultValue={value("orderOutAccountManagerPhone", "order_out_account_manager_phone", "phone", "merchantPhoneNumber", "merchant_phone_number")} /></label>
-      <label><span>Store Info</span><input type="text" defaultValue={value("storeInfo", "store_info") || store.name || store.storeName || ""} /></label>
-    </form>
-  </section>;
+function orderOutErrorMessage(error) {
+  const upstream = error?.body?.orderout;
+  const upstreamMessage = upstream && typeof upstream === "object"
+    ? upstream.message || upstream.error
+    : typeof upstream === "string" ? upstream : "";
+  const message = upstreamMessage || error?.body?.message || error?.message || "OrderOut publish failed";
+  return Array.isArray(message) ? message.join(", ") : String(message);
 }
 
-function OrderOutSettingsForm({ store = {}, storeResponse = {} }) {
-  const formRef = useRef(null);
+function OrderOutStorePublish({ merchantId, storeId, store = {}, storeResponse = {}, merchant = {} }) {
+  const details = store.orderOutBusinessInformation || store.order_out_business_information ||
+    storeResponse.orderOutBusinessInformation || storeResponse.order_out_business_information || {};
   const settings = store.orderOutSettings || store.order_out_settings ||
     storeResponse.orderOutSettings || storeResponse.order_out_settings || {};
-  const value = (...keys) => keys.map((key) => settings[key] ?? store[key] ?? storeResponse[key]).find((item) => item != null) || "";
+  const value = (...keys) => keys.map((key) => details[key] ?? settings[key] ?? store[key] ?? storeResponse[key] ?? merchant[key]).find((item) => item != null && item !== "") || "";
+  const [accountId, setAccountId] = useState(value("orderOutAccountId", "order_out_account_id", "accountId", "account_id"));
+  const [restaurantId, setRestaurantId] = useState(value("restaurantId", "restaurant_id", "orderOutRestaurantId", "order_out_restaurant_id"));
+  const [publishing, setPublishing] = useState(false);
+  const [status, setStatus] = useState(null);
+  const accountName = value("orderOutAccountName", "order_out_account_name", "accountName", "account_name") ||
+    `(PINAKA) (PINAKA) ${store.name || store.storeName || ""}`.trim();
+  const storeLabel = value("storeInfo", "store_info") || store.storeCode || store.store_code || store.name || store.storeName || "";
 
-  return <section className="orderout-settings-panel" aria-labelledby="orderout-settings-title">
-    <h2 id="orderout-settings-title">OrderOut Settings</h2>
-    <form ref={formRef} className="orderout-settings-form" onSubmit={(event) => event.preventDefault()}>
-      <label><span>OrderOut Restaurant ID</span><input type="text" defaultValue={value("restaurantId", "restaurant_id", "orderOutRestaurantId", "order_out_restaurant_id")} /></label>
-      <label><span>Billing ID</span><input type="text" defaultValue={value("billingId", "billing_id", "orderOutBillingId", "order_out_billing_id")} /></label>
-      <label><span>Point Of Sale ID</span><input type="text" defaultValue={value("pointOfSaleId", "point_of_sale_id", "posId", "pos_id")} /></label>
-      <label><span>Point Of Account ID</span><input type="text" defaultValue={value("pointOfAccountId", "point_of_account_id", "accountId", "account_id")} /></label>
-      <label><span>OrderOut Connected On</span><input type="text" defaultValue={value("connectedOn", "connected_on", "orderOutConnectedOn", "order_out_connected_on")} /></label>
-      <div className="orderout-settings-actions">
-        <button type="button" className="sf-outline" onClick={() => formRef.current?.querySelectorAll("input").forEach((input) => { input.value = ""; })}>Clear</button>
-        <button type="submit" className="store-config-btn">Save Changes</button>
-      </div>
-      <div className="orderout-webhook-divider" aria-hidden="true" />
-      <label className="orderout-webhook-field"><span>Webhook URL</span><div className="orderout-webhook-controls">
-        <input type="url" defaultValue={value("webhookUrl", "webhook_url", "orderOutWebhookUrl", "order_out_webhook_url")} />
-        <button type="button" className="store-config-btn">Connect Webhook</button>
-      </div></label>
-    </form>
-  </section>;
+  useEffect(() => {
+    if (!merchantId || !storeId) return undefined;
+    let active = true;
+    api.get(`/connector/api/v1/orderout/merchants/${encodeURIComponent(merchantId)}/stores/${encodeURIComponent(storeId)}`)
+      .then((mapping) => {
+        if (!active || !mapping) return;
+        if (mapping.orderout_account_id) setAccountId(String(mapping.orderout_account_id));
+        if (mapping.orderout_restaurant_id) setRestaurantId(String(mapping.orderout_restaurant_id));
+      })
+      .catch(() => {});
+    return () => { active = false; };
+  }, [merchantId, storeId]);
+
+  async function publishStore() {
+    if (!merchantId || !storeId) {
+      setStatus({ type: "error", text: "Merchant and store are required before publishing to OrderOut." });
+      return;
+    }
+    setPublishing(true);
+    setStatus(null);
+    try {
+      const account = await api.post(`/connector/api/v1/orderout/merchants/${encodeURIComponent(merchantId)}/account`);
+      const restaurant = await api.post(`/connector/api/v1/orderout/merchants/${encodeURIComponent(merchantId)}/stores/${encodeURIComponent(storeId)}/restaurant`);
+      if (account?.orderout_account_id) setAccountId(String(account.orderout_account_id));
+      if (restaurant?.orderout_restaurant_id) setRestaurantId(String(restaurant.orderout_restaurant_id));
+      setStatus({
+        type: "success",
+        text: restaurant?.already_mapped
+          ? "This store is updated in OrderOut."
+          : "This store is published to OrderOut.",
+      });
+    } catch (error) {
+      setStatus({ type: "error", text: orderOutErrorMessage(error) });
+    } finally {
+      setPublishing(false);
+    }
+  }
+
+  return <>
+    <section className="orderout-business-panel" aria-labelledby="orderout-business-title">
+      <h2 id="orderout-business-title">Pinaka User Business Information</h2>
+      <form className="orderout-business-form" onSubmit={(event) => event.preventDefault()}>
+        <label><span>OrderOut API KEY</span><input type="password" value="" placeholder="Configured on the server" readOnly /></label>
+        <label><span>OrderOut Account Id</span><input type="text" value={accountId} readOnly /></label>
+        <div className="orderout-business-note"><span>-</span><p>Publish uses the saved merchant and store. The account and restaurant ids appear here after OrderOut accepts the store.</p></div>
+        <label><span>OrderOut Account Name</span><input type="text" value={accountName} readOnly /></label>
+        <label><span>OrderOut Account Manager Email</span><input type="email" value={value("orderOutAccountManagerEmail", "order_out_account_manager_email", "email", "merchantEmail", "merchant_email")} readOnly /></label>
+        <label><span>OrderOut Account Manager First Name</span><input type="text" value={value("orderOutAccountManagerFirstName", "order_out_account_manager_first_name", "firstName", "first_name")} readOnly /></label>
+        <label><span>OrderOut Account Manager Last Name</span><input type="text" value={value("orderOutAccountManagerLastName", "order_out_account_manager_last_name", "lastName", "last_name")} readOnly /></label>
+        <label><span>OrderOut Account Manager Phone</span><input type="tel" value={value("orderOutAccountManagerPhone", "order_out_account_manager_phone", "phone", "merchantPhoneNumber", "merchant_phone_number")} readOnly /></label>
+        <label><span>Store Info</span><input type="text" value={storeLabel} readOnly /></label>
+        <div className="orderout-settings-actions">
+          <button type="button" className="store-config-btn" onClick={publishStore} disabled={publishing || !merchantId || !storeId}>
+            {publishing ? "Publishing…" : restaurantId ? "Update store in OrderOut" : "Publish store to OrderOut"}
+          </button>
+        </div>
+        {status && <div className={`store-message orderout-publish-status ${status.type}`} role="status">{status.text}</div>}
+      </form>
+    </section>
+    <section className="orderout-settings-panel" aria-labelledby="orderout-settings-title">
+      <h2 id="orderout-settings-title">OrderOut Settings</h2>
+      <form className="orderout-settings-form" onSubmit={(event) => event.preventDefault()}>
+        <label><span>OrderOut Restaurant ID</span><input type="text" value={restaurantId} readOnly /></label>
+        <label><span>Billing ID</span><input type="text" value={value("billingId", "billing_id", "orderOutBillingId", "order_out_billing_id")} readOnly /></label>
+        <label><span>Point Of Sale ID</span><input type="text" value={storeId || ""} readOnly /></label>
+        <label><span>Point Of Account ID</span><input type="text" value={accountId} readOnly /></label>
+        <label><span>OrderOut Connected On</span><input type="text" value={value("connectedOn", "connected_on", "orderOutConnectedOn", "order_out_connected_on")} readOnly /></label>
+      </form>
+    </section>
+  </>;
 }

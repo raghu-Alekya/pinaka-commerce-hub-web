@@ -395,8 +395,12 @@ body:has(.store-workspace-page),
 .orderout-business-note > span { grid-column: 1; }
 .orderout-business-note > p { grid-column: 2; margin: 0; color: #34435f; font-size: 13px; }
 
-.orderout-settings-actions {
+.orderout-settings-actions,
+.orderout-publish-status {
   grid-column: 1 / -1;
+}
+
+.orderout-settings-actions {
   display: flex;
   justify-content: flex-end;
   gap: 10px;
@@ -673,6 +677,11 @@ body:has(.store-workspace-page),
 .store-message.info {
   background: #f4f3ff;
   color: #5143bc;
+}
+
+.store-message.error {
+  background: #fff1f1;
+  color: #9b1c1c;
 }
 
 
