@@ -4,7 +4,7 @@ import FilterDropdown from "../components/FilterDropdown";
 import ListActions from "../components/ListActions";
 import Pagination from "../components/Pagination";
 import { pendingStoreRead } from "../api/http";
-import { normalizeCatalog } from "../api/products";
+import { normalizeCatalog, productsApi } from "../api/products";
 import { formatCurrency } from "../utils/currency";
 import { modifierGroupsApi, modifiersApi, modifierData, menusApi } from "../api/storeModifiers";
 import "../styles/modifier-management.css";
@@ -84,11 +84,27 @@ export default function ModifierManagement({ storeId, store }) {
       return undefined;
     }
     setProductsLoading(true);
-    pendingStoreRead(`modifier-products:${storeId}`, () => menusApi.menuCatalog(storeId))
-      .then((response) => {
+    pendingStoreRead(`modifier-products:${storeId}`, () => Promise.allSettled([
+      menusApi.menuCatalog(storeId),
+      productsApi.getCatalog(storeId),
+      menusApi.menuTemplate(storeId),
+    ]))
+      .then((results) => {
         if (!active) return;
-        const catalog = normalizeCatalog(response);
-        setProducts(Array.isArray(catalog.products) ? catalog.products : []);
+        const catalogs = results.filter((result) => result.status === "fulfilled")
+          .map((result) => normalizeCatalog(result.value, result.value?.categories, result.value?.tags));
+        const byId = new Map();
+        for (const catalog of catalogs) {
+          for (const product of catalog.products || []) {
+            const id = String(product.id ?? "");
+            if (!id) continue;
+            const previous = byId.get(id);
+            byId.set(id, previous ? { ...previous, ...product,
+              name: product.name || previous.name,
+              category: product.category || previous.category } : product);
+          }
+        }
+        setProducts([...byId.values()]);
       })
       .catch(() => { if (active) setProducts([]); })
       .finally(() => { if (active) setProductsLoading(false); });
@@ -390,11 +406,10 @@ export default function ModifierManagement({ storeId, store }) {
           clearLabel="Reset"
         />
         {tab === "groups" ? filteredGroups.length === 0 ? <div className="modifier-management-empty">{groups.length ? "No matching groups. Try changing your search or filters." : "No modifier groups yet. Add a group to organize product options."}</div> : <div className="modifier-management-table-wrap"><table className="modifier-management-table modifier-group-table">
-          <thead><tr><th>Modifier Group</th><th>Product Categories</th><th>Modifiers</th><th>Status</th><th>Actions</th></tr></thead>
+          <thead><tr><th>Modifier Group</th><th>Products</th><th>Modifiers</th><th>Status</th><th>Actions</th></tr></thead>
           <tbody>{pageRows.map((group) => {
-            const categories = [...new Set(group.assignedItemIds.map((id) => products.find((product) => String(product.id) === id)?.category).map((category) => typeof category === "object" ? category?.name : category).filter(Boolean))];
             const openView = () => setViewingRecord({ kind: "group", row: group });
-            return <tr key={group.id} className={`modifier-management-selectable-row${viewingRecord?.row.id === group.id ? " is-selected" : ""}`} tabIndex={0} onClick={openView} onKeyDown={(event) => { if (event.target.closest("button, a, input, select, textarea, [role=\'button\']")) return; if (event.key === "Enter" || event.key === " ") { event.preventDefault(); openView(); } }}><td><span>{group.name || "Untitled group"}</span></td><td>{categories.length || "—"}</td><td>{group.options.length}</td><td><span className={`modifier-management-status ${group.inactive || group.available === false ? "unavailable" : "available"}`}>{group.inactive ? "Inactive" : group.available === false ? "Unavailable" : "Available"}</span></td><td><ListActions onView={openView} onEdit={group.inactive ? undefined : () => beginGroupEdit(group)} onDelete={group.inactive ? undefined : () => deleteGroup(group.id)} onActivate={group.inactive ? () => reactivateGroup(group.id) : undefined} activateLabel={`Reactivate ${group.name} group`} viewLabel={`View ${group.name} group`} editLabel={`Edit ${group.name} group`} deleteLabel={`Deactivate ${group.name} group`} /></td></tr>;
+            return <tr key={group.id} className={`modifier-management-selectable-row${viewingRecord?.row.id === group.id ? " is-selected" : ""}`} tabIndex={0} onClick={openView} onKeyDown={(event) => { if (event.target.closest("button, a, input, select, textarea, [role=\'button\']")) return; if (event.key === "Enter" || event.key === " ") { event.preventDefault(); openView(); } }}><td><span>{group.name || "Untitled group"}</span></td><td>{new Set(group.assignedItemIds.map(String)).size}</td><td>{group.options.length}</td><td><span className={`modifier-management-status ${group.inactive || group.available === false ? "unavailable" : "available"}`}>{group.inactive ? "Inactive" : group.available === false ? "Unavailable" : "Available"}</span></td><td><ListActions onView={openView} onEdit={group.inactive ? undefined : () => beginGroupEdit(group)} onDelete={group.inactive ? undefined : () => deleteGroup(group.id)} onActivate={group.inactive ? () => reactivateGroup(group.id) : undefined} activateLabel={`Reactivate ${group.name} group`} viewLabel={`View ${group.name} group`} editLabel={`Edit ${group.name} group`} deleteLabel={`Deactivate ${group.name} group`} /></td></tr>;
           })}</tbody>
         </table></div> : filteredModifiers.length === 0 ? <div className="modifier-management-empty">{modifierRows.length ? "No matching modifiers. Try changing your search or filters." : "No modifiers yet. Add a modifier group first, then add modifiers to it."}</div> : <div className="modifier-management-table-wrap"><table className="modifier-management-table modifier-items-table">
           <thead><tr><th>Modifier</th><th>Modifier Groups</th><th>Price</th><th>Status</th><th>Actions</th></tr></thead>

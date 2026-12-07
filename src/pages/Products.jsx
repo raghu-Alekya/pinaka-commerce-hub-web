@@ -2062,16 +2062,19 @@ function inheritParentTaxonomy(parent, child) {
 }
 
 function getProductPriceValue(product) {
-    const rawPrice = [
+    const prices = [
+        product?.salePrice,
+        product?.sale_price,
         product?.price,
         product?.regularPrice,
         product?.regular_price,
-        product?.salePrice,
-        product?.sale_price,
-    ].find((value) => value !== undefined && value !== null && value !== "");
-    if (typeof rawPrice === "number") return Number.isFinite(rawPrice) ? rawPrice : null;
-    const numericPrice = Number.parseFloat(String(rawPrice ?? "").replace(/,/g, "").replace(/[^\d.-]/g, ""));
-    return Number.isFinite(numericPrice) ? numericPrice : null;
+    ];
+    for (const rawPrice of prices) {
+        if (rawPrice === undefined || rawPrice === null || rawPrice === "") continue;
+        const numericPrice = Number.parseFloat(String(rawPrice).replace(/,/g, "").replace(/[^\d.-]/g, ""));
+        if (Number.isFinite(numericPrice)) return numericPrice;
+    }
+    return null;
 }
 
 function getVariantPriceRangeLabel(variants, currency, currencySymbol) {
@@ -2159,6 +2162,7 @@ function ProductRow({
     const normalizedStockStatus =
         getProductStockStatus(product);
     const productImageSource = getProductImageSource(product.image);
+    const listPrice = getProductPriceValue(product);
 
     const stockClass =
         normalizedStockStatus ===
@@ -2287,14 +2291,7 @@ function ProductRow({
             <td>
 
                 <strong className="product-price">
-                    {priceDisplay || (product.price !==
-                        undefined &&
-                    product.price !==
-                        null &&
-                    product.price !==
-                        ""
-                        ? formatCurrency(String(product.price).replace(/^[^\d-]+/, ""), currency, currencySymbol)
-                        : "—")}
+                    {priceDisplay || (listPrice !== null ? formatCurrency(listPrice, currency, currencySymbol) : "—")}
                 </strong>
 
             </td>
