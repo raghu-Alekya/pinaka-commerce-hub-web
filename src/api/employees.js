@@ -20,6 +20,9 @@ export function toEmployeeUpdatePayload(data) {
     country: data.country || "India",
     username: data.username?.trim() || "",
     ...(data.status ? { status: data.status.toUpperCase() } : {}),
+    ...((data.profileImageUrl ?? data.profile_image_url) !== undefined
+      ? { profile_image_url: data.profileImageUrl ?? data.profile_image_url }
+      : {}),
     ...(String(temporaryPassword).length > 0 ? { temporary_password: String(temporaryPassword) } : {}),
     ...(typeof data.sendCredentials === "boolean" ? { send_credentials: data.sendCredentials } : {}),
   };
