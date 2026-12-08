@@ -3,6 +3,7 @@ import { useAuth } from "../auth/AuthContext";
 import { isUnrestricted } from "../auth/permissions";
 import { getSalesReport, getShiftSalesReport } from "../api/reports";
 import FilterDropdown from "../components/FilterDropdown";
+import { CalendarField } from "./Merchants";
 import { formatCurrency as formatFullCurrency } from "../utils/currency";
 import "../styles/reports.css";
 
@@ -273,7 +274,7 @@ export default function Reports({ merchantId: scopedMerchantId, storeId: scopedS
         <div><h2>Employee sales</h2></div>
         <div className="reports-toolbar-controls">
           <ReportTypeSelect value={reportType} onChange={(event) => setReportType(event.target.value)} />
-          <label className="reports-date-filter"><i className="bi bi-calendar3" /><span>Date</span><input type="date" value={selectedDate} max={localDateKey(new Date())} onChange={(event) => setSelectedDate(event.target.value)} /></label>
+          <div className="reports-date-control"><span className="reports-control-label">Date</span><CalendarField label="Date" value={selectedDate} max={localDateKey(new Date())} showLabel={false} onChange={setSelectedDate} /></div>
         </div>
       </section>
       {loading ? <div className="reports-loading"><span className="sync-spinner" />Loading employee report…</div> : <>
@@ -284,7 +285,7 @@ export default function Reports({ merchantId: scopedMerchantId, storeId: scopedS
         {employeeRows.length > 0 && <section className="reports-card reports-employee-table-card">
           <div className="reports-card-heading"><div><h2>Employee breakdown</h2><p>Sales totals for {employeePeriodDescription}</p></div><span>{employeeRows.length} employees</span></div>
           <div className="reports-table-wrap"><table className="reports-table"><thead><tr><th>Employee</th><th>Orders</th><th>Average order</th><th>Total sales</th></tr></thead><tbody>
-            {employeeRows.map((employee) => <tr key={employee.id}><td><span className="reports-employee-avatar">{employee.name.slice(0, 1).toUpperCase()}</span><strong>{employee.name}</strong></td><td>{employee.orders.toLocaleString()}</td><td>{formatCurrency(employee.orders ? employee.sales / employee.orders : 0, currency, currencySymbol)}</td><td><strong>{formatCurrency(employee.sales, currency, currencySymbol)}</strong></td></tr>)}
+            {employeeRows.map((employee) => <tr key={employee.id}><td><strong>{employee.name}</strong></td><td>{employee.orders.toLocaleString()}</td><td>{formatCurrency(employee.orders ? employee.sales / employee.orders : 0, currency, currencySymbol)}</td><td><strong>{formatCurrency(employee.sales, currency, currencySymbol)}</strong></td></tr>)}
           </tbody></table></div>
         </section>}
       </>}

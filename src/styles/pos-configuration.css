@@ -398,7 +398,7 @@
 
     color: #17233e;
 
-    font-size: 12px;
+    font-size: 12px!important;
     font-weight: 600;
 
     line-height: 1.45;
@@ -588,7 +588,7 @@
 
     color: #748198;
 
-    font-size: 11px;
+    font-size: 12px;
 
     line-height: 1.5;
 }
@@ -860,14 +860,14 @@
 
     color: #26344d;
 
-    font-size: 12px;
-    font-weight: 600;
+    font-size: 14px;
+    font-weight: 500;
 }
 
 .settings-empty-state span {
     color: #7b879a;
 
-    font-size: 10px;
+    font-size: 12px;
 
     line-height: 1.5;
 }
@@ -2255,7 +2255,7 @@
 
     color: #7c8799;
 
-    font-size: 10px;
+    font-size: 11px;
 }
 
 
@@ -3692,7 +3692,7 @@
 
     color: #52637b;
 
-    font-size: 11px;
+    font-size: 12px !important;
     font-weight: 600;
 }
 
@@ -4929,7 +4929,7 @@
 .card-payment-add-mapping:disabled { opacity: .5; cursor: not-allowed; }
 .card-payment-mapping-list { overflow: hidden; border: 1px solid #e2e7f0; border-radius: 8px; background: #fff; }
 .card-payment-mapping-columns, .card-payment-mapping-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 36px; align-items: center; gap: 10px; }
-.card-payment-mapping-columns { padding: 10px 12px; background: #f5f6fb; color: #65738a; font-size: 10px; font-weight: 650; }
+.card-payment-mapping-columns { padding: 10px 12px; background: #f5f6fb; color: #65738a; font-size: 12px; font-weight: 600; }
 .card-payment-mapping-row { padding: 9px 12px; border-top: 1px solid #edf0f5; }
 .card-payment-mapping-row input, .card-payment-mapping-row select { width: 100%; height: 38px; min-width: 0; box-sizing: border-box; padding: 0 10px; border: 1px solid #d9e1f0; border-radius: 6px; background: #fff; color: #263651; font-family: inherit; font-size: 11px; outline: none; }
 .card-payment-mapping-row select:focus, .card-payment-mapping-row input:focus { border-color: #5143bc; box-shadow: 0 0 0 3px #5143bc14; }
@@ -5312,3 +5312,25 @@
   .pc-promo-url input { flex: 1; min-width: 0; }
   .pc-promo-actions > .pc-button { flex: 1 1 auto; }
 }
+
+/* PCH palette for cash and coin denomination sections. */
+.cash-settings-panel .denomination-section {
+  border-color: #e2e7f0;
+  border-radius: 12px;
+  background: #fff;
+}
+.cash-settings-panel .denomination-heading h3 { color: #17243b; }
+.cash-settings-panel .settings-empty-state {
+  border-color: #d8d2ff;
+  border-radius: 8px;
+  background: #f8f7ff;
+}
+.cash-settings-panel .settings-empty-state > i { color: var(--pos-primary, #5143bc); }
+.cash-settings-panel .settings-empty-state p { color: #17243b; }
+.cash-settings-panel .settings-empty-state span { color: #687894; }
+.cash-settings-panel .pos-add-button {
+  border-color: var(--pos-primary, #5143bc);
+  border-radius: 6px;
+  color: var(--pos-primary, #5143bc);
+}
+.cash-settings-panel .pos-add-button:hover:not(:disabled) { background: #f4f2ff; }

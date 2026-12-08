@@ -1339,27 +1339,22 @@ export default function CreatePlan() {
                 Included Features
               </h3>
 
-              <dl>
-                <div>
-                  <dt>Included Features</dt>
-                  <dd className="plan-review-feature-container">
-                    <div className="plan-review-feature-list">
-                      {includedFeatures.length > 0 ? (
-                        includedFeatures.map((feature) => (
-                          <span
-                            className="plan-review-feature-pill"
-                            key={feature}
-                          >
-                            {getFeatureDisplayName(feature)}
-                          </span>
-                        ))
-                      ) : (
-                        <span className="plan-review-empty">None</span>
-                      )}
-                    </div>
-                  </dd>
+              <div className="plan-review-feature-container">
+                <div className="plan-review-feature-list">
+                  {includedFeatures.length > 0 ? (
+                    includedFeatures.map((feature) => (
+                      <span
+                        className="plan-review-feature-pill"
+                        key={feature}
+                      >
+                        {getFeatureDisplayName(feature)}
+                      </span>
+                    ))
+                  ) : (
+                    <span className="plan-review-empty">None</span>
+                  )}
                 </div>
-              </dl>
+              </div>
             </section>
 
             <aside className="plan-review-note">

@@ -115,7 +115,7 @@ export function normalizeStoreForConfiguration(store) {
     ? storeType.name || storeType.storeTypeName || storeType.store_type_name ||
       storeType.code || storeType.storeTypeCode || storeType.store_type_code || ""
     : storeType;
-  const storeCode = [store.storeCode, store.store_code, store.code, store.storeId, store.storeID]
+  const storeCode = [store.storeCode, store.store_code, store.code, store.storeId, store.storeID, store.id]
     .find(value => value && !isUuid(value)) || "";
   const storeName = [store.store_name, store.storeName, store.name]
     .map(value => String(value ?? "").trim())

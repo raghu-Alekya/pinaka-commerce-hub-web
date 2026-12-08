@@ -255,7 +255,7 @@ function StoreDetailsSummary({ store, merchant }) {
       ["Address Line 2", store.addressLine2 || address.addressLine2],
       ["Zip / Postal Code", store.zip || store.postalCode || address.zipCode || address.postalCode],
     ]} />
-    <section className="store-overview-card">
+    {!isRestaurantStore(store) && <section className="store-overview-card">
       <StoreOverviewCardHeading title="Operating Hours" subtitle="View the store's weekly opening times and shifts." />
       <div className="store-overview-table"><table>
         <thead><tr>{["Day", "Status", "Open", "Close", "Shifts"].map(label => <th key={label}>{label}</th>)}</tr></thead>
@@ -263,7 +263,7 @@ function StoreDetailsSummary({ store, merchant }) {
           <td>{row.day || "—"}</td><td>{row.status || "—"}</td><td>{row.open || "—"}</td><td>{row.close || "—"}</td><td>{row.shifts ?? "—"}</td>
         </tr>) : <tr><td colSpan={5}>No operating hours saved.</td></tr>}</tbody>
       </table></div>
-    </section>
+    </section>}
   </>;
 }
 
@@ -629,9 +629,8 @@ export default function StoreConfiguration() {
     : statusClass;
 
   const displayStoreCode = store?.storeCode || (String(store?.id || "").startsWith("STR-") ? store.id : "");
-  const displayStoreName = store?.name && !isUuid(store.name)
-    ? store.name
-    : displayStoreCode || "Store";
+  const displayStoreName = [store?.storeName, store?.store_name, store?.name]
+    .find((value) => value && !isUuid(value) && String(value).trim() !== displayStoreCode) || "Store";
 
   /* =======================================================
      RENDER
@@ -778,15 +777,11 @@ export default function StoreConfiguration() {
                 <div>
 
                   <h1>
-                    {displayStoreName}
+                    {displayStoreCode || "Store ID unavailable"}
                   </h1>
 
                   <p>
-                    {displayStoreCode || "Store ID unavailable"}
-
-                    {merchant?.name
-                      ? ` • ${merchant.name}`
-                      : ""}
+                    {displayStoreName}
                   </p>
 
                 </div>

@@ -2,6 +2,9 @@ import { useEffect, useMemo, useState } from "react";
 import { ShoppingBag, ReceiptText, BadgeDollarSign, WalletCards } from "lucide-react";
 import { apiRequest } from "../api/http";
 import { isUuid } from "../api/storeDetails";
+import FiltersBar from "../components/FiltersBar";
+import Pagination from "../components/Pagination";
+import ListActions from "../components/ListActions";
 import "../styles/orders.css";
 import "../styles/employee-view.css";
 import "../styles/tickets.css";
@@ -113,6 +116,10 @@ export default function Tickets({ embedded = false, merchantId, storeId, store }
   const [appliedDates, setAppliedDates] = useState({ from: "", to: "" });
   const [paymentAmount, setPaymentAmount] = useState("");
   const [paymentMethod, setPaymentMethod] = useState("Cash");
+  const [customerSearch, setCustomerSearch] = useState("");
+  const [balanceFilter, setBalanceFilter] = useState("");
+  const [customerPage, setCustomerPage] = useState(1);
+  const [customerPageSize, setCustomerPageSize] = useState(5);
 
   const payLaterMerchantId = merchantId || store?.merchantId || store?.merchant_id || store?.merchant?.id || store?.merchant?.merchantId || store?.merchant?.merchant_id || "";
   const payLaterStoreId = [store?.uuid, store?.storeUUID, store?.storeUuid, store?.store_uuid, store?.id, storeId].find(isUuid) || "";
@@ -152,6 +159,25 @@ export default function Tickets({ embedded = false, merchantId, storeId, store }
   const displayedSummary = selectedCustomer
     ? summaryFor(selectedCustomer, visibleOrders, Boolean(appliedDates.from || appliedDates.to))
     : null;
+
+  const visibleCustomers = useMemo(() => {
+    const query = customerSearch.trim().toLowerCase();
+    return customers.filter((customer) => {
+      const matchesSearch = !query || `${customer.name} ${customer.mobile} ${customer.email}`.toLowerCase().includes(query);
+      const balance = Number(customer.balance_amount) || 0;
+      const matchesBalance = !balanceFilter
+        || (balanceFilter === "under-100" && balance < 100)
+        || (balanceFilter === "100-500" && balance >= 100 && balance <= 500)
+        || (balanceFilter === "over-500" && balance > 500);
+      return matchesSearch && matchesBalance;
+    });
+  }, [customers, customerSearch, balanceFilter]);
+  const customerTotalPages = Math.ceil(visibleCustomers.length / customerPageSize);
+  const paginatedCustomers = visibleCustomers.slice((customerPage - 1) * customerPageSize, customerPage * customerPageSize);
+
+  useEffect(() => {
+    setCustomerPage((page) => Math.min(page, Math.max(1, customerTotalPages)));
+  }, [customerTotalPages]);
 
   const resetFilters = () => {
     setQuickFilter("");
@@ -341,25 +367,57 @@ export default function Tickets({ embedded = false, merchantId, storeId, store }
     </section>;
   }
 
-  const visibleCustomers = customers;
   return <section className={`tickets-page${embedded ? " tickets-page-embedded" : ""}`}>
-    <h1 className="tickets-title">Pay-Later</h1>
-    <div className="tickets-summary"><span>Customers With Outstanding Balance:</span><strong>{visibleCustomers.length}</strong></div>
+    <header className="tickets-customer-list-header">
+      <div><h1 className="tickets-title">Pay-Later</h1><p>Review customers with outstanding balances and their account details.</p></div>
+      <div className="tickets-summary">
+        <span className="tickets-summary-icon"><i className="bi bi-wallet2" aria-hidden="true" /></span>
+        <span className="tickets-summary-copy"><span>Customers with outstanding balance</span><strong>{visibleCustomers.length}</strong></span>
+      </div>
+    </header>
+    <FiltersBar
+      className="tickets-customer-filters"
+      searchValue={customerSearch}
+      onSearchChange={(value) => { setCustomerSearch(value); setCustomerPage(1); }}
+      searchPlaceholder="Search customers, mobile, or email..."
+      searchAriaLabel="Search Pay Later customers"
+      filters={[{
+        key: "balance",
+        label: "Filter by balance due",
+        value: balanceFilter,
+        onChange: (value) => { setBalanceFilter(value); setCustomerPage(1); },
+        options: [
+          { label: "All balances", value: "" },
+          { label: "Under $100", value: "under-100" },
+          { label: "$100 to $500", value: "100-500" },
+          { label: "Over $500", value: "over-500" },
+        ],
+      }]}
+      onClear={() => { setCustomerSearch(""); setBalanceFilter(""); setCustomerPage(1); }}
+    />
     <div className="tickets-table-wrap">
       <table className="tickets-table tickets-paylater-customers-table">
         <thead><tr><th>#</th><th>Customer Name</th><th>Mobile</th><th>Email</th><th>Balance Due</th><th>Actions</th></tr></thead>
         <tbody>
-          {visibleCustomers.map((customer, index) => <tr key={customer.id} className={selectedCustomer?.id === customer.id ? "is-selected" : ""}>
-            <td>{index + 1}</td><td><strong>{customer.name}</strong></td><td>{customer.mobile || "—"}</td><td>{customer.email || "—"}</td><td className="tickets-balance-due">{money(customer.balance_amount)}</td>
-            <td className="tickets-actions">
-              <button type="button" disabled={customerLoading} onClick={() => openCustomer(customer)}>View</button>
-            </td>
+          {paginatedCustomers.map((customer, index) => <tr key={customer.id} className={selectedCustomer?.id === customer.id ? "is-selected" : ""}>
+            <td>{(customerPage - 1) * customerPageSize + index + 1}</td><td><strong>{customer.name}</strong></td><td>{customer.mobile || "—"}</td><td>{customer.email || "—"}</td><td className="tickets-balance-due">{money(customer.balance_amount)}</td>
+            <td className="tickets-actions"><ListActions onView={() => openCustomer(customer)} viewLabel={`View ${customer.name}`} viewDisabled={customerLoading} /></td>
           </tr>)}
           {loadingCustomers && <tr><td colSpan="6" className="tickets-state">Loading Pay Later customers...</td></tr>}
           {!loadingCustomers && customerError && <tr><td colSpan="6" className="tickets-state" role="alert">{customerError}</td></tr>}
-          {!loadingCustomers && !customerError && visibleCustomers.length === 0 && <tr><td colSpan="6" className="tickets-state">No customers have an outstanding Pay Later balance.</td></tr>}
+          {!loadingCustomers && !customerError && visibleCustomers.length === 0 && <tr><td colSpan="6" className="tickets-state">{customers.length ? "No customers match your search or balance filter." : "No customers have an outstanding Pay Later balance."}</td></tr>}
         </tbody>
       </table>
     </div>
+    {!loadingCustomers && !customerError && <div className="tickets-customer-pagination"><Pagination
+      currentPage={customerPage}
+      totalPages={customerTotalPages}
+      totalItems={visibleCustomers.length}
+      pageSize={customerPageSize}
+      itemLabel="customers"
+      showWhenEmpty
+      onPageChange={setCustomerPage}
+      onPageSizeChange={(size) => { setCustomerPageSize(size); setCustomerPage(1); }}
+    /></div>}
   </section>;
 }

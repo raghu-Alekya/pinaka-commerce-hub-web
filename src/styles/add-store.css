@@ -2058,7 +2058,7 @@
 .sf-hours-table td input:disabled { background: #f5f6f9; color: #a8b0c0; }
 .sf-footer { position: static; bottom: 0; z-index: 5; display: flex; align-items: center; gap: 10px; margin: 14px -8px 0; padding: 13px 8px 0; background: #f6f8fcf2; }
 .sf-footer .sf-save-draft { margin-right: 5px; }
-.sf-info-banner { display: flex; align-items: center; gap: 9px; margin-bottom: 15px; padding: 12px 15px; border: 1px solid #e1dcff; border-radius: 8px; background: #f7f5ff; color: #5f6b84; font-size: 11px; }
+.sf-info-banner { display: flex; align-items: center; gap: 9px; margin-bottom: 15px; padding: 12px 15px; border: 1px solid #e1dcff; border-radius: 8px; background: #ede9ff; color: #272c37; font-size: 13px; margin-top: 12px; }
 .sf-info-banner > i, .sf-info-banner > span { color: var(--sf-purple); }
 .sf-selected-store { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 14px 17px; }
 .sf-selected-store .sf-panel-head { display: none; }
@@ -2311,7 +2311,13 @@
 .sf-review-roles .sf-panel-head,
 .sf-review-employees .sf-panel-head,
 .sf-review-contact .sf-panel-head { background: #f7f5ff; }
-.sf-review-grid .sf-detail { display: grid; grid-template-columns: minmax(105px, .75fr) minmax(0, 1.25fr); gap: 10px; padding: 9px 14px; border-bottom: 1px solid #f0f2f6; font-size: 10px; }
+.sf-review-grid .sf-detail { display: grid; 
+  grid-template-columns: minmax(105px, .75fr) minmax(0, 1.25fr); 
+  gap: 10px; 
+  padding: 9px 14px; 
+  border-bottom: 1px solid #f0f2f6;
+  font-size: 12px; 
+}
 .sf-detail > span { color: #697895; }
 .sf-detail > strong { color: #26385f; font-size: 11px; font-weight: 650; overflow-wrap: anywhere; }
 .sf-review-feature-list { display: grid; grid-template-columns: 1fr 1fr; gap: 7px 12px; padding: 13px 14px; }
