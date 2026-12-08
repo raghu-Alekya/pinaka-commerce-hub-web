@@ -1,4 +1,6 @@
 import { buildStoreSetupPayload, toSnakeCaseApiPayload } from "../api/storeDetails";
+import { uploadStoreMedia } from "../api/media";
+import { allocateId } from "../api/ids";
 import { useLocationOptions } from "../data/useLocationOptions";
 import { validatePhoneForCountry } from "../utils/phoneValidation";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -763,6 +765,7 @@ export default function AddStore({ embeddedStep = null, readOnly = false, onEdit
   const loadedFeatureType = useRef("");
   const imageReads = useRef(0);
   const imageGeneration = useRef(0);
+  const logoFile = useRef(null);
   const [enabledFeatures, setEnabledFeatures] = useState([]);
   const [roleDefinitions, setRoleDefinitions] = useState([]);
   const [storeTypeRoleIds, setStoreTypeRoleIds] = useState(null);
@@ -2064,6 +2067,7 @@ export default function AddStore({ embeddedStep = null, readOnly = false, onEdit
       setError("Choose a PNG or JPG file no larger than " + limit + " MB.");
       return;
     }
+    if (key === "logo") logoFile.current = file;
     const generation = imageGeneration.current;
     const reader = new FileReader();
     imageReads.current += 1;
@@ -2600,6 +2604,10 @@ export default function AddStore({ embeddedStep = null, readOnly = false, onEdit
           createdStore?.storeId ||
           createdStore?.storeID ||
           store.storeCode;
+      if (logoFile.current && persistedStoreId && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(String(persistedStoreId))) {
+        await uploadStoreMedia(persistedStoreId, logoFile.current, { caption: "Store logo" });
+        logoFile.current = null;
+      }
       if (merchantId && persistedStoreId && !saveDraft) {
         await storeRoleTemplatesApi.save(merchantId, persistedStoreId, roles);
       }

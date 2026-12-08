@@ -24,6 +24,7 @@ import "../styles/add-employee.css";
 import FilterDropdown from "../components/FilterDropdown";
 import { CalendarField } from "./Merchants";
 import { createEmployee } from "../api/employees";
+import { uploadStoreMedia } from "../api/media";
 import { listMerchants } from "../api/merchants";
 
 function latestEligibleEmployeeDob() {
@@ -514,7 +515,16 @@ export default function AddEmployee() {
 
     try {
       setIsSaving(true);
-      await createEmployee(formData, storeAssignments, profileImageFile);
+      if (profileImageFile) {
+        const validStoreAssignment = storeAssignments.find((assignment) =>
+          /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(String(assignment.store || "")),
+        );
+        if (!validStoreAssignment) throw new Error("Assign the employee to a store before saving a profile photo to Media.");
+        const media = await uploadStoreMedia(validStoreAssignment.store, profileImageFile, { caption: "Employee profile photo" });
+        await createEmployee({ ...formData, profileImageUrl: media.url }, storeAssignments);
+      } else {
+        await createEmployee(formData, storeAssignments);
+      }
       navigate("/employees", {
         replace: true,
         state: { employeeMessage: "Employee created successfully." },
