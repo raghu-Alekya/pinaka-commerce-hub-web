@@ -27,3 +27,17 @@ export async function saveShiftSettings(storeId, settings, existing = false) {
   if (response?.success === false) throw new Error(response.message || "Unable to save shift settings.");
   return response;
 }
+
+export function normalizeShiftTime(value) {
+  const text = String(value ?? "").trim();
+  const twelve = text.match(/^(\d{1,2})(?::(\d{2}))?(?::\d{2})?\s*(am|pm)$/i);
+  if (twelve) {
+    const hour = Number(twelve[1]);
+    const minute = Number(twelve[2] || 0);
+    if (hour < 1 || hour > 12 || minute > 59) return "";
+    return `${String(hour % 12 + (twelve[3].toLowerCase() === "pm" ? 12 : 0)).padStart(2, "0")}:${String(minute).padStart(2, "0")}`;
+  }
+  const time = text.match(/^(\d{1,2}):(\d{2})(?::\d{2}(?:\.\d+)?)?$/);
+  if (time && Number(time[1]) <= 23 && Number(time[2]) <= 59) return `${time[1].padStart(2, "0")}:${time[2]}`;
+  return "";
+}

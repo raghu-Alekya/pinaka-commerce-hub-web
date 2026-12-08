@@ -1,4 +1,3 @@
-import ShiftSettings from "./pos/restaurant/ShiftSettings";
 import { isUuid, normalizeStoreForConfiguration } from "../api/storeDetails";
 import { useEffect, useLayoutEffect, useMemo, useState } from "react";
 import { NavLink, useLocation, useNavigate, useParams } from "react-router-dom";
@@ -873,7 +872,6 @@ export default function StoreConfiguration() {
                   storeId={store?.uuid || ""}
                   store={store}
                   onCurrencyChange={updateStoreCurrency}
-                  onOpenShifts={() => nav(`${basePath}/shifts`)}
                   embedded
                 />
 
@@ -1034,7 +1032,7 @@ export default function StoreConfiguration() {
 
               ) : section === "shifts" ? (
 
-                restaurantStore ? <ShiftSettings key={storeId} storeId={storeId} /> : <StoreShifts
+                <StoreShifts
                   merchantId={merchantId || store?.merchantId || store?.merchant_id || merchant?.id}
                   storeId={storeId}
                   store={store}
