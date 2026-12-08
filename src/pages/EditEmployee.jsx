@@ -58,11 +58,11 @@ import {
 
   getEmployee,
 
-  uploadEmployeeProfileImage,
-
   deleteEmployeeProfileImage,
 
 } from "../api/employees";
+
+import { uploadStoreMedia } from "../api/media";
 
 function latestEligibleEmployeeDob() {
   const today = new Date();
@@ -354,6 +354,10 @@ export default function EditEmployee({ employee: employeeProp, onBack: onBackPro
 
   const [profileImageFile, setProfileImageFile] = useState(null);
 
+  const [pendingProfileImageUrl, setPendingProfileImageUrl] = useState("");
+
+  const [storeAssignments, setStoreAssignments] = useState(employee.storeAssignments || employee.store_assignments || []);
+
   const [uploadingProfileImage, setUploadingProfileImage] = useState(false);
 
   const [deletingProfileImage, setDeletingProfileImage] = useState(false);
@@ -464,6 +468,8 @@ export default function EditEmployee({ employee: employeeProp, onBack: onBackPro
         if (!active) return;
 
         const savedEmployee = response?.employee || response?.data?.employee || response?.data || response || {};
+
+        setStoreAssignments(savedEmployee.storeAssignments || savedEmployee.store_assignments || employee.storeAssignments || employee.store_assignments || []);
 
         const address = savedEmployee.address || savedEmployee.businessAddress || {};
 
@@ -1083,97 +1089,17 @@ export default function EditEmployee({ employee: employeeProp, onBack: onBackPro
 
 
 
-    try {
+    const previewUrl = URL.createObjectURL(file);
 
-      setUploadingProfileImage(true);
+    setProfileImage(previewUrl);
 
+    setProfileImageFile(file);
 
+    setPendingProfileImageUrl("");
 
-      // Show selected image immediately
+    setNotice("Photo ready. Save changes to add it to this store’s Media Library.");
 
-      const previewUrl = URL.createObjectURL(file);
-
-      setProfileImage(previewUrl);
-
-      setProfileImageFile(file);
-
-
-
-      const response = await uploadEmployeeProfileImage(employeeId, file);
-
-
-
-      console.log("Profile image upload response:", response);
-
-
-
-      const uploadedImageUrl =
-
-        response?.profileImageUrl ||
-
-        response?.employee?.profileImageUrl ||
-
-        null;
-
-
-
-      if (!uploadedImageUrl || response?.success === false) {
-
-        throw new Error(response?.message || "The server did not return a saved profile image.");
-
-      }
-
-      setProfileImage(uploadedImageUrl);
-
-
-
-      setProfileImageFile(null);
-
-
-
-      setNotice("Profile photo updated successfully.");
-
-    } catch (error) {
-
-      console.error("Profile image upload failed:", error);
-
-
-
-      // Restore the previous image if upload failed
-
-      setProfileImage(
-
-        employee.profileImageUrl || employee.profileImage || null,
-
-      );
-
-
-
-      setProfileImageFile(null);
-
-
-
-      const message =
-
-        error?.response?.data?.message ||
-
-        error?.response?.data?.error ||
-
-        error?.message ||
-
-        "Failed to upload profile photo.";
-
-
-
-      setNotice(Array.isArray(message) ? message.join(", ") : String(message));
-
-    } finally {
-
-      setUploadingProfileImage(false);
-
-      e.target.value = "";
-
-    }
+    e.target.value = "";
 
   };
 
@@ -1315,9 +1241,30 @@ export default function EditEmployee({ employee: employeeProp, onBack: onBackPro
 
     try {
 
-       const response = await updateEmployee(employeeId, formData);
+      let profileImageUrl = pendingProfileImageUrl;
+      const validStoreAssignment = storeAssignments.find((assignment) =>
+        /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(String(assignment?.storeId || assignment?.store_id || "")),
+      );
+      const assignedStoreId = validStoreAssignment?.storeId || validStoreAssignment?.store_id;
+      if (profileImageFile && !assignedStoreId) {
+        throw new Error("This employee has no valid store assignment. Assign the employee to a store before saving a profile photo to Media.");
+      }
+      if (profileImageFile && !profileImageUrl) {
+        setUploadingProfileImage(true);
+        const media = await uploadStoreMedia(assignedStoreId, profileImageFile, { caption: "Employee profile photo" });
+        profileImageUrl = media.url;
+        setPendingProfileImageUrl(profileImageUrl);
+        setProfileImage(profileImageUrl);
+        setProfileImageFile(null);
+      }
+      const response = await updateEmployee(employeeId, {
+        ...formData,
+        ...(profileImageUrl ? { profileImageUrl } : {}),
+      });
 
       console.log("Employee update response:", response);
+
+      setPendingProfileImageUrl("");
 
 
 
@@ -1358,6 +1305,7 @@ export default function EditEmployee({ employee: employeeProp, onBack: onBackPro
     } finally {
 
       setSaving(false);
+      setUploadingProfileImage(false);
 
     }
 

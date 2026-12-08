@@ -22,6 +22,7 @@ import FastKeys from "./FastKeys";
 import StoreCategories from "./StoreCategories";
 import StoreTags from "./StoreTags";
 import StoreAttributes from "./StoreAttributes";
+import MediaLibrary from "./MediaLibrary";
 import StoreShifts from "./StoreShifts"; 
 import SafeDrops from "./SafeDrops";
 import VoidItems from "./VoidItems";
@@ -101,6 +102,7 @@ const navGroups = [
       ["attributes", "bi-sliders", "Attributes"],
       ["products", "bi-box-seam", "Products"],
       ["fastkeys", "bi-key-fill", "Fast Keys"],
+      ["media", "bi-images", "Media"],
     ],
   },
   {
@@ -194,6 +196,7 @@ const sectionIntro = {
   modifiers: ["Add-ons & Modifiers", "Configure item options and choose which menu items can use them."],
   products: ["Products", "Manage the products listed in this store's catalog."],
   fastkeys: ["Fast Keys", "Configure quick access keys used by the store's point of sale."],
+  media: ["Media", "Browse and upload images stored in this store's WordPress media library."],
   orders: ["Orders", "Review and manage orders placed through this store."],
   tickets: ["Tickets", "Review customers using Pay Later at this store."],
   paymentrecords: ["Payment History", "Review payment transactions recorded for this store."],
@@ -208,7 +211,7 @@ const sectionIntro = {
 
 // These embedded pages already render their own page heading and description.
 const sectionsWithPageHeading = new Set([
-  "features", "roles", "users", "attendance", "customers", "vendors",
+  "features", "roles", "users", "attendance", "customers", "vendors", "media",
   "overview", "pos", "categories", "products", "fastkeys", "vendorhistory",
   "paymentrecords", "coupons", "discounts", "dynamic-pricing", "shifts", "safedrops", "voiditems", "orders", "tickets",
   "tags", "attributes", "menu", "modifiers", "zones", "tables", "reports",
@@ -902,6 +905,10 @@ export default function StoreConfiguration() {
                   store={store}
                   embedded
                 />
+
+              ) : section === "media" ? (
+
+                <MediaLibrary storeId={store?.uuid || storeId} />
 
               /* ===========================================
                  CATEGORIES
