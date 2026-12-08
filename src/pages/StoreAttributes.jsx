@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import ListActions from "../components/ListActions";
 import StoreTaxonomy from "./StoreTaxonomy";
 import "../styles/store-attributes.css";
 
@@ -90,11 +91,18 @@ function ConfigureAttributeTerms({ attribute, loadingTerms, onClose, onAddItem, 
   return <main className="configure-attribute-page">
     <header className="configure-attribute-header"><div><h2>Configure Terms</h2><p>Manage the available items for {attribute.name}.</p></div><button type="button" className="configure-attribute-back" onClick={onClose}><i className="bi bi-arrow-left" /> Back to Attributes</button></header>
     <section className="configure-attribute-card">
-      <div className="configure-attribute-card-heading"><span className="configure-attribute-icon"><i className="bi bi-list-check" /></span><div><h3>{attribute.name} items</h3><p>Add terms that can be assigned to products.</p></div></div>
       <form className="configure-attribute-add-form" onSubmit={submit}><label htmlFor="attribute-item-name">Item name</label><div><input id="attribute-item-name" value={itemName} onChange={(event) => setItemName(event.target.value)} placeholder="Enter item name" /><button type="submit" disabled={!itemName.trim() || saving}>{saving ? "Adding…" : "Add item"}</button></div></form>
       {error && <div className="configure-attribute-error" role="alert">{error}</div>}
       <div className="configure-attribute-items"><h4>Configured items <span>{terms.length}</span></h4>{loadingTerms ? <p className="configure-attribute-empty">Loading configured items…</p> : terms.length ? <ul>{terms.map((term, index) => <li className="configure-attribute-term-row" key={term.id || `${term.name}-${index}`}>
-        {editingTermId === term.id ? <form className="configure-attribute-term-edit" onSubmit={(event) => { event.preventDefault(); saveEdit(term); }}><input aria-label={`Edit ${term.name}`} value={editingName} onChange={(event) => setEditingName(event.target.value)} autoFocus /><button type="submit" disabled={!editingName.trim() || busyTermId === term.id}>{busyTermId === term.id ? "Saving…" : "Save"}</button><button type="button" onClick={() => { setEditingTermId(null); setEditingName(""); }} disabled={busyTermId === term.id}>Cancel</button></form> : <><span>{term.name || term.value || String(term)}</span><div className="configure-attribute-term-actions"><button type="button" onClick={() => { setEditingTermId(term.id); setEditingName(term.name || term.value || String(term)); setError(""); }} disabled={!term.id || busyTermId === term.id} title={term.id ? "Edit term" : "Term ID unavailable; refresh the attributes list"}>Edit</button><button type="button" className="danger" onClick={() => deleteTerm(term)} disabled={!term.id || busyTermId === term.id} title={term.id ? "Delete term" : "Term ID unavailable; refresh the attributes list"}>{busyTermId === term.id ? "Deleting…" : "Delete"}</button></div></>}
+        {editingTermId === term.id ? <form className="configure-attribute-term-edit" onSubmit={(event) => { event.preventDefault(); saveEdit(term); }}><input aria-label={`Edit ${term.name}`} value={editingName} onChange={(event) => setEditingName(event.target.value)} autoFocus /><button type="submit" disabled={!editingName.trim() || busyTermId === term.id}>{busyTermId === term.id ? "Saving…" : "Save"}</button><button type="button" onClick={() => { setEditingTermId(null); setEditingName(""); }} disabled={busyTermId === term.id}>Cancel</button></form> : <><span>{term.name || term.value || String(term)}</span><ListActions
+          onEdit={() => { setEditingTermId(term.id); setEditingName(term.name || term.value || String(term)); setError(""); }}
+          onDelete={() => deleteTerm(term)}
+          editLabel={`Edit ${term.name || "term"}`}
+          deleteLabel={`Delete ${term.name || "term"}`}
+          deleteIconClassName="bi bi-trash"
+          editDisabled={!term.id || busyTermId === term.id}
+          deleteDisabled={!term.id || busyTermId === term.id}
+        /></>}
       </li>)}</ul> : <p className="configure-attribute-empty">No items have been configured yet.</p>}</div>
     </section>
   </main>;

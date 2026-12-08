@@ -202,6 +202,15 @@ const featureName = (item) =>
       item?.feature_key ??
       item?.code ??
       "");
+const planStoreTypeRefs = (candidate) => {
+  const rawType = candidate?.applicableStoreType ?? candidate?.applicable_store_type ?? candidate?.storeType ?? candidate?.store_type ?? candidate?.store_type_id;
+  const nested = rawType && typeof rawType === "object"
+    ? [rawType.id, rawType.storeTypeId, rawType.store_type_id, rawType.code, rawType.storeTypeCode, rawType.name, rawType.storeTypeName]
+    : [rawType];
+  return [candidate?.storeTypeId, candidate?.store_type_id, candidate?.storeTypeName, candidate?.store_type_name, ...nested]
+    .filter(Boolean)
+    .map((value) => String(value).trim().toLowerCase());
+};
 const featureActions = (item) =>
   Array.isArray(item?.actions)
     ? item.actions
@@ -912,6 +921,8 @@ export default function AddStore({ embeddedStep = null, readOnly = false, onEdit
     );
   const typeName =
     (editing && !store.storeTypeId ? store.type : selectedType?.name || store.type) || merchantInfo?.typeName || "";
+  const restaurantStore = [selectedType?.name, selectedType?.storeTypeName, selectedType?.code, selectedType?.storeTypeCode, store.type, typeName]
+    .some((value) => /\brestaurants?\b/i.test(String(value || "").replace(/[_-]+/g, " ")));
   useEffect(() => {
     if (!editing || !activeSubscriptions || !activeStoreTypeId && !typeName) return;
     const matchingSubscription = extractActiveSubscription(activeSubscriptions, {
@@ -945,73 +956,54 @@ export default function AddStore({ embeddedStep = null, readOnly = false, onEdit
   );
 
   const matchedPlan = useMemo(() => {
-    const target = String(
-      subscription?.planId ||
-        subscription?.planCode ||
-        subscription?.planName ||
-        plan?.id ||
-        plan?.code ||
-        plan?.name ||
-        merchant?.planId ||
-        merchant?.plan ||
-        "",
-    )
-      .trim()
-      .toLowerCase();
-    const typeRefs = [store.storeTypeId, selectedType?.id, selectedType?.storeTypeId,
+    const targets = [subscription?.planId, subscription?.plan_id, subscription?.planCode,
+      subscription?.plan_code, subscription?.planName, subscription?.plan_name,
+      plan?.id, plan?.planId, plan?.code, plan?.planCode, plan?.name, plan?.planName,
+      merchant?.planId, merchant?.plan_id, merchant?.plan]
+      .filter(Boolean).map((value) => String(value).trim().toLowerCase());
+    const typeRefs = [activeStoreTypeId, store.storeTypeId, selectedType?.id, selectedType?.storeTypeId,
       selectedType?.code, selectedType?.storeTypeCode, selectedType?.name, store.type, typeName]
       .filter(Boolean).map((value) => String(value).trim().toLowerCase());
-    const getPlanTypeRefs = (candidate) => {
-      const rawType = candidate?.applicableStoreType ?? candidate?.storeType ?? candidate?.store_type ?? candidate?.store_type_id;
-      const nested = rawType && typeof rawType === "object"
-        ? [rawType.id, rawType.storeTypeId, rawType.store_type_id, rawType.code, rawType.storeTypeCode, rawType.name, rawType.storeTypeName]
-        : [rawType];
-      return [candidate?.storeTypeId, candidate?.store_type_id, candidate?.storeTypeName, candidate?.store_type_name, ...nested]
-        .filter(Boolean).map((value) => String(value).trim().toLowerCase());
-    };
-    const storeTypePlans = editing && typeRefs.length
-      ? masterPlans.filter((candidate) => getPlanTypeRefs(candidate).some((value) => typeRefs.includes(value)))
+    const storeTypePlans = typeRefs.length
+      ? masterPlans.filter((candidate) => planStoreTypeRefs(candidate).some((value) => typeRefs.includes(value)))
       : [];
     if (storeTypePlans.length === 1) return storeTypePlans[0];
-    if (!target) return null;
-    return masterPlans.find((candidate) =>
-      [candidate.id, candidate.planId, candidate.code, candidate.planCode, candidate.name, candidate.planName]
-        .filter(Boolean).some((value) => String(value).trim().toLowerCase() === target),
+    return (storeTypePlans.length ? storeTypePlans : masterPlans).find((candidate) =>
+      [candidate.id, candidate.planId, candidate.plan_id, candidate.code, candidate.planCode,
+        candidate.plan_code, candidate.name, candidate.planName, candidate.plan_name]
+        .filter(Boolean).some((value) => targets.includes(String(value).trim().toLowerCase())),
     ) || null;
-  }, [masterPlans, subscription, plan, merchant, editing, store.storeTypeId, selectedType, store.type, typeName]);
+  }, [masterPlans, subscription, plan, merchant, activeStoreTypeId, store.storeTypeId, selectedType, store.type, typeName]);
 
-  const planName =
-    matchedPlan?.name ||
-    matchedPlan?.planName ||
-    plan?.name ||
-    plan?.planName ||
-    subscription?.planName ||
-    subscription?.plan_name ||
-    subscription?.planCode ||
-    subscription?.plan_code ||
-    (typeof subscription?.plan === "string" ? subscription.plan : "") ||
-    merchant?.plan ||
-    "No active plan";
-  const displayedPlanPrice = editing && matchedPlan
+  const hasPlansForStoreType = masterPlans.some((candidate) => {
+    const typeRefs = [activeStoreTypeId, store.storeTypeId, selectedType?.id, selectedType?.storeTypeId,
+      selectedType?.code, selectedType?.storeTypeCode, selectedType?.name, store.type, typeName]
+      .filter(Boolean).map((value) => String(value).trim().toLowerCase());
+    return typeRefs.length > 0 && planStoreTypeRefs(candidate).some((value) => typeRefs.includes(value));
+  });
+
+  const planName = matchedPlan?.name || matchedPlan?.planName || (hasPlansForStoreType
+    ? "No compatible plan"
+    : plan?.name ||
+      plan?.planName ||
+      subscription?.planName ||
+      subscription?.plan_name ||
+      subscription?.planCode ||
+      subscription?.plan_code ||
+      (typeof subscription?.plan === "string" ? subscription.plan : "") ||
+      merchant?.plan ||
+      "No active plan");
+  const displayedPlanPrice = matchedPlan
     ? matchedPlan.basePrice ?? matchedPlan.base_price ?? matchedPlan.price ?? planPrice
-    : planPrice;
+    : hasPlansForStoreType ? null : planPrice;
 
   const billingModel = formatBillingLabel(
-    subscription?.billingModel ||
-      subscription?.billing_model ||
-      subscription?.billingType ||
-      plan?.billingModel ||
-      plan?.billing_model ||
-      matchedPlan?.billingModel ||
-      matchedPlan?.billing_model,
+    matchedPlan?.billingModel || matchedPlan?.billing_model || (hasPlansForStoreType ? "" :
+      subscription?.billingModel || subscription?.billing_model || subscription?.billingType || plan?.billingModel || plan?.billing_model),
   );
   const billingCycle = formatBillingLabel(
-    subscription?.billingCycle ||
-      subscription?.billing_cycle ||
-      plan?.billingCycle ||
-      plan?.billing_cycle ||
-      matchedPlan?.billingCycle ||
-      matchedPlan?.billing_cycle,
+    matchedPlan?.billingCycle || matchedPlan?.billing_cycle || (hasPlansForStoreType ? "" :
+      subscription?.billingCycle || subscription?.billing_cycle || plan?.billingCycle || plan?.billing_cycle),
   );
   const billing = billingCycle || billingModel || "—";
   const billingType = billingModel || billingCycle || "—";
@@ -1022,12 +1014,13 @@ export default function AddStore({ embeddedStep = null, readOnly = false, onEdit
     matchedPlan?.includedFeatures ??
     matchedPlan?.included_features ??
     matchedPlan?.features ??
-    plan?.included_features ??
-    plan?.includedFeatures ??
-    plan?.entitlements ??
-    subscription?.included_features ??
-    subscription?.includedFeatures ??
-    subscription?.entitlements;
+    (hasPlansForStoreType ? undefined :
+      plan?.included_features ??
+      plan?.includedFeatures ??
+      plan?.entitlements ??
+      subscription?.included_features ??
+      subscription?.includedFeatures ??
+      subscription?.entitlements);
 
   const includedFeatures = useMemo(() => {
     const raw = listFrom(planFeatureList);
@@ -1514,27 +1507,13 @@ export default function AddStore({ embeddedStep = null, readOnly = false, onEdit
 
   useEffect(() => {
     if (!storeTypes.length) return;
-    const wanted = [
-      store.storeTypeId,
-      store.type,
-      merchantInfo?.typeId,
-      merchantInfo?.typeName,
-    ]
-      .filter(Boolean)
-      .map((value) => String(value).toLowerCase());
-    if (!wanted.length) return;
-    const match = storeTypes.find((item) =>
-      [
-        item.id,
-        item.storeTypeId,
-        item.code,
-        item.storeTypeCode,
-        item.name,
-        item.storeTypeName,
-      ]
-        .filter(Boolean)
-        .some((value) => wanted.includes(String(value).toLowerCase())),
-    );
+    const wantedId = String(store.storeTypeId || "").trim().toLowerCase();
+    const wantedName = String(store.type || "").trim().toLowerCase();
+    if (!wantedId && !wantedName) return;
+    const identities = (item) => [item.id, item.storeTypeId, item.store_type_id, item._id, item.code, item.storeTypeCode, item.store_type_code, item.name, item.storeTypeName]
+      .filter(Boolean).map((value) => String(value).trim().toLowerCase());
+    const match = (wantedId && storeTypes.find((item) => identities(item).slice(0, 6).includes(wantedId))) ||
+      (wantedName && storeTypes.find((item) => identities(item).includes(wantedName)));
     if (!match) return;
     const value = String(
       match.id ?? match.storeTypeId ?? match.code ?? match.name,
@@ -1545,7 +1524,7 @@ export default function AddStore({ embeddedStep = null, readOnly = false, onEdit
       storeTypeId: value,
       type: match.name || match.storeTypeName || current.type,
     }));
-  }, [storeTypes, store.storeTypeId, store.type, merchantInfo]);
+  }, [storeTypes, store.storeTypeId, store.type]);
 
   // Load merchant context
   useEffect(() => {
@@ -2340,16 +2319,18 @@ export default function AddStore({ embeddedStep = null, readOnly = false, onEdit
       }
       if (store.currency && !/^[A-Z]{3}$/.test(store.currency))
         addError("Currency", "Select a valid three-letter currency code.");
-      for (const row of store.hours) {
-        if (!["Open", "Closed"].includes(row.status))
-          addError(`${row.day} Schedule`, "Select Open or Closed for " + row.day + ".");
-        if (row.status === "Open" && (row.open || row.close) &&
-          (!/^([01]\d|2[0-3]):[0-5]\d$/.test(row.open) ||
-           !/^([01]\d|2[0-3]):[0-5]\d$/.test(row.close) || row.open === row.close))
-          addError(`${row.day} Schedule`, "Enter different opening and closing times for " + row.day + ". Overnight hours are supported.");
-        const shifts = Number(row.shifts);
-        if (!Number.isInteger(shifts) || shifts < 0 || shifts > 100)
-          addError(`${row.day} Schedule`, "Enter a shift count from 0 to 100 for " + row.day + ".");
+      if (!restaurantStore) {
+        for (const row of store.hours) {
+          if (!["Open", "Closed"].includes(row.status))
+            addError(`${row.day} Schedule`, "Select Open or Closed for " + row.day + ".");
+          if (row.status === "Open" && (row.open || row.close) &&
+            (!/^([01]\d|2[0-3]):[0-5]\d$/.test(row.open) ||
+             !/^([01]\d|2[0-3]):[0-5]\d$/.test(row.close) || row.open === row.close))
+            addError(`${row.day} Schedule`, "Enter different opening and closing times for " + row.day + ". Overnight hours are supported.");
+          const shifts = Number(row.shifts);
+          if (!Number.isInteger(shifts) || shifts < 0 || shifts > 100)
+            addError(`${row.day} Schedule`, "Enter a shift count from 0 to 100 for " + row.day + ".");
+        }
       }
       if (errors.length) return errors.join("\n");
     }
@@ -3161,7 +3142,7 @@ export default function AddStore({ embeddedStep = null, readOnly = false, onEdit
               />
             </div>
           </Panel>
-          <Panel
+          {!restaurantStore && <Panel
             title="Operating Schedule"
             subtitle="Configure the opening and closing time for each day."
             action={
@@ -3248,7 +3229,7 @@ export default function AddStore({ embeddedStep = null, readOnly = false, onEdit
                 </tbody>
               </table>
             </div>
-          </Panel>
+          </Panel>}
         </div>
         <div className="sf-details-side">
           <Panel title="Store Logo" subtitle="Upload a logo for this store.">

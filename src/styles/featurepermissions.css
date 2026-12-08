@@ -485,11 +485,11 @@
 .feature-permissions-page .fp-btn-secondary {
   min-width: 180px;
 
-  border: 1px solid #d5e0ef;
+  border: 1px solid #5143bc;
 
   background: #ffffff;
 
-  color: #173d70;
+  color: #5143bc;
 
   box-shadow: none;
 }
@@ -510,7 +510,7 @@
 
   border: 0;
 
-  background: #684ee3;
+  background: #5143bc;
 
   color: #ffffff;
 

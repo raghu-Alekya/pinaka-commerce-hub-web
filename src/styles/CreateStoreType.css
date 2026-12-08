@@ -1109,9 +1109,9 @@
   width: auto;
   min-width: 180px;
   padding: 0 24px;
-  border: 1px solid #dce8f4;
+  border: 1px solid #5143bc;
   background: #ffffff;
-  color: #25466f;
+  color: #5143bc;
 }
 
 .store-type-form-card .store-type-submit-button {
@@ -1119,7 +1119,7 @@
   min-width: 180px;
   padding: 0 24px;
   border: 0;
-  background: #684ee3;
+  background: #5143bc;
   color: #ffffff;
   box-shadow: 0 4px 10px rgba(104, 78, 227, 0.16);
 }
@@ -1130,7 +1130,7 @@
 }
 
 .store-type-form-card .store-type-submit-button:hover:not(:disabled) {
-  background: #5b43d1;
+  background: #5143bc;
 }
 
 .store-type-form-card .store-type-submit-button:disabled,
