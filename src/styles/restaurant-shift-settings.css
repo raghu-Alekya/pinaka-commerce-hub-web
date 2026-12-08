@@ -1,0 +1,15 @@
+.restaurant-shift-settings { padding: 24px; color: #1e2740; }
+.restaurant-shift-settings h1 { margin: 0 0 8px; font-size: 24px; }
+.restaurant-shift-settings header p { margin: 0 0 24px; color: #68758b; }
+.restaurant-shift-settings form { background: #fff; border: 1px solid #e1e5ed; border-radius: 10px; padding: 24px; }
+.restaurant-shift-summary { display: grid; grid-template-columns: 190px minmax(120px, 220px); gap: 20px 24px; align-items: center; padding-bottom: 24px; border-bottom: 1px solid #e9ecf2; }
+.restaurant-shift-settings input, .restaurant-shift-settings select { min-height: 40px; padding: 8px 12px; border: 1px solid #d5dce7; border-radius: 6px; background: white; color: inherit; font: inherit; min-width: 0; }
+.restaurant-shift-settings input:focus, .restaurant-shift-settings select:focus { outline: 2px solid #a99aef; outline-offset: 1px; }
+.restaurant-shift-rows fieldset { display: grid; grid-template-columns: 190px minmax(0, 1fr); gap: 24px; border: 0; border-bottom: 1px solid #e9ecf2; padding: 24px 0; margin: 0; min-width: 0; }
+.restaurant-shift-rows legend { float: left; width: 190px; font-weight: 600; padding: 10px 0; }
+.restaurant-shift-fields { display: flex; flex-wrap: wrap; gap: 16px; }
+.restaurant-shift-fields label { display: flex; align-items: center; gap: 10px; font-size: 14px; }
+.restaurant-shift-fields input[type=text] { width: 200px; }
+.restaurant-shift-save { margin-top: 24px; padding: 10px 20px; border: 0; border-radius: 6px; background: #6955d8; color: white; font: inherit; cursor: pointer; }
+.restaurant-shift-save:disabled { opacity: .5; cursor: default; }
+@media (max-width: 760px) { .restaurant-shift-settings { padding: 16px; } .restaurant-shift-summary { grid-template-columns: 1fr; gap: 10px; } .restaurant-shift-rows fieldset { display: block; } .restaurant-shift-rows legend { float: none; width: auto; } .restaurant-shift-fields { flex-direction: column; } .restaurant-shift-fields label { justify-content: space-between; } .restaurant-shift-fields input { width: 65%; } }

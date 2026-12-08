@@ -26,6 +26,16 @@ import { isGroceryStore } from "../../utils/storeType";
  
 const configurationCards = [
     {
+        id: "shift-management",
+        icon: "clock-history",
+        iconClass: "purple",
+        title: "Shift Management",
+        description: "View and manage restaurant shifts.",
+        component: "shift-management",
+        enabled: true,
+        restaurantOnly: true,
+    },
+    {
         id: "currency-tax",
         icon: "gear",
         iconClass: "blue",
@@ -204,7 +214,7 @@ const initialSafeSettings = {
     cashierInitiated: true, reasonRequired: true, tubeSize: "", tubes: [], drops: [],
 };
  
-export default function PosConfiguration({ merchantId, storeId, store, onCurrencyChange, embedded = false } = {}) {
+export default function PosConfiguration({ merchantId, storeId, store, onCurrencyChange, onOpenShifts, embedded = false } = {}) {
     const [registers, setRegisters] = useState(() => (storeId ? [] : initialRegisters));
     const [mappings, setMappings] = useState(() => (storeId ? [] : initialMappings));
     const [safeSettings, setSafeSettings] = useState(initialSafeSettings);
@@ -296,6 +306,7 @@ export default function PosConfiguration({ merchantId, storeId, store, onCurrenc
     const isRestaurant = typeCandidates.some((value) => /\brestaurants?\b/i.test(String(value || "").replace(/[_-]+/g, " ")));
     const groceryStore = isGroceryStore(store);
     const filteredCards = configurationCards.filter((card) => {
+        if (card.restaurantOnly && !isRestaurant) return false;
         if (isRestaurant && restaurantHiddenComponents.has(card.component)) return false;
         if (card.component === "pay-later" && !groceryStore) return false;
         if (card.component === "device-mapping" && !embedded) return false;
@@ -427,6 +438,10 @@ export default function PosConfiguration({ merchantId, storeId, store, onCurrenc
                             }`}
                             onClick={() => {
                                 if (card.enabled) {
+                                    if (card.component === "shift-management") {
+                                        onOpenShifts?.();
+                                        return;
+                                    }
                                     setSelectedConfig(card.component);
                                 }
                             }}
