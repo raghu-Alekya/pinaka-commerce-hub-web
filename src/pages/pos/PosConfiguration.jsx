@@ -1,3 +1,4 @@
+import ShiftSettings from "./restaurant/ShiftSettings";
 import { useEffect, useMemo, useRef, useState } from "react";
 import "../../styles/pos-configuration.css";
 import { ApiError, pendingStoreRead } from "../../api/http";
@@ -214,7 +215,7 @@ const initialSafeSettings = {
     cashierInitiated: true, reasonRequired: true, tubeSize: "", tubes: [], drops: [],
 };
  
-export default function PosConfiguration({ merchantId, storeId, store, onCurrencyChange, onOpenShifts, embedded = false } = {}) {
+export default function PosConfiguration({ merchantId, storeId, store, onCurrencyChange, embedded = false } = {}) {
     const [registers, setRegisters] = useState(() => (storeId ? [] : initialRegisters));
     const [mappings, setMappings] = useState(() => (storeId ? [] : initialMappings));
     const [safeSettings, setSafeSettings] = useState(initialSafeSettings);
@@ -329,6 +330,8 @@ export default function PosConfiguration({ merchantId, storeId, store, onCurrenc
  
     const renderSelectedContent = () => {
         switch (selectedConfig) {
+            case "shift-management":
+                return <ShiftSettings key={storeId} storeId={storeId} onBack={() => requestLeave(null)} />;
             case "tax":
                 return <TaxConfiguration />;
  
@@ -438,10 +441,6 @@ export default function PosConfiguration({ merchantId, storeId, store, onCurrenc
                             }`}
                             onClick={() => {
                                 if (card.enabled) {
-                                    if (card.component === "shift-management") {
-                                        onOpenShifts?.();
-                                        return;
-                                    }
                                     setSelectedConfig(card.component);
                                 }
                             }}

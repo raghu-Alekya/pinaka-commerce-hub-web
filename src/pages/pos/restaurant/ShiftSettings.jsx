@@ -1,10 +1,10 @@
 import { loadStorePosConfiguration } from "../storePosConfiguration";
-import { saveShiftSettings } from "../../../api/shiftSettings";
+import { saveShiftSettings, normalizeShiftTime } from "../../../api/shiftSettings";
 import { useEffect, useRef, useState } from "react";
 import "../../../styles/restaurant-shift-settings.css";
 
 const blankShift = index => ({ shift_id: index + 1, name: "", start: "", end: "" });
-export default function ShiftSettings({ storeId }) {
+export default function ShiftSettings({ storeId, onBack }) {
   const storageKey = `restaurant-shift-settings:${storeId}`;
   const [settings, setSettings] = useState(() => {
     try {
@@ -25,7 +25,7 @@ export default function ShiftSettings({ storeId }) {
       .then(record => {
         if (!active) return;
         if (Array.isArray(record?.manage_shifts)) {
-          setSettings({ shift_count: Number(record.shift_count) || record.manage_shifts.length || 1, total_hours: record.total_hours ?? 24, shifts: record.manage_shifts.map((shift, index) => ({ shift_id: shift.shift_num || index + 1, name: shift.name || "", start: shift.start || "", end: shift.end || "" })) });
+          setSettings({ shift_count: Number(record.shift_count) || record.manage_shifts.length || 1, total_hours: record.total_hours ?? 24, shifts: record.manage_shifts.map((shift, index) => ({ shift_id: shift.shift_num || index + 1, name: shift.name || "", start: normalizeShiftTime(shift.start ?? shift.start_time ?? shift.from), end: normalizeShiftTime(shift.end ?? shift.end_time ?? shift.to) })) });
           setExisting(true);
         }
       })
@@ -67,7 +67,7 @@ export default function ShiftSettings({ storeId }) {
     }
   };
   return <section className="restaurant-shift-settings" aria-label="Shift settings">
-    <header><h1>Shift Settings</h1><p>Set the number of shifts and their working hours.</p></header>
+    <header>{onBack && <button type="button" className="sm-button-outline" onClick={onBack} disabled={saving}>Back to POS Configuration</button>}<h1>Shift Settings</h1><p>Set the number of shifts and their working hours.</p></header>
     <form onSubmit={save}>
       <fieldset disabled={saving || loading || loadFailed} style={{ border: 0, padding: 0, margin: 0, minWidth: 0 }}>
       <div className="restaurant-shift-summary">
