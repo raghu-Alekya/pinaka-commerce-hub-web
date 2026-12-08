@@ -266,6 +266,51 @@
     background: #f5f6fa;
 }
 
+.products-bulk-toolbar { display: flex; align-items: center; gap: 8px; padding: 0; }
+.products-bulk-toolbar select { box-sizing: border-box; min-width: 132px; height: 40px; padding: 0 10px; border: 1px solid #d7dce6; border-radius: 7px; background: #fff; color: #34425d; font: inherit; }
+.products-bulk-toolbar > button,
+.products-bulk-edit-panel > button { min-height: 38px; padding: 0 16px; border: 1px solid #5143bc; border-radius: 6px; background: #5143bc; color: #fff; font-weight: 600; cursor: pointer; }
+.products-bulk-toolbar > button:disabled,
+.products-bulk-edit-panel > button:disabled { opacity: .5; cursor: not-allowed; }
+.products-bulk-toolbar > span { color: #71809a; font-size: 12px; }
+.products-bulk-notice { margin: 10px 14px 0; color: #087443; font-size: 13px; }
+.products-toolbar { flex-wrap: wrap; row-gap: 8px; }
+.products-toolbar .filter-options { order: 1; flex: 1 1 720px; min-width: 0; overflow: visible; flex-wrap: wrap; }
+.products-toolbar .filter-search { order: 2; flex: 0 1 230px; min-width: 190px; margin-left: auto; }
+.products-bulk-edit-row > td { padding: 0 !important; }
+.products-bulk-edit-panel { display: grid; grid-template-columns: minmax(180px, 1.05fr) minmax(190px, .9fr) minmax(0, 1.2fr); gap: 14px 18px; min-width: 0; padding: 16px; background: #f7f8fb; border-bottom: 1px solid #d7dce6; }
+.products-bulk-edit-panel > section { min-width: 0; }
+.products-bulk-edit-panel h3 { margin: 0 0 10px; color: #46536a; font-size: 13px; font-weight: 600; text-transform: uppercase; }
+.products-bulk-selected-list { max-height: 140px; overflow: auto; border: 1px solid #d9dee7; background: #fff; }
+.products-bulk-category-list { max-height: 224px; overflow: auto; border: 1px solid #d9dee7; background: #fff; }
+.products-bulk-selected-list > div { display: flex; align-items: center; gap: 8px; min-height: 29px; padding: 0 8px; color: #46536a; font-size: 13px; }
+.products-bulk-selected-list > div button { flex: 0 0 auto; padding: 0 4px; border: 0; background: transparent; color: #4a4a4a; font-size: 19px; cursor: pointer; }
+.products-bulk-category-list > label { display: flex; align-items: center; gap: 7px; min-height: 26px; padding-right: 8px; color: #46536a; font-size: 13px; }
+.products-bulk-category-list input { accent-color: #5143bc; }
+.products-bulk-section-label { display: block; margin: 0 0 8px; color: #46536a; font-size: 13px; }
+.products-bulk-field { display: grid; gap: 5px; margin-top: 12px; color: #46536a; font-size: 12px; }
+.products-bulk-taxonomy select { box-sizing: border-box; width: 100%; height: 38px; padding: 0 10px; border: 1px solid #d1d8e3; border-radius: 6px; background: #fff; color: #34425d; font: 13px Inter, "Segoe UI", sans-serif; outline: none; }
+.products-bulk-taxonomy select:focus { border-color: #8172ef; box-shadow: 0 0 0 2px #5143bc18; }
+.products-bulk-tags textarea { min-height: 62px; padding: 8px; border: 1px solid #d9dee7; border-radius: 3px; resize: vertical; font: inherit; }
+.products-bulk-tags small { color: #7a879b; }
+.products-bulk-data { display: grid; grid-template-columns: minmax(72px, 88px) minmax(0, 1fr); align-content: start; align-items: center; gap: 8px 10px; min-width: 0; }
+.products-bulk-data h3 { grid-column: 1 / -1; margin-bottom: 2px; }
+.products-bulk-data label { display: contents; color: #59667a; font-size: 13px; }
+.products-bulk-price-controls { grid-column: 1 / -1; display: grid; grid-template-columns: minmax(0, 1fr) 115px; align-items: end; gap: 8px; min-width: 0; }
+.products-bulk-price-controls > label { display: grid !important; gap: 4px; min-width: 0; }
+.products-bulk-price-controls > input { width: 100%; min-width: 0; }
+.products-bulk-data input,
+.products-bulk-data select { box-sizing: border-box; width: 100%; min-width: 0; height: 34px; padding: 0 9px; border: 1px solid #c7ced9; border-radius: 5px; background: #fff; color: #34425d; font: inherit; }
+.products-bulk-edit-panel > footer { grid-column: 1 / -1; display: flex; gap: 8px; padding-top: 4px; }
+.products-bulk-edit-panel > footer button { min-height: 36px; padding: 0 15px; border: 1px solid #5143bc; border-radius: 4px; background: #5143bc; color: #fff; font-weight: 600; cursor: pointer; }
+.products-bulk-edit-panel > footer .products-bulk-cancel { border-color: #c7ced9; background: #fff; color: #46536a; }
+.products-bulk-edit-panel > footer button:disabled { opacity: .5; cursor: not-allowed; }
+.products-col-select { width: 42px; }
+.products-select-heading,
+.products-select-cell { width: 42px; padding-left: 12px !important; padding-right: 6px !important; text-align: center !important; }
+.products-select-heading input,
+.products-select-cell input { width: 16px; height: 16px; accent-color: #5143bc; cursor: pointer; }
+
 /* =========================================================
    TABLE HEADER
 ========================================================= */
