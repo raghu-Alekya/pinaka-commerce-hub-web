@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import FiltersBar from "../components/FiltersBar";
 import ListActions from "../components/ListActions";
 import Pagination from "../components/Pagination";
@@ -131,6 +132,7 @@ export default function StoreTaxonomy({
   initialTab = "categories",
   ConfigureTermsComponent,
 }) {
+  const navigate = useNavigate();
 
   /* =======================================================
      TAB
@@ -212,6 +214,11 @@ export default function StoreTaxonomy({
   const [configuringAttribute, setConfiguringAttribute] = useState(null);
   const [attributeTermsLoading, setAttributeTermsLoading] = useState(false);
   const [taxonomyActionError, setTaxonomyActionError] = useState("");
+  const openTaxonomyProducts = (item, type) => {
+    if (!storeId) return;
+    const params = new URLSearchParams(type === "category" ? { category: String(item.id) } : { tag: item.name });
+    navigate(`/stores/${encodeURIComponent(storeId)}/configuration/products?${params.toString()}`);
+  };
 
   const applyTaxonomies = useCallback((response) => {
     const data = response?.taxonomies || response?.data?.taxonomies || response?.data || response || {};
@@ -1083,10 +1090,9 @@ export default function StoreTaxonomy({
 
                     <td>
 
-                      <strong className="count-value">
-                        {item.productCount ??
-                          0}
-                      </strong>
+                      <button type="button" className="count-value taxonomy-product-count" onClick={() => openTaxonomyProducts(item, "category")} aria-label={`View ${item.productCount ?? 0} products in ${item.name}`}>
+                        {item.productCount ?? 0}
+                      </button>
 
                     </td>
 
@@ -1296,10 +1302,9 @@ export default function StoreTaxonomy({
 
                     <td>
 
-                      <strong className="count-value">
-                        {item.productCount ??
-                          0}
-                      </strong>
+                      <button type="button" className="count-value taxonomy-product-count" onClick={() => openTaxonomyProducts(item, "tag")} aria-label={`View ${item.productCount ?? 0} products tagged ${item.name}`}>
+                        {item.productCount ?? 0}
+                      </button>
 
                     </td>
 

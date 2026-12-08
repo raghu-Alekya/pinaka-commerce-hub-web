@@ -220,6 +220,31 @@ export default function MenuManagement({
     const [modifierPage, setModifierPage] = useState(1);
     const [modifierPageSize, setModifierPageSize] = useState(5);
 
+    const beginCreateSavedMenu = async () => {
+        try {
+            const catalog = await menusApi.menuCatalog(storeId);
+            const configured = catalog?.currency_taxes_configured === true;
+            if (!configured) {
+                window.alert("Configure Currency & Taxes for this store before creating a menu.");
+                return;
+            }
+        } catch (error) {
+            window.alert(error?.message || "Could not check Currency & Taxes for this store.");
+            return;
+        }
+        setEditingMenuName("");
+        setEditingChannelId("");
+        setMenuTypeName("");
+        setMenuDescription("");
+        setMenuCategoryNames([]);
+        setMenuTargetChannels([]);
+        setEditingSavedMenuId("");
+        setMenuFormProductIds([]);
+        setExpandedMenuGroups({});
+        setMenuFormError("");
+        setShowMenuTypeForm(true);
+    };
+
     // =========================================================
     // PRODUCT LOAD ERROR
     // =========================================================
@@ -293,7 +318,8 @@ export default function MenuManagement({
         const assignments = platform === "ORDEROUT"
             ? Object.fromEntries((data.categories || []).map((category) => [String(category.id), (category.entities || []).filter((entity) => entity.type === "ITEM").map((entity) => String(entity.id))]))
             : selection.category_product_ids || Object.fromEntries(categoryIds.map((id) => [id, (selection.items || []).filter((item) => productCategoryIds(item).includes(id)).map((item) => String(item.id))]));
-        const catalogById = new Map(products.map((product) => [String(product.id), product]));
+        const catalogById = new Map(productGroups.flatMap(({ product, variants }) => [product, ...variants])
+            .map((product) => [String(product.id), product]));
         const currentCategoryIds = new Set(menuFormCategories.map((category) => String(category.id)));
         const canReconcile = catalogById.size > 0 && currentCategoryIds.size > 0;
         const currentAssignments = canReconcile
@@ -585,9 +611,15 @@ export default function MenuManagement({
         }
 
     } catch (error) {
-        setMenuFormError(
-            error?.message || "Could not save menu."
-        );
+        const message = error?.message || "Could not save menu.";
+        const taxClassMatch = message.match(/Tax class ["']?([^"']+)["']? is not configured for this store/i);
+        const taxMessage = taxClassMatch
+            ? `Tax class "${taxClassMatch[1]}" is not configured for this store. Add this class and its rate in Currency & Taxes, then save the menu again.`
+            : /Configure Currency & Taxes/i.test(message)
+                ? "Configure the store currency and tax rates in Currency & Taxes before saving this menu."
+                : null;
+        setMenuFormError(taxMessage || message);
+        if (taxMessage) window.alert(taxMessage);
         try {
             const rows = await menusApi.list(resolvedStoreId);
             setSavedMenuRecords(Array.isArray(rows) ? rows : rows?.menus || []);
@@ -1266,7 +1298,8 @@ export default function MenuManagement({
                 const id = String(item.id ?? item.product_id ?? item.productId ?? item);
                 const categoryNames = (selection.category_product_ids || {});
                 const assignedCategories = Object.entries(categoryNames).filter(([, ids]) => Array.isArray(ids) && ids.map(String).includes(id)).map(([categoryId]) => menuFormCategories.find((category) => String(category.id) === String(categoryId))?.name).filter(Boolean);
-                const catalogProduct = productGroups.find(({ product }) => String(product.id) === id)?.product;
+                const catalogProduct = productGroups.flatMap(({ product, variants }) => [product, ...variants])
+                    .find((product) => String(product.id) === id);
                 return { item: typeof item === "object" ? item : { id }, category: assignedCategories.join(" / ") || catalogProduct?.category?.name || catalogProduct?.category || "Not provided", catalogProduct };
             });
         const destination = menuTargetOptions.find((option) => option.id === (platform === "ONLINE" ? "website" : String(platform || "").toLowerCase()))?.label || platform || "Not provided";
@@ -1275,7 +1308,7 @@ export default function MenuManagement({
         return <div className="products-page employee-view-page order-detail-page restaurant-menu-view-page">
             <header className="employee-view-header order-detail-heading-row restaurant-menu-view-heading"><div><h1>{menuName}</h1><p>Menu details and included products.</p></div><div className="restaurant-menu-view-heading-actions"><span className={"restaurant-menu-list-status " + (status === "Published" ? "published" : "draft")}>{status}</span><button type="button" className="restaurant-menu-back-button" onClick={() => setViewingSavedMenu(null)}><i className="bi bi-arrow-left" /> Back</button></div></header>
             <section className="employee-view-card order-detail-block restaurant-menu-view-card"><div className="employee-view-card-header"><span><i className="bi bi-journal-text" /></span><h2>Menu</h2></div><dl className="employee-view-grid"><div className="employee-view-field"><dt>Menu name</dt><dd>{menuName}</dd></div><div className="employee-view-field"><dt>Status</dt><dd>{status}</dd></div><div className="employee-view-field"><dt>Categories</dt><dd>{categories.length || (selection.category_ids || []).length}</dd></div><div className="employee-view-field"><dt>Show menu on</dt><dd>{destination}</dd></div><div className="employee-view-field"><dt>Last updated</dt><dd>{updatedAt ? new Date(updatedAt).toLocaleString() : "Not provided"}</dd></div><div className="employee-view-field"><dt>Description</dt><dd>{menu.menu_description || menu.menuDescription || "Not provided"}</dd></div></dl></section>
-            <section className="restaurant-menu-view-card"><h2><i className="bi bi-box-seam" /> Products</h2><div className="restaurant-menu-view-table-wrap"><table className="restaurant-menu-view-table"><thead><tr><th>Product</th><th>Categories</th><th>Original price</th><th>Changed price</th></tr></thead><tbody>{itemRows.map(({ item, category, catalogProduct }) => { const id = String(item.id ?? item.product_id ?? item.productId ?? ""); const product = catalogProduct || productGroups.find(({ product: entry }) => String(entry.id) === id)?.product; const originalPrice = Number(product?.price ?? item.original_price ?? item.originalPrice ?? item.price) || 0; const changedPrice = Number(item.changed_price ?? item.changedPrice ?? item.menu_price ?? menuItemEdits["menu:" + menuName]?.[id]?.price ?? item.price ?? originalPrice) || 0; return <tr key={id}><td>{item.name || item.title || product?.name || "Product " + id}</td><td>{category}</td><td>{formatCurrency(originalPrice, store?.currency, store?.currencySymbol)}</td><td>{formatCurrency(changedPrice, store?.currency, store?.currencySymbol)}</td></tr>; })}{!itemRows.length && <tr><td colSpan="4" className="restaurant-menu-view-empty">No products in this menu.</td></tr>}</tbody></table></div></section>
+            <section className="restaurant-menu-view-card"><h2><i className="bi bi-box-seam" /> Products</h2><div className="restaurant-menu-view-table-wrap"><table className="restaurant-menu-view-table"><thead><tr><th>Product</th><th>Categories</th><th>Original price</th><th>Changed price</th></tr></thead><tbody>{itemRows.map(({ item, category, catalogProduct }) => { const id = String(item.id ?? item.product_id ?? item.productId ?? ""); const product = catalogProduct || productGroups.flatMap(({ product: entry, variants }) => [entry, ...variants]).find((entry) => String(entry.id) === id); const originalPrice = Number(product?.price ?? item.original_price ?? item.originalPrice ?? item.price) || 0; const changedPrice = Number(item.changed_price ?? item.changedPrice ?? item.menu_price ?? menuItemEdits["menu:" + menuName]?.[id]?.price ?? item.price ?? originalPrice) || 0; const currency = product?.currency || store?.currency; const currencySymbol = product?.currency_symbol || product?.currencySymbol || store?.currencySymbol; return <tr key={id}><td>{item.name || item.title || product?.name || "Product " + id}</td><td>{category}</td><td>{formatCurrency(originalPrice, currency, currencySymbol)}</td><td>{formatCurrency(changedPrice, currency, currencySymbol)}</td></tr>; })}{!itemRows.length && <tr><td colSpan="4" className="restaurant-menu-view-empty">No products in this menu.</td></tr>}</tbody></table></div></section>
             <div className="restaurant-menu-view-footer"><button type="button" className="restaurant-menu-header-save" onClick={() => { setViewingSavedMenu(null); beginEditSavedMenu(menu); }}>Edit Menu</button></div>
         </div>;
     }
@@ -1302,19 +1335,7 @@ export default function MenuManagement({
                         <button
                             type="button"
                             className="restaurant-menu-create-button"
-                            onClick={() => {
-                                setEditingMenuName("");
-                                setEditingChannelId("");
-                                setMenuTypeName("");
-                                setMenuDescription("");
-                                setMenuCategoryNames([]);
-                                setMenuTargetChannels([]);
-                                setEditingSavedMenuId("");
-                                setMenuFormProductIds([]);
-                                setExpandedMenuGroups({});
-                                setMenuFormError("");
-                                setShowMenuTypeForm(true);
-                            }}
+                            onClick={beginCreateSavedMenu}
                         >
                             <i className="bi bi-plus-lg" />
                             Create Menu
@@ -1786,7 +1807,7 @@ export default function MenuManagement({
                                                 const dietType = getMenuDietType({ tags: [tag] });
                                                 return <span key={`${tag}-${index}`}>{index > 0 && " / "}<span className={dietType ? `restaurant-menu-diet-tag ${dietType}` : undefined}>{tag}</span></span>;
                                             })}</small>}</div></td>
-                                            <td>{menuEditMode ? <div className="restaurant-menu-price-editor"><small className="restaurant-menu-original-price">Original price: {formatCurrency(sourcePrice, store?.currency, store?.currencySymbol)}</small><label className="restaurant-menu-input"><span>{store?.currencySymbol || "?"}</span><input aria-label={`Edited ${activeMenuLabel} price for ${product.name}`} type="number" min="0" step="0.01" value={price} onChange={(event) => updateMenuItem(product, "price", event.target.value)} /></label></div> : formatCurrency(price, store?.currency, store?.currencySymbol)}</td>
+                                            <td>{menuEditMode ? <div className="restaurant-menu-price-editor"><small className="restaurant-menu-original-price">Original price: {formatCurrency(sourcePrice, product.currency || store?.currency, product.currency_symbol || product.currencySymbol || store?.currencySymbol)}</small><label className="restaurant-menu-input"><span>{product.currency_symbol || product.currencySymbol || store?.currencySymbol || "?"}</span><input aria-label={`Edited ${activeMenuLabel} price for ${product.name}`} type="number" min="0" step="0.01" value={price} onChange={(event) => updateMenuItem(product, "price", event.target.value)} /></label></div> : formatCurrency(price, product.currency || store?.currency, product.currency_symbol || product.currencySymbol || store?.currencySymbol)}</td>
                                             <td>{menuEditMode ? <input className="restaurant-menu-quantity" aria-label={`${activeMenuLabel} quantity for ${product.name}`} type="number" min="0" value={quantity} onChange={(event) => updateMenuItem(product, "quantity", event.target.value)} /> : quantity}</td>
                                             <td><StatusBadge status={available ? "Available" : "Unavailable"} /></td>
                                             {isDigitalMenuChannel && menuEditMode && <td><button type="button" className={`restaurant-menu-toggle ${available ? "on" : "off"}`} role="switch" aria-checked={available} aria-label={`${available ? "Disable" : "Enable"} ${activeMenuLabel} availability for ${product.name}`} onClick={() => updateMenuItem(product, "available", !available)}><span /></button></td>}
@@ -1796,8 +1817,8 @@ export default function MenuManagement({
                                             key={product.id}
                                             product={product}
                                             variants={variants}
-                                            currency={store?.currency}
-                                            currencySymbol={store?.currencySymbol}
+                                            currency={product.currency || store?.currency}
+                                            currencySymbol={product.currency_symbol || product.currencySymbol || store?.currencySymbol}
                                             showSku
                                             expanded={expandedProductIds.has(String(product.id))}
                                             onToggleVariants={() => setExpandedProductIds((current) => {
@@ -1896,7 +1917,7 @@ export default function MenuManagement({
                                   selectedProduct.priceRangeLabel || (selectedProduct.price !== undefined &&
                                   selectedProduct.price !== null &&
                                   selectedProduct.price !== ""
-                                       ? formatCurrency(String(selectedProduct.price).replace(/^[^\d-]+/, ""), store?.currency, store?.currencySymbol)
+                                       ? formatCurrency(String(selectedProduct.price).replace(/^[^\d-]+/, ""), selectedProduct.currency || store?.currency, selectedProduct.currency_symbol || selectedProduct.currencySymbol || store?.currencySymbol)
                                       : "-"),
                           }
                         : null
@@ -2010,7 +2031,8 @@ function hasVariantDetails(variant) {
     return Boolean(
         variant.name ||
         variant.sku ||
-        formatVariantAttributes(variant.attributes)
+        formatVariantAttributes(variant.attributes) ||
+        (variant.price !== "" && variant.price != null)
     );
 }
 

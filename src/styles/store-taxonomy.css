@@ -551,6 +551,16 @@
   font-weight: 600;
 }
 
+.taxonomy-product-count {
+  padding: 2px 5px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  cursor: pointer;
+}
+.taxonomy-product-count:hover,
+.taxonomy-product-count:focus-visible { color: #5143bc; background: #f2efff; outline: none; text-decoration: underline; }
+
 /* =========================================================
    STATUS
 ========================================================= */
