@@ -117,6 +117,9 @@ export function normalizeStoreForConfiguration(store) {
     : storeType;
   const storeCode = [store.storeCode, store.store_code, store.code, store.storeId, store.storeID]
     .find(value => value && !isUuid(value)) || "";
+  const storeName = [store.store_name, store.storeName, store.name]
+    .map(value => String(value ?? "").trim())
+    .find(value => value && value !== storeCode) || "";
   const location = [
     address.street || (typeof store.address === "string" ? store.address : ""),
     address.city || store.city,
@@ -127,7 +130,7 @@ export function normalizeStoreForConfiguration(store) {
     ...store,
     id: store.id || store._id || store.storeUUID || store.storeId || store.storeID,
     storeCode,
-    name: store.storeName || store.name || storeCode || "Store",
+    name: storeName,
     type,
     storeTypeName: type,
     addressLine1,
