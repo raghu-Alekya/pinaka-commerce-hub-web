@@ -1,3 +1,4 @@
+import ShiftSettings from "./restaurant/ShiftSettings";
 import { useEffect, useMemo, useRef, useState } from "react";
 import "../../styles/pos-configuration.css";
 import { ApiError, pendingStoreRead } from "../../api/http";
@@ -25,6 +26,16 @@ import { PayLaterSettings } from "./pay-later/PayLaterSettings";
 import { isGroceryStore } from "../../utils/storeType";
  
 const configurationCards = [
+    {
+        id: "shift-management",
+        icon: "clock-history",
+        iconClass: "purple",
+        title: "Shift Management",
+        description: "View and manage restaurant shifts.",
+        component: "shift-management",
+        enabled: true,
+        restaurantOnly: true,
+    },
     {
         id: "currency-tax",
         icon: "gear",
@@ -296,6 +307,7 @@ export default function PosConfiguration({ merchantId, storeId, store, onCurrenc
     const isRestaurant = typeCandidates.some((value) => /\brestaurants?\b/i.test(String(value || "").replace(/[_-]+/g, " ")));
     const groceryStore = isGroceryStore(store);
     const filteredCards = configurationCards.filter((card) => {
+        if (card.restaurantOnly && !isRestaurant) return false;
         if (isRestaurant && restaurantHiddenComponents.has(card.component)) return false;
         if (card.component === "pay-later" && !groceryStore) return false;
         if (card.component === "device-mapping" && !embedded) return false;
@@ -318,6 +330,8 @@ export default function PosConfiguration({ merchantId, storeId, store, onCurrenc
  
     const renderSelectedContent = () => {
         switch (selectedConfig) {
+            case "shift-management":
+                return <ShiftSettings key={storeId} storeId={storeId} onBack={() => requestLeave(null)} />;
             case "tax":
                 return <TaxConfiguration />;
  

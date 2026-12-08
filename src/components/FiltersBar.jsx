@@ -14,6 +14,7 @@ export default function FiltersBar({
     searchAriaLabel = "Search",
     className = "",
     trailingAction = null,
+    leadingAction = null,
     clearAfterFilters = false,
 }) {
     return (
@@ -38,6 +39,7 @@ export default function FiltersBar({
     )}
 
     <div className="filter-options">
+        {leadingAction}
         {filters.map((filter) => (
             <div
                 className="filter-select-wrapper"
