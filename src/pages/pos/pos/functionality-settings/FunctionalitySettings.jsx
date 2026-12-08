@@ -13,7 +13,6 @@ const FEATURE_GROUPS = [
       ["customItems", "Custom Items"],
       ["cardPayments", "Card Payments"],
       ["partialPayments", "Partial Payments"],
-      ["payLater", "Pay Later"],
       ["ebtPayments", "EBT Payments"],
       ["fullRefunds", "Full Refunds"],
       ["partialRefunds", "Partial Refunds"],
@@ -31,18 +30,59 @@ const FEATURE_GROUPS = [
     ],
   },
 ];
-const DEFAULTS = Object.fromEntries(FEATURE_GROUPS.flatMap(({ items }) => items.map(([key]) => [key, false])));
+const RESTAURANT_FEATURE_GROUPS = [
+  {
+    title: "Restaurant Features",
+    items: [
+      ["cardPayments", "Card Payments"],
+      ["partialPayments", "Partial Payments"],
+    ],
+  },
+  {
+    title: "Restaurant Ordering",
+    items: [
+      ["reservations", "Reservations"],
+      ["takeAway", "Take Away"],
+      ["onlineOrders", "Online Orders"],
+    ],
+  },
+  {
+    title: "KOT & Order Management",
+    items: [
+      ["voidKot", "Void KOT"],
+      ["transferKot", "Transfer KOT"],
+      ["editOrder", "Edit Order"],
+      ["tips", "Tips"],
+    ],
+  },
+  {
+    title: "Discounts & Offers",
+    items: [
+      ["merchantDiscounts", "Merchant Discounts / NC"],
+      ["coupons", "Coupons"],
+    ],
+  },
+];
+const DEFAULTS = {
+  ...Object.fromEntries(FEATURE_GROUPS.flatMap(({ items }) => items.map(([key]) => [key, false]))),
+  payLater: false,
+};
+const RESTAURANT_FEATURE_KEYS = RESTAURANT_FEATURE_GROUPS.flatMap(({ items }) => items.map(([key]) => key));
 const CONVENIENCE_STORE_RESTRICTED_FEATURES = new Set(["payLater", "weighingScale"]);
  
 export function FunctionalitySettings() {
   const settings = usePosSettings();
   const [features, setFeatures] = useConfigState("features", DEFAULTS);
-  const rawStoreType = settings.store?.type ?? settings.store?.storeType ?? settings.store?.store_type;
-  const storeTypeName = typeof rawStoreType === "object"
-    ? rawStoreType?.name || rawStoreType?.storeTypeName || rawStoreType?.code
-    : rawStoreType || settings.store?.storeTypeName || settings.store?.store_type_name;
-  const normalizedStoreTypeName = String(storeTypeName || "").trim().replace(/[_-]+/g, " ").replace(/\s+/g, " ");
-  const isConvenienceStore = /^convenience(?:\s+store)?$/i.test(normalizedStoreTypeName);
+  const typeCandidates = [settings.store?.storeTypeName, settings.store?.store_type_name, settings.store?.storeTypeCode, settings.store?.store_type_code,
+    settings.store?.storeType?.name, settings.store?.storeType?.code, settings.store?.storeType?.title, settings.store?.storeType?.label,
+    settings.store?.store_type?.name, settings.store?.store_type?.code, settings.store?.store_type?.title, settings.store?.store_type?.label,
+    settings.store?.type?.name, settings.store?.type?.code,
+    typeof settings.store?.storeType === "string" ? settings.store.storeType : "",
+    typeof settings.store?.store_type === "string" ? settings.store.store_type : "", typeof settings.store?.type === "string" ? settings.store.type : ""];
+  const normalizedStoreTypeName = typeCandidates.map((value) => String(value || "").trim().replace(/[_-]+/g, " ").replace(/\s+/g, " ")).join(" | ");
+  const isConvenienceStore = typeCandidates.some((value) => /^convenience(?:\s+store)?$/i.test(String(value || "").trim().replace(/[_-]+/g, " ").replace(/\s+/g, " ")));
+  const isRestaurant = /\brestaurants?\b/i.test(normalizedStoreTypeName);
+  const visibleFeatureGroups = isRestaurant ? RESTAURANT_FEATURE_GROUPS : FEATURE_GROUPS;
  
   useEffect(() => {
     if (!settings.storeId) return undefined;
@@ -56,7 +96,7 @@ export function FunctionalitySettings() {
             .map((key) => [key, record[key]]),
         );
         const savedFeatures = Object.fromEntries(
-          Object.keys(DEFAULTS)
+          [...Object.keys(DEFAULTS), ...RESTAURANT_FEATURE_KEYS]
             .filter((key) => record.features?.[key] !== undefined)
             .map((key) => [key, record.features[key]]),
         );
@@ -82,6 +122,11 @@ export function FunctionalitySettings() {
         Boolean(features[key]) && !(isConvenienceStore && CONVENIENCE_STORE_RESTRICTED_FEATURES.has(key)),
       ]),
     );
+    if (isRestaurant) {
+      RESTAURANT_FEATURE_KEYS.forEach((key) => {
+        visibleFeatures[key] = Boolean(features[key]);
+      });
+    }
     const cashbackChanged = Boolean(settings.session.baseline.features?.cashback) !== visibleFeatures.cashback;
     await saveStorePosConfiguration(settings.storeId, "functionality_settings", {
       features: visibleFeatures,
@@ -92,7 +137,7 @@ export function FunctionalitySettings() {
         if (cashback && typeof cashback === "object") {
           await updatePosCashback(settings.storeId, {
             enabled: visibleFeatures.cashback,
-            ...(cashback.maxCashback == null ? {} : { maxCashback: cashback.maxCashback }),
+            ...(cashback.maxCashback == null ? {} : { max_cashback: cashback.maxCashback }),
             tiers: Array.isArray(cashback.tiers) ? cashback.tiers : [],
           });
         }
@@ -105,7 +150,7 @@ export function FunctionalitySettings() {
  
   return <div className="pos-panel functionality-settings-panel">
     <ConfigHeader />
-    {FEATURE_GROUPS.map(({ title, items }) => <section className="pc-card functionality-settings-card" key={title}>
+    {visibleFeatureGroups.map(({ title, items }) => <section className="pc-card functionality-settings-card" key={title}>
       <h3>{title}</h3>
       <div className="functionality-settings-list">
         {items.map(([key, label]) => <ConfigSwitch

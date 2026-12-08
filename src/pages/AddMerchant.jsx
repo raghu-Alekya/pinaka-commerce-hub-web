@@ -41,7 +41,7 @@ const blankMerchant = () => ({
   city: "",
   state: "",
   postal: "",
-  country: "",
+  country: "India",
 });
 
 function merchantDetailToDraft(result, fallback = {}) {
@@ -50,9 +50,28 @@ function merchantDetailToDraft(result, fallback = {}) {
   const address = raw.businessAddress || raw.business_address || raw.address || {};
   const subscription = result?.subscription || raw.subscription || {};
   const owner = String(raw.ownerName || raw.owner_name || raw.merchantName || raw.merchant_name || "").trim().split(/\s+/);
+  const contact = raw.primaryContact || raw.primary_contact || raw.contactDetails || raw.contact_details || raw.contact || {};
   const planId = subscription.planId || subscription.plan_id || subscription.plan?.id || subscription.plan?.planId || raw.planId || raw.plan_id || "";
   const field = (...values) => values.find((value) => value !== undefined && value !== null && value !== "") ?? "";
   const addressField = (...values) => field(...values, typeof address === "string" ? address : "");
+  const phone = [
+    raw.merchantPhoneNumber, raw.merchant_phone_number, raw.merchant_phone,
+    contact.phone, contact.phoneNumber, contact.phone_number, contact.contactNo, contact.contact_no,
+    raw.phone, raw.phoneNumber, raw.phone_number, raw.contactNo, raw.contact_no, raw.contactNumber,
+    fallback?._onboarding?.merchant?.phone, fallback.phone, fallback.phoneNumber,
+    fallback.merchantPhoneNumber, fallback.merchant_phone_number, fallback.contactNumber,
+  ].filter((value) => value != null && String(value).trim() !== "")
+    .sort((left, right) => String(right).replace(/\D/g, "").length - String(left).replace(/\D/g, "").length)[0] || "";
+  const phoneDialCode = field(
+    raw.phoneDialCode, raw.phone_dial_code, raw.dialCode, raw.dial_code,
+    contact.phoneDialCode, contact.phone_dial_code, contact.dialCode, contact.dial_code,
+    fallback?._onboarding?.merchant?.phoneDialCode, fallback.phoneDialCode, fallback.phone_dial_code,
+  );
+  const phoneCountry = field(
+    raw.phoneCountry, raw.phone_country, raw.phoneCountryCode, raw.phone_country_code,
+    contact.phoneCountry, contact.phone_country, contact.phoneCountryCode, contact.phone_country_code,
+    fallback?._onboarding?.merchant?.phoneCountry, fallback.phoneCountry, fallback.phone_country,
+  );
   return {
     merchant: {
       ...blankMerchant(),
@@ -65,7 +84,7 @@ function merchantDetailToDraft(result, fallback = {}) {
       display: field(raw.businessDisplayName, raw.business_display_name, raw.display, raw.businessName, raw.business_name, raw.name, fallback.name),
       email: field(raw.email, raw.merchantEmail, raw.merchant_email, fallback.email),
       password: field(raw.actual_password, raw.actualPassword, raw.password),
-      phone: normalizePhone(field(raw.phone, raw.merchantPhoneNumber, raw.merchant_phone_number, fallback.phone)),
+      phone: normalizePhone(phone, phoneDialCode || "91"),
       addressLine1: addressField(raw.addressLine1, raw.address_line_1, raw.address_line1, typeof address === "object" && (address.addressLine1 || address.address_line1 || address.street || address.streetAddress)),
       addressLine2: field(raw.addressLine2, raw.address_line_2, typeof address === "object" && (address.addressLine2 || address.address_line2 || address.unit)),
       city: field(raw.city, address.city),
@@ -73,6 +92,8 @@ function merchantDetailToDraft(result, fallback = {}) {
       postal: field(raw.postalCode, raw.postal_code, raw.pinCode, raw.pin_code, address.zipCode, address.zip_code, address.postalCode),
       country: field(raw.country, address.country),
     },
+    phoneDialCode: String(phoneDialCode || "").replace(/\D/g, ""),
+    phoneCountry: String(phoneCountry || "").toLowerCase(),
     planId,
     planName: field(subscription.planName, subscription.plan_name, subscription.planCode, subscription.plan_code, subscription.plan?.name, raw.plan, fallback.plan),
     cycle: normalizeCycle(subscription.billingCycle || subscription.billing_cycle || raw.billingCycle || raw.billing_cycle),
@@ -106,7 +127,7 @@ function Select({ label, value, options, onChange, placeholder, error, ...props 
   return (
     <label className={`pch-field${error ? " pch-field-invalid" : ""}`}>
       {renderFieldLabel(label)}
-      <FilterDropdown {...props} aria-label={label} aria-required={props.required} aria-invalid={Boolean(error)} value={value ?? ""} onChange={(event) => onChange(event.target.value)}>
+      <FilterDropdown {...props} searchable={label.startsWith("Country") || label.startsWith("State / Province")} aria-label={label} aria-required={props.required} aria-invalid={Boolean(error)} value={value ?? ""} onChange={(event) => onChange(event.target.value)}>
         <option value="">{placeholder || `Select ${label.replace(/\s*\*$/, "")}`}</option>
         {options.map((option) => {
           const item = typeof option === "string" ? { value: option, label: option } : option;
@@ -181,9 +202,43 @@ function normalizeCycle(value) {
   return "Monthly";
 }
 
-function normalizePhone(value) {
+function normalizePhone(value, dialCode = "91") {
   const phone = String(value || "").replace(/\D/g, "");
-  return phone.length === 10 ? `91${phone}` : phone;
+  const dial = String(dialCode || "").replace(/\D/g, "");
+  return phone.length === 10 && dial && !phone.startsWith(dial) ? `${dial}${phone}` : phone;
+}
+
+function phoneInputValue(value, dialCode) {
+  const phone = String(value || "").replace(/\D/g, "");
+  const dial = String(dialCode || "").replace(/\D/g, "");
+  if (!phone || !dial || phone.startsWith(dial)) return phone;
+  return `${dial}${phone}`;
+}
+
+function merchantPhoneFromRow(row = {}) {
+  const candidates = [
+    row?._onboarding?.merchant?.phone,
+    row?.merchantPhoneNumber, row?.merchant_phone_number, row?.merchant_phone,
+    row?.phone, row?.phoneNumber, row?.phone_number, row?.contactNumber,
+  ].filter((value) => value != null && String(value).trim() !== "");
+  return candidates.sort((left, right) => String(right).replace(/\D/g, "").length - String(left).replace(/\D/g, "").length)[0] || "";
+}
+
+function resolvePhoneDetails(value, countries = [], fallbackDialCode = "") {
+  const digits = String(value || "").replace(/\D/g, "");
+  const getDialCode = (country) => String(country?.phoneCode ?? country?.phone_code ?? country?.dialCode ?? country?.dial_code ?? "").replace(/\D/g, "");
+  const matchingCountry = [...countries]
+    .filter((country) => getDialCode(country) && digits.startsWith(getDialCode(country)))
+    .sort((left, right) => getDialCode(right).length - getDialCode(left).length)[0];
+  const fallbackDial = String(fallbackDialCode || "").replace(/\D/g, "");
+  const country = matchingCountry || (fallbackDial ? countries.find((item) => getDialCode(item) === fallbackDial) : null) || null;
+  const dialCode = matchingCountry ? getDialCode(matchingCountry) : fallbackDial;
+  const hasDialPrefix = Boolean(dialCode && digits.startsWith(dialCode));
+  return {
+    country,
+    dialCode,
+    nationalNumber: hasDialPrefix ? digits.slice(dialCode.length) : digits,
+  };
 }
 
 function Header({ editing, onBack }) {
@@ -227,7 +282,9 @@ function MerchantEditor({ merchantId, localMerchants, onSave }) {
     ? localMerchants.find((row) => String(row.id) === String(merchantId)) || location.state?.merchant || null
     : null;
   const [merchant, setMerchant] = useState(
-    selected?._onboarding?.merchant ||
+    (selected?._onboarding?.merchant
+      ? { ...blankMerchant(), ...selected._onboarding.merchant, phone: merchantPhoneFromRow(selected) || selected._onboarding.merchant.phone || "" }
+      : null) ||
     (selected ? merchantDetailToDraft({ raw: selected, merchant: selected }, selected).merchant : blankMerchant())
   );
   const locationOptions = useLocationOptions(merchant);
@@ -242,34 +299,44 @@ function MerchantEditor({ merchantId, localMerchants, onSave }) {
   const [plansLoading, setPlansLoading] = useState(true);
   const [error, setError] = useState("");
   const [fieldErrors, setFieldErrors] = useState({});
-  const [phoneCountry, setPhoneCountry] = useState("in");
-  const [phoneDialCode, setPhoneDialCode] = useState("91");
+  // For edit mode, wait for the saved international phone value to identify
+  // the phone country. Do not default every merchant to India.
+  const [phoneCountry, setPhoneCountry] = useState(
+    selected?._onboarding?.merchant?.phoneCountry || selected?.phoneCountry || (merchantId ? "" : "in"),
+  );
+  const [phoneDialCode, setPhoneDialCode] = useState(
+    selected?._onboarding?.merchant?.phoneDialCode || selected?.phoneDialCode || (merchantId ? "" : "91"),
+  );
   const [submitting, setSubmitting] = useState(false);
   const [paymentMethod, setPaymentMethod] = useState("card");
   const [saved, setSaved] = useState(null);
-  const [showUnsavedDialog, setShowUnsavedDialog] = useState(false);
-  const initialDraftRef = useRef(null);
+
+  const phoneCountryInitializedRef = useRef(false);
+  useEffect(() => {
+    if (locationOptions.loading || !locationOptions.locationRecords.length || loading || phoneCountryInitializedRef.current) return;
+    const resolved = resolvePhoneDetails(merchant.phone, locationOptions.locationRecords, phoneDialCode);
+    if (resolved.country?.iso2) setPhoneCountry(resolved.country.iso2.toLowerCase());
+    if (resolved.dialCode) setPhoneDialCode(resolved.dialCode);
+    if (resolved.country?.name && resolved.country.name !== merchant.country) {
+      setMerchant((current) => ({ ...current, country: resolved.country.name, state: "", city: "" }));
+    }
+    if (resolved.nationalNumber && resolved.nationalNumber !== String(merchant.phone || "").replace(/\D/g, "")) {
+      setMerchant((current) => ({ ...current, phone: resolved.nationalNumber }));
+    }
+    phoneCountryInitializedRef.current = true;
+  }, [locationOptions.loading, locationOptions.locationRecords.length, loading, phoneDialCode]);
+  useEffect(() => {
+    const canonicalCountry = locationOptions.selectedCountry?.name;
+    if (!canonicalCountry || merchant.country === canonicalCountry) return;
+    setMerchant((current) => current.country === canonicalCountry ? current : { ...current, country: canonicalCountry });
+  }, [locationOptions.selectedCountry?.name, merchant.country]);
   const editing = Boolean(merchantId);
-  const currentDraftSnapshot = JSON.stringify({ merchant, planId, cycle, start, paymentMethod });
+  const currentDraftSnapshot = JSON.stringify({ merchant, phoneCountry, phoneDialCode, planId, cycle, start, paymentMethod });
   const cancel = () => {
     if (submitting) return;
-    if (
-      !saved &&
-      initialDraftRef.current !== null &&
-      initialDraftRef.current !== currentDraftSnapshot
-    ) {
-      setShowUnsavedDialog(true);
-      return;
-    }
     navigate("/merchants");
   };
   const goToStep = (index) => setStep(index);
-
-  useEffect(() => {
-    if (!loading && initialDraftRef.current === null) {
-      initialDraftRef.current = currentDraftSnapshot;
-    }
-  }, [loading, currentDraftSnapshot]);
 
   useEffect(() => {
     let active = true;
@@ -328,11 +395,27 @@ function MerchantEditor({ merchantId, localMerchants, onSave }) {
   }, [plans, storeTypes]);
 
   useEffect(() => {
-    if (!merchantId || selected?._onboarding) return;
+    if (!merchantId || selected?._onboarding || locationOptions.loading || !locationOptions.locationRecords.length) return;
     let active = true;
     getMerchant(merchantId).then((result) => {
       if (!active) return;
       const draft = merchantDetailToDraft(result, selected || result.merchant);
+      // Use the detailed API phone value. List-row phone values may be
+      // national-only and must not overwrite the international number.
+      const resolvedPhone = resolvePhoneDetails(draft.merchant.phone, locationOptions.locationRecords, draft.phoneDialCode);
+      const savedCountryKey = String(draft.phoneCountry || "").trim().toLowerCase();
+      const savedDialDigits = savedCountryKey.replace(/\D/g, "");
+      const metadataCountry = locationOptions.locationRecords.find((country) =>
+        [country.iso2, country.iso3, country.name].some((value) => String(value || "").trim().toLowerCase() === savedCountryKey) ||
+        (savedDialDigits && String(country.phoneCode || country.phone_code || country.dialCode || "").replace(/\D/g, "") === savedDialDigits),
+      );
+      if (metadataCountry?.iso2) setPhoneCountry(metadataCountry.iso2.toLowerCase());
+      else if (/^[a-z]{2}$/i.test(savedCountryKey)) setPhoneCountry(savedCountryKey);
+      else if (resolvedPhone.country?.iso2) setPhoneCountry(resolvedPhone.country.iso2.toLowerCase());
+      const dialCode = draft.phoneDialCode || resolvedPhone.dialCode || metadataCountry?.phoneCode || metadataCountry?.phone_code || "";
+      if (dialCode) setPhoneDialCode(String(dialCode).replace(/\D/g, ""));
+      if (resolvedPhone.nationalNumber) draft.merchant.phone = resolvedPhone.nationalNumber;
+      phoneCountryInitializedRef.current = true;
       setMerchant(draft.merchant);
       setPlanId(draft.planId || "");
       setCycle(normalizeCycle(draft.cycle));
@@ -340,9 +423,13 @@ function MerchantEditor({ merchantId, localMerchants, onSave }) {
     }).catch((failure) => active && setError(failure.message || "Unable to load merchant details."))
       .finally(() => active && setLoading(false));
     return () => { active = false; };
-  }, [merchantId]);
+  }, [merchantId, locationOptions.loading, locationOptions.locationRecords.length]);
 
-  const plan = plans.find((item) => [item.id, item.planId, item.plan_id, item.code, item.planCode, item.plan_code, item.name].some((value) => String(value || "").toLowerCase() === String(planId || "").toLowerCase())) || null;
+  const normalizedPlanId = String(planId || "").trim().toLowerCase();
+  const plan = normalizedPlanId
+    ? plans.find((item) => [item.id, item.planId, item.plan_id, item.code, item.planCode, item.plan_code, item.name]
+      .some((value) => value != null && String(value).trim() !== "" && String(value).trim().toLowerCase() === normalizedPlanId)) || null
+    : null;
   const planGroups = useMemo(() => {
     const groups = new Map();
     plans.forEach((item) => {
@@ -363,17 +450,12 @@ function MerchantEditor({ merchantId, localMerchants, onSave }) {
     setMerchant((previous) => ({ ...previous, [key]: value }));
     setFieldErrors((previous) => ({ ...previous, [key]: "" }));
   };
-  const validatePhone = () => {
-    const phoneDigits = String(merchant.phone || "").replace(/\D/g, "");
-    if (!phoneDigits || phoneDigits.length <= phoneDialCode.length) return "Phone Number is required.";
-    const nationalDigits = phoneDigits.startsWith(phoneDialCode) ? phoneDigits.slice(phoneDialCode.length) : phoneDigits;
+  const validatePhone = (selectedDialCode = phoneDialCode, phoneValue = merchant.phone) => {
+    const phoneDigits = String(phoneValue || "").replace(/\D/g, "");
+    if (!selectedDialCode) return "Select a phone country code.";
+    if (!phoneDigits || phoneDigits.length <= selectedDialCode.length) return "Phone Number is required.";
+    const nationalDigits = phoneDigits.startsWith(selectedDialCode) ? phoneDigits.slice(selectedDialCode.length) : phoneDigits;
     if (nationalDigits.length < 7 || phoneDigits.length > 15) return "Enter a valid phone number.";
-    if (!String(merchant.country || "").trim()) return "Select a country before entering the phone number.";
-    const countryMatches =
-      !locationOptions.selectedCountry?.iso2 ||
-      !phoneCountry ||
-      locationOptions.selectedCountry?.iso2?.toLowerCase() === phoneCountry.toLowerCase();
-    if (!countryMatches && !editing) return "Phone country code must match the selected merchant country.";
     return "";
   };
   const validateMerchant = () => {
@@ -387,6 +469,14 @@ function MerchantEditor({ merchantId, localMerchants, onSave }) {
     else if (String(merchant.password || "") && String(merchant.password).length < 8) errors.password = "Password must be at least 8 characters.";
     errors.phone = validatePhone();
     return errors;
+  };
+
+  const canAccessStep = (index) => {
+    if (editing || index <= step) return true;
+    const merchantComplete = !Object.values(validateMerchant()).some(Boolean);
+    if (index === 1) return merchantComplete;
+    if (index === 2) return merchantComplete && Boolean(plan) && (editing || start >= today());
+    return false;
   };
 
   const continueStep = () => {
@@ -429,7 +519,7 @@ function MerchantEditor({ merchantId, localMerchants, onSave }) {
     setError("");
     setSubmitting(true);
     const data = {
-      merchant: { ...merchant, name: [merchant.firstName, merchant.lastName].filter(Boolean).join(" ") },
+      merchant: { ...merchant, countryCode: locationOptions.selectedCountry?.iso3 || merchant.country, phoneDialCode, phoneCountry, name: [merchant.firstName, merchant.lastName].filter(Boolean).join(" ") },
       password: String(merchant.password || "") || undefined,
       planId: plan.id,
       planDetails: plan,
@@ -451,6 +541,11 @@ function MerchantEditor({ merchantId, localMerchants, onSave }) {
       const code = raw?.merchantCode || raw?.merchant_code || raw?.code || merchant.code;
       const row = onboardingToRow({ ...data, merchant: { ...merchant, code } });
       const mapped = mapMerchantToRow(response);
+      const apiMerchant = response?.merchant || response?.data?.merchant || response?.data || response;
+      row.createdAt = mapped?.createdAt || apiMerchant?.createdAt || apiMerchant?.created_at || selected?.createdAt || row.createdAt;
+      row.updatedAt = apiMerchant?.updatedAt || apiMerchant?.updated_at || apiMerchant?.updatedOn || apiMerchant?.updated_on || apiMerchant?.updatedDate || apiMerchant?.updated_date || response?.updatedAt || response?.updated_at || new Date().toISOString();
+      row.phoneDialCode = phoneDialCode;
+      row.phoneCountry = phoneCountry;
       row.id = selected?.id || raw?.id || raw?.merchantId || raw?._id || response?.merchantId || code;
       row.merchantId = raw?.merchantId || raw?.id || raw?._id || response?.merchantId || row.id;
       row.name = mapped?.name || row.name;
@@ -512,31 +607,42 @@ function MerchantEditor({ merchantId, localMerchants, onSave }) {
             ["Merchant details", "Business & primary contact"],
             ["Select Plan", "Plan Pricing and Included Limits"],
             ["Review & Confirm", "Merchant, Subscription, and Billing Summary"],
-          ].map(([label, description], index) => <button key={label} type="button" disabled={!editing && index > step} className={index === step ? "pch-current" : ""} aria-current={index === step ? "step" : undefined} onClick={() => goToStep(index)}><span className="pch-number">{index < step ? "✓" : index + 1}</span><span>{label}<small className="pch-muted pch-rail-description">{description}</small></span></button>)}
+          ].map(([label, description], index) => <button key={label} type="button" disabled={!canAccessStep(index)} className={index === step ? "pch-current" : ""} aria-current={index === step ? "step" : undefined} onClick={() => goToStep(index)}><span className="pch-number">{index < step ? "✓" : index + 1}</span><span>{label}<small className="pch-muted pch-rail-description">{description}</small></span></button>)}
         </nav></aside>
         <main>
           <section hidden={step !== 0} className="pch-merchant-step">
             <div className="pch-eyebrow">Step 1 - Merchant Details</div>
             <h1>Merchant details</h1>
             <p className="pch-muted">Business and primary contact</p>
-            <Panel title="Business Information"><div className="pch-grid">
+            <Panel title="Business Information" subtitle="Legal and display names for the merchant."><div className="pch-grid">
               <Field label="Legal Business Name *" placeholder="Enter legal business name" value={merchant.business} required error={fieldErrors.business} onChange={(v) => updateField("business", v)} />
               <Field label="Business Display Name *" placeholder="Enter business display name" value={merchant.display} required error={fieldErrors.display} onChange={(v) => updateField("display", v)} />
               <Field label="Merchant Code" value={merchant.code} readOnly placeholder=" Auto Generated" />
               <Field label="EIN" placeholder="Enter EIN" value={merchant.ein} onChange={(v) => updateField("ein", v)} />
             </div></Panel>
-            <Panel title="Primary Contact"><div className="pch-grid">
+            <Panel title="Primary Contact" subtitle="Contact details and the merchant's location."><div className="pch-grid">
               <Field label="First Name *" placeholder="Enter first name" value={merchant.firstName} required error={fieldErrors.firstName} onChange={(v) => updateField("firstName", v)} />
               <Field label="Last Name *" placeholder="Enter last name" value={merchant.lastName} required error={fieldErrors.lastName} onChange={(v) => updateField("lastName", v)} />
               <Field label="Email Address *" type="text" inputMode="email" placeholder="Enter email address" value={merchant.email} required error={fieldErrors.email} onChange={(v) => updateField("email", v)} />
               <Field label="Password *" type="password" name="merchant-entry-token" placeholder={editing ? "Enter a new password" : "Enter password"} value={merchant.password} required={!editing} autoComplete="one-time-code" error={fieldErrors.password} onChange={(v) => updateField("password", v)} />
               <div className={`pch-field pch-phone-field${fieldErrors.phone ? " pch-field-invalid" : ""}`}>
                 <label htmlFor="merchant-phone">Phone Number <span className="text-red-500" style={{ color: "#dc2626" }}>*</span></label>
-                <PhoneInput country={locationOptions.selectedCountry?.iso2?.toLowerCase() || phoneCountry} enableSearch countryCodeEditable={false} autoFormat value={merchant.phone} onMount={(_value, data) => { if (data?.countryCode) setPhoneCountry(data.countryCode); if (data?.dialCode) setPhoneDialCode(data.dialCode); }} onChange={(value, data) => { updateField("phone", value); if (data?.countryCode) setPhoneCountry(data.countryCode); if (data?.dialCode) setPhoneDialCode(data.dialCode); }} inputProps={{ id: "merchant-phone", name: "merchant-phone-entry", required: true, autoComplete: "new-password", "aria-invalid": Boolean(fieldErrors.phone) }} />
+              <PhoneInput key={`${merchantId || "new"}-${loading ? "loading" : "ready"}-${phoneCountry || "unresolved"}`} country={phoneCountry || undefined} disableCountryGuess enableSearch countryCodeEditable={false} autoFormat value={phoneInputValue(merchant.phone, phoneDialCode)} onChange={(value, data) => {
+                const nextCountry = data?.countryCode || phoneCountry;
+                const nextDialCode = String(data?.dialCode || phoneDialCode).replace(/\D/g, "");
+                const dialCodeChanged = Boolean(phoneDialCode && nextDialCode && nextDialCode !== phoneDialCode);
+                const digits = String(value || "").replace(/\D/g, "");
+                const nationalNumber = dialCodeChanged ? "" : nextDialCode && digits.startsWith(nextDialCode) ? digits.slice(nextDialCode.length) : digits;
+                const matchedCountry = locationOptions.locationRecords.find((country) => country.iso2?.toLowerCase() === nextCountry?.toLowerCase());
+                setPhoneCountry(nextCountry);
+                setPhoneDialCode(nextDialCode);
+                setMerchant((current) => ({ ...current, phone: nationalNumber, ...(matchedCountry ? { country: matchedCountry.name, state: "", city: "" } : {}) }));
+                setFieldErrors((previous) => ({ ...previous, phone: validatePhone(nextDialCode, nationalNumber), ...(matchedCountry ? { country: "", state: "", city: "" } : {}) }));
+              }} inputProps={{ id: "merchant-phone", name: "merchant-phone-entry", required: true, autoComplete: "new-password", "aria-invalid": Boolean(fieldErrors.phone) }} />
                 {fieldErrors.phone && <span className="pch-field-error" role="alert">{fieldErrors.phone}</span>}
               </div>
-              <Select label="Country *" value={merchant.country} options={locationOptions.countries.map((value) => ({ value, label: value }))} required error={fieldErrors.country} onChange={(v) => { updateField("country", v); updateField("state", ""); }} />
-              <Select label="State / Province *" value={merchant.state} placeholder={merchant.country ? "Select state or province" : "Select country first"} options={locationOptions.states.map((value) => ({ value, label: value }))} required error={fieldErrors.state} onChange={(v) => updateField("state", v)} />
+              <Field label="Country *" value={merchant.country || locationOptions.selectedCountry?.name || ""} required error={fieldErrors.country} readOnly aria-readonly="true" />
+              <Select label="State / Province *" value={merchant.state} placeholder={merchant.country ? "Select state or province" : "Select country first"} options={locationOptions.states.map((value) => ({ value, label: value }))} required error={fieldErrors.state} onChange={(v) => { updateField("state", v); updateField("city", ""); }} />
               <Field label="City *" placeholder="Enter city" value={merchant.city} required error={fieldErrors.city} onChange={(v) => updateField("city", v)} />
               <Field label="Address Line 1 *" placeholder="Enter street address" value={merchant.addressLine1} required error={fieldErrors.addressLine1} onChange={(v) => updateField("addressLine1", v)} />
               <Field label="Address Line 2" placeholder="Apartment, suite, etc. (optional)" value={merchant.addressLine2} onChange={(v) => updateField("addressLine2", v)} />
@@ -575,7 +681,7 @@ function MerchantEditor({ merchantId, localMerchants, onSave }) {
                   </section>
                   <section className="pch-plan-agreement" aria-label="Billing Details"><h3>Billing Details</h3><div className="pch-grid">
                     <Select label="Billing cycle" value={cycle} options={["Monthly", "Quarterly", "Annual"]} onChange={(value) => setCycle(normalizeCycle(value))} />
-                    <Field label="Start date" type="date" min={editing ? undefined : today()} value={start} onChange={(value) => setStart(!editing && value && value < today() ? today() : value)} />
+                    <Field label="Start date" type="date" value={start} min={editing ? undefined : today()} onChange={(value) => setStart(!editing && value && value < today() ? today() : value)} />
                     <Field label="Renewal date" type="date" value={renewalDate(start, cycle)} readOnly />
                     <Field label="Subscription Price" value={`${formatPrice(total, plan?.currency || "USD")} / ${cycleLabel}`} readOnly />
                   </div><p className="pch-note">Country-based merchant pricing. Annual amount is 12 monthly payments; tax excluded.</p></section>
@@ -593,7 +699,7 @@ function MerchantEditor({ merchantId, localMerchants, onSave }) {
             <h1>Review &amp; Subscribe</h1>
             <p className="pch-muted">Review merchant, plan, and billing information.</p>
             <div className="pch-review-grid">
-              <Panel title="Merchant Details" action={editing && <button className="pch-review-edit" type="button" aria-label="Edit merchant details" data-tooltip="Edit merchant details" onClick={() => { setError(""); setStep(0); }}><Pencil size={16} aria-hidden="true" /><span>Edit</span></button>}>
+              <Panel title="Merchant Details" subtitle="Review the merchant's business and contact information." action={editing && <button className="pch-review-edit" type="button" aria-label="Edit merchant details" data-tooltip="Edit merchant details" onClick={() => { setError(""); setStep(0); }}><Pencil size={16} aria-hidden="true" /><span>Edit</span></button>}>
                 <dl className="pch-review-list">
                   <div><dt>Business Name</dt><dd>{merchant.business || merchant.display || "—"}</dd></div>
                   <div><dt>Merchant Code</dt><dd>{merchant.code || "Auto Generated"}</dd></div>
@@ -604,7 +710,7 @@ function MerchantEditor({ merchantId, localMerchants, onSave }) {
                   <div><dt>Business Address</dt><dd>{address || "—"}</dd></div>
                 </dl>
               </Panel>
-              <Panel title="Plan Details" action={editing && <button className="pch-review-edit" type="button" aria-label="Edit plan details" data-tooltip="Edit plan details" onClick={() => { setError(""); setStep(1); }}><Pencil size={16} aria-hidden="true" /><span>Edit</span></button>}>
+              <Panel title="Plan Details" subtitle="Review the selected plan and its included limits." action={editing && <button className="pch-review-edit" type="button" aria-label="Edit plan details" data-tooltip="Edit plan details" onClick={() => { setError(""); setStep(1); }}><Pencil size={16} aria-hidden="true" /><span>Edit</span></button>}>
                 <dl className="pch-review-list">
                   <div><dt>Subscription Plan</dt><dd>{plan?.name || "—"}</dd></div>
                   <div><dt>Store Type</dt><dd>{plan ? getPlanStoreType(plan, storeTypes) : "—"}</dd></div>
@@ -614,14 +720,14 @@ function MerchantEditor({ merchantId, localMerchants, onSave }) {
                   <div><dt>Renewal Date</dt><dd>{renewalDate(start, cycle) || "—"}</dd></div>
                 </dl>
               </Panel>
-              <Panel title="Billing Summary">
+              <Panel title="Billing Summary" subtitle="Review the initial amount and subscription dates.">
                 <div className="pch-billing-summary">
                   <div><span>Subscription Subtotal</span><strong>{formatPrice(total, plan?.currency || "USD")}</strong></div>
                   <div><span>Tax ({TAX_RATE.toFixed(2)}%)</span><strong>{formatPrice(Math.round(total * TAX_RATE) / 100, plan?.currency || "USD")}</strong></div>
                   <div className="pch-billing-total"><span>Total Due</span><strong>{formatPrice(Math.round(total * (1 + TAX_RATE / 100) * 100) / 100, plan?.currency || "USD")}</strong></div>
                 </div>
               </Panel>
-              <Panel title="Payment Method">
+              <Panel title="Payment Method" subtitle="Select how the merchant will pay for the subscription.">
                 <fieldset className="pch-payment-methods">
                   <legend>Select a payment method</legend>
                   <label><input type="radio" name="merchant-payment-method" value="card" checked={paymentMethod === "card"} onChange={() => setPaymentMethod("card")} /> Credit or Debit Card</label>
@@ -638,21 +744,6 @@ function MerchantEditor({ merchantId, localMerchants, onSave }) {
           </section>
         </main>
       </div>
-      {showUnsavedDialog && <BentoDetailModal
-        open
-        onClose={() => setShowUnsavedDialog(false)}
-        title="Unsaved changes"
-        headerIcon="bi-exclamation-circle"
-        maxWidth="max-w-[480px]"
-        compactSpacing
-        containerClassName="pch-unsaved-modal"
-      >
-        <p className="pch-unsaved-modal-message">You have unsaved changes. Are you sure you want to leave this page?</p>
-        <div className="pch-unsaved-modal-actions">
-          <button type="button" className="pch-unsaved-stay" onClick={() => setShowUnsavedDialog(false)}>Keep Editing</button>
-          <button type="button" className="pch-unsaved-leave" onClick={() => { setShowUnsavedDialog(false); navigate("/merchants"); }}>Leave Page</button>
-        </div>
-      </BentoDetailModal>}
     </div>
   );
 }

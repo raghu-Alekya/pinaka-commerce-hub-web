@@ -14,6 +14,8 @@ export default function FiltersBar({
     searchAriaLabel = "Search",
     className = "",
     trailingAction = null,
+    leadingAction = null,
+    clearAfterFilters = false,
 }) {
     return (
         <div className={`filters-bar ${className}`.trim()}>
@@ -37,6 +39,7 @@ export default function FiltersBar({
     )}
 
     <div className="filter-options">
+        {leadingAction}
         {filters.map((filter) => (
             <div
                 className="filter-select-wrapper"
@@ -45,6 +48,7 @@ export default function FiltersBar({
                 <FilterDropdown
                     aria-label={filter.label}
                     disabled={filter.disabled}
+                    searchable={filter.searchable}
                     value={filter.value ?? ""}
                     onChange={(e) =>
                         filter.onChange(e.target.value)
@@ -74,7 +78,7 @@ export default function FiltersBar({
             </div>
         ))}
 
-        {showClear && onClear && (
+        {showClear && onClear && !clearAfterFilters && (
             <button
                 type="button"
                 className="filter-reset-btn"
@@ -86,6 +90,12 @@ export default function FiltersBar({
         )}
         {trailingAction}
     </div>
+    {showClear && onClear && clearAfterFilters && (
+        <button type="button" className="filter-reset-btn" onClick={onClear}>
+            <i className="bi bi-arrow-counterclockwise" />
+            {clearLabel}
+        </button>
+    )}
 </div>
     );
 }

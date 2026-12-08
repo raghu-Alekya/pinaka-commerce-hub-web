@@ -202,21 +202,21 @@
   padding: 0 20px;
   border-radius: 8px;
   cursor: pointer;
-  font-size: 13px;
-  font-weight: 600;
+  font-size: 14px;
+  font-weight: 500;
 }
 
 .role-template-cancel-button,
 .role-secondary-btn {
-  border: 1px solid #dce8f4;
-  color: #25466f;
+  border: 1px solid #5143bc;
+  color: #5143bc;
   background: #fff;
 }
 
 .role-template-submit-button {
   border: 0;
   color: #fff;
-  background: #684ee3;
+  background: #5143bc;
   box-shadow: 0 4px 10px rgba(104, 78, 227, 0.16);
 }
 
@@ -822,10 +822,11 @@
   min-width: 187px;
   height: 45px;
   font-size: 14px;
+  font-weight: 500;
 }
 
 .role-name-link:hover {
-  color: #0873f9;
+  color: #5143bc;
   text-decoration: underline;
 }
 
@@ -2257,13 +2258,13 @@
 
 .role-date-value {
   color: #10264d;
-  font-size: 13px;
-  font-weight: 500;
+  font-size: 12px;
+  font-weight: 600;
 }
 
 .role-time-value {
   margin-top: 2px;
-  color: #7290ba;
+  color: #5f728e;
   font-size: 11px;
   font-weight: 400;
 }

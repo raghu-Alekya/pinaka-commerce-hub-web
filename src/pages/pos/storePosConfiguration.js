@@ -1,5 +1,6 @@
 import { api } from "../../api/http";
 import { endpoints } from "../../api/endpoints";
+import { uploadStoreMedia } from "../../api/media";
 import { getStoredUser } from "../../auth/tokenStore";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -68,7 +69,10 @@ export function isStoredPosImage(value) {
 export function storedPosImagePath(value) {
   if (typeof value !== "string") return value;
   if (value.startsWith("/uploads/")) return value;
-  if (!/^https?:\/\//i.test(value)) return value;
+  if (value.startsWith("uploads/")) return `/${value}`;
+  if (!/^https?:\/\//i.test(value)) {
+    return !value.includes("/") && /\.(png|jpe?g|webp)$/i.test(value) ? `/uploads/${value}` : value;
+  }
   try {
     const pathname = new URL(value).pathname;
     return pathname.startsWith("/uploads/") ? pathname : value;
@@ -77,7 +81,7 @@ export function storedPosImagePath(value) {
   }
 }
 
-export function posImageUrl(value) {
+export function posImageUrl(value, { sameOrigin = false } = {}) {
   if (typeof value !== "string" || !value) return "";
   if (value.startsWith("data:") || value.startsWith("blob:")) return value;
   let origin = "";
@@ -91,6 +95,12 @@ export function posImageUrl(value) {
       return value;
     }
   }
+  // Some general-settings responses return only the stored filename. Treat
+  // those as files in the same uploads directory used by the upload API.
+  if (pathname.startsWith("uploads/")) pathname = `/${pathname}`;
+  else if (!pathname.startsWith("/") && !pathname.includes("/") && /\.(png|jpe?g|webp)$/i.test(pathname)) {
+    pathname = `/uploads/${pathname}`;
+  }
   if (!pathname.startsWith("/uploads/")) return value;
   const encoded = pathname.split("/").map((part) => {
     if (!part) return part;
@@ -99,6 +109,7 @@ export function posImageUrl(value) {
     return encodeURIComponent(decoded).replace(/[!'()*]/g, (char) =>
       `%${char.charCodeAt(0).toString(16).toUpperCase()}`);
   }).join("/");
+  if (sameOrigin && typeof window !== "undefined") origin = window.location.origin;
   if (!origin) {
     const apiOrigin = import.meta.env.VITE_API_ORIGIN || "";
     if (/^https?:\/\//i.test(apiOrigin)) origin = apiOrigin.replace(/\/+$/, "");
@@ -107,19 +118,12 @@ export function posImageUrl(value) {
   return `${origin}${encoded}`;
 }
 
-export function uploadStorePosImage(storeId, file) {
-  const body = new FormData();
-  body.append("image", file);
-  return api.post(endpoints.storePosConfigurationImage(storeId), body).then((response) => {
-    const payload = response?.data && typeof response.data === "object" ? response.data : response;
-    const path = payload?.path || payload?.url;
-    if (!path) throw new Error("The icon was not stored in the store images folder.");
-    return {
-      path,
-      url: payload?.url || path,
-      imageName: payload?.imageName || file.name,
-    };
-  });
+export async function uploadStorePosImage(storeId, file, merchantId) {
+  void merchantId;
+  const media = await uploadStoreMedia(storeId, file, { caption: "POS configuration image" });
+  const path = storedPosImagePath(media.url);
+  if (!path) throw new Error("The icon was not stored in the store media library.");
+  return { path, url: media.url, imageName: media.file_name || media.original_name || file.name, id: media.id };
 }
 
 export function saveStorePosConfiguration(storeId, configurationName, configurationValue) {

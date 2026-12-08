@@ -12,8 +12,14 @@ import React from "react";
  */
 export default function StatusBadge({ status, className = "", children }) {
   const normalized = String(status || "").trim().toLowerCase();
-  const isActive = normalized === "active";
-  const stateModifier = isActive ? "status-badge--active active" : "status-badge--inactive inactive";
+  const isActive = normalized === "active" || normalized === "available";
+  const stateModifier = isActive
+    ? "status-badge--active active"
+    : normalized === "occupied"
+      ? "status-badge--occupied occupied"
+      : normalized === "reserved"
+        ? "status-badge--reserved reserved"
+        : "status-badge--inactive inactive";
   const label = children || (status ? String(status).charAt(0).toUpperCase() + String(status).slice(1).toLowerCase() : (isActive ? "Active" : "Inactive"));
 
   return (

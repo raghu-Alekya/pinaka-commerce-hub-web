@@ -20,6 +20,9 @@ export function toEmployeeUpdatePayload(data) {
     country: data.country || "India",
     username: data.username?.trim() || "",
     ...(data.status ? { status: data.status.toUpperCase() } : {}),
+    ...((data.profileImageUrl ?? data.profile_image_url) !== undefined
+      ? { profile_image_url: data.profileImageUrl ?? data.profile_image_url }
+      : {}),
     ...(String(temporaryPassword).length > 0 ? { temporary_password: String(temporaryPassword) } : {}),
     ...(typeof data.sendCredentials === "boolean" ? { send_credentials: data.sendCredentials } : {}),
   };
@@ -90,7 +93,7 @@ export function deleteEmployee(employeeId) {
   return api.delete(endpoints.employee(employeeId));
 }
 
-function getFullImageUrl(url) {
+export function getEmployeeImageUrl(url) {
   if (!url || /^(https?:|blob:|data:)/i.test(url)) return url || null;
   // Relative uploaded photos use the API host; local requests use the Vite proxy.
   const apiBase = import.meta.env.VITE_API_BASE_URL || "";
@@ -177,8 +180,8 @@ export function mapEmployeeToRow(employee) {
  
     initials: toInitials(firstName, lastName, name),
 
-    profileImage: getFullImageUrl(profileImage),
-    profileImageUrl: getFullImageUrl(profileImage),
+    profileImage: getEmployeeImageUrl(profileImage),
+    profileImageUrl: getEmployeeImageUrl(profileImage),
 
     name,
  
@@ -261,24 +264,18 @@ export async function listStoreEmployees(merchantId, storeId) {
 export async function listStoreRolePermissions(merchantId, storeId) {
   return api.get(endpoints.storeRolePermissions(merchantId, storeId));
 }
- 
+
 export async function saveStoreEmployees(merchantId, storeId, employees) {
   return api.put(endpoints.storeEmployees(merchantId, storeId), {
     employees: employees.map((employee) => ({
-      // The deployed store API has existed with both camelCase and snake_case
-      // assignment DTOs. Keep both aliases in sync at this boundary, and always
-      // send IDs as strings so class-validator accepts numeric employee codes.
-      employeeId: String(employee.employeeId ?? employee.employee_id ?? ""),
       employee_id: String(employee.employeeId ?? employee.employee_id ?? ""),
       ...(employee.roleTemplateId || employee.role_template_id
         ? {
-            roleTemplateId: String(employee.roleTemplateId || employee.role_template_id),
             role_template_id: String(employee.roleTemplateId || employee.role_template_id),
           }
         : {}),
       ...(employee.loginPin || employee.login_pin
         ? {
-            loginPin: String(employee.loginPin || employee.login_pin),
             login_pin: String(employee.loginPin || employee.login_pin),
           }
         : {}),

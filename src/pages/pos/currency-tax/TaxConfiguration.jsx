@@ -10,7 +10,6 @@ import {
 import {
     getPosCurrencyTax,
     updateStoreTaxSettings,
-    createStoreTaxClass, updateStoreTaxClass, deleteStoreTaxClass,
     createPosCurrencyTax,
     updatePosCurrencyTax,
 } from "./api";
@@ -24,13 +23,19 @@ function currencyTaxPayload(values) {
         taxEnabled: values.taxEnabled,
         defaultTaxRate: values.defaultTaxRate === "" ? undefined : Number(values.defaultTaxRate),
         taxCalculation: values.taxCalculation,
+        taxClasses: values.taxClasses
+            .filter((item) => item.name.trim())
+            .map((item) => ({
+                ...(typeof item.id === "string" && serverTaxClassId.test(item.id) ? { id: item.id } : {}),
+                name: item.name.trim(),
+                rate: Number(item.rate),
+            })),
     };
 }
 
 export function TaxConfiguration() {
     const settings = usePosSettings();
     const savedId = useRef(null);
-    const savedClasses = useRef(new Map());
     const [classesLoaded, setClassesLoaded] = useState(false);
     const [currency, setCurrency] = useConfigState("currency", settings.currency);
 
@@ -67,13 +72,7 @@ export function TaxConfiguration() {
             settings.session.baseline = { ...settings.session.baseline, taxEnabled: next };
             if (next) {
                 try {
-                    const payload = result?.data || result;
-                    const classes = Array.isArray(payload?.taxClasses)
-                        ? payload.taxClasses
-                        : (await getPosCurrencyTax(settings.storeId))?.taxClasses;
-                    if (!Array.isArray(classes)) throw new Error("Tax classes were not returned. Please reload the page.");
-                    const rows = classes.map(item => ({ ...item, clientId: newRecordId(), name: item.name || "", rate: item.rate == null ? "" : String(item.rate) }));
-                    savedClasses.current = new Map(classes.filter(item => item.slug).map(item => [item.slug, item]));
+                    const rows = taxClasses.map(item => ({ ...item, clientId: item.clientId || newRecordId() }));
                     setTaxClasses(rows);
                     setClassesLoaded(true);
                     settings.session.baseline = { ...settings.session.baseline, taxClasses: rows };
@@ -91,16 +90,26 @@ export function TaxConfiguration() {
     };
 
     const applyCurrencyTax = (record) => {
-        savedId.current = record.id;
-        savedClasses.current = new Map((record.taxClasses || []).filter(item => item.slug).map(item => [item.slug, item]));
+        const enabledValue = record.taxEnabled ?? record.tax_enabled ?? record.enableTaxes ?? record.enable_taxes;
+        const normalizedRecord = {
+            ...record,
+            currency: record.currency ?? record.currencyCode ?? record.currency_code ?? settings.currency,
+            rounding: record.rounding ?? record.roundingMode ?? record.rounding_mode ?? "nearest-cent",
+            decimalPlaces: record.decimalPlaces ?? record.decimal_places ?? record.decimalPrecision ?? record.decimal_precision ?? 2,
+            taxEnabled: enabledValue === true || enabledValue === 1 || ["true", "1", "yes", "enabled"].includes(String(enabledValue).toLowerCase()),
+            defaultTaxRate: record.defaultTaxRate ?? record.default_tax_rate ?? record.default_tax_rate_percent ?? "",
+            taxCalculation: record.taxCalculation ?? record.tax_calculation ?? record.taxCalculationMethod ?? record.tax_calculation_method ?? "item-price",
+            taxClasses: record.taxClasses || record.tax_classes || [],
+        };
+        savedId.current = normalizedRecord.id;
         setClassesLoaded(true);
-        setCurrency(record.currency);
-        setRounding(record.rounding);
-        setDecimalPlaces(String(record.decimalPlaces));
-        setTaxEnabled(Boolean(record.taxEnabled));
-        setDefaultTaxRate(record.defaultTaxRate === null || record.defaultTaxRate === undefined ? "" : String(record.defaultTaxRate));
-        setTaxCalculation(record.taxCalculation);
-        setTaxClasses((record.taxClasses || []).map((item) => ({
+        setCurrency(normalizedRecord.currency);
+        setRounding(normalizedRecord.rounding);
+        setDecimalPlaces(String(normalizedRecord.decimalPlaces));
+        setTaxEnabled(normalizedRecord.taxEnabled);
+        setDefaultTaxRate(normalizedRecord.defaultTaxRate === null || normalizedRecord.defaultTaxRate === undefined ? "" : String(normalizedRecord.defaultTaxRate));
+        setTaxCalculation(normalizedRecord.taxCalculation);
+        setTaxClasses((normalizedRecord.taxClasses || []).map((item) => ({
             ...item,
             id: item.id,
             clientId: newRecordId(),
@@ -114,11 +123,14 @@ export function TaxConfiguration() {
         if (!settings.storeId) return undefined;
         let active = true;
         setClassesLoaded(false);
-        savedClasses.current = new Map();
         const load = async () => {
             try {
                 const record = await getPosCurrencyTax(settings.storeId);
-                if (active && record?.id) applyCurrencyTax(record);
+                if (active && record?.id) {
+                    let classes = record.taxClasses || record.tax_classes;
+                    if (!Array.isArray(classes)) classes = [];
+                    applyCurrencyTax({ ...record, taxClasses: classes });
+                }
                 else if (active) { setTaxClasses([]); setClassesLoaded(true); }
             } catch (error) {
                 if (!active) return;
@@ -197,28 +209,6 @@ export function TaxConfiguration() {
         setSaving(true);
 
         try {
-            for (const item of taxClasses) {
-                const original = item.slug ? savedClasses.current.get(item.slug) : null;
-                let result;
-                if (!item.slug) {
-                    result = await createStoreTaxClass(settings.storeId, { name: item.name.trim(), rate: Number(item.rate) });
-                    if (!result?.taxClass?.slug) throw new Error("Tax class created, but its slug was not returned. Reload before retrying.");
-                    const created = result.taxClass;
-                    item.slug = created.slug;
-                    setTaxClasses(items => items.map(row => row.clientId === item.clientId ? { ...row, ...created, rate: created.rate == null ? "" : String(created.rate) } : row));
-                } else if (original && Number(item.rate) !== Number(original.rate) && !(item.rates?.length > 1)) {
-                    result = await updateStoreTaxClass(settings.storeId, item.slug, { rate: Number(item.rate) });
-                }
-                if (result?.success === false) throw new Error(result.message || "Unable to save tax class.");
-                if (result?.taxClasses) savedClasses.current = new Map(result.taxClasses.map(row => [row.slug, row]));
-            }
-            for (const slug of [...savedClasses.current.keys()]) {
-                if (!taxClasses.some(item => item.slug === slug)) {
-                    const result = await deleteStoreTaxClass(settings.storeId, slug);
-                    if (result?.success === false) throw new Error(result.message || "Unable to delete tax class.");
-                    savedClasses.current.delete(slug);
-                }
-            }
             const payload = currencyTaxPayload({
                 currency,
                 rounding,
@@ -234,10 +224,10 @@ export function TaxConfiguration() {
                 await createPosCurrencyTax(settings.storeId, payload);
             }
             const record = await getPosCurrencyTax(settings.storeId);
-            if (!record || !Array.isArray(record.taxClasses)) {
-                throw new Error("Settings saved, but tax classes could not be refreshed. Please reload the page.");
-            }
-            applyCurrencyTax(record);
+            let classes = record?.taxClasses || record?.tax_classes;
+            if (!Array.isArray(classes) || classes.length === 0) classes = taxClasses;
+            if (!record || !Array.isArray(classes)) throw new Error("Settings saved, but tax classes could not be refreshed. Please reload the page.");
+            applyCurrencyTax({ ...record, taxClasses: classes });
             return true;
         } finally {
             setSaving(false);

@@ -1,90 +1,114 @@
-import { getAccessToken } from "../auth/tokenStore";
-
-const BASE_URL =
-    import.meta.env.VITE_API_BASE_URL ||
-    "/connector/api/v1";
-
-// =========================================================
-// COMMON API REQUEST
-// =========================================================
-
-async function request(
-    path,
-    {
-        token,
-        ...options
-    } = {}
-) {
-    const accessToken =
-        token ?? getAccessToken();
-
-    const response = await fetch(
-        `${BASE_URL}${path}`,
-        {
-            ...options,
-
-            credentials: "omit",
-
-            headers: {
-                Accept: "application/json",
-
-                ...(options.body
-                    ? {
-                          "Content-Type":
-                              "application/json",
-                      }
-                    : {}),
-
-                ...(accessToken
-                    ? {
-                          Authorization: `Bearer ${accessToken}`,
-                      }
-                    : {}),
-
-                ...(options.headers || {}),
-            },
-        }
-    );
-
-    const raw =
-        await response.text();
-
-    let data = null;
-
-    if (raw) {
-        try {
-            data = JSON.parse(raw);
-        } catch {
-            throw new Error(
-                `API returned a non-JSON response (${response.status}).`
-            );
-        }
-    }
-
-    if (
-        !response.ok ||
-        data?.success === false
-    ) {
-        throw new Error(
-            data?.message ??
-                data?.error ??
-                `Request failed (${response.status}).`
-        );
-    }
-
-    return data;
-}
+import { api } from "./http";
 
 // =========================================================
 // STORE CATALOG PATH
 // =========================================================
 
-const storeCatalogPath = (
-    storeId
-) =>
-    `/stores/${encodeURIComponent(
-        storeId
-    )}/catalog`;
+const storeProductsPath = (storeId) => `/connector/api/v1/stores/${encodeURIComponent(storeId)}/products`;
+const storeProductsReadPath = (storeId) => `/api/v1/stores/${encodeURIComponent(storeId)}/products`;
+
+function relationIds(values) {
+    if (!Array.isArray(values)) return [];
+    return values.map((item) => {
+        if (item && typeof item === "object") return item.id != null ? { id: item.id } : null;
+        return item != null && item !== "" ? { id: item } : null;
+    }).filter(Boolean);
+}
+
+export function toPchProductPayload(values = {}) {
+    const payload = {
+        sku: values.sku ?? null,
+        name: values.name ?? null,
+        type: values.type ?? "simple",
+        status: values.status ?? "active",
+        featured: values.featured ?? null,
+        catalog_visibility: values.catalog_visibility ?? values.catalogVisibility ?? "visible",
+        description: values.description ?? null,
+        short_description: values.short_description ?? values.shortDescription ?? null,
+        global_unique_id: values.global_unique_id ?? values.globalUniqueId ?? null,
+        regular_price: values.regular_price ?? values.regularPrice ?? values.price ?? null,
+        sale_price: values.sale_price ?? values.salePrice ?? null,
+        date_on_sale_from: values.date_on_sale_from ?? values.dateOnSaleFrom ?? null,
+        date_on_sale_to: values.date_on_sale_to ?? values.dateOnSaleTo ?? null,
+        virtual: values.virtual ?? null,
+        downloadable: values.downloadable ?? null,
+        tax_status: values.tax_status ?? values.taxStatus ?? null,
+        tax_class: values.tax_class ?? values.taxClass ?? null,
+        manage_stock: values.manage_stock ?? values.manageStock ?? null,
+        stock_quantity: values.stock_quantity ?? values.stockQuantity ?? values.quantity ?? null,
+        stock_status: values.stock_status ?? values.stockStatus ?? null,
+        backorders: values.backorders ?? null,
+        sold_individually: values.sold_individually ?? values.soldIndividually ?? null,
+        weight: values.weight ?? null,
+        dimensions: values.dimensions ?? null,
+        shipping_class: values.shipping_class ?? values.shippingClass ?? null,
+        shipping_class_id: values.shipping_class_id ?? values.shippingClassId ?? null,
+        reviews_allowed: values.reviews_allowed ?? values.reviewsAllowed ?? null,
+        purchase_note: values.purchase_note ?? values.purchaseNote ?? null,
+        menu_order: values.menu_order ?? values.menuOrder ?? null,
+        external_url: values.external_url ?? values.externalUrl ?? null,
+        button_text: values.button_text ?? values.buttonText ?? null,
+        download_limit: values.download_limit ?? values.downloadLimit ?? null,
+        download_expiry: values.download_expiry ?? values.downloadExpiry ?? null,
+        low_stock_amount: values.low_stock_amount ?? values.lowStockAmount ?? null,
+        brand: values.brand ?? null,
+        default_attributes: values.default_attributes ?? values.defaultAttributes ?? [],
+        meta_data: values.meta_data ?? values.metaData ?? [],
+        downloads: values.downloads ?? [],
+        images: [],
+        attributes: values.attributes ?? [],
+        variations: values.variations ?? [],
+    };
+    const categoryIds = values.categories ?? (Array.isArray(values.categoryIds) ? values.categoryIds : values.categoryId !== undefined ? [values.categoryId].filter(Boolean) : undefined);
+    if (Array.isArray(categoryIds)) payload.categories = relationIds(categoryIds);
+    const tagIds = values.tags;
+    if (Array.isArray(tagIds)) payload.tags = relationIds(tagIds);
+    const rawImages = values.images ?? values.image;
+    if (Array.isArray(rawImages)) {
+        payload.images = rawImages.map((image) => typeof image === "string" ? { src: image, name: null, alt: null } : ({
+            src: image?.src ?? image?.url ?? null,
+            name: image?.name ?? null,
+            alt: image?.alt ?? null,
+        }));
+    } else if (rawImages) {
+        payload.images = [{
+            src: typeof rawImages === "string" ? rawImages : rawImages.src ?? rawImages.url ?? null,
+            name: typeof rawImages === "object" ? rawImages.name ?? null : null,
+            alt: typeof rawImages === "object" ? rawImages.alt ?? null : null,
+        }];
+    }
+    if (Array.isArray(values.variations)) {
+        payload.variations = values.variations.map((variation) => ({
+            ...(variation.id ? { id: variation.id } : {}),
+            description: variation.description ?? variation.name ?? null,
+            sku: variation.sku ?? null,
+            regular_price: variation.regular_price ?? variation.regularPrice ?? variation.price ?? null,
+            sale_price: variation.sale_price ?? variation.salePrice ?? null,
+            status: variation.status ?? "active",
+            manage_stock: variation.manage_stock ?? variation.manageStock ?? null,
+            stock_quantity: variation.stock_quantity ?? variation.stockQuantity ?? variation.quantity ?? null,
+            stock_status: variation.stock_status ?? variation.stockStatus ?? null,
+            backorders: variation.backorders ?? null,
+            weight: variation.weight ?? null,
+            dimensions: variation.dimensions ?? null,
+            image: variation.image ? (typeof variation.image === "string" ? { src: variation.image, name: null, alt: null } : variation.image) : null,
+            attributes: variation.attributes ?? null,
+            meta_data: variation.meta_data ?? variation.metaData ?? null,
+        }));
+    }
+    payload.is_variant = values.is_variant ?? (String(payload.type).toLowerCase() === "variable" ? "Yes" : "No");
+    payload.is_combo = values.is_combo ?? null;
+    payload.in_stock = values.in_stock ?? (payload.stock_status === "instock" ? "Yes" : payload.stock_status === "outofstock" ? "No" : null);
+    payload.on_sale = values.on_sale ?? Boolean(payload.sale_price);
+    payload.purchasable = values.purchasable ?? null;
+    payload.backorders_allowed = values.backorders_allowed ?? (payload.backorders == null ? null : String(payload.backorders).toLowerCase() !== "no");
+    payload.permalink = values.permalink ?? null;
+    const vegValue = typeof values.is_veg === "string" ? values.is_veg.trim().toLowerCase() : values.is_veg;
+    if (vegValue !== undefined) {
+        payload.is_veg = vegValue === null ? null : vegValue === true || vegValue === 1 || ["true", "yes", "1"].includes(vegValue);
+    }
+    return payload;
+}
 
 // =========================================================
 // PRODUCTS API
@@ -95,23 +119,73 @@ export const productsApi = {
     // GET STORE CATALOG
     // -----------------------------------------------------
 
-    getCatalog: (
+    getCatalog: async (
         storeId,
-        token
+        token,
+        { limit = 10 } = {},
     ) => {
         if (!storeId) {
             throw new Error(
                 "Store ID is required to load products."
             );
         }
-
-        return request(
-            storeCatalogPath(storeId),
-            {
-                token,
-                method: "GET",
+        const pageLimit = Math.max(1, Number(limit) || 10);
+        const readPage = (page) => {
+            const params = new URLSearchParams({ page: String(page), limit: String(pageLimit) });
+            return api.get(`${storeProductsReadPath(storeId)}?${params}`, { token });
+        };
+        const firstPage = await readPage(1);
+        const firstProducts = extractProducts(firstPage);
+        const pagination = firstPage?.pagination ?? firstPage?.data?.pagination ?? firstPage?.result?.pagination ?? firstPage?.data?.data?.pagination ?? {};
+        const declaredPages = Number(pagination.total_pages ?? pagination.totalPages ?? pagination.pages ?? 0);
+        let pages = [];
+        if (Number.isFinite(declaredPages) && declaredPages > 1) {
+            pages = await Promise.all(Array.from({ length: Math.min(declaredPages - 1, 99) }, (_, index) => readPage(index + 2)));
+        } else if (firstProducts.length >= pageLimit) {
+            for (let page = 2; page <= 100; page += 1) {
+                const nextPage = await readPage(page);
+                const nextProducts = extractProducts(nextPage);
+                if (!nextProducts.length) break;
+                pages.push(nextPage);
+                if (nextProducts.length < pageLimit) break;
             }
-        );
+        }
+        const products = [firstPage, ...pages].flatMap(extractProducts);
+        const uniqueProducts = [...new Map(products.map((product, index) => [String(product?.id ?? product?.product_id ?? `page-row-${index}`), product])).values()];
+        return { ...firstPage, products: uniqueProducts };
+    },
+
+    importCsv: (storeId, file) => {
+        if (!storeId || !file) throw new Error("Store and CSV file are required to import products.");
+        const body = new FormData();
+        body.append("file", file);
+        const path = "/api/v1/stores/" + encodeURIComponent(storeId) + "/products/import-csv";
+        return api.post(path, body);
+    },
+
+    getProduct: (storeId, productId, token) => {
+        if (!storeId || !productId) throw new Error("Store and product IDs are required to load a product.");
+        return api.get(`${storeProductsPath(storeId)}/${encodeURIComponent(productId)}`, { token });
+    },
+
+    createProduct: (storeId, payload) => {
+        if (!storeId) throw new Error("Store ID is required to create a product.");
+        return api.post(storeProductsPath(storeId), toPchProductPayload({ status: "active", catalogVisibility: "visible", ...payload }));
+    },
+
+    updateProduct: (storeId, productId, payload) => {
+        if (!storeId || !productId) throw new Error("Store and product IDs are required to update a product.");
+        return api.put(`${storeProductsPath(storeId)}/${encodeURIComponent(productId)}`, toPchProductPayload(payload));
+    },
+
+    deleteProduct: (storeId, productId) => {
+        if (!storeId || !productId) throw new Error("Store and product IDs are required to delete a product.");
+        return api.delete(`${storeProductsPath(storeId)}/${encodeURIComponent(productId)}`);
+    },
+
+    deleteVariation: (storeId, productId, variationId) => {
+        if (!storeId || !productId || !variationId) throw new Error("Store, product, and variation IDs are required.");
+        return api.delete(`${storeProductsPath(storeId)}/${encodeURIComponent(productId)}/variations/${encodeURIComponent(variationId)}`);
     },
 };
 
@@ -126,7 +200,12 @@ export function extractProducts(
         response?.products ??
         response?.data?.products ??
         response?.data?.items ??
+        response?.data?.records ??
+        response?.result?.products ??
+        response?.result?.items ??
         response?.items ??
+        response?.records ??
+        (Array.isArray(response?.data) ? response.data : undefined) ??
         [];
 
     return Array.isArray(products)
@@ -157,21 +236,36 @@ export function extractCategories(
 
 export function normalizeProduct(
     product = {},
-    categories = []
+    categories = [],
+    tagRows = [],
 ) {
-    const category =
-        categories.find(
-            (item) =>
-                item?.id ===
-                product?.categoryId
-        );
-
     const rawPayload =
         product?.payload &&
         typeof product.payload ===
             "object"
             ? product.payload
             : {};
+    const rawCategories = product?.categories ?? rawPayload?.categories ?? [];
+    const categoryReferences = Array.isArray(rawCategories) ? rawCategories : [];
+    const category = categories.find((item) =>
+        String(item?.id) === String(product?.categoryId ?? product?.category_id ?? rawPayload?.categoryId ?? rawPayload?.category_id ?? categoryReferences[0]?.id ?? "")
+        || categoryReferences.some((reference) => String(typeof reference === "object" ? reference?.name : reference).toLowerCase() === String(item?.name ?? "").toLowerCase())
+    );
+    let categoryPayload = category?.payload ?? {};
+    if (typeof categoryPayload === "string") {
+        try { categoryPayload = JSON.parse(categoryPayload); } catch { categoryPayload = {}; }
+    }
+    if (typeof categoryPayload?.payload === "string") {
+        try { categoryPayload = { ...categoryPayload, ...JSON.parse(categoryPayload.payload) }; } catch { /* Keep decoded category payload. */ }
+    } else if (categoryPayload?.payload && typeof categoryPayload.payload === "object") {
+        categoryPayload = { ...categoryPayload, ...categoryPayload.payload };
+    }
+    if (!categoryPayload || typeof categoryPayload !== "object") categoryPayload = {};
+    const resolvedCategories = categoryReferences.map((reference) => {
+        if (typeof reference !== "string") return reference;
+        const match = categories.find((item) => String(item?.name ?? "").toLowerCase() === reference.toLowerCase());
+        return match ? { id: match.id, name: match.name } : reference;
+    });
 
     // -----------------------------------------------------
     // BASIC PRODUCT DATA
@@ -184,11 +278,15 @@ export function normalizeProduct(
 
     const price =
         product?.price ??
+        product?.regular_price ??
+        rawPayload?.regular_price ??
         rawPayload?.price ??
         "";
 
     const image =
         product?.image ??
+        product?.images?.[0]?.src ??
+        rawPayload?.images?.[0]?.src ??
         rawPayload?.image ??
         "";
 
@@ -208,11 +306,19 @@ export function normalizeProduct(
 
     const tags = rawTags
         .map((tag) => {
+            const tagId = tag && typeof tag === "object" ? tag.id ?? tag.tag_id : tag;
+            const knownTag = tagRows.find((item) => String(item?.id ?? item?.tag_id) === String(tagId));
+            let tagPayload = knownTag?.payload ?? {};
+            if (typeof tagPayload === "string") {
+                try { tagPayload = JSON.parse(tagPayload); } catch { tagPayload = {}; }
+            }
+            const knownName = knownTag?.name || knownTag?.tag_name || knownTag?.tagName
+                || tagPayload?.tag_name || tagPayload?.tagName || tagPayload?.name;
             if (
                 typeof tag ===
                 "string"
             ) {
-                return tag;
+                return knownName || tag;
             }
 
             if (
@@ -222,7 +328,10 @@ export function normalizeProduct(
             ) {
                 return (
                     tag.name ??
+                    tag.tag_name ??
+                    knownName ??
                     tag.slug ??
+                    tag.id ??
                     ""
                 );
             }
@@ -297,9 +406,9 @@ export function normalizeProduct(
     // -----------------------------------------------------
 
     return {
+        is_veg: (product?.is_veg ?? rawPayload?.is_veg) === true,
         id:
             product?.id ??
-            product?.wordpressId ??
             rawPayload?.id ??
             "",
 
@@ -312,13 +421,18 @@ export function normalizeProduct(
             "",
 
         categoryId:
-            product?.categoryId ??
-            "",
+            product?.categoryId ?? product?.category_id ?? rawPayload?.categoryId ?? rawPayload?.category_id ??
+            product?.category_ids?.[0]?.id ?? product?.category_ids?.[0] ?? rawPayload?.category_ids?.[0]?.id ?? rawPayload?.category_ids?.[0] ??
+            product?.categories?.[0]?.id ?? rawPayload?.categories?.[0]?.id ?? category?.id ?? "",
 
-        wordpressId:
-            product?.wordpressId ??
-            rawPayload?.id ??
-            "",
+        categoryIds: (() => {
+            const refs = product?.category_ids ?? rawPayload?.category_ids;
+            if (Array.isArray(refs) && refs.length) return refs.map((ref) => typeof ref === "object" ? ref?.id : ref).filter((id) => id != null).map(String);
+            return resolvedCategories.map((ref) => typeof ref === "object" ? ref?.id : categories.find((item) => String(item?.name ?? "").toLowerCase() === String(ref ?? "").toLowerCase())?.id).filter((id) => id != null && id !== "").map(String);
+        })(),
+
+        categories:
+            resolvedCategories,
 
         parentId:
             product?.parentId ??
@@ -341,11 +455,12 @@ export function normalizeProduct(
             rawPayload?.variations ??
             [],
 
-        wordpressCategoryId:
-            product?.wordpressCategoryId ??
-            "",
-
         name,
+
+        slug:
+            product?.slug ??
+            rawPayload?.slug ??
+            "",
 
         sku:
             product?.sku ??
@@ -354,9 +469,21 @@ export function normalizeProduct(
 
         type,
 
+        status:
+            product?.status ??
+            rawPayload?.status ??
+            "active",
+
         brand,
 
         price,
+
+        salePrice:
+            product?.salePrice ??
+            product?.sale_price ??
+            rawPayload?.sale_price ??
+            rawPayload?.salePrice ??
+            "",
 
         image,
 
@@ -364,12 +491,33 @@ export function normalizeProduct(
 
         category:
             product?.category ??
+            product?.category_name ??
             category?.name ??
+            category?.category_name ??
+            category?.categoryName ??
+            categoryPayload?.category_name ??
+            categoryPayload?.categoryName ??
+            categoryPayload?.name ??
             "",
 
         quantity,
 
         stockStatus,
+
+        manageStock:
+            product?.manageStock ?? product?.manage_stock ?? rawPayload?.manageStock ?? rawPayload?.manage_stock ?? false,
+
+        lowStockAmount:
+            product?.lowStockAmount ?? product?.low_stock_amount ?? rawPayload?.lowStockAmount ?? rawPayload?.low_stock_amount ?? "",
+
+        is_veg:
+            product?.is_veg ?? product?.isVeg ?? rawPayload?.is_veg ?? rawPayload?.isVeg ?? null,
+
+        is_combo:
+            product?.is_combo ?? product?.isCombo ?? rawPayload?.is_combo ?? rawPayload?.isCombo ?? "No",
+
+        meta_data:
+            product?.meta_data ?? product?.metaData ?? rawPayload?.meta_data ?? rawPayload?.metaData ?? [],
 
         taxStatus,
 
@@ -402,12 +550,11 @@ export function normalizeProduct(
 // =========================================================
 
 export function normalizeCatalog(
-    response
+    response,
+    categoryRows = extractCategories(response),
+    tagRows = [],
 ) {
-    const categories =
-        extractCategories(
-            response
-        );
+    const categories = Array.isArray(categoryRows) ? categoryRows : extractCategories(response);
 
     const products =
         extractProducts(
@@ -437,7 +584,8 @@ export function normalizeCatalog(
             (product) =>
                 normalizeProduct(
                     product,
-                    categories
+                    categories,
+                    tagRows,
                 )
         ),
     };

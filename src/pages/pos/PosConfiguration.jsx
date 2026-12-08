@@ -1,3 +1,4 @@
+import ShiftSettings from "./restaurant/ShiftSettings";
 import { useEffect, useMemo, useRef, useState } from "react";
 import "../../styles/pos-configuration.css";
 import { ApiError, pendingStoreRead } from "../../api/http";
@@ -17,10 +18,24 @@ import { PrinterSettings } from "./printer-settings/PrinterSettings";
 import { CustomerDisplayPromotionalImages } from "./customer-display-promotional-images/promotional_images";
 import { LoyaltySettings } from "./loyalty/LoyaltySettings";
 import { FunctionalitySettings } from "./pos/functionality-settings/FunctionalitySettings";
+import EmailSettings from "./email-settings/EmailSettings";
+import { Notifications } from "./notifications/Notifications";
 import { getPosCashRegisters } from "./cash-registers/api";
 import { getPosTerminalMappings } from "./terminal-mappings/api";
+import { PayLaterSettings } from "./pay-later/PayLaterSettings";
+import { isGroceryStore } from "../../utils/storeType";
  
 const configurationCards = [
+    {
+        id: "shift-management",
+        icon: "clock-history",
+        iconClass: "purple",
+        title: "Shift Management",
+        description: "View and manage restaurant shifts.",
+        component: "shift-management",
+        enabled: true,
+        restaurantOnly: true,
+    },
     {
         id: "currency-tax",
         icon: "gear",
@@ -147,7 +162,41 @@ const configurationCards = [
         component: "functionality-settings",
         enabled: true,
     },
+    {
+        id: "pay-later",
+        icon: "clock-history",
+        iconClass: "purple",
+        title: "Pay Later",
+        description: "Enable or disable Pay Later payments for this store.",
+        component: "pay-later",
+        enabled: true,
+    },
+    {
+        id: "email-settings",
+        icon: "envelope",
+        iconClass: "purple",
+        title: "Email Settings",
+        description: "Manage email notifications sent from this store.",
+        component: "email-settings",
+        enabled: true,
+    },
+    {
+        id: "notifications",
+        icon: "bell",
+        iconClass: "blue",
+        title: "Notifications",
+        description: "Manage text message and WhatsApp notifications for this store.",
+        component: "notifications",
+        enabled: true,
+    },
 ];
+
+const restaurantHiddenComponents = new Set([
+    "cashback",
+    "safe-drop",
+    "customer-display-promotional-images",
+    "loyalty-settings",
+]);
  
 const initialRegisters = [
     { id: "reg-1", name: "REG-01", pos: "SUNMI-D3-001", maxCash: "500", safeDrop: true, status: "Active" },
@@ -208,7 +257,8 @@ export default function PosConfiguration({ merchantId, storeId, store, onCurrenc
         const timeout = window.setTimeout(() => setNotice(""), 1800);
         return () => window.clearTimeout(timeout);
     }, [notice]);
-    const session = useMemo(() => ({ saved: savedScreens.current[selectedConfig] || {}, baseline: {}, draft: {}, resets: {}, save: null, editorDirty: null, resetEditor: null }), [selectedConfig]);
+    const screenKey = `${storeId || "global"}:${selectedConfig || "overview"}`;
+    const session = useMemo(() => ({ saved: savedScreens.current[screenKey] || {}, baseline: {}, draft: {}, resets: {}, save: null, editorDirty: null, resetEditor: null }), [screenKey]);
     const isDirty = () => snapshotKey(session.draft) !== snapshotKey(session.baseline) || !!session.editorDirty?.();
     const leave = (target) => { setPendingLeave(null); setNotice(""); setSelectedConfig(target); };
     const discardChanges = () => {
@@ -229,7 +279,7 @@ export default function PosConfiguration({ merchantId, storeId, store, onCurrenc
         try {
             if (await session.save() !== true) { setPendingLeave(null); return; }
             // Newer screens already save through their existing parent setters.
-            if (!["cash-register", "terminal-mapping", "safe-drop"].includes(selectedConfig)) savedScreens.current[selectedConfig] = { ...session.draft };
+            if (!["cash-register", "terminal-mapping", "safe-drop"].includes(selectedConfig)) savedScreens.current[screenKey] = { ...session.draft };
             if (selectedConfig === "tax") {
                 setStoreCurrency(session.draft.currency);
                 onCurrencyChange?.(session.draft.currency);
@@ -250,7 +300,16 @@ export default function PosConfiguration({ merchantId, storeId, store, onCurrenc
     const currencySymbol = getCurrencySymbol(storeCurrency);
     const settings = useMemo(() => ({ session, currency: storeCurrency, currencySymbol, merchantId, storeId, store, requestLeave, saveChanges, clearNotice: () => setNotice(""), card: configurationCards.find((card) => card.component === selectedConfig) }), [session, storeCurrency, currencySymbol, merchantId, storeId, store, selectedConfig, requestLeave, saveChanges]);
  
+    const typeCandidates = [store?.storeTypeName, store?.store_type_name, store?.storeTypeCode, store?.store_type_code,
+        store?.type?.name, store?.type?.code, store?.type?.title, store?.type?.label, store?.storeType?.name, store?.storeType?.code, store?.storeType?.title, store?.storeType?.label,
+        store?.store_type?.name, store?.store_type?.code, store?.store_type?.title, store?.store_type?.label,
+        typeof store?.storeType === "string" ? store.storeType : "", typeof store?.store_type === "string" ? store.store_type : "", typeof store?.type === "string" ? store.type : ""];
+    const isRestaurant = typeCandidates.some((value) => /\brestaurants?\b/i.test(String(value || "").replace(/[_-]+/g, " ")));
+    const groceryStore = isGroceryStore(store);
     const filteredCards = configurationCards.filter((card) => {
+        if (card.restaurantOnly && !isRestaurant) return false;
+        if (isRestaurant && restaurantHiddenComponents.has(card.component)) return false;
+        if (card.component === "pay-later" && !groceryStore) return false;
         if (card.component === "device-mapping" && !embedded) return false;
         const search = searchQuery.trim().toLowerCase();
  
@@ -263,9 +322,16 @@ export default function PosConfiguration({ merchantId, storeId, store, onCurrenc
             card.description.toLowerCase().includes(search)
         );
     });
+
+    useEffect(() => {
+        if (isRestaurant && restaurantHiddenComponents.has(selectedConfig)) setSelectedConfig(null);
+        if (selectedConfig === "pay-later" && !groceryStore) setSelectedConfig(null);
+    }, [groceryStore, isRestaurant, selectedConfig]);
  
     const renderSelectedContent = () => {
         switch (selectedConfig) {
+            case "shift-management":
+                return <ShiftSettings key={storeId} storeId={storeId} onBack={() => requestLeave(null)} />;
             case "tax":
                 return <TaxConfiguration />;
  
@@ -307,7 +373,16 @@ export default function PosConfiguration({ merchantId, storeId, store, onCurrenc
  
             case "functionality-settings":
                 return <FunctionalitySettings />;
- 
+
+            case "pay-later":
+                return <PayLaterSettings />;
+
+            case "email-settings":
+                return <EmailSettings />;
+
+            case "notifications":
+                return <Notifications />;
+
             default:
                 return null;
         }
@@ -328,7 +403,7 @@ export default function PosConfiguration({ merchantId, storeId, store, onCurrenc
         </PosSettingsContext.Provider>
     );
 }
- 
+
     return (
         <div className="page-content pos-page-content">
             <div className="page-header pos-config-page-header">

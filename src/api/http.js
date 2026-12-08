@@ -64,6 +64,20 @@ async function parseBody(response) {
 }
 
 let refreshPromise = null;
+
+function tokenExpiresSoon(token, leewaySeconds = 30) {
+  if (typeof token !== "string") return false;
+  const payloadSegment = token.split(".")[1];
+  if (!payloadSegment) return false;
+
+  try {
+    const normalized = payloadSegment.replace(/-/g, "+").replace(/_/g, "/");
+    const payload = JSON.parse(atob(normalized.padEnd(Math.ceil(normalized.length / 4) * 4, "=")));
+    return Number.isFinite(Number(payload.exp)) && Number(payload.exp) * 1000 - Date.now() <= leewaySeconds * 1000;
+  } catch {
+    return false;
+  }
+}
  
 async function refreshAccessToken() {
   if (!refreshPromise) {
@@ -102,7 +116,16 @@ export async function apiRequest(
     skipAuthRefresh = false,
   } = {}
 ) {
-  const token = tokenOverride ?? getAccessToken();
+  let token = tokenOverride ?? getAccessToken();
+  let shouldSkipAuthRefresh = skipAuthRefresh;
+  if (!tokenOverride && !shouldSkipAuthRefresh && path !== endpoints.login && path !== endpoints.refresh && tokenExpiresSoon(token)) {
+    try {
+      await refreshAccessToken();
+      token = getAccessToken();
+    } catch {
+      shouldSkipAuthRefresh = true;
+    }
+  }
   const requestUrl = buildUrl(path);
   const payload = body !== undefined ? body : undefined;
   const isFormData = payload instanceof FormData;
@@ -121,6 +144,7 @@ export async function apiRequest(
     signal,
     headers: {
       Accept: "application/json",
+      "X-PCH-Web-Console": "1",
       ...(payload !== undefined && !isFormData ? { "Content-Type": "application/json" } : {}),
       ...(token ? { Authorization: `Bearer ${token}` } : {}),
       ...headers,
@@ -130,17 +154,19 @@ export async function apiRequest(
 
   const data = await parseBody(response);
 
-  console.log("[API RESPONSE]", {
+  const responseLog = {
     method,
     url: requestUrl,
     status: response.status,
     ok: response.ok,
     data,
-  });
+  };
+  if (path.includes("product-attributes")) console.log("[PRODUCT ATTRIBUTES API RESPONSE]", JSON.stringify(responseLog));
+  else console.log("[API RESPONSE]", responseLog);
 
   if (
     response.status === 401 &&
-    !skipAuthRefresh &&
+    !shouldSkipAuthRefresh &&
     path !== endpoints.login &&
     path !== endpoints.refresh
   ) {

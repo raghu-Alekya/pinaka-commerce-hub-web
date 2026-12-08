@@ -115,22 +115,24 @@ export async function saveWordpressConnector(storeId, merchantId, values) {
   return payload;
 }
 
-export async function syncWordpressCatalog(storeId) {
+export async function createStoreAttribute(storeId, attribute) {
   if (!storeId) throw new Error("Store ID is required.");
-  return api.post(`/stores/${encodeURIComponent(storeId)}/catalog/sync`);
+  return api.post(`/stores/${encodeURIComponent(storeId)}/catalog/attributes`, attribute);
 }
 
-export async function getStoreCatalogTaxonomies(storeId, { signal } = {}) {
-  if (!storeId) return { categories: [], tags: [], attributes: [] };
-  return api.get(
-    `/stores/${encodeURIComponent(storeId)}/catalog/taxonomies`,
-    { signal },
-  );
+export async function updateStoreAttribute(storeId, attributeId, attribute) {
+  if (!storeId || !attributeId) throw new Error("Store and attribute are required.");
+  return api.put(`/stores/${encodeURIComponent(storeId)}/catalog/attributes/${encodeURIComponent(attributeId)}`, attribute);
 }
 
-export function syncWordpressAttributes(storeId) {
-  if (!storeId) throw new Error("Store ID is required.");
-  return api.post(`/api/v1/stores/${encodeURIComponent(storeId)}/catalog/sync/attributes`);
+export async function deleteStoreAttribute(storeId, attributeId) {
+  if (!storeId || !attributeId) throw new Error("Store and attribute are required.");
+  return api.delete(`/stores/${encodeURIComponent(storeId)}/catalog/attributes/${encodeURIComponent(attributeId)}`);
+}
+
+export async function createStoreAttributeTerm(storeId, attributeId, term) {
+  if (!storeId || !attributeId) throw new Error("Store and attribute are required.");
+  return api.post(`/stores/${encodeURIComponent(storeId)}/catalog/attributes/${encodeURIComponent(attributeId)}/terms`, term);
 }
 
 async function postStoreSync(storeId, step) {
@@ -147,34 +149,31 @@ async function postStoreSync(storeId, step) {
   }
 }
 
-export function syncWordpressProducts(storeId) {
-  return postStoreSync(storeId, "products");
-}
-
-export function syncWordpressCategories(storeId) {
-  return postStoreSync(storeId, "categories");
-}
-
-export function syncWordpressTags(storeId) {
-  return postStoreSync(storeId, "tags");
-}
-
 export function syncWordpressDiscounts(storeId) {
   return postStoreSync(storeId, "discounts");
 }
 
-// export async function syncWordpressCatalog(storeId, { siteUrl, jwtToken, merchantId } = {}) {
-//   const result = await testWordpressConnection(siteUrl, jwtToken, storeId, merchantId);
-//   if (!result?.ok) {
-//     throw new Error(result?.message || "Unable to sync WordPress categories and products.");
-//   }
+export function syncWordpressAttributes(storeId) {
+  return postStoreSync(storeId, "attributes");
+}
 
-//   const data = result.data || {};
-//   return {
-//     ...result,
-//     catalog: {
-//       categoryCount: data.categoryCount ?? data.syncedCategoriesCount ?? data.catalog?.categoryCount ?? 0,
-//       productCount: data.productCount ?? data.syncedProductsCount ?? data.catalog?.productCount ?? 0,
-//     },
-//   };
-// }
+export async function getStoreCatalogTaxonomies(storeId, { signal } = {}) {
+  if (!storeId) return { categories: [], tags: [] };
+  const [categories, tags] = await Promise.all([
+    api.get(`/stores/${encodeURIComponent(storeId)}/product-categories?page=1&limit=100`, { signal }),
+    api.get(`/api/v1/stores/${encodeURIComponent(storeId)}/product-tags?page=1&limit=100`, { signal }),
+  ]);
+  const rows = (response, keys) => {
+    const candidates = [response, response?.data, response?.result, response?.data?.data];
+    for (const candidate of candidates) {
+      if (Array.isArray(candidate)) return candidate;
+      if (!candidate || typeof candidate !== "object") continue;
+      for (const key of keys) if (Array.isArray(candidate[key])) return candidate[key];
+    }
+    return [];
+  };
+  return {
+    categories: rows(categories, ["categories", "productCategories", "product_categories", "items", "rows", "results", "records"]),
+    tags: rows(tags, ["tags", "productTags", "product_tags", "items", "rows", "results", "records"]),
+  };
+}

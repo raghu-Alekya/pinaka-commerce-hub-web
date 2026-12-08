@@ -2,11 +2,9 @@ import { useEffect, useState } from "react";
 import { Link, useLocation, useParams, useSearchParams } from "react-router-dom";
 import { ArrowLeft, ShoppingBag, CreditCard, CircleDollarSign, Package, ReceiptText, Award } from "lucide-react";
 import { formatMoney, getOrder, normalizeOrderStatus } from "../api/orders";
-import { getCurrencySymbol } from "../utils/currency";
 import { listStorePosPayments } from "../api/storePosPayments";
-import { listStoreEmployees } from "../api/employees";
-import { apiRequest } from "../api/http";
-import { extractProducts, normalizeProduct, productsApi } from "../api/products";
+import { getCurrencySymbol } from "../utils/currency";
+import { pendingStoreRead } from "../api/http";
 import "../styles/orders.css";
 import "../styles/employee-view.css";
 
@@ -112,54 +110,85 @@ function lineItemSku(item) {
     || "";
 }
 
-function productCatalogMap(response) {
-  const productByKey = new Map();
-  extractProducts(response).forEach((raw) => {
-    const product = normalizeProduct(raw);
-    const catalogProduct = { ...product, raw, rawPayload: asObject(raw.payload) };
-    [product.id, product.wordpressId, product.sku].filter(Boolean).forEach((key) => {
-      productByKey.set(String(key).trim().toLowerCase(), catalogProduct);
-    });
-  });
-  return productByKey;
-}
-
-function employeeNameMap(response) {
-  const rows = findEmployeeRows(response);
-  const names = {};
-  for (const row of Array.isArray(rows) ? rows : []) {
-    const person = row?.employee || row?.user || row;
-    const name = person?.name || person?.fullName || person?.full_name || person?.displayName || person?.display_name ||
-      [person?.firstName ?? person?.first_name, person?.lastName ?? person?.last_name].filter(Boolean).join(" ");
-    if (!name) continue;
-    for (const id of [person.id, person.employeeId, person.employeeCode, person.userId, person.user_id, person.uuid,
-      row.id, row.employeeId, row.employeeCode, row.userId, row.user_id, row.uuid]) {
-      if (id !== undefined && id !== null && id !== "") {
-        const value = String(id).trim().toLowerCase();
-        names[value] = name;
-        const numericSuffix = value.match(/(?:^|\D)(\d+)$/)?.[1];
-        if (numericSuffix) names[String(Number(numericSuffix))] = name;
-      }
-    }
-  }
-  return names;
-}
-
-function findEmployeeRows(value, depth = 0) {
-  if (Array.isArray(value)) return value;
-  if (!value || typeof value !== "object" || depth > 5) return [];
-  for (const key of ["employees", "items", "results", "records", "content", "data"]) {
-    const rows = findEmployeeRows(value[key], depth + 1);
-    if (rows.length) return rows;
-  }
-  return [];
-}
-
-function displayPlacedBy(value, names) {
+function displayPlacedBy(value) {
   if (!value || value === "—") return "—";
   if (typeof value === "object") return value.name || value.fullName || value.full_name || "—";
   const text = String(value).trim();
-  return names[text.toLowerCase()] || names[text.replace(/\D/g, "").replace(/^0+/, "").toLowerCase()] || text;
+  return text || "—";
+}
+
+function buildPreviewOrderView(summary, fallbackCurrency, fallbackCurrencySymbol) {
+  const currency = summary.currency || fallbackCurrency || "INR";
+  const currencySymbol = summary.currencySymbol || fallbackCurrencySymbol || getCurrencySymbol(currency);
+  const totalValue = Number(summary.totalValue) || 0;
+  return {
+    number: summary.wooOrderId || summary.number || "—",
+    status: normalizeOrderStatus(summary.status || "Created"),
+    currency,
+    currencySymbol,
+    timezone: "—",
+    createdAt: displayDate(summary.createdAt),
+    clientOrderId: summary.offlineOrderId || "—",
+    customer: summary.author || "Walk-in Customer",
+    phone: "—",
+    email: "—",
+    paymentMethod: summary.paymentMethod || "—",
+    paymentStatus: "—",
+    deviceId: "—",
+    placedBy: "—",
+    shiftId: "—",
+    payLater: "No",
+    subtotal: formatMoney(totalValue, currency, currencySymbol),
+    discount: formatMoney(0, currency, currencySymbol),
+    tax: formatMoney(0, currency, currencySymbol),
+    total: formatMoney(totalValue, currency, currencySymbol),
+    refundedAmount: null,
+    refundedItemIds: new Set(),
+    lineItems: Array.isArray(summary.lineItems) ? summary.lineItems : [],
+    rawSubtotal: totalValue,
+    rawTotal: totalValue,
+    hasDiscount: false,
+    feeLines: [],
+    taxLines: [],
+    couponLines: [],
+    discountLines: [],
+    payments: [],
+    loyalty: { creditedPoints: 0, redeemedPoints: 0, expiredPoints: 0, availablePoints: 0, overallCreditedPoints: 0, overallRedeemedPoints: 0, overallExpiredPoints: 0, overallAvailablePoints: 0, redeemedValue: 0 },
+    zone: summary.zone || "—",
+    tableNumber: summary.tableNumber || "—",
+    kots: Array.isArray(summary.kots) ? summary.kots : [],
+    kotCount: Number(summary.kotCount) || 0,
+  };
+}
+
+function lineItemsFromKots(kots, orderLineItems = []) {
+  const ticketItems = asArray(kots).flatMap((kot) =>
+    asArray(kot.items || kot.lineItems || kot.line_items || kot.orderItems || kot.order_items),
+  );
+  if (!ticketItems.length) return orderLineItems;
+
+  return ticketItems.map((rawItem) => {
+    const item = typeof rawItem === "string" ? { name: rawItem } : asObject(rawItem);
+    const name = item.name || item.productName || item.product_name || item.title || "Item";
+    const sku = item.sku || item.productSku || item.product_sku || "";
+    const matchedOrderItem = orderLineItems.find((orderItem) =>
+      (sku && String(orderItem.sku || "").toLowerCase() === String(sku).toLowerCase())
+      || String(orderItem.name || "").trim().toLowerCase() === String(name).trim().toLowerCase(),
+    );
+    const quantity = item.quantity ?? item.qty ?? matchedOrderItem?.quantity ?? 1;
+    const unitPrice = item.unitPrice ?? item.unit_price ?? item.price ?? item.regularPrice ?? item.regular_price;
+    const lineTotal = item.lineTotal ?? item.line_total ?? item.totalPrice ?? item.total_price ?? item.total;
+    return {
+      ...(matchedOrderItem || {}),
+      ...item,
+      name,
+      sku: sku || matchedOrderItem?.sku || "",
+      quantity,
+      orderSubtotal: item.orderSubtotal ?? item.subtotal ?? matchedOrderItem?.orderSubtotal ?? unitPrice,
+      orderTotal: item.orderTotal ?? lineTotal ?? matchedOrderItem?.orderTotal ?? (unitPrice != null ? Number(unitPrice) * Number(quantity) : undefined),
+      hasPrice: item.hasPrice ?? matchedOrderItem?.hasPrice ?? (unitPrice != null || lineTotal != null || matchedOrderItem != null),
+    };
+  });
 }
 
 function catalogProductForLineItem(item, productByKey) {
@@ -349,12 +378,39 @@ function buildView(payload, fallbackCurrency = "USD", fallbackCurrencySymbol) {
   const discountLines = [
     ...lineItems.flatMap((item) => {
       const itemMeta = item.meta_data || item.metaData;
-      const amount = item.discountAmount ?? item.discount_amount ?? item.discount
-        ?? metaValueFrom(itemMeta, ["_pos_auto_discount", "pos_auto_discount", "discount_amount"]);
-      const value = Number(amount);
+      const discountType = item.discountType || item.discount_type
+        || metaValueFrom(itemMeta, ["_pos_discount_type", "pos_discount_type"]);
+      const explicitAmount = numericPrice(
+        item.discountAmount,
+        item.discount_amount,
+        item.discount,
+        metaValueFrom(itemMeta, ["_pos_auto_discount", "pos_auto_discount", "discount_amount"]),
+      );
+      const itemSubtotal = numericPrice(item.orderSubtotal, item.subtotal);
+      const itemTotal = numericPrice(item.orderTotal, item.total);
+      const value = explicitAmount ?? (itemSubtotal !== undefined && itemTotal !== undefined && itemSubtotal > itemTotal
+        ? itemSubtotal - itemTotal
+        : undefined);
+      const discountedProductName = metaValueFrom(itemMeta, [
+        "_pos_discount_product_name", "pos_discount_product_name",
+        "_pos_discounted_product_name", "discounted_product_name",
+      ]) || item.discountProductName || item.discount_product_name;
+      const discountedProductIds = [
+        item.discountProductIds, item.discount_product_ids,
+        item.discountProductId, item.discount_product_id,
+        metaValueFrom(itemMeta, ["_pos_discount_product_ids", "pos_discount_product_ids", "discount_product_ids", "discount_product_id"]),
+      ].flatMap((ids) => Array.isArray(ids) ? ids : String(ids ?? "").split(/[,\s]+/)).filter(Boolean).map(String);
+      const targetLine = lineItems.find((candidate) => [
+        candidate.id, candidate.productId, candidate.product_id,
+        candidate.product?.id, candidate.productDetails?.id, candidate.product_details?.id,
+        candidate.sku,
+      ].some((id) => id != null && discountedProductIds.includes(String(id))));
+      const displayName = /mix[\s_-]*match/i.test(String(discountType || ""))
+        ? (discountedProductName || targetLine?.name || item.name)
+        : item.name;
       return Number.isFinite(value) && value > 0 ? [{
-        name: item.name,
-        type: titleCase(item.discountType || item.discount_type || metaValueFrom(itemMeta, ["_pos_discount_type", "pos_discount_type"])) || "Item discount",
+        name: displayName,
+        type: titleCase(discountType) || "Item discount",
         amount: value,
       }] : [];
     }),
@@ -411,6 +467,10 @@ function buildView(payload, fallbackCurrency = "USD", fallbackCurrencySymbol) {
     timezone: storeOrder.timezone || storeOrder.time_zone || "UTC",
     createdAt: displayDate(storeOrder.createdAt || storeOrder.created_at || order.createdAt || order.created_at || order.dateCreated || order.date_created || order.created || request.date_created || request.created_at || response.createdAt || response.created_at),
     clientOrderId: storeOrder.clientOrderId || storeOrder.client_order_id || order.clientOrderId || order.client_order_id || metaValue(metadata, "_pos_client_order_id") || "—",
+    zone: storeOrder.zoneName || storeOrder.zone_name || order.zoneName || order.zone_name || order.zone?.name || order.zone || metaValueFrom(metadata, ["zone_name", "dining_zone", "zone"]) || "—",
+    tableNumber: storeOrder.tableNumber || storeOrder.table_number || order.tableNumber || order.table_number || order.tableNo || order.table_no || order.table?.number || order.table?.name || metaValueFrom(metadata, ["table_number", "table_no", "dining_table"]) || "—",
+    kots: asArray(storeOrder.kots || storeOrder.KOTs || storeOrder.kotDetails || storeOrder.kot_details || order.kots || order.KOTs || order.kotDetails || order.kot_details),
+    kotCount: Number(storeOrder.kotCount ?? storeOrder.kot_count ?? order.kotCount ?? order.kot_count) || 0,
     customer: storeOrder.customerName || storeOrder.customer_name || order.customerName || order.customer_name || [billing.first_name, billing.last_name].filter(Boolean).join(" ") || customer.name || "Walk-in Customer",
     phone: storeOrder.customerPhone || storeOrder.customer_phone || storeOrder.phone || order.customerPhone || order.customer_phone || order.phone || order.phoneNumber || order.phone_number || request.customerPhone || request.customer_phone || request.phone || request.phone_number || billing.phone || billing.phoneNumber || billing.phone_number || customer.phone || customer.phoneNumber || customer.phone_number || metaValueFrom(metadata, ["customerPhone", "customer_phone", "billing_phone", "_billing_phone", "phone"]) || "—",
     email: storeOrder.customerEmail || storeOrder.customer_email || storeOrder.email || order.customerEmail || order.customer_email || order.email || request.customerEmail || request.customer_email || request.email || billing.email || customer.email || metaValueFrom(metadata, ["billing_email", "_billing_email", "customer_email", "email"]) || "—",
@@ -493,18 +553,21 @@ async function getTotalOrderByKeys(orderKeys, storeId) {
   return null;
 }
 
-export default function OrderDetail({ embedded = false, orderId: providedOrderId, storeId: providedStoreId, merchantId, orderNumber: providedOrderNumber, currency: providedCurrency, currencySymbol: providedCurrencySymbol, onBack }) {
+export default function OrderDetail({ embedded = false, orderId: providedOrderId, storeId: providedStoreId, merchantId, orderNumber: providedOrderNumber, currency: providedCurrency, currencySymbol: providedCurrencySymbol, restaurantOrder = false, orderSummary, previewOrder = false, onBack }) {
   const { orderId: routeOrderId } = useParams();
   const location = useLocation();
   const [searchParams] = useSearchParams();
   const orderId = providedOrderId || routeOrderId;
   const storeId = providedStoreId || searchParams.get("store") || "";
-  const employeeMerchantId = merchantId || searchParams.get("merchant") || "";
   const orderNumber = providedOrderNumber || searchParams.get("number") || "";
+  const employeeMerchantId = merchantId || searchParams.get("merchant") || "";
+  const isRestaurantOrder = restaurantOrder || searchParams.get("restaurant") === "1";
   const [view, setView] = useState(null);
-  const [employeeNames, setEmployeeNames] = useState({});
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const displayLineItems = isRestaurantOrder && view?.kots?.length
+    ? lineItemsFromKots(view.kots, view.lineItems)
+    : view?.lineItems || [];
 
   const listQuery = new URLSearchParams();
   if (searchParams.get("merchant")) listQuery.set("merchant", searchParams.get("merchant"));
@@ -513,17 +576,13 @@ export default function OrderDetail({ embedded = false, orderId: providedOrderId
 
   useEffect(() => {
     let active = true;
-    if (!employeeMerchantId || !storeId) { setEmployeeNames({}); return undefined; }
-    listStoreEmployees(employeeMerchantId, storeId)
-      .then((response) => { if (active) setEmployeeNames(employeeNameMap(response)); })
-      .catch(() => { if (active) setEmployeeNames({}); });
-    return () => { active = false; };
-  }, [employeeMerchantId, storeId]);
-
-  useEffect(() => {
-    let active = true;
     setLoading(true);
     setError("");
+    if (previewOrder && orderSummary) {
+      setView(buildPreviewOrderView(orderSummary, providedCurrency, providedCurrencySymbol));
+      setLoading(false);
+      return () => { active = false; };
+    }
     Promise.all([
       getOrder(orderId, storeId),
       storeId ? listStorePosPayments(storeId).catch(() => null) : Promise.resolve(null),
@@ -531,6 +590,15 @@ export default function OrderDetail({ embedded = false, orderId: providedOrderId
       .then(async ([payload, paymentPayload]) => {
         if (!active) return;
         let nextView = buildView(payload, providedCurrency || searchParams.get("currency") || "USD", providedCurrencySymbol || searchParams.get("currencySymbol"));
+        if (isRestaurantOrder) {
+          nextView = {
+            ...nextView,
+            zone: orderSummary?.zone || nextView.zone,
+            tableNumber: orderSummary?.tableNumber || nextView.tableNumber,
+            kots: orderSummary?.kots?.length ? orderSummary.kots : nextView.kots,
+            kotCount: orderSummary?.kotCount ?? nextView.kotCount,
+          };
+        }
         const orderKeys = new Set([
           orderId, orderNumber, nextView.number, nextView.clientOrderId,
           payload?.id, payload?.order?.id, payload?.woo_order_id, payload?.order?.woo_order_id,
@@ -628,10 +696,46 @@ export default function OrderDetail({ embedded = false, orderId: providedOrderId
         }
         if (storeId && (nextView.hasDiscount || nextView.lineItems.some((item) => !item.sku))) {
           try {
-            const catalog = await productsApi.getCatalog(storeId);
+            const [catalog, discountsResponse] = await Promise.all([
+              productsApi.getCatalog(storeId),
+              nextView.hasDiscount
+                ? apiRequest(`/api/v1/stores/${encodeURIComponent(storeId)}/discounts?per_page=100`)
+                : Promise.resolve(null),
+            ]);
             const productByKey = productCatalogMap(catalog);
+            const discountData = asObject(discountsResponse?.data ?? discountsResponse);
+            const discountRows = asArray(discountsResponse?.data ?? discountsResponse).length
+              ? asArray(discountsResponse?.data ?? discountsResponse)
+              : ["auto", "mix_match", "multipack"].flatMap((type) =>
+                asArray(discountData[type]).map((discount) => ({ ...discount, type })),
+              );
+            const discountByRuleId = new Map();
+            discountRows.forEach((discount) => {
+              const id = discount.id ?? discount.discount_id ?? discount.rule_id;
+              if (id != null) {
+                const keys = [String(id), `${discount.type === "mix_match" ? "MM" : ""}_${id}`];
+                keys.forEach((key) => discountByRuleId.set(key.toLowerCase(), discount));
+              }
+              if (discount.code) discountByRuleId.set(String(discount.code).toLowerCase(), discount);
+            });
+            const discountLines = nextView.discountLines.map((line) => {
+              if (!/mix[\s_-]*match/i.test(line.type)) return line;
+              const item = nextView.lineItems.find((candidate) => candidate.name === line.name
+                && /mix[\s_-]*match/i.test(String(candidate.discountType || candidate.discount_type
+                  || metaValueFrom(candidate.meta_data || candidate.metaData, ["_pos_discount_type", "pos_discount_type"]) || "")));
+              const meta = item?.meta_data || item?.metaData;
+              const ruleId = metaValueFrom(meta, ["_pos_discount_rule_id", "pos_discount_rule_id"]);
+              const rule = discountByRuleId.get(String(ruleId || "").toLowerCase());
+              const productIds = rule?.discount_product_ids ?? rule?.discounted_products ?? rule?.discount_products;
+              const targetIds = (Array.isArray(productIds) ? productIds : String(productIds || "").split(/[,\s]+/))
+                .map((product) => typeof product === "object" ? product.product_id ?? product.id : product)
+                .filter((id) => id != null && id !== "");
+              const targetProduct = targetIds.map((id) => productByKey.get(String(id).toLowerCase())).find(Boolean);
+              return targetProduct?.name ? { ...line, name: targetProduct.name } : line;
+            });
             nextView = {
               ...nextView,
+              discountLines,
               lineItems: nextView.lineItems.map((item) => ({
                 item,
                 catalogProduct: catalogProductForLineItem(item, productByKey),
@@ -700,7 +804,7 @@ export default function OrderDetail({ embedded = false, orderId: providedOrderId
     return () => {
       active = false;
     };
-  }, [orderId, storeId, orderNumber, providedCurrency, providedCurrencySymbol]);
+  }, [orderId, storeId, orderNumber, providedCurrency, providedCurrencySymbol, isRestaurantOrder, orderSummary, previewOrder]);
 
   return (
     <div className="employee-view-page order-detail-page">
@@ -711,7 +815,7 @@ export default function OrderDetail({ embedded = false, orderId: providedOrderId
       <div className="employee-view-header order-detail-heading-row">
         <div>
           <h1>{view ? `Order ${view.number}` : "Order"}</h1>
-          <p>Order, payment, line, and tender details for this sale.</p>
+          <p>{isRestaurantOrder ? "Restaurant order, dining, line item, and kitchen ticket details." : "Order, payment, line, and tender details for this sale."}</p>
         </div>
         <div className={`order-detail-heading-actions${embedded ? " is-embedded" : ""}`}>
           {view && (
@@ -732,18 +836,18 @@ export default function OrderDetail({ embedded = false, orderId: providedOrderId
       {view && (
         <div className="employee-view-sections order-detail-layout">
           <DetailBlock title="Order">
-            <Fields items={[["Order ID", view.number], ["Client order ID", view.clientOrderId], ["Created", view.createdAt], ["Currency", view.currency], ["Timezone", view.timezone], ["Customer", view.customer], ["Phone", view.phone], ["Email", view.email]]} />
+            <Fields items={[["Order ID", view.number], ["Client order ID", view.clientOrderId], ...(isRestaurantOrder ? [["Zone", view.zone], ["Table", view.tableNumber]] : []), ["Created", view.createdAt], ["Currency", view.currency], ["Timezone", view.timezone], ["Customer", view.customer], ["Phone", view.phone], ["Email", view.email]]} />
           </DetailBlock>
 
           <DetailBlock title="Payment and device">
-            <Fields items={[["Payment", view.paymentMethod], ["Pay later", view.payLater], ["Device ID", view.deviceId], ["Placed by", displayPlacedBy(view.placedBy, employeeNames)], ["Shift", view.shiftId]]} />
+            <Fields items={[["Payment", view.paymentMethod], ["Pay later", view.payLater], ["Device ID", view.deviceId], ["Placed by", displayPlacedBy(view.placedBy)], ["Shift", view.shiftId]]} />
           </DetailBlock>
 
           <DetailBlock title="Totals">
             <Fields items={[["Subtotal", view.subtotal], ["Discount", view.discount], ["Tax", view.tax], ["Total", view.total], ...(view.refundedAmount ? [["Refunded amount", view.refundedAmount]] : [])]} />
           </DetailBlock>
 
-          <DetailBlock title="Loyalty points">
+          {!isRestaurantOrder && <DetailBlock title="Loyalty points">
             <Fields items={[
               ["Customer number", view.phone !== "—" ? view.phone : view.email],
               ["Order credited points", view.loyalty.creditedPoints],
@@ -751,13 +855,14 @@ export default function OrderDetail({ embedded = false, orderId: providedOrderId
               ["Order redeemed points", view.loyalty.redeemedPoints],
               ["Amount used", formatMoney(view.loyalty.redeemedValue, view.currency, view.currencySymbol)],
             ]} />
-          </DetailBlock>
+          </DetailBlock>}
 
           <DetailBlock title="Line items">
             <Lines
               columns={["Product", "SKU", "Qty", "Unit price", "Line total"]}
-              rowClassNames={view.lineItems.map((item) => view.refundedItemIds.has(String(item.id ?? item.order_item_id ?? item.orderItemId ?? "")) ? "order-detail-refunded-item" : "")}
-              rows={view.lineItems.map((item) => {
+              hideSku={isRestaurantOrder}
+              rowClassNames={displayLineItems.map((item) => view.refundedItemIds.has(String(item.id ?? item.order_item_id ?? item.orderItemId ?? "")) ? "order-detail-refunded-item" : "")}
+              rows={displayLineItems.map((item) => {
                 const quantity = Number(item.quantity);
                 const divisor = Number.isFinite(quantity) && quantity > 0 ? quantity : 1;
                 const isPayout = /payout/i.test(String(item.name || ""));
@@ -795,11 +900,12 @@ export default function OrderDetail({ embedded = false, orderId: providedOrderId
                   ? Number((lineSubtotal !== undefined && lineSubtotal > lineTotal ? lineSubtotal / divisor : item.originalUnitPrice ?? (discountedUnitPrice + (lineDiscount || 0) / divisor)))
                   : discountedUnitPrice;
                 const displayedLineTotal = lineTotal ?? (discountedUnitPrice * divisor);
+                const itemHasPrice = item.hasPrice !== false;
                 return [
                   item.name || item.productName || "Item",
                   item.sku || "—",
                   item.quantity ?? "—",
-                  <span className="order-line-price">
+                  itemHasPrice ? <span className="order-line-price">
                     {hasDiscount && (
                       <del className="order-line-price-original">
                         {formatMoney(originalUnitPrice, view.currency, view.currencySymbol)}
@@ -808,8 +914,8 @@ export default function OrderDetail({ embedded = false, orderId: providedOrderId
                     <strong className={hasDiscount ? "order-line-price-discounted" : undefined}>
                       {formatMoney(hasDiscount ? discountedUnitPrice : originalUnitPrice, view.currency, view.currencySymbol)}
                     </strong>
-                  </span>,
-                  formatMoney(displayedLineTotal, view.currency, view.currencySymbol),
+                  </span> : "—",
+                  itemHasPrice ? formatMoney(displayedLineTotal, view.currency, view.currencySymbol) : "—",
                 ];
               })}
             />
@@ -899,18 +1005,18 @@ function displayOrderValue(value) {
     : value;
 }
 
-function Lines({ columns, rows, rowClassNames = [] }) {
+function Lines({ columns, rows, rowClassNames = [], hideSku = false }) {
   if (!rows.length) return <p className="order-detail-empty">None</p>;
   return (
     <div className="order-detail-table-wrap">
       <table className="orders-table order-detail-table">
         <thead>
-          <tr>{columns.map((column) => <th key={column}>{column}</th>)}</tr>
+          <tr>{columns.filter((column) => !(hideSku && column === "SKU")).map((column) => <th key={column}>{column}</th>)}</tr>
         </thead>
         <tbody>
           {rows.map((row, index) => (
             <tr key={`${row[0]}-${index}`} className={rowClassNames[index] || undefined}>
-              {row.map((cell, cellIndex) => <td key={`${columns[cellIndex]}-${index}`}>{displayOrderValue(cell)}</td>)}
+              {row.map((cell, cellIndex) => hideSku && columns[cellIndex] === "SKU" ? null : <td key={`${columns[cellIndex]}-${index}`}>{displayOrderValue(cell)}</td>)}
             </tr>
           ))}
         </tbody>

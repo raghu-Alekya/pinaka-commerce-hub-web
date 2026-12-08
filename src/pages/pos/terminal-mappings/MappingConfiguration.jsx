@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import FilterDropdown from "../../../components/FilterDropdown";
 import ListActions from "../../../components/ListActions";
 import Pagination from "../../../components/Pagination";
+import BentoDetailModal from "../../../components/BentoDetailModal";
 import { ApiError } from "../../../api/http";
 import {
   ConfigBadge, ConfigField, ConfigHeader, ConfigSwitch,
@@ -45,6 +46,7 @@ export function MappingConfiguration({ value, registers, onSave, onBack, onManag
     
     const [rows, setRows] = useConfigState("rows", () => value.map((row) => ({ ...row })));
     const [editor, setEditor] = useConfigEditor();
+    const [viewingMapping, setViewingMapping] = useState(null);
     const [currentPage, setCurrentPage] = useState(1);
     const [pageSize, setPageSize] = useState(5);
     const [error, setError] = useState("");
@@ -119,7 +121,7 @@ export function MappingConfiguration({ value, registers, onSave, onBack, onManag
             <button type="button" className="pc-button pc-primary" disabled={!!editor}
                 onClick={() => { setEditor({ id: newRecordId(), registerId: registers.find((register) => !rows.some((row) => row.registerId === register.id))?.id || "", terminal: "", printer: "", drawer: "", status: "Setup" }); setError(""); setMessage(""); }}>+ Add Mapping</button>
         </ConfigHeader>
-        {editor && <form className="pc-editor cash-register-editor" onSubmit={apply}>
+        {editor && <form className="pc-editor cash-register-editor" onSubmit={apply} autoComplete="off">
             <div className="cash-register-editor-heading">
                 <div>
                     <h3>{rows.some((row) => row.id === editor.id) ? "Edit Mapping" : "Add Mapping"}</h3>
@@ -154,10 +156,13 @@ export function MappingConfiguration({ value, registers, onSave, onBack, onManag
         {error && <p className="pc-error" role="alert">{error}</p>}
         <div className="pc-table-wrap"><table className="pc-table"><caption className="pc-sr-only">Terminal and register mappings</caption><thead><tr>{["Register", "POS Device", "Card Terminal", "Printer", "Cash Drawer", "Status", "Actions"].map((heading) => <th key={heading} scope="col">{heading}</th>)}</tr></thead><tbody>
             {paginatedRows.map((row) => { const register = registers.find((item) => item.id === row.registerId); return <tr key={row.id}><td><strong>{register?.name || "Missing register"}</strong></td><td>{register?.pos || "—"}</td><td>{row.terminal || "—"}</td><td>{row.printer || "—"}</td><td>{row.drawer || "—"}</td><td><ConfigBadge>{row.status}</ConfigBadge></td><td><ListActions
+                onView={() => setViewingMapping({ ...row, registerName: register?.name || "Missing register", pos: register?.pos || "—" })}
                 onEdit={() => { setEditor({ ...row }); setError(""); setMessage(""); }}
                 onDelete={() => { setRows((current) => current.filter((item) => item.id !== row.id)); setError(""); setMessage("Mapping removed from the draft. Save Changes to keep this change."); }}
+                viewLabel={`View mapping for ${register?.name || "register"}`}
                 editLabel={`Edit mapping for ${register?.name || "register"}`}
                 deleteLabel={`Remove mapping for ${register?.name || "register"}`}
+                viewDisabled={!!editor}
                 editDisabled={!!editor}
                 deleteDisabled={!!editor}
             /></td></tr>; })}
@@ -167,5 +172,21 @@ export function MappingConfiguration({ value, registers, onSave, onBack, onManag
             pageSize={pageSize} onPageChange={setCurrentPage}
             onPageSizeChange={(size) => { setPageSize(size); setCurrentPage(1); }}
             itemLabel="mappings" showWhenEmpty />
+        <BentoDetailModal
+            open={Boolean(viewingMapping)}
+            onClose={() => setViewingMapping(null)}
+            headerIcon="display"
+            title="Terminal Mapping Details"
+            code={viewingMapping?.registerName || ""}
+            compactSpacing
+            fields={viewingMapping ? [
+                { label: "Register", value: viewingMapping.registerName },
+                { label: "POS Device", value: viewingMapping.pos },
+                { label: "Card Terminal", value: viewingMapping.terminal },
+                { label: "Printer", value: viewingMapping.printer },
+                { label: "Cash Drawer", value: viewingMapping.drawer },
+                { label: "Status", value: viewingMapping.status, isStatus: true },
+            ] : []}
+        />
     </section>;
 }

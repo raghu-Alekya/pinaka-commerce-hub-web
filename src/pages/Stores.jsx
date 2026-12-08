@@ -4,10 +4,13 @@ import { useNavigate } from "react-router-dom";
 import { activateStore, deactivateStore, listStores } from "../api/stores";
 import Pagination from "../components/Pagination";
 import ListActions from "../components/ListActions";
+import Permit from "../auth/Permit";
 import FiltersBar from "../components/FiltersBar";
 import DeleteConfirmationDialog from "../components/DeleteConfirmationDialog";
 import { getStoreDeviceMappings } from "../api/storeDeviceMappings";
 import { listMerchants } from "../api/merchants";
+import { formatPhoneDisplay } from "../utils/formatPhoneDisplay";
+import { useAuth } from "../auth/AuthContext";
 
 const title = (value) =>
   String(value || "")
@@ -16,6 +19,11 @@ const title = (value) =>
     .replace(/\b\w/g, (c) => c.toUpperCase());
 const locationOf = (store) =>
   [store.city || store.address?.city, store.state || store.address?.state].filter(Boolean).join(", ") || (typeof store.address === "string" ? store.address : "");
+const storeTypeOf = (store) => {
+  const value = store.storeTypeName || store.store_type_name || store.storeType || store.store_type || store.type;
+  if (value && typeof value === "object") return value.name || value.storeTypeName || value.store_type_name || value.storeTypeCode || value.code || "";
+  return value || "";
+};
 const dateTimeParts = (value) => {
   if (!value) return null;
   const date = new Date(value);
@@ -108,12 +116,15 @@ const merchantNameOf = (store, merchants) => {
 
 export default function Stores() {
   const nav = useNavigate();
+  const { user } = useAuth();
+  const scopedToMerchant = user?.accountType === 'merchant' || user?.accountType === 'employee';
   const openView = (store) => nav(`/stores/${encodeURIComponent(store.id)}`);
 
   const [stores, setStores] = useState([]),
     [merchants, setMerchants] = useState([]);
   const [query, setQuery] = useState(""),
     [merchant, setMerchant] = useState(""),
+    [storeType, setStoreType] = useState(""),
     [status, setStatus] = useState(""),
     [location, setLocation] = useState("");
   const [currentPage, setCurrentPage] = useState(1);
@@ -141,10 +152,20 @@ const handlePageSizeChange = (size) => {
     let active = true;
     setLoading(true);
     setError("");
-    Promise.all([listStores(), listMerchants()])
+    Promise.all([
+      listStores(),
+      listMerchants().catch(() => user?.accountType && user?.merchantId
+        ? [{ id: user.merchantId, merchantId: user.merchantCode || user.merchantId, name: user.businessDisplayName || user.email || "Merchant" }]
+        : []),
+    ])
       .then(([data, merchantRows]) => {
         if (active) {
-          const storeRows = Array.isArray(data.stores) ? data.stores : [];
+          const ownMerchantIds = scopedToMerchant
+            ? [user.merchantId, user.merchantCode].filter(Boolean).map(String)
+            : [];
+          const storeRows = (Array.isArray(data.stores) ? data.stores : []).filter((store) => (
+            !scopedToMerchant || ownMerchantIds.includes(String(store.merchantId || ""))
+          ));
           setStores(storeRows);
           setMerchants(Array.isArray(merchantRows) ? merchantRows : []);
           Promise.all(storeRows.map(async (store) => {
@@ -181,7 +202,7 @@ const handlePageSizeChange = (size) => {
     return () => {
       active = false;
     };
-  }, []);
+  }, [scopedToMerchant, user?.merchantId, user?.merchantCode]);
   const rows = stores.filter(
     (s) =>
       (!query ||
@@ -189,6 +210,7 @@ const handlePageSizeChange = (size) => {
           .toLowerCase()
           .includes(query.toLowerCase())) &&
       (!merchant || String(s.merchantId) === String(merchant)) &&
+      (!storeType || storeTypeOf(s).toLowerCase() === storeType.toLowerCase()) &&
       (!status || s.status === status) &&
       (!location || locationOf(s) === location),
   );
@@ -206,7 +228,7 @@ const paginatedRows = rows.slice(
 
 useEffect(() => {
   setCurrentPage(1);
-}, [query, merchant, status, location]);
+}, [query, merchant, storeType, status, location]);
 
 useEffect(() => {
   setCurrentPage((previous) =>
@@ -267,12 +289,14 @@ useEffect(() => {
       <div className="page-header">
         <div>
           <h1>Stores</h1>
-          <p>Manage and monitor all stores connected to Pinaka Commerce Hub</p>
+          <p>{scopedToMerchant ? 'Manage and monitor your stores' : 'Manage and monitor all stores connected to Pinaka Commerce Hub'}</p>
         </div>
         <div className="page-actions">
+          <Permit module="stores" action="create">
           <button className="add-store-btn btn-primary" onClick={() => nav("/stores/new")}>
             <i className="bi bi-plus-lg" /> Add Store
           </button>
+          </Permit>
           <button
             className="stores-export-btn btn-secondary"
             type="button"
@@ -310,7 +334,7 @@ useEffect(() => {
     }}
     searchPlaceholder="Search stores..."
     filters={[
-        {
+        ...(!scopedToMerchant ? [{
             key: "merchant",
             label: "Merchant",
             value: merchant,
@@ -326,6 +350,20 @@ useEffect(() => {
             ],
             onChange: (value) => {
                 setMerchant(value);
+                setCurrentPage(1);
+            },
+        }] : []),
+
+        {
+            key: "storeType",
+            label: "Store Type",
+            value: storeType,
+            options: [
+                { label: "All Store Types", value: "" },
+                ...[...new Set(stores.map(storeTypeOf).filter(Boolean))].sort((a, b) => a.localeCompare(b)).map((value) => ({ label: value, value })),
+            ],
+            onChange: (value) => {
+                setStoreType(value);
                 setCurrentPage(1);
             },
         },
@@ -383,6 +421,7 @@ useEffect(() => {
     onClear={() => {
         setQuery("");
         setMerchant("");
+        setStoreType("");
         setStatus("");
         setLocation("");
         setCurrentPage(1);
@@ -473,7 +512,7 @@ useEffect(() => {
                     </td>
                     <td>
                       <div className="store-table-details">
-                        <span>{s.phone || "—"}</span>
+                        <span>{formatPhoneDisplay(s.phone, s.country || s.address?.country) || "—"}</span>
                         <small>{s.email || "—"}</small>
                       </div>
                     </td>
@@ -500,6 +539,7 @@ useEffect(() => {
                     })}
                     <td>
                       <ListActions
+                         module="stores"
                          onView={() => openView(s)}
                          onEdit={() =>
                              nav(`/stores/${encodeURIComponent(s.id)}/edit`)}

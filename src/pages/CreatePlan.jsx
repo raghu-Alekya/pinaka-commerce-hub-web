@@ -261,7 +261,7 @@ export default function CreatePlan() {
   const [message, setMessage] = useState("");
 
   const [currentPage, setCurrentPage] = useState(1);
-  const itemsPerPage = 5;
+  const [itemsPerPage, setItemsPerPage] = useState(5);
 
   // FIELD VALIDATIONS
   const codeError = useMemo(() => {
@@ -1339,27 +1339,22 @@ export default function CreatePlan() {
                 Included Features
               </h3>
 
-              <dl>
-                <div>
-                  <dt>Included Features</dt>
-                  <dd className="plan-review-feature-container">
-                    <div className="plan-review-feature-list">
-                      {includedFeatures.length > 0 ? (
-                        includedFeatures.map((feature) => (
-                          <span
-                            className="plan-review-feature-pill"
-                            key={feature}
-                          >
-                            {getFeatureDisplayName(feature)}
-                          </span>
-                        ))
-                      ) : (
-                        <span className="plan-review-empty">None</span>
-                      )}
-                    </div>
-                  </dd>
+              <div className="plan-review-feature-container">
+                <div className="plan-review-feature-list">
+                  {includedFeatures.length > 0 ? (
+                    includedFeatures.map((feature) => (
+                      <span
+                        className="plan-review-feature-pill"
+                        key={feature}
+                      >
+                        {getFeatureDisplayName(feature)}
+                      </span>
+                    ))
+                  ) : (
+                    <span className="plan-review-empty">None</span>
+                  )}
                 </div>
-              </dl>
+              </div>
             </section>
 
             <aside className="plan-review-note">
@@ -1591,7 +1586,7 @@ export default function CreatePlan() {
             totalItems={totalPlans}
             pageSize={itemsPerPage}
             onPageChange={setCurrentPage}
-            onPageSizeChange={() => {}}
+            onPageSizeChange={(size) => { setItemsPerPage(size); setCurrentPage(1); }}
             itemLabel="plans"
           />
         </div>

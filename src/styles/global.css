@@ -379,6 +379,21 @@ th:has(.status-badge, .status-badge--active, .status-badge--inactive, .store-sta
   color: #b91c1c !important;
 }
 
+.status-badge--occupied {
+  background-color: #fff0df !important;
+  color: #bd640d !important;
+}
+.status-badge--occupied .status-badge__dot {
+  background-color: #bd640d !important;
+}
+.status-badge--reserved {
+  background-color: #eeeaff !important;
+  color: #5143bc !important;
+}
+.status-badge--reserved .status-badge__dot {
+  background-color: #5143bc !important;
+}
+
 
 .form-grid {
     display: grid;

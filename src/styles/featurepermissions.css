@@ -485,11 +485,11 @@
 .feature-permissions-page .fp-btn-secondary {
   min-width: 180px;
 
-  border: 1px solid #d5e0ef;
+  border: 1px solid #5143bc;
 
   background: #ffffff;
 
-  color: #173d70;
+  color: #5143bc;
 
   box-shadow: none;
 }
@@ -510,7 +510,7 @@
 
   border: 0;
 
-  background: #684ee3;
+  background: #5143bc;
 
   color: #ffffff;
 
@@ -2363,11 +2363,11 @@ body .feature-permissions-page .fp-delete-modal-actions .fp-delete-confirm-btn i
    ========================================================= */
 
 .feature-permissions-page .fp-date-value {
-  color: #10264d !important;
-  font-size: 13px !important;
-  line-height: 18px !important;
-  font-weight: 600 !important;
-  white-space: nowrap !important;
+  color: #10264d;
+  font-size: 12px;
+  line-height: 18px;
+  font-weight: 600;
+  white-space: nowrap;
 }
 
 
@@ -2376,11 +2376,11 @@ body .feature-permissions-page .fp-delete-modal-actions .fp-delete-confirm-btn i
    ========================================================= */
 
 .feature-permissions-page .fp-time-value {
-  color: #7290ba !important;
-  font-size: 11px !important;
-  line-height: 16px !important;
-  font-weight: 400 !important;
-  white-space: nowrap !important;
+  color: #5f728e;
+  font-size: 11px;
+  line-height: 16px;
+  font-weight: 400;
+  white-space: nowrap;
 }
 
 
