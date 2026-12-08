@@ -1,5 +1,4 @@
 import { buildStoreSetupPayload, toSnakeCaseApiPayload } from "../api/storeDetails";
-import { allocateId } from "../api/ids";
 import { useLocationOptions } from "../data/useLocationOptions";
 import { validatePhoneForCountry } from "../utils/phoneValidation";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -2533,40 +2532,9 @@ export default function AddStore({ embeddedStep = null, readOnly = false, onEdit
     setSaving(true);
     setError("");
     try {
-      const suppliedStoreCode = String(store.storeCode || "").trim();
-      const allocatedStoreCode = !editing && !/^STR-\d{5}$/.test(suppliedStoreCode)
-        ? await allocateId("store")
+      const storeCode = editing
+        ? String(store.storeCode || store.id || storeId || "").trim().slice(0, 50)
         : "";
-      const usedStoreCodes = new Set(
-        merchantStores
-          .map((item) => item.storeCode || item.store_code || item.code || "")
-          .map((code) => String(code).trim().toUpperCase())
-          .filter(Boolean),
-      );
-      const validUnusedCode = (code) =>
-        /^STR-\d{5}$/.test(String(code || "").trim().toUpperCase()) &&
-        !usedStoreCodes.has(String(code).trim().toUpperCase());
-      let generatedStoreId = validUnusedCode(suppliedStoreCode)
-        ? suppliedStoreCode
-        : validUnusedCode(allocatedStoreCode)
-          ? String(allocatedStoreCode).trim().toUpperCase()
-          : "";
-      for (let attempt = 0; !editing && !generatedStoreId && attempt < 100; attempt += 1) {
-        const candidate = `STR-${10000 + Math.floor(Math.random() * 90000)}`;
-        if (validUnusedCode(candidate)) generatedStoreId = candidate;
-      }
-      if (!editing && !generatedStoreId) {
-        throw new Error("Unable to generate an unused store code. Please try again.");
-      }
-      // The onboarding store API keys updates by the immutable store code in
-      // the request body/path. The router parameter is the UI/database UUID.
-      const storeCode =
-        (editing
-          ? String(store.storeCode || store.id || storeId || "")
-          : generatedStoreId
-        )
-          .trim()
-          .slice(0, 50) || generatedStoreId;
       const hours = normalizeHours(hoursRef.current).map((row) => ({
         day: row.day,
         status: row.status,
@@ -2579,7 +2547,7 @@ export default function AddStore({ embeddedStep = null, readOnly = false, onEdit
         : permissions;
       const storePayload = buildStoreSetupPayload(store, {
         merchantId,
-        storeId: storeCode,
+        ...(editing ? { storeId: storeCode } : {}),
         storeTypeId: selectedType?.id || selectedType?.storeTypeId || selectedType?.store_type_id || activeStoreTypeId || selectedType?.storeTypeCode || selectedType?.code || store.type || typeName || "Retail",
         currency: currencyCode,
         status: saveDraft ? "PENDING" : String(store.status || "Active").toUpperCase(),
@@ -2601,6 +2569,10 @@ export default function AddStore({ embeddedStep = null, readOnly = false, onEdit
         ...storeRequest,
         merchant_id: merchantId || storePayload.merchant_id,
       });
+      if (!editing) {
+        delete apiStorePayload.store_code;
+        delete apiStorePayload.store_id;
+      }
       if (storePayload.rolePermissions !== undefined) {
         apiStorePayload.role_permissions = Array.isArray(storePayload.rolePermissions)
           ? storePayload.rolePermissions.map((role) => ({
