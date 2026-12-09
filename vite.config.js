@@ -5,10 +5,59 @@ export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), "");
   const proxyTarget = env.VITE_API_PROXY_TARGET || "https://pch.alektasolutions.com";
   const authProxyTarget = env.VITE_AUTH_PROXY_TARGET || proxyTarget;
+  const localServices = env.VITE_LOCAL_SERVICES === "true";
  
   const proxy = {};
+
+  if (localServices) {
+    const service = (port, rewrite = true) => ({
+      target: `http://127.0.0.1:${port}`,
+      changeOrigin: true,
+      ...(rewrite ? { rewrite: (path) => path.replace(/^\/connector(?=\/)/, "") } : {}),
+    });
+    // Match service-owned paths before the merchant-service catch-all.
+    for (const [path, port] of [
+      ["/connector/api/v1/gateway", 3000],
+      ["/connector/api/v1/connectors", 3001],
+      ["/connector/api/v1/woocommerce", 3001],
+      ["/connector/api/v1/orders/refund-valid-user", 3003],
+      ["/connector/api/v1/orders", 3002],
+      ["/connector/api/v1/loyalty", 3002],
+      ["/connector/api/v1/payments", 3002],
+      ["/connector/api/v1/menus", 3004],
+      ["/connector/api/v1/stores", 3003],
+      ["/api/v1/stores", 3003],
+      ["/connector/api/v1/inventory", 3005],
+      ["/connector/api/v1/analytics", 3006],
+      ["/connector/api/v1/reports-new", 3006],
+      ["/connector/api/v1/pos/auth", 3003],
+      ["/connector/api/v1/pos", 3007],
+      ["/connector/api/v1/store-vendor-payments", 3007],
+      ["/connector/api/v1/notifications", 3008],
+      ["/connector/api/v1/admin", 3009],
+      ["/connector/api/v1/auth", 3010],
+      ["/connector/api/v1/users", 3010],
+      ["/connector/api/v1/dev", 3010],
+    ]) {
+      proxy[path] = service(port);
+      proxy[path.replace(/^\/connector/, "")] = service(port, false);
+    }
+    for (const path of ["/connector/api/pos/account", "/connector/accept-invitation", "/connector/reset-password"]) {
+      proxy[path] = service(3010);
+    }
+    proxy["/merchant-api"] = {
+      ...service(3003, false),
+      rewrite: (path) => path.replace(/^\/merchant-api(?=\/)/, ""),
+    };
+    proxy["/admin-api"] = {
+      ...service(3009),
+      rewrite: (path) => path.replace(/^\/admin-api(?=\/)/, ""),
+    };
+    proxy["/api/v1/auth"] = service(3010, false);
+    proxy["/api/v1/users"] = service(3010, false);
+  }
  
-  if (authProxyTarget) {
+  if (authProxyTarget && !localServices) {
     proxy["/api/v1/auth"] = {
       target: authProxyTarget,
       changeOrigin: true,
@@ -27,15 +76,27 @@ export default defineConfig(({ mode }) => {
     // directory. Proxy relative /uploads URLs so they do not resolve against
     // the Vite frontend origin in local development.
     proxy["/uploads"] = { target: proxyTarget, changeOrigin: true, secure: false };
+    proxy["/admin-api"] = {
+      target: proxyTarget,
+      changeOrigin: true,
+      secure: false,
+      rewrite: (path) => path.replace(/^\/admin-api(?=\/)/, ""),
+    };
     proxy["/api"] = {
       target: proxyTarget,
       changeOrigin: true,
       secure: false,
     };
+    proxy["/connector/api/v1/orderout"] = {
+      target: "http://127.0.0.1:3001",
+      changeOrigin: true,
+      rewrite: (path) => path.replace(/^\/connector(?=\/)/, ""),
+    };
     proxy["/connector"] = {
       target: proxyTarget,
       changeOrigin: true,
       secure: false,
+      ...(localServices ? { rewrite: (path) => path.replace(/^\/connector(?=\/)/, "") } : {}),
     };
   }
  

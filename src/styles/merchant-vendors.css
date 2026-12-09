@@ -44,6 +44,16 @@
     margin-bottom: 18px;
 }
 
+.merchant-vendors .mv-preview-note {
+  margin: 0 16px 12px;
+  padding: 9px 12px;
+  border: 1px solid #e6e1ff;
+  border-radius: 6px;
+  background: #f8f6ff;
+  color: #5546b5;
+  font-size: 11px;
+}
+
 /* =========================================================
    HEADINGS
 ========================================================= */
@@ -232,7 +242,7 @@
     background: #5143bc;
     color: #ffffff;
     white-space: nowrap;
-    height:40px;
+    height:36px;
 }
 
 .merchant-vendors .mv-popup-actions .mv-primary > i {

@@ -19,6 +19,11 @@ const title = (value) =>
     .replace(/\b\w/g, (c) => c.toUpperCase());
 const locationOf = (store) =>
   [store.city || store.address?.city, store.state || store.address?.state].filter(Boolean).join(", ") || (typeof store.address === "string" ? store.address : "");
+const storeTypeOf = (store) => {
+  const value = store.storeTypeName || store.store_type_name || store.storeType || store.store_type || store.type;
+  if (value && typeof value === "object") return value.name || value.storeTypeName || value.store_type_name || value.storeTypeCode || value.code || "";
+  return value || "";
+};
 const dateTimeParts = (value) => {
   if (!value) return null;
   const date = new Date(value);
@@ -48,7 +53,7 @@ const displayStoreId = (store) =>
       !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(
         String(value),
       ),
-  ) || store.id;
+  ) || "—";
 const deviceCountOf = (store) =>
   store.deviceCount ?? store.device_count ?? (Array.isArray(store.devices) ? store.devices.length : "");
 
@@ -119,6 +124,7 @@ export default function Stores() {
     [merchants, setMerchants] = useState([]);
   const [query, setQuery] = useState(""),
     [merchant, setMerchant] = useState(""),
+    [storeType, setStoreType] = useState(""),
     [status, setStatus] = useState(""),
     [location, setLocation] = useState("");
   const [currentPage, setCurrentPage] = useState(1);
@@ -204,6 +210,7 @@ const handlePageSizeChange = (size) => {
           .toLowerCase()
           .includes(query.toLowerCase())) &&
       (!merchant || String(s.merchantId) === String(merchant)) &&
+      (!storeType || storeTypeOf(s).toLowerCase() === storeType.toLowerCase()) &&
       (!status || s.status === status) &&
       (!location || locationOf(s) === location),
   );
@@ -221,7 +228,7 @@ const paginatedRows = rows.slice(
 
 useEffect(() => {
   setCurrentPage(1);
-}, [query, merchant, status, location]);
+}, [query, merchant, storeType, status, location]);
 
 useEffect(() => {
   setCurrentPage((previous) =>
@@ -348,6 +355,20 @@ useEffect(() => {
         }] : []),
 
         {
+            key: "storeType",
+            label: "Store Type",
+            value: storeType,
+            options: [
+                { label: "All Store Types", value: "" },
+                ...[...new Set(stores.map(storeTypeOf).filter(Boolean))].sort((a, b) => a.localeCompare(b)).map((value) => ({ label: value, value })),
+            ],
+            onChange: (value) => {
+                setStoreType(value);
+                setCurrentPage(1);
+            },
+        },
+
+        {
             key: "status",
             label: "Status",
             value: status,
@@ -400,6 +421,7 @@ useEffect(() => {
     onClear={() => {
         setQuery("");
         setMerchant("");
+        setStoreType("");
         setStatus("");
         setLocation("");
         setCurrentPage(1);

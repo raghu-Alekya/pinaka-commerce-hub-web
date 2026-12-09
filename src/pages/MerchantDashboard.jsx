@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { getMerchant, listMerchants } from "../api/merchants";
 import { listMerchantDashboardStores, getMerchantDashboardOverview } from "../api/merchantDashboard";
+import { listStoreShifts } from "../api/storeShifts";
 import { formatCurrency } from "../utils/currency";
 import { useAuth } from "../auth/AuthContext";
 import "../styles/merchant-dashboard.css";
@@ -57,6 +58,10 @@ function statusTone(status) {
   return "processing";
 }
 
+function OrderStatus({ status }) {
+  return <span className={`merchant-order-status ${statusTone(status)}`}><span className="merchant-order-status-dot" />{status}</span>;
+}
+
 function money(value, currency) {
   return value == null ? "—" : formatCurrency(value, currency || "INR");
 }
@@ -79,18 +84,34 @@ function normalizeDashboardOrder(order = {}, storeName = "") {
   };
 }
 
+function lineItemCategoryNames(line = {}) {
+  const product = line.product || line.product_data || line.productData || {};
+  const sources = [line.categories, line.product_categories, line.productCategories,
+    product.categories, product.product_categories, product.productCategories];
+  const names = [line.categoryName, line.category_name, line.category?.name,
+    typeof line.category === "string" ? line.category : "", product.categoryName,
+    product.category_name, product.category?.name,
+    typeof product.category === "string" ? product.category : ""].filter(Boolean);
+  for (const source of sources) {
+    if (!Array.isArray(source)) continue;
+    names.push(...source.map((category) => typeof category === "string" ? category
+      : category?.name || category?.category_name || category?.categoryName).filter(Boolean));
+  }
+  return [...new Set(names.map((name) => String(name).trim()).filter(Boolean))];
+}
+
 function normalizeDashboardShift(shift = {}) {
   return {
     ...shift,
-    id: shift.shift_id || shift.shiftId || shift.id,
-    storeId: shift.store_id || shift.storeId,
+    id: shift.shift_id || shift.shiftId || shift.shiftid || shift.shift_uuid || shift.id,
+    storeId: String(shift.store_id || shift.storeId || ""),
     dashboardStoreName: shift.store_name || shift.storeName,
-    status: shift.status || "open",
-    openedBy: shift.opened_by || shift.openedBy,
-    openTime: shift.started_at || shift.startedAt || shift.opened_at,
-    openingBalance: shift.opening_cash ?? shift.openingCash ?? shift.opening_balance,
-    sales: shift.sales,
-    orders: shift.orders,
+    status: shift.status || shift.shift_status || "open",
+    openedBy: shift.opened_by_name || shift.openedByName || shift.cashier_name || shift.opened_by || shift.openedBy,
+    openTime: shift.started_at || shift.startedAt || shift.opened_at || shift.openedAt || shift.open_time,
+    openingBalance: shift.opening_cash ?? shift.openingCash ?? shift.opening_balance ?? shift.openingBalance,
+    sales: shift.sales ?? shift.total_sales ?? shift.totalSales ?? shift.sales_total ?? shift.total_order_sales_amount,
+    orders: shift.orders ?? shift.total_orders ?? shift.orders_count ?? shift.order_count,
   };
 }
 
@@ -100,6 +121,16 @@ function localDate(value) {
   return Number.isNaN(date.getTime()) ? String(value) : date.toLocaleString(undefined, {
     month: "short", day: "numeric", hour: "numeric", minute: "2-digit",
   });
+}
+
+function orderDateParts(value) {
+  if (!value) return { date: "—", time: "—" };
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return { date: String(value), time: "" };
+  return {
+    date: date.toLocaleDateString("en-US", { month: "short", day: "2-digit", year: "numeric" }),
+    time: date.toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit", hour12: true }),
+  };
 }
 
 function shiftPath(merchantId, storeId) {
@@ -207,7 +238,6 @@ export default function MerchantDashboard() {
       setOrders(loadedOrders);
       setOrderTotal(Number(metric.orders ?? data.orders_count ?? loadedOrders.length));
       setEmployeeCount(Number(metric.employees ?? 0));
-      if (storeId !== "all") setShifts(data.current_shift ? [normalizeDashboardShift(data.current_shift)] : []);
       const roleRows = Array.isArray(data.roles) ? data.roles : [];
       const names = roleRows.map((role) => typeof role === "string" ? role : role.name || role.role_name).filter(Boolean);
       setStoreRoles(storeId === "all" ? [] : names);
@@ -228,15 +258,22 @@ export default function MerchantDashboard() {
   }, [merchantId, storeId, range, stores]);
 
   useEffect(() => {
-    if (storeId !== "all" || !shiftStoreId) return undefined;
+    const targetStoreId = storeId === "all" ? shiftStoreId : storeId;
+    if (!merchantId || !targetStoreId) {
+      setShifts([]);
+      return undefined;
+    }
     let active = true;
-    getMerchantDashboardOverview({ storeId: shiftStoreId, period: range }).then((data) => {
-      if (active) setShifts(data.current_shift ? [normalizeDashboardShift(data.current_shift)] : []);
+    listStoreShifts(merchantId, targetStoreId).then((rows) => {
+      if (!active) return;
+      const openStatuses = new Set(["open", "active", "in progress", "in_progress"]);
+      const openRows = rows.filter((shift) => openStatuses.has(String(shift.status || shift.shift_status || "").trim().toLowerCase()));
+      setShifts(openRows.map(normalizeDashboardShift));
     }).catch(() => {
       if (active) setShifts([]);
     });
     return () => { active = false; };
-  }, [storeId, shiftStoreId, range]);
+  }, [merchantId, storeId, shiftStoreId]);
 
   const merchantRecord = merchantDetails?.merchant || user?.merchant || user || {};
   const rawMerchant = merchantDetails?.raw?.merchant || merchantDetails?.raw || {};
@@ -260,7 +297,7 @@ export default function MerchantDashboard() {
     : role?.name || role?.roleName || role?.role_name || role?.title).filter(Boolean);
   const shiftStore = storeId === "all" ? (stores.find((store) => store.value === shiftStoreId) || stores[0]) : null;
   const activeShift = shifts.find((shift) => String(shift.status).toLowerCase() === "open"
-    && (storeId !== "all" || !shiftStore || shift.storeId === shiftStore.value));
+    && (storeId !== "all" || !shiftStore || shift.storeId === String(shiftStore.value)));
   const isDemo = !merchantId && !loadingSetup;
   const storeOptions = stores.length ? stores : isDemo ? DEMO_STORES : [];
   const displayedPlanName = planName || (isDemo ? "Growth Plan" : "Plan details unavailable");
@@ -298,12 +335,15 @@ export default function MerchantDashboard() {
     return [...totals.values()].sort((a, b) => b.units - a.units).slice(0, 5);
   }, [orders, overview]);
   const topCategories = useMemo(() => {
-    if (Array.isArray(overview?.top_categories)) {
-      const rows = overview.top_categories.map((item) => ({
+    const reportedRows = Array.isArray(overview?.top_categories) ? overview.top_categories.map((item) => ({
         name: item.name || item.category_name || item.categoryName || "Category",
         units: Number(item.units ?? item.quantity ?? item.quantity_sold ?? 0),
         share: Number(item.share ?? item.percentage ?? 0),
-      }));
+      })) : [];
+    const hasNamedReportedCategories = reportedRows.some((row) => !/^(uncategorized|unknown|category)$/i.test(row.name));
+    if (reportedRows.length && (hasNamedReportedCategories || !orders.some((order) =>
+      (Array.isArray(order.lineItems) ? order.lineItems : []).some((line) => lineItemCategoryNames(line).length)))) {
+      const rows = reportedRows;
       const totalUnits = rows.reduce((sum, row) => sum + (Number.isFinite(row.units) ? row.units : 0), 0);
       return rows.map((row) => ({
         ...row,
@@ -314,12 +354,13 @@ export default function MerchantDashboard() {
     }
     const totals = new Map();
     for (const order of orders) for (const line of (Array.isArray(order.lineItems) ? order.lineItems : [])) {
-      const category = line.categoryName || line.category_name || line.category?.name || line.categories?.[0]?.name;
-      if (!category) continue;
       const units = Number(line.quantity ?? line.qty ?? 0) || 0;
-      totals.set(category, (totals.get(category) || 0) + units);
+      for (const category of lineItemCategoryNames(line)) totals.set(category, (totals.get(category) || 0) + units);
     }
-    const rows = [...totals].map(([name, units]) => ({ name, units } )).sort((a, b) => b.units - a.units).slice(0, 5);
+    let rows = [...totals].map(([name, units]) => ({ name, units })).sort((a, b) => b.units - a.units).slice(0, 5);
+    if (rows.some((row) => !/^(uncategorized|unknown)$/i.test(row.name))) {
+      rows = rows.filter((row) => !/^(uncategorized|unknown)$/i.test(row.name));
+    }
     const total = rows.reduce((sum, row) => sum + row.units, 0) || 1;
     return rows.map((row) => ({ ...row, share: Math.round(row.units / total * 100) }));
   }, [orders, overview]);
@@ -405,7 +446,7 @@ export default function MerchantDashboard() {
             {visibleOrders.map((order) => <tr key={order.id || order.wooOrderId}>
               <td><strong>#{order.wooOrderId || order.id}</strong></td>{storeId === "all" && <td>{order.dashboardStoreName || "—"}</td>}
               <td>{order.author || "Walk-in customer"}</td><td>{order.total}</td>
-              <td><span className={`merchant-order-status ${statusTone(order.status)}`}>{order.status}</span></td><td>{localDate(order.createdAt)}</td>
+              <td><OrderStatus status={order.status} /></td><td><div className="merchant-order-date"><span>{orderDateParts(order.createdAt).date}</span><span>{orderDateParts(order.createdAt).time}</span></div></td>
             </tr>)}
             {!visibleOrders.length && <tr><td colSpan={storeId === "all" ? 6 : 5} className="merchant-dashboard-empty">{loadingData ? "Loading recent orders…" : "No orders found for this period."}</td></tr>}
           </tbody></table></div>

@@ -17,7 +17,7 @@ import { loadStorePosConfiguration, saveStorePosConfiguration } from "../storePo
 function cashbackPayload(values) {
     return {
         enabled: values.enabled,
-        ...(values.maxCashback === "" ? {} : { maxCashback: Number(values.maxCashback) }),
+        ...(values.maxCashback === "" ? {} : { max_cashback: Number(values.maxCashback) }),
         tiers: values.tiers
             .filter((item) => item.from !== "" && item.to !== "" && item.fee !== "")
             .map((item) => ({

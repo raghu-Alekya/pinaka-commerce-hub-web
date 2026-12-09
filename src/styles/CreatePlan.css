@@ -323,20 +323,20 @@
 .plan-cancel-button,
 .plan-submit-button {
   display: inline-flex;
-  height: 38px;
+  height: 44px;
   align-items: center;
   justify-content: center;
   gap: 7px;
   padding: 0 16px;
   border-radius: 7px;
-  font-size: 12px;
-  font-weight: 700;
+  font-size: 14px;
+  font-weight: 500;
   cursor: pointer;
 }
 
 .plan-cancel-button {
-  border: 1px solid #dce8f4;
-  color: #25466f;
+  border: 1px solid #5143bc;
+  color: #5143bc;
   background: #fff;
 }
 
@@ -543,8 +543,8 @@
   border-radius: 999px;
   color: #3d2bb0;
   background: #eef2ff;
-  font-size: 10px;
-  font-weight: 600;
+  font-size: 12px;
+  font-weight: 500;
 }
 
 .plan-review-empty {
@@ -570,14 +570,14 @@
 }
 
 .plan-review-section h3 {
-  margin: 0 0 10px;
-  color: #183963;
-  font-size: 12px;
+  margin: 0 0 18px;
+  color: #10254a;
+  font-size: 14px;
 }
 
 .plan-review-section h3 i {
   margin-right: 6px;
-  color: #684ee3;
+  color: #5143bc;
 }
 
 .plan-review-section dl {
@@ -593,15 +593,16 @@
 }
 
 .plan-review-section dt {
-  color: #6380ae;
-  font-size: 10px;
+  color: #1f2b3d;
+  font-size: 12px;
+  font-weight: 500;
 }
 
 .plan-review-section dd {
   margin: 0;
   color: #23426e;
-  font-size: 10px;
-  font-weight: 600;
+  font-size: 12px;
+  font-weight: 500;
 }
 
 .plan-review-active {

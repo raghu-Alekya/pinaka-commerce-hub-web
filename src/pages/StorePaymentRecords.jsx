@@ -7,6 +7,24 @@ import { listStoreEmployees } from "../api/employees";
 import { isUuid } from "../api/storeDetails";
 import { formatCurrency } from "../utils/currency";
 import "../styles/store-payment-records.css";
+
+function isRestaurantStore(store = {}) {
+  const candidates = [store.storeTypeName, store.store_type_name, store.storeTypeCode, store.store_type_code,
+    store.type?.name, store.type?.code, store.type?.title, store.type?.label,
+    store.storeType?.name, store.storeType?.code, store.storeType?.title, store.storeType?.label,
+    store.store_type?.name, store.store_type?.code, store.store_type?.title, store.store_type?.label,
+    typeof store.storeType === "string" ? store.storeType : "",
+    typeof store.store_type === "string" ? store.store_type : "", typeof store.type === "string" ? store.type : ""];
+  return candidates.some((value) => /\brestaurants?\b/i.test(String(value || "").replace(/[_-]+/g, " ")));
+}
+
+function restaurantPaymentSamples() {
+  return [
+    { id: "demo-payment-2001", order_number: "1001", client_order_id: "POS-1001", order_total: 845, amount: 845, remaining: 0, change_amount: 0, payment_method_title: "Card", payment_type: "Sale", status: "completed", payment_at: new Date(Date.now() - 60 * 60 * 1000).toISOString(), accepted_by_name: "Aarav Mehta", transaction_id: "TXN-DEMO-2001", shift_id: "SHIFT-01" },
+    { id: "demo-payment-2002", order_number: "1002", client_order_id: "POS-1002", order_total: 1260, amount: 1300, remaining: 0, change_amount: 40, payment_method_title: "Cash", payment_type: "Sale", status: "completed", payment_at: new Date(Date.now() - 3 * 60 * 60 * 1000).toISOString(), accepted_by_name: "Diya Sharma", transaction_id: "TXN-DEMO-2002", shift_id: "SHIFT-01" },
+    { id: "demo-payment-2003", order_number: "1004", client_order_id: "POS-1004", order_total: 2140, amount: 1000, remaining: 1140, change_amount: 0, payment_method_title: "UPI", payment_type: "Partial", status: "pending", payment_at: new Date(Date.now() - 2 * 60 * 60 * 1000).toISOString(), accepted_by_name: "Kabir Rao", transaction_id: "TXN-DEMO-2003", shift_id: "SHIFT-02" },
+  ];
+}
  
 export default function StorePaymentRecords({ store, storeId: storeIdProp, merchantId }) {
   const money = (value) => formatCurrency(value, store?.currency, store?.currencySymbol);
@@ -21,14 +39,18 @@ export default function StorePaymentRecords({ store, storeId: storeIdProp, merch
     store?.storeID,
   ].find(isUuid);
   const [payments, setPayments] = useState([]);
+  const [samplePreview, setSamplePreview] = useState(false);
   const [employeeNames, setEmployeeNames] = useState({});
   const [loading, setLoading] = useState(Boolean(storeId));
   const [error, setError] = useState("");
   const [search, setSearch] = useState("");
   const [dateFilter, setDateFilter] = useState("");
+  const [statusFilter, setStatusFilter] = useState("");
+  const [typeFilter, setTypeFilter] = useState("");
   const [selectedPayment, setSelectedPayment] = useState(null);
   const [rowsPerPage, setRowsPerPage] = useState(5);
   const [currentPage, setCurrentPage] = useState(1);
+  const restaurantStore = isRestaurantStore(store);
  
   useEffect(() => {
     let cancelled = false;
@@ -64,8 +86,10 @@ export default function StorePaymentRecords({ store, storeId: storeIdProp, merch
   useEffect(() => {
     if (!storeId) {
       setPayments([]);
+      setSamplePreview(restaurantStore);
       setLoading(false);
       setError("This store’s database ID is unavailable, so payment records cannot be loaded.");
+      if (restaurantStore) setPayments(restaurantPaymentSamples().map((row) => mapPaymentRecord(row, {})));
       return undefined;
     }
  
@@ -75,12 +99,15 @@ export default function StorePaymentRecords({ store, storeId: storeIdProp, merch
     listStorePosPayments(storeId, { signal: controller.signal })
       .then((response) => {
         const rows = Array.isArray(response?.payments) ? response.payments : [];
-        setPayments(rows.map((row) => mapPaymentRecord(row, employeeNames)));
+        const usePreview = restaurantStore && rows.length === 0;
+        setPayments((usePreview ? restaurantPaymentSamples() : rows).map((row) => mapPaymentRecord(row, employeeNames)));
+        setSamplePreview(usePreview);
       })
       .catch((requestError) => {
         if (requestError?.name !== "AbortError") {
           setError(requestError?.message || "Could not load payment records.");
-          setPayments([]);
+          setPayments(restaurantStore ? restaurantPaymentSamples().map((row) => mapPaymentRecord(row, employeeNames)) : []);
+          setSamplePreview(restaurantStore);
         }
       })
       .finally(() => {
@@ -88,7 +115,7 @@ export default function StorePaymentRecords({ store, storeId: storeIdProp, merch
       });
  
     return () => controller.abort();
-  }, [storeId, employeeNames]);
+  }, [storeId, employeeNames, restaurantStore]);
  
   const filteredPayments = useMemo(() => {
     const query = search.trim().toLowerCase();
@@ -123,23 +150,30 @@ export default function StorePaymentRecords({ store, storeId: storeIdProp, merch
           dateFilter.replaceAll("-", "/")
         );
  
-      return matchesSearch && matchesDate;
+      const matchesStatus = !statusFilter || String(payment.status).toLowerCase() === statusFilter.toLowerCase();
+      const matchesType = !typeFilter || String(payment.paymentMethod).toLowerCase() === typeFilter.toLowerCase();
+
+      return matchesSearch && matchesDate && matchesStatus && matchesType;
     });
-  }, [payments, search, dateFilter]);
+  }, [payments, search, dateFilter, statusFilter, typeFilter]);
   const availableDates = useMemo(
     () => Array.from(new Set(payments.map((payment) => payment.date.slice(0, 10).replaceAll("/", "-"))))
       .filter((date) => date.length === 10),
     [payments],
   );
+  const availableStatuses = useMemo(() => uniquePaymentValues(payments, "status"), [payments]);
+  const availableTypes = useMemo(() => uniquePaymentValues(payments, "paymentMethod"), [payments]);
   const pageCount = Math.max(1, Math.ceil(filteredPayments.length / rowsPerPage));
   const pageStart = (currentPage - 1) * rowsPerPage;
   const paginatedPayments = filteredPayments.slice(pageStart, pageStart + rowsPerPage);
 
-  useEffect(() => setCurrentPage(1), [search, dateFilter, rowsPerPage]);
+  useEffect(() => setCurrentPage(1), [search, dateFilter, statusFilter, typeFilter, rowsPerPage]);
  
   const clearFilters = () => {
     setSearch("");
     setDateFilter("");
+    setStatusFilter("");
+    setTypeFilter("");
   };
  
   return (
@@ -165,7 +199,7 @@ export default function StorePaymentRecords({ store, storeId: storeIdProp, merch
             <input
               type="text"
               value={search}
-              placeholder="Search payments..."
+              placeholder="Search order ID, client ID, accepted by..."
               onChange={(event) => setSearch(event.target.value)}
             />
           </label>
@@ -184,6 +218,22 @@ export default function StorePaymentRecords({ store, storeId: storeIdProp, merch
               </option>
             ))}
           </FilterDropdown>
+          <FilterDropdown
+            aria-label="Filter payments by status"
+            value={statusFilter}
+            onChange={(event) => setStatusFilter(event.target.value)}
+          >
+            <option value="">All statuses</option>
+            {availableStatuses.map((status) => <option key={status} value={status}>{status}</option>)}
+          </FilterDropdown>
+          <FilterDropdown
+            aria-label="Filter payments by type"
+            value={typeFilter}
+            onChange={(event) => setTypeFilter(event.target.value)}
+          >
+            <option value="">All payment types</option>
+            {availableTypes.map((type) => <option key={type} value={type}>{type}</option>)}
+          </FilterDropdown>
  
           <button type="button" className="store-payment-reset-btn" onClick={clearFilters}>
             <i className="bi bi-arrow-counterclockwise" aria-hidden="true" />
@@ -199,7 +249,7 @@ export default function StorePaymentRecords({ store, storeId: storeIdProp, merch
           <table className="store-payment-records-table">
             <thead>
               <tr>
-                <th>Title</th>
+                <th>Payment Type</th>
                 <th>Order ID</th>
                 <th>Client Order ID</th>
                 <th>Order Total</th>
@@ -215,7 +265,7 @@ export default function StorePaymentRecords({ store, storeId: storeIdProp, merch
             <tbody>
               {loading ? (
                 <tr><td colSpan="11" className="store-payment-records-empty">Loading payment records…</td></tr>
-              ) : error ? (
+              ) : error && !samplePreview ? (
                 <tr><td colSpan="11" className="store-payment-records-empty">{error}</td></tr>
               ) : filteredPayments.length ? (
                 paginatedPayments.map((payment) => (
@@ -342,10 +392,24 @@ export default function StorePaymentRecords({ store, storeId: storeIdProp, merch
     </div>
   );
 }
+
+function uniquePaymentValues(payments, key) {
+  const values = new Map();
+  for (const payment of payments) {
+    const value = String(payment[key] || "").trim();
+    if (!value || value === "—") continue;
+    const normalized = value.toLowerCase();
+    if (!values.has(normalized)) values.set(normalized, value);
+  }
+  return [...values.values()].sort((a, b) => a.localeCompare(b));
+}
  
 function mapPaymentRecord(payment, employeeNames = {}) {
-  const orderId = payment.order_number || "—";
-  const clientOrderId = payment.client_order_id || "—";
+  const order = payment.order && typeof payment.order === "object" ? payment.order : {};
+  const orderId = payment.order_number || payment.orderNumber || payment.order_id || payment.orderId ||
+    order.order_number || order.orderNumber || order.number || order.id || "—";
+  const clientOrderId = payment.client_order_id || payment.clientOrderId || payment.client_orderID ||
+    order.client_order_id || order.clientOrderId || "—";
   const method = payment.payment_method_title || payment.payment_method || "Payment";
   const methodName = String(method).trim().replace(/^pos[\s_-]*/i, "").replace(/[_-]+/g, " ")
     .replace(/\s+/g, " ").replace(/\b\w/g, (character) => character.toUpperCase());
@@ -455,7 +519,7 @@ function PaymentRecordRow({ payment, currency = "USD", currencySymbol, onView })
             onView?.();
           }}
         >
-          {payment.title}
+          {payment.paymentMethod}
         </button>
       </td>
  

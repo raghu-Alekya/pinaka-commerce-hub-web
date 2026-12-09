@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import FilterDropdown from "../../../components/FilterDropdown";
 import ListActions from "../../../components/ListActions";
 import Pagination from "../../../components/Pagination";
+import BentoDetailModal from "../../../components/BentoDetailModal";
 import { ApiError } from "../../../api/http";
 import {
   ConfigBadge, ConfigField, ConfigHeader, ConfigSwitch,
@@ -45,6 +46,7 @@ export function RegisterConfiguration({ value, mappings, onSave, onBack }) {
     
     const [rows, setRows] = useConfigState("rows", () => value.map((row) => ({ ...row })));
     const [editor, setEditor] = useConfigEditor();
+    const [viewingRegister, setViewingRegister] = useState(null);
     const [currentPage, setCurrentPage] = useState(1);
     const [pageSize, setPageSize] = useState(5);
     const [error, setError] = useState("");
@@ -147,10 +149,13 @@ export function RegisterConfiguration({ value, mappings, onSave, onBack }) {
         <div className="pc-table-wrap"><table className="pc-table"><caption className="pc-sr-only">Configured cash registers</caption>
             <thead><tr>{["Register", "Assigned POS", "Max Cash", "Safe Drop", "Status", "Actions"].map((heading) => <th scope="col" key={heading}>{heading}</th>)}</tr></thead>
             <tbody>{paginatedRows.map((row) => <tr key={row.id}><td><strong>{row.name}</strong></td><td>{row.pos}</td><td><strong>{new Intl.NumberFormat("en-US", { style: "currency", currency }).format(Number(row.maxCash))}</strong></td><td>{row.safeDrop ? "Enabled" : "Disabled"}</td><td><ConfigBadge>{row.status}</ConfigBadge></td><td><ListActions
+                onView={() => setViewingRegister(row)}
                 onEdit={() => openEditor(row)}
                 onDelete={() => remove(row)}
+                viewLabel={`View ${row.name}`}
                 editLabel={`Edit ${row.name}`}
                 deleteLabel={`Remove ${row.name}`}
+                viewDisabled={!!editor}
                 editDisabled={!!editor}
                 deleteDisabled={!!editor}
             /></td></tr>)}
@@ -160,5 +165,20 @@ export function RegisterConfiguration({ value, mappings, onSave, onBack }) {
             pageSize={pageSize} onPageChange={setCurrentPage}
             onPageSizeChange={(size) => { setPageSize(size); setCurrentPage(1); }}
             itemLabel="registers" showWhenEmpty />
+        <BentoDetailModal
+            open={Boolean(viewingRegister)}
+            onClose={() => setViewingRegister(null)}
+            headerIcon="cash-stack"
+            title="Cash Register Details"
+            code={viewingRegister?.name || ""}
+            compactSpacing
+            fields={viewingRegister ? [
+                { label: "Register", value: viewingRegister.name },
+                { label: "Assigned POS", value: viewingRegister.pos },
+                { label: `Maximum Cash (${currency})`, value: new Intl.NumberFormat("en-US", { style: "currency", currency }).format(Number(viewingRegister.maxCash)) },
+                { label: "Safe Drop Enabled", value: viewingRegister.safeDrop ? "Enabled" : "Disabled" },
+                { label: "Status", value: viewingRegister.status, isStatus: true },
+            ] : []}
+        />
     </section>;
 }

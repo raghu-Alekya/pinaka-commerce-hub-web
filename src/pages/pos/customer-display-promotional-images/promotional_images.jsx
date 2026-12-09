@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { ApiError } from "../../../api/http";
+import { uploadStoreMedia } from "../../../api/media";
 import { ConfigFooter, ConfigHeader, ConfigSwitch, useConfigState, usePosSettings, useSaveAction } from "../shared";
 import { posImageUrl } from "../storePosConfiguration";
 import { getPromotionalImages, savePromotionalImages } from "./api";
@@ -62,15 +63,19 @@ export function CustomerDisplayPromotionalImages({ onBack }) {
     if (!settings.storeId) { setError("Open Customer Display Promotional Images from a store before saving."); return false; }
     setError("");
     try {
-      const images = draft.images.map((item) => {
-        if (item.pendingFile) return { id: item.id, file: item.pendingFile };
+      const images = await Promise.all(draft.images.map(async (item) => {
+        if (item.pendingFile) {
+          const media = await uploadStoreMedia(settings.storeId, item.pendingFile, { caption: "Customer display promotional image" });
+          return { id: item.id, url: media.url, name: media.file_name || media.original_name || item.imageName };
+        }
         if (/^https?:\/\//i.test(item.image) || item.image.startsWith("/uploads/")) {
-          return { id: item.id, url: item.image };
+          return { id: item.id, url: item.image, name: item.imageName || "" };
         }
         throw new Error("Remove an invalid image and add it again.");
-      });
+      }));
       const saved = await savePromotionalImages(settings.merchantId, settings.storeId, { enabled: draft.enabled, images, removeIds: removedImageIds });
-      const next = { enabled: Boolean(saved?.enabled ?? draft.enabled), images: saved.images.map((item) => ({ id: item.id, image: item.url, imageName: "" })) };
+      const imageNames = new Map(images.map((item) => [item.url, item.name]));
+      const next = { enabled: Boolean(saved?.enabled ?? draft.enabled), images: saved.images.map((item) => ({ id: item.id, image: item.url, imageName: imageNames.get(item.url) || "" })) };
       setDraft(next);
       setRemovedImageIds([]);
       settings.session.saved.customerDisplayPromotionalImages = next;

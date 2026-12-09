@@ -72,7 +72,6 @@ const placeholders = [
   "Synchronization",
   "Reconciliation",
   "Notifications",
-  "Reports",
   "Audit Logs",
   "Settings",
 ];

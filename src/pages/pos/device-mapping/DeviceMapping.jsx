@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import Pagination from "../../../components/Pagination";
 import FiltersBar from "../../../components/FiltersBar";
 import ListActions from "../../../components/ListActions";
+import BentoDetailModal from "../../../components/BentoDetailModal";
 import StatusBadge from "../../../components/StatusBadge";
 import { devicesApi } from "../../../api/devices";
 import { createStoreDeviceMapping, deleteStoreDeviceMapping, getStoreDeviceMappings } from "../../../api/storeDeviceMappings";
@@ -44,6 +45,7 @@ export function DeviceMapping({ onBack }) {
   const [serverMappings, setServerMappings] = useState([]);
   const [view, setView] = useState("mapped");
   const [selection, setSelection] = useState([]);
+  const [viewingDevice, setViewingDevice] = useState(null);
   const [search, setSearch] = useState("");
   const [mappedSearch, setMappedSearch] = useState("");
   const [deviceTypeFilter, setDeviceTypeFilter] = useState("all");
@@ -253,14 +255,15 @@ export function DeviceMapping({ onBack }) {
       />
       <div className="mv-picker-summary"></div>
       <div className="mv-existing-table-wrap"><table>
-        <thead><tr><th>Select</th><th>Device ID</th><th>Device Code</th><th>Activation Key</th><th>Device Name</th><th>Device Type</th><th>Serial Number</th><th>Status</th></tr></thead>
+        <thead><tr><th>Select</th><th>Device ID</th><th>Device Code</th><th>Activation Key</th><th>Device Name</th><th>Device Type</th><th>Serial Number</th><th>Status</th><th>Actions</th></tr></thead>
         <tbody>
           {pageRows.map((device) => { const selected = selection.includes(String(device.id)); return <tr key={device.id} className={selected ? "mv-row-selected" : ""} aria-selected={selected} onClick={(event) => { if (!event.target.closest("input,button,a,select")) toggleSelection(device.id); }}>
             <td><input type="checkbox" aria-label={`Select ${device.name}`} checked={selected} onChange={() => toggleSelection(device.id)} /></td>
             <td>{device.deviceId || device.device_id || device.id || "—"}</td><td>{device.code || device.deviceCode || device.device_code || "—"}</td><td>{device.activationKey || device.device_active_code || device.authorization_code || device.activation_code || "—"}</td><td><strong>{device.name || "—"}</strong></td><td>{device.type || "—"}</td><td>{device.serial || "—"}</td><td><StatusBadge status={device.status || "Active"} /></td>
+            <td><ListActions onView={() => setViewingDevice(device)} viewLabel={`View ${device.name || "device"}`} viewDisabled={savingSelection} /></td>
           </tr>; })}
-          {!loading && !pageRows.length && <tr><td colSpan="8">No unassigned devices found for this merchant.</td></tr>}
-          {loading && <tr><td colSpan="8" role="status">Loading merchant devices…</td></tr>}
+          {!loading && !pageRows.length && <tr><td colSpan="9">No unassigned devices found for this merchant.</td></tr>}
+          {loading && <tr><td colSpan="9" role="status">Loading merchant devices…</td></tr>}
         </tbody>
       </table></div>
       <Pagination currentPage={page} totalPages={pageCount} totalItems={available.length}
@@ -268,6 +271,23 @@ export function DeviceMapping({ onBack }) {
         itemLabel="devices" showWhenEmpty pageSizeOptions={[5, 10, 25, 50, 100]} />
     </div>
     <footer className="mv-existing-footer"><div className="mv-popup-actions"><button type="button" disabled={savingSelection} onClick={backToMapped}>Cancel</button><button type="button" disabled={!selection.length || savingSelection} className="mv-primary" onClick={addSelected}>{savingSelection ? "Saving…" : "Add Selected"}</button></div></footer>
+    <BentoDetailModal
+      open={Boolean(viewingDevice)}
+      onClose={() => setViewingDevice(null)}
+      headerIcon="pc-display"
+      title="Device Details"
+      code={viewingDevice?.code || viewingDevice?.deviceCode || viewingDevice?.device_code || ""}
+      compactSpacing
+      fields={viewingDevice ? [
+        { label: "Device ID", value: viewingDevice.deviceId || viewingDevice.device_id || viewingDevice.id },
+        { label: "Device Code", value: viewingDevice.code || viewingDevice.deviceCode || viewingDevice.device_code },
+        { label: "Activation Key", value: viewingDevice.activationKey || viewingDevice.device_active_code || viewingDevice.authorization_code || viewingDevice.activation_code },
+        { label: "Device Name", value: viewingDevice.name },
+        { label: "Device Type", value: viewingDevice.type },
+        { label: "Serial Number", value: viewingDevice.serial || viewingDevice.serial_number },
+        { label: "Status", value: viewingDevice.status || "Active", isStatus: true },
+      ] : []}
+    />
   </section>;
 
   return <section className="merchant-vendors mv-device-mapped-page">

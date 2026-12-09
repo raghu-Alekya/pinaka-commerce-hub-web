@@ -40,12 +40,26 @@ const SAMPLE_CUSTOMERS = [
   { user_id: 21, name: "Customer 5112", contact: "6025165112", credited: 4, redeemed: 0, expired: 0, available: 4, last_updated: "2026-05-26 19:20", transactions: [] },
 ];
 
+function getLoyaltyTransactionStatus(transaction) {
+  const credited = Number(transaction.credited_points ?? transaction.creditedPoints ?? transaction.points_credited ?? 0);
+  const redeemed = Number(transaction.redeemed_points ?? transaction.redeemedPoints ?? transaction.points_redeemed ?? 0) +
+    Number(transaction.order_redeem_points ?? transaction.orderRedeemPoints ?? 0);
+  const expired = Number(transaction.expired_points ?? transaction.expiredPoints ?? transaction.points_expired ?? 0);
+  if (credited > 0 && redeemed > 0) return "Gained & Used";
+  if (redeemed > 0) return "Used";
+  if (expired > 0) return "Expired";
+  if (credited > 0) return "Gained";
+  const existing = String(transaction.points_status || transaction.status || "Unknown").trim();
+  return existing ? existing.charAt(0).toUpperCase() + existing.slice(1).toLowerCase() : "Unknown";
+}
+
 export function LoyaltySettings() {
   const { currencySymbol, merchantId, storeId } = usePosSettings();
   const [tab, setTab] = useState("customers");
   const [customers, setCustomers] = useState([]);
   const [settings, setSettings] = useState(DEFAULT_SETTINGS);
   const [query, setQuery] = useState("");
+  const [pointsFilter, setPointsFilter] = useState("");
   const [selectedCustomer, setSelectedCustomer] = useState(null);
   const [transactionPage, setTransactionPage] = useState(1);
   const [transactionPageSize, setTransactionPageSize] = useState(5);
@@ -107,18 +121,25 @@ export function LoyaltySettings() {
 
   const filteredCustomers = useMemo(() => {
     const normalizedQuery = query.trim().toLowerCase();
-    return customers.filter((customer) =>
-      [customer.name, customer.contact, customer.user_id]
-        .some((value) => String(value || "").toLowerCase().includes(normalizedQuery)),
-    );
-  }, [customers, query]);
+    return customers.filter((customer) => {
+      const matchesSearch = [customer.name, customer.contact, customer.user_id]
+        .some((value) => String(value || "").toLowerCase().includes(normalizedQuery));
+      const available = Number(customer.available ?? 0);
+      const redeemed = Number(customer.redeemed ?? 0);
+      const expired = Number(customer.expired ?? 0);
+      const matchesPoints = !pointsFilter || (pointsFilter === "available" && available > 0)
+        || (pointsFilter === "redeemed" && redeemed > 0)
+        || (pointsFilter === "expired" && expired > 0);
+      return matchesSearch && matchesPoints;
+    });
+  }, [customers, query, pointsFilter]);
   const totalPages = Math.max(1, Math.ceil(filteredCustomers.length / pageSize));
   const rows = filteredCustomers.slice((page - 1) * pageSize, page * pageSize);
   const transactions = Array.isArray(selectedCustomer?.transactions) ? selectedCustomer.transactions : [];
   const transactionTotalPages = Math.max(1, Math.ceil(transactions.length / transactionPageSize));
   const visibleTransactions = transactions.slice((transactionPage - 1) * transactionPageSize, transactionPage * transactionPageSize);
 
-  useEffect(() => { setPage(1); }, [query]);
+  useEffect(() => { setPage(1); }, [query, pointsFilter]);
 
   const updateField = (event) => {
     const { name, value, type, checked } = event.target;
@@ -208,7 +229,11 @@ export function LoyaltySettings() {
                     <td>{transaction.redeemed_points ?? "—"}</td>
                     <td>{transaction.expired_points ?? "—"}</td>
                     <td>{transaction.order_redeem_points ?? "—"}</td>
-                    <td><StatusBadge className="loyalty-status-badge" status={transaction.points_status || "Unknown"} /></td>
+                    <td>{(() => {
+                      const pointsStatus = getLoyaltyTransactionStatus(transaction);
+                      const tone = pointsStatus === "Gained" ? "Active" : "Inactive";
+                      return <StatusBadge className="loyalty-status-badge" status={tone}>{pointsStatus}</StatusBadge>;
+                    })()}</td>
                     <td>{transaction.points_created_date ?? "—"}</td>
                     <td>{transaction.points_expiry_date ?? "—"}</td>
                   </tr>
@@ -238,17 +263,24 @@ export function LoyaltySettings() {
           {notice && <div className="loyalty-success" role="status">{notice}</div>}
           {tab === "customers" ? (
             <section className="loyalty-card">
-              <div className="loyalty-card-heading">
-                <div><h2>Loyalty Points List</h2><p>View customer balances and their loyalty points history.</p></div>
-                <FiltersBar
-                  className="loyalty-search-bar"
-                  searchValue={query}
-                  onSearchChange={setQuery}
-                  searchPlaceholder="Search by customer name or contact"
-                  searchAriaLabel="Search loyalty customers"
-                  showClear={false}
-                />
-              </div>
+              <FiltersBar
+                className="loyalty-search-bar"
+                searchValue={query}
+                onSearchChange={setQuery}
+                searchPlaceholder="Search by customer name or contact"
+                searchAriaLabel="Search loyalty customers"
+                filters={[
+                  { key: "points", label: "Filter customers by points", value: pointsFilter, onChange: setPointsFilter, options: [
+                    { value: "", label: "All customers" },
+                    { value: "available", label: "Available points" },
+                    { value: "redeemed", label: "Redeemed points" },
+                    { value: "expired", label: "Expired points" },
+                  ] },
+                ]}
+                onClear={() => { setQuery(""); setPointsFilter(""); }}
+                showClear
+                clearLabel="Reset"
+              />
               <div className="loyalty-table-scroll"><table className="loyalty-table">
                 <thead><tr><th>Customer Name</th><th>Mobile / Email</th><th>Total Points</th><th>Redeemed Pts</th><th>Expired Pts</th><th>Available Pts</th><th>Last Updated</th><th>Actions</th></tr></thead>
                 <tbody>{rows.length ? rows.map((customer, index) => (
@@ -285,7 +317,7 @@ export function LoyaltySettings() {
               <ToggleField label="Allow Loyalty with Coupons?" name="allow_with_coupons" checked={settings.allow_with_coupons} onChange={updateField} help="Customers can earn loyalty points when coupons are applied." />
             </div>
           </section>
-          <div className="loyalty-form-actions"><button type="button" className="loyalty-cancel" onClick={reset}>Reset</button><button type="submit" className="loyalty-save">Enable Loyalty &amp; Save Settings</button></div>
+          <div className="loyalty-form-actions"><button type="button" className="loyalty-cancel" onClick={reset}>Reset</button><button type="submit" className="loyalty-save">Save Settings</button></div>
             </form>
           )}
         </>

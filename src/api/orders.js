@@ -36,6 +36,11 @@ export function normalizeOrder(order = {}) {
   const totalValue = Number(order.totalAmount ?? order.total_amount ?? order.total ?? 0);
   const metadata = order.metadata || order.meta_data || [];
   const clientOrderId = order.clientOrderId || order.client_order_id || metaValue(metadata, "_pos_client_order_id") || "";
+  const kotRows = order.kots ?? order.KOTs ?? order.kotDetails ?? order.kot_details ?? order.kitchenOrders ?? order.kitchen_orders;
+  const kots = Array.isArray(kotRows) ? kotRows : [];
+  const zone = order.zoneName || order.zone_name || order.diningZone?.name || order.dining_zone?.name || order.zone?.name || order.zone || "";
+  const tableNumber = order.tableNumber || order.table_number || order.tableNo || order.table_no || order.diningTable?.number || order.dining_table?.number || order.table?.number || order.table?.name || order.table?.tableNumber || "";
+  const rawKotCount = order.kotCount ?? order.kot_count ?? order.kotTotal ?? order.kot_total ?? kots.length;
   return {
     id: order.id || order.orderUuid || order.order_uuid || order.orderId || order.order_id,
     wooOrderId: String(order.orderNumber || order.order_number || order.wooOrderId || order.woo_order_id || order.number || order.orderId || order.order_id || order.id || "").replace(/^#/, ""),
@@ -49,6 +54,9 @@ export function normalizeOrder(order = {}) {
       : "",
     status: normalizeOrderStatus(order.orderStatus || order.order_status || order.status || "Created"),
     author: order.customerName || order.customer_name || order.customer || metaValue(metadata, "pos_placed_by") || "Walk-in Customer",
+    employeeName: order.employeeName || order.employee_name || order.cashierName || order.cashier_name
+      || order.createdByName || order.created_by_name || metaValue(metadata, "_pos_employee_name")
+      || metaValue(metadata, "pos_placed_by") || "",
     paymentMethod: titleCase(order.paymentMethod || order.payment_method || ""),
     totalValue: Number.isFinite(totalValue) ? totalValue : 0,
     total: formatMoney(totalValue, currency, savedCurrencySymbol),
@@ -56,6 +64,10 @@ export function normalizeOrder(order = {}) {
     currencySymbol: savedCurrencySymbol,
     merchantId: order.merchantId || order.merchant_id || order.merchant?.id || order.merchant?.merchantId || "",
     storeId: order.storeId || order.store_id || order.storeUuid || order.storeUUID || order.store_uuid || order.store?.id || order.store?.storeId || order.storeCode || order.store_code || "",
+    kots,
+    kotCount: Number.isFinite(Number(rawKotCount)) ? Math.max(0, Number(rawKotCount)) : kots.length,
+    zone: typeof zone === "object" ? zone.name || "" : String(zone || ""),
+    tableNumber: typeof tableNumber === "object" ? tableNumber.number || tableNumber.name || "" : String(tableNumber || ""),
   };
 }
 
@@ -81,7 +93,20 @@ export async function listScopedOrders({ merchantId, storeId, page = 1, perPage 
     : response?.data && typeof response.data === "object" ? response.data : response;
   if (payload?.success === false) throw new Error(payload.message || "Unable to load orders.");
   const orders = (Array.isArray(payload?.orders) ? payload.orders : []).map(normalizeOrder);
-  return { orders, total: Number(payload?.pagination?.total ?? payload?.cards?.total_orders ?? orders.length) };
+  const pagination = payload?.pagination || {};
+  const totalValue = pagination.total
+    ?? pagination.total_records
+    ?? pagination.totalRecords
+    ?? payload?.total
+    ?? payload?.total_records
+    ?? payload?.totalRecords
+    ?? payload?.count
+    ?? payload?.cards?.total_orders;
+  const parsedTotal = Number(totalValue);
+  const total = Number.isFinite(parsedTotal) && parsedTotal >= 0
+    ? parsedTotal
+    : orders.length;
+  return { orders, total };
 }
 
 export async function getOrder(orderId, storeId) {

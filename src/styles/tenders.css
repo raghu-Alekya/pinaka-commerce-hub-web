@@ -253,7 +253,7 @@
 .tenders-clear-button,
 .tenders-save-button {
   width: 180px;
-  height: 45px;
+  height: 44px;
   padding: 0 21px;
   border-radius: 8px;
   font-size: 14px;
@@ -262,9 +262,9 @@
 }
 
 .tenders-clear-button {
-  border: 1px solid #dce8f4;
+  border: 1px solid #5143bc;
   background: #ffffff;
-  color: #25466f;
+  color: #5143bc;
 }
 
 .tenders-clear-button:hover {
@@ -274,9 +274,8 @@
 
 .tenders-save-button {
   border: 0;
-  background: #684ee3;
+  background: #5143bc;
   color: #ffffff;
-  box-shadow: 0 4px 10px rgba(8, 115, 249, 0.2);
 }
 
 /* =========================================================
@@ -848,35 +847,6 @@
   margin-top: 22px;
 }
 
-.tenders-clear-button,
-.tenders-save-button {
-  width: 200px;
-  min-width: 180px;
-  height: 45px;
-  border-radius: 8px;
-  font-size: 14px;
-  font-weight: 600;
-}
-
-.tenders-clear-button {
-  border: 1px solid #dce8f4;
-  color: #25466f;
-  background: #fff;
-}
-
-.tenders-clear-button:hover {
-  border-color: #becdea;
-  background: #f7f9ff;
-}
-
-.tenders-save-button {
-  background: #684ee3;
-  box-shadow: 0 4px 10px rgba(104, 78, 227, 0.16);
-}
-
-.tenders-save-button:hover {
-  background: #5b43d1;
-}
 
 /* List card and toolbar */
 .tenders-list-card {
@@ -1951,7 +1921,7 @@
   flex: 0 0 38px;
   width: 38px;
   height: 38px;
-  border-radius: 8px;
+  border-radius: 50px;
   background: #f1eeff;
   color: #5143bc;
   font-size: 18px;

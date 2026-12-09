@@ -20,6 +20,9 @@ export function toEmployeeUpdatePayload(data) {
     country: data.country || "India",
     username: data.username?.trim() || "",
     ...(data.status ? { status: data.status.toUpperCase() } : {}),
+    ...((data.profileImageUrl ?? data.profile_image_url) !== undefined
+      ? { profile_image_url: data.profileImageUrl ?? data.profile_image_url }
+      : {}),
     ...(String(temporaryPassword).length > 0 ? { temporary_password: String(temporaryPassword) } : {}),
     ...(typeof data.sendCredentials === "boolean" ? { send_credentials: data.sendCredentials } : {}),
   };
@@ -90,7 +93,7 @@ export function deleteEmployee(employeeId) {
   return api.delete(endpoints.employee(employeeId));
 }
 
-function getFullImageUrl(url) {
+export function getEmployeeImageUrl(url) {
   if (!url || /^(https?:|blob:|data:)/i.test(url)) return url || null;
   // Relative uploaded photos use the API host; local requests use the Vite proxy.
   const apiBase = import.meta.env.VITE_API_BASE_URL || "";
@@ -177,8 +180,8 @@ export function mapEmployeeToRow(employee) {
  
     initials: toInitials(firstName, lastName, name),
 
-    profileImage: getFullImageUrl(profileImage),
-    profileImageUrl: getFullImageUrl(profileImage),
+    profileImage: getEmployeeImageUrl(profileImage),
+    profileImageUrl: getEmployeeImageUrl(profileImage),
 
     name,
  

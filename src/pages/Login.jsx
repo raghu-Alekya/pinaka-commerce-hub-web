@@ -35,7 +35,7 @@ export default function Login() {
     } catch (err) {
       const message =
         err instanceof ApiError
-          ? err.status === 401 || err.status === 403
+          ? err.status === 401
             ? "Invalid email or password."
             : err.message
           : "Unable to reach the login API. Check the NestJS URL and CORS settings.";

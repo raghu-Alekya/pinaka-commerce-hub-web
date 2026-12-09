@@ -327,6 +327,141 @@ body:has(.store-workspace-page),
   font-size: 13px;
 }
 
+.orderout-business-panel,
+.orderout-settings-panel {
+  margin-top: 22px;
+  padding-top: 20px;
+  border-top: 1px solid #e4e9f2;
+}
+
+.orderout-business-panel h2,
+.orderout-settings-panel h2 {
+  margin: 0 0 22px;
+  color: #17233e;
+  font-size: 19px;
+  font-weight: 600;
+}
+
+.orderout-business-form,
+.orderout-settings-form {
+  display: grid;
+  grid-template-columns: minmax(190px, 240px) minmax(260px, 420px) auto;
+  align-items: center;
+  column-gap: 24px;
+  row-gap: 18px;
+}
+
+.orderout-business-form > label,
+.orderout-settings-form > label {
+  display: contents;
+  color: #34435f;
+  font-size: 13px;
+  font-weight: 550;
+}
+
+.orderout-business-form > label > span,
+.orderout-settings-form > label > span {
+  grid-column: 1;
+}
+
+.orderout-business-form input,
+.orderout-settings-form input {
+  grid-column: 2;
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  height: 42px;
+  padding: 0 12px;
+  border: 1px solid #d7dce6;
+  border-radius: 7px;
+  background: #fff;
+  color: #263650;
+  font: 13px Inter, Arial, sans-serif;
+}
+
+.orderout-business-form input:focus,
+.orderout-settings-form input:focus {
+  border-color: #6953d8;
+  outline: 0;
+  box-shadow: 0 0 0 3px #6953d81a;
+}
+
+.orderout-business-note {
+  display: contents;
+  color: #34435f;
+  font-size: 13px;
+}
+
+.orderout-business-note > span { grid-column: 1; }
+.orderout-business-note > p { grid-column: 2; margin: 0; color: #34435f; font-size: 13px; }
+
+.orderout-settings-actions,
+.orderout-publish-status {
+  grid-column: 1 / -1;
+}
+
+.orderout-settings-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+}
+
+.orderout-settings-actions .store-config-btn {
+  min-height: 42px;
+}
+
+.orderout-webhook-divider {
+  grid-column: 1 / -1;
+  width: 100%;
+  height: 1px;
+  margin: 2px 0;
+  background: #e4e9f2;
+}
+
+.orderout-settings-form .orderout-webhook-field {
+  display: contents;
+}
+
+.orderout-settings-form .orderout-webhook-field > span {
+  grid-column: 1;
+}
+
+.orderout-webhook-controls {
+  grid-column: 2 / -1;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.orderout-webhook-controls input {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.orderout-webhook-controls .store-config-btn {
+  flex: 0 0 auto;
+  min-height: 42px;
+  white-space: nowrap;
+}
+
+@media (max-width: 650px) {
+  .orderout-business-form,
+  .orderout-settings-form { grid-template-columns: minmax(0, 1fr); row-gap: 8px; }
+  .orderout-business-form > label > span,
+  .orderout-business-note > span,
+  .orderout-business-note > p,
+  .orderout-settings-form > label > span,
+  .orderout-settings-form .orderout-webhook-field > span,
+  .orderout-settings-form input,
+  .orderout-webhook-controls,
+  .orderout-settings-actions { grid-column: 1; }
+  .orderout-business-form > label,
+  .orderout-settings-form > label { display: grid; gap: 7px; margin-bottom: 10px; }
+  .orderout-business-note { display: grid; gap: 7px; margin-bottom: 10px; }
+  .orderout-webhook-controls { align-items: stretch; flex-direction: column; }
+}
+
 
 /* =========================================================
    STORE PANEL HEADING
@@ -542,6 +677,11 @@ body:has(.store-workspace-page),
 .store-message.info {
   background: #f4f3ff;
   color: #5143bc;
+}
+
+.store-message.error {
+  background: #fff1f1;
+  color: #9b1c1c;
 }
 
 
@@ -3630,13 +3770,15 @@ body:has(.store-workspace-page),
   font-weight: 650;
 }
 .store-workspace-page .store-workspace-card .sm-table tbody td {
-  color: #465573;
+  color: #102d59;
   font-size: 13px;
+  font-weight: 600;
 }
 .store-workspace-page .store-workspace-card .sm-table td { height: 42px; }
 .store-workspace-page .store-workspace-card .sm-table td small {
-  color: #73809a;
+  color: #5f728e;
   font-size: 12px;
+  font-weight: 400;
 }
 .store-workspace-page .store-workspace-card .sm-status { font-size: 12px; }
 .store-workspace-page .store-workspace-card .sm-link {
@@ -3879,7 +4021,14 @@ body:has(.store-workspace-page),
   box-shadow: none;
 }
 .store-workspace-page .store-workspace-card .products-toolbar .filter-options {
-  display: contents;
+  display: flex;
+  flex: 0 1 auto;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  max-width: 100%;
+  overflow-x: auto;
 }
 .store-workspace-page .store-workspace-card .products-toolbar .filter-select-wrapper {
   flex: 0 1 145px;
@@ -3936,17 +4085,21 @@ body:has(.store-workspace-page),
 .store-workspace-card .products-table td:last-child,
 .store-workspace-page .store-workspace-card .products-table th:last-child,
 .store-workspace-page .store-workspace-card .products-table td:last-child {
-  width: 140px !important;
-  min-width: 140px !important;
-  padding-right: 20px !important;
+  width: 16% !important;
+  min-width: 150px !important;
+  padding-right: 12px !important;
   box-sizing: border-box !important;
 }
 
 .store-workspace-card .products-table .products-col-status,
 .store-workspace-page .store-workspace-card .products-table .products-col-status {
-  width: 140px !important;
-  min-width: 140px !important;
+  display: none !important;
+  width: 0 !important;
+  min-width: 0 !important;
 }
+
+.store-workspace-card .products-table .products-col-updated,
+.store-workspace-page .store-workspace-card .products-table .products-col-updated { display: none !important; width: 0 !important; min-width: 0 !important; }
 
 .store-workspace-card .products-table td:last-child,
 .store-workspace-page .store-workspace-card .products-table td:last-child {
@@ -3955,15 +4108,8 @@ body:has(.store-workspace-page),
   white-space: nowrap !important;
 }
 
-.store-workspace-card .products-table td:last-child :is(.product-status, .status-badge),
-.store-workspace-page .store-workspace-card .products-table td:last-child :is(.product-status, .status-badge) {
-  width: auto !important;
-  min-width: 105px !important;
-  max-width: none !important;
-  white-space: nowrap !important;
-  overflow: visible !important;
-  text-overflow: clip !important;
-}
+.store-workspace-card .products-table td:last-child .product-row-actions,
+.store-workspace-page .store-workspace-card .products-table td:last-child .product-row-actions { width: max-content; max-width: 100%; }
 .store-workspace-page .store-workspace-card .products-pagination {
   width: 100%;
   margin: 0;
@@ -5573,7 +5719,7 @@ body:has(.store-workspace-page),
 
 /* Restore the white surface around the Features toolbar and table after the
    generic nested-panel reset used by store detail tabs. */
-.store-workspace-page .store-workspace-card .store-section-editor.sf-root .sf-feature-list-panel {
+.store-workspace-page .store-workspace-card .store-section-editor.sf-root  {
   width: 100% !important;
   max-width: 100% !important;
   margin: 0 !important;
@@ -5632,12 +5778,6 @@ body:has(.store-workspace-page),
 .store-workspace-page .store-workspace-main {
   background: #f6f7fb !important;
 }
-html body .store-workspace-page .store-workspace-main > .store-workspace-card {
-  border: 1px solid #e2e7f0 !important;
-  border-radius: 12px !important;
-  background: #fff !important;
-  box-shadow: none !important;
-}
 .store-workspace-page .orders-embedded-page .orders-card {
   padding: 0 !important;
   border: 0 !important;
@@ -5670,4 +5810,120 @@ html body .store-workspace-page .store-workspace-main > .store-workspace-card {
 }
 .store-workspace-page .store-workspace-card .store-customers-toolbar {
   grid-template-columns: minmax(0, 1fr) auto !important;
+}
+
+.store-workspace-page .store-workspace-card .restaurant-listing-card {
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  overflow: visible !important;
+}
+.store-workspace-page .store-workspace-card .restaurant-listing-card .table-responsive {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 100%;
+  margin: 0;
+}
+.store-workspace-page .store-workspace-card .restaurant-zones-listing-card .table-responsive {
+  overflow-x: hidden;
+}
+.store-workspace-page .store-workspace-card .restaurant-zones-listing-card .stores-table {
+  width: 100%;
+  min-width: 0;
+  table-layout: fixed;
+}
+.store-workspace-page .store-workspace-card .restaurant-zones-listing-card .stores-table th,
+.store-workspace-page .store-workspace-card .restaurant-zones-listing-card .stores-table td {
+  min-width: 0;
+  white-space: normal;
+}
+.store-workspace-page .store-workspace-card .restaurant-zones-listing-card .stores-table th:nth-child(1),
+.store-workspace-page .store-workspace-card .restaurant-zones-listing-card .stores-table td:nth-child(1) { width: 24%; }
+.store-workspace-page .store-workspace-card .restaurant-zones-listing-card .stores-table th:nth-child(2),
+.store-workspace-page .store-workspace-card .restaurant-zones-listing-card .stores-table td:nth-child(2) { width: 15%; }
+.store-workspace-page .store-workspace-card .restaurant-zones-listing-card .stores-table th:nth-child(3),
+.store-workspace-page .store-workspace-card .restaurant-zones-listing-card .stores-table td:nth-child(3),
+.store-workspace-page .store-workspace-card .restaurant-zones-listing-card .stores-table th:nth-child(4),
+.store-workspace-page .store-workspace-card .restaurant-zones-listing-card .stores-table td:nth-child(4) { width: 22%; }
+.store-workspace-page .store-workspace-card .restaurant-zones-listing-card .stores-table th:nth-child(5),
+.store-workspace-page .store-workspace-card .restaurant-zones-listing-card .stores-table td:nth-child(5) { width: 17%; }
+.store-workspace-page .store-workspace-card .restaurant-listing-card .status-badge--occupied {
+  background: #fff0df !important;
+  color: #bd640d !important;
+}
+.store-workspace-page .store-workspace-card .restaurant-listing-card .status-badge--occupied .status-badge__dot {
+  background: #bd640d !important;
+}
+.store-workspace-page .store-workspace-card .restaurant-listing-card .status-badge--reserved {
+  background: #eeeaff !important;
+  color: #5143bc !important;
+}
+.store-workspace-page .store-workspace-card .restaurant-listing-card .status-badge--reserved .status-badge__dot {
+  background: #5143bc !important;
+}
+
+/* The search wrapper owns the focus border; keep its text input borderless. */
+.store-workspace-page .store-workspace-card .filters-bar .filter-search input:focus,
+.store-workspace-page .store-workspace-card .filters-bar .filter-search input:focus-visible,
+.store-workspace-page .store-workspace-card .products-toolbar .filter-search input:focus,
+.store-workspace-page .store-workspace-card .products-toolbar .filter-search input:focus-visible {
+  border: 0 !important;
+  outline: 0 !important;
+  box-shadow: none !important;
+}
+
+.store-workspace-page .store-workspace-card .products-toolbar {
+  flex-wrap: nowrap !important;
+  overflow-x: visible;
+}
+.store-workspace-page .store-workspace-card .products-toolbar .filter-search {
+  order: 1;
+  flex: 0 1 190px;
+  width: 190px;
+  min-width: 150px;
+  max-width: 190px;
+  margin-left: 0 !important;
+}
+.store-workspace-page .store-workspace-card .products-toolbar .filter-options {
+  display: contents;
+}
+.store-workspace-page .store-workspace-card .products-toolbar .products-bulk-toolbar {
+  order: 0;
+  flex: 0 0 auto;
+}
+.store-workspace-page .store-workspace-card .products-toolbar .filter-options > .filter-select-wrapper {
+  order: 2;
+  box-sizing: border-box;
+  flex: 0 0 142px !important;
+  width: 142px !important;
+  min-width: 142px !important;
+}
+.store-workspace-page .store-workspace-card .products-toolbar .filter-options > .filter-select-wrapper:nth-of-type(2) {
+  order: 3;
+}
+.store-workspace-page .store-workspace-card .products-toolbar .filter-options > .filter-select-wrapper:nth-of-type(3) {
+  order: 4;
+}
+.store-workspace-page .store-workspace-card .products-toolbar .filter-options > .filter-reset-btn {
+  order: 5;
+  flex: 0 0 auto;
+  margin-left: auto;
+}
+.store-workspace-page .store-workspace-card .products-toolbar .filter-select-wrapper > .pch-filter-dropdown {
+  width: 100% !important;
+  min-width: 0 !important;
+}
+.store-workspace-page .store-workspace-card .products-toolbar .filter-select-wrapper select.pch-filter-sizing {
+  box-sizing: border-box;
+  width: 100% !important;
+  min-width: 0 !important;
+}
+.store-workspace-page .store-workspace-card .products-toolbar .filter-options {
+  min-width: 0;
+}
+.store-workspace-page .store-workspace-card .products-toolbar .products-bulk-toolbar select {
+  box-sizing: border-box;
+  width: 120px;
+  min-width: 120px;
 }

@@ -1,4 +1,5 @@
 import { buildStoreSetupPayload, toSnakeCaseApiPayload } from "../api/storeDetails";
+import { uploadStoreMedia } from "../api/media";
 import { allocateId } from "../api/ids";
 import { useLocationOptions } from "../data/useLocationOptions";
 import { validatePhoneForCountry } from "../utils/phoneValidation";
@@ -202,6 +203,15 @@ const featureName = (item) =>
       item?.feature_key ??
       item?.code ??
       "");
+const planStoreTypeRefs = (candidate) => {
+  const rawType = candidate?.applicableStoreType ?? candidate?.applicable_store_type ?? candidate?.storeType ?? candidate?.store_type ?? candidate?.store_type_id;
+  const nested = rawType && typeof rawType === "object"
+    ? [rawType.id, rawType.storeTypeId, rawType.store_type_id, rawType.code, rawType.storeTypeCode, rawType.name, rawType.storeTypeName]
+    : [rawType];
+  return [candidate?.storeTypeId, candidate?.store_type_id, candidate?.storeTypeName, candidate?.store_type_name, ...nested]
+    .filter(Boolean)
+    .map((value) => String(value).trim().toLowerCase());
+};
 const featureActions = (item) =>
   Array.isArray(item?.actions)
     ? item.actions
@@ -735,6 +745,7 @@ export default function AddStore({ embeddedStep = null, readOnly = false, onEdit
   const [merchants, setMerchants] = useState([]);
   const [merchantInfo, setMerchantInfo] = useState(null);
   const [subscription, setSubscription] = useState(null);
+  const [activeSubscriptions, setActiveSubscriptions] = useState(null);
   const featuresOnly = embeddedStep === 2;
   const embeddedAccess = embeddedStep !== null;
 
@@ -763,6 +774,7 @@ export default function AddStore({ embeddedStep = null, readOnly = false, onEdit
   const loadedFeatureType = useRef("");
   const imageReads = useRef(0);
   const imageGeneration = useRef(0);
+  const logoFile = useRef(null);
   const [enabledFeatures, setEnabledFeatures] = useState([]);
   const [roleDefinitions, setRoleDefinitions] = useState([]);
   const [storeTypeRoleIds, setStoreTypeRoleIds] = useState(null);
@@ -897,28 +909,38 @@ export default function AddStore({ embeddedStep = null, readOnly = false, onEdit
   }, [routeMerchantId, storeId, scopedToMerchant]);
   const activeStoreTypeId =
     store.storeTypeId ||
-    merchantInfo?.typeId ||
-    subscription?.storeTypeId ||
+    (!editing ? merchantInfo?.typeId : "") ||
+    (!editing ? subscription?.storeTypeId : "") ||
     "";
   const selectedType =
-    storeTypes.find((item) => String(item.id) === String(activeStoreTypeId)) ||
+    storeTypes.find((item) => [item.id, item._id, item.storeTypeId, item.store_type_id, item.code, item.storeTypeCode, item.storeTypeName, item.name]
+      .filter(Boolean)
+      .some((value) => String(value).trim().toLowerCase() === String(activeStoreTypeId).trim().toLowerCase())) ||
     storeTypes.find(
-      (item) =>
-        String(item.name).toLowerCase() === String(store.type).toLowerCase(),
+      (item) => [item.name, item.storeTypeName, item.code, item.storeTypeCode]
+        .filter(Boolean)
+        .some((value) => String(value).trim().toLowerCase() === String(store.type).trim().toLowerCase()),
     );
   const typeName =
-    selectedType?.name || store.type || merchantInfo?.typeName || "";
+    (editing && !store.storeTypeId ? store.type : selectedType?.name || store.type) || merchantInfo?.typeName || "";
+  const restaurantStore = [selectedType?.name, selectedType?.storeTypeName, selectedType?.code, selectedType?.storeTypeCode, store.type, typeName]
+    .some((value) => /\brestaurants?\b/i.test(String(value || "").replace(/[_-]+/g, " ")));
+  useEffect(() => {
+    if (!editing || !activeSubscriptions || !activeStoreTypeId && !typeName) return;
+    const matchingSubscription = extractActiveSubscription(activeSubscriptions, {
+      id: activeStoreTypeId,
+      name: typeName,
+    });
+    setSubscription(matchingSubscription);
+  }, [editing, activeSubscriptions, activeStoreTypeId, typeName]);
   const plan =
-    subscription?.plan && typeof subscription.plan === "object"
-      ? subscription.plan
-      : null;
-  const planName =
-    subscription?.planName ||
-    subscription?.planCode ||
-    plan?.name ||
-    plan?.planName ||
-    merchant?.plan ||
-    "No active plan";
+    subscription?.planDetails && typeof subscription.planDetails === "object"
+      ? subscription.planDetails
+      : subscription?.plan_details && typeof subscription.plan_details === "object"
+        ? subscription.plan_details
+        : subscription?.plan && typeof subscription.plan === "object"
+          ? subscription.plan
+          : null;
   const planPrice =
     subscription?.price ??
     subscription?.agreementPrice ??
@@ -936,46 +958,54 @@ export default function AddStore({ embeddedStep = null, readOnly = false, onEdit
   );
 
   const matchedPlan = useMemo(() => {
-    const target = String(
-      subscription?.planId ||
-        subscription?.planCode ||
-        subscription?.planName ||
-        plan?.id ||
-        plan?.code ||
-        plan?.name ||
-        merchant?.planId ||
-        merchant?.plan ||
-        "",
-    )
-      .trim()
-      .toLowerCase();
-    if (!target) return null;
-    return (
-      masterPlans.find(
-        (p) =>
-          String(p.id).toLowerCase() === target ||
-          String(p.code || "").toLowerCase() === target ||
-          String(p.name || "").toLowerCase() === target,
-      ) || null
-    );
-  }, [masterPlans, subscription, plan, merchant]);
+    const targets = [subscription?.planId, subscription?.plan_id, subscription?.planCode,
+      subscription?.plan_code, subscription?.planName, subscription?.plan_name,
+      plan?.id, plan?.planId, plan?.code, plan?.planCode, plan?.name, plan?.planName,
+      merchant?.planId, merchant?.plan_id, merchant?.plan]
+      .filter(Boolean).map((value) => String(value).trim().toLowerCase());
+    const typeRefs = [activeStoreTypeId, store.storeTypeId, selectedType?.id, selectedType?.storeTypeId,
+      selectedType?.code, selectedType?.storeTypeCode, selectedType?.name, store.type, typeName]
+      .filter(Boolean).map((value) => String(value).trim().toLowerCase());
+    const storeTypePlans = typeRefs.length
+      ? masterPlans.filter((candidate) => planStoreTypeRefs(candidate).some((value) => typeRefs.includes(value)))
+      : [];
+    if (storeTypePlans.length === 1) return storeTypePlans[0];
+    return (storeTypePlans.length ? storeTypePlans : masterPlans).find((candidate) =>
+      [candidate.id, candidate.planId, candidate.plan_id, candidate.code, candidate.planCode,
+        candidate.plan_code, candidate.name, candidate.planName, candidate.plan_name]
+        .filter(Boolean).some((value) => targets.includes(String(value).trim().toLowerCase())),
+    ) || null;
+  }, [masterPlans, subscription, plan, merchant, activeStoreTypeId, store.storeTypeId, selectedType, store.type, typeName]);
+
+  const hasPlansForStoreType = masterPlans.some((candidate) => {
+    const typeRefs = [activeStoreTypeId, store.storeTypeId, selectedType?.id, selectedType?.storeTypeId,
+      selectedType?.code, selectedType?.storeTypeCode, selectedType?.name, store.type, typeName]
+      .filter(Boolean).map((value) => String(value).trim().toLowerCase());
+    return typeRefs.length > 0 && planStoreTypeRefs(candidate).some((value) => typeRefs.includes(value));
+  });
+
+  const planName = matchedPlan?.name || matchedPlan?.planName || (hasPlansForStoreType
+    ? "No compatible plan"
+    : plan?.name ||
+      plan?.planName ||
+      subscription?.planName ||
+      subscription?.plan_name ||
+      subscription?.planCode ||
+      subscription?.plan_code ||
+      (typeof subscription?.plan === "string" ? subscription.plan : "") ||
+      merchant?.plan ||
+      "No active plan");
+  const displayedPlanPrice = matchedPlan
+    ? matchedPlan.basePrice ?? matchedPlan.base_price ?? matchedPlan.price ?? planPrice
+    : hasPlansForStoreType ? null : planPrice;
 
   const billingModel = formatBillingLabel(
-    subscription?.billingModel ||
-      subscription?.billing_model ||
-      subscription?.billingType ||
-      plan?.billingModel ||
-      plan?.billing_model ||
-      matchedPlan?.billingModel ||
-      matchedPlan?.billing_model,
+    matchedPlan?.billingModel || matchedPlan?.billing_model || (hasPlansForStoreType ? "" :
+      subscription?.billingModel || subscription?.billing_model || subscription?.billingType || plan?.billingModel || plan?.billing_model),
   );
   const billingCycle = formatBillingLabel(
-    subscription?.billingCycle ||
-      subscription?.billing_cycle ||
-      plan?.billingCycle ||
-      plan?.billing_cycle ||
-      matchedPlan?.billingCycle ||
-      matchedPlan?.billing_cycle,
+    matchedPlan?.billingCycle || matchedPlan?.billing_cycle || (hasPlansForStoreType ? "" :
+      subscription?.billingCycle || subscription?.billing_cycle || plan?.billingCycle || plan?.billing_cycle),
   );
   const billing = billingCycle || billingModel || "—";
   const billingType = billingModel || billingCycle || "—";
@@ -986,12 +1016,13 @@ export default function AddStore({ embeddedStep = null, readOnly = false, onEdit
     matchedPlan?.includedFeatures ??
     matchedPlan?.included_features ??
     matchedPlan?.features ??
-    plan?.included_features ??
-    plan?.includedFeatures ??
-    plan?.entitlements ??
-    subscription?.included_features ??
-    subscription?.includedFeatures ??
-    subscription?.entitlements;
+    (hasPlansForStoreType ? undefined :
+      plan?.included_features ??
+      plan?.includedFeatures ??
+      plan?.entitlements ??
+      subscription?.included_features ??
+      subscription?.includedFeatures ??
+      subscription?.entitlements);
 
   const includedFeatures = useMemo(() => {
     const raw = listFrom(planFeatureList);
@@ -1478,27 +1509,13 @@ export default function AddStore({ embeddedStep = null, readOnly = false, onEdit
 
   useEffect(() => {
     if (!storeTypes.length) return;
-    const wanted = [
-      store.storeTypeId,
-      store.type,
-      merchantInfo?.typeId,
-      merchantInfo?.typeName,
-    ]
-      .filter(Boolean)
-      .map((value) => String(value).toLowerCase());
-    if (!wanted.length) return;
-    const match = storeTypes.find((item) =>
-      [
-        item.id,
-        item.storeTypeId,
-        item.code,
-        item.storeTypeCode,
-        item.name,
-        item.storeTypeName,
-      ]
-        .filter(Boolean)
-        .some((value) => wanted.includes(String(value).toLowerCase())),
-    );
+    const wantedId = String(store.storeTypeId || "").trim().toLowerCase();
+    const wantedName = String(store.type || "").trim().toLowerCase();
+    if (!wantedId && !wantedName) return;
+    const identities = (item) => [item.id, item.storeTypeId, item.store_type_id, item._id, item.code, item.storeTypeCode, item.store_type_code, item.name, item.storeTypeName]
+      .filter(Boolean).map((value) => String(value).trim().toLowerCase());
+    const match = (wantedId && storeTypes.find((item) => identities(item).slice(0, 6).includes(wantedId))) ||
+      (wantedName && storeTypes.find((item) => identities(item).includes(wantedName)));
     if (!match) return;
     const value = String(
       match.id ?? match.storeTypeId ?? match.code ?? match.name,
@@ -1509,13 +1526,14 @@ export default function AddStore({ embeddedStep = null, readOnly = false, onEdit
       storeTypeId: value,
       type: match.name || match.storeTypeName || current.type,
     }));
-  }, [storeTypes, store.storeTypeId, store.type, merchantInfo]);
+  }, [storeTypes, store.storeTypeId, store.type]);
 
   // Load merchant context
   useEffect(() => {
     let cancelled = false;
     setMerchantInfo(null);
     setSubscription(null);
+    setActiveSubscriptions(null);
     setMerchantStores([]);
     setMerchantError("");
     setRoleDefinitions([]);
@@ -1525,7 +1543,7 @@ export default function AddStore({ embeddedStep = null, readOnly = false, onEdit
 
     async function loadMerchantContext() {
       try {
-        const [result, storesResult] = await Promise.all([
+        const [result, storesResult, subscriptionsResult] = await Promise.all([
           pendingStoreRead(`merchant:${merchantId}`, () => getMerchant(merchantId)).catch(() => ({
             merchant: merchantContext,
             subscription: existingStore?.subscription,
@@ -1533,6 +1551,7 @@ export default function AddStore({ embeddedStep = null, readOnly = false, onEdit
           editing || !embeddedAccess
             ? pendingStoreRead(`merchant-stores:${merchantId}`, () => api.get(endpoints.merchantStores(encodeURIComponent(merchantId)))).catch(() => null)
             : Promise.resolve(null),
+          editing ? getActiveSubscriptions(merchantId).catch(() => null) : Promise.resolve(null),
         ]);
         if (cancelled) return;
 
@@ -1541,7 +1560,8 @@ export default function AddStore({ embeddedStep = null, readOnly = false, onEdit
           throw new Error("Merchant details were not returned.");
         setMerchantInfo(info);
         if (editing) setMerchants([info.owner]);
-        setSubscription(info.subscription);
+        setActiveSubscriptions(subscriptionsResult);
+        setSubscription(extractActiveSubscription(subscriptionsResult) || info.subscription);
         const listed = storeListFromResponse(storesResult);
         const response = result?.raw || result || {};
         const fallback =
@@ -2026,6 +2046,7 @@ export default function AddStore({ embeddedStep = null, readOnly = false, onEdit
       setError("Choose a PNG or JPG file no larger than " + limit + " MB.");
       return;
     }
+    if (key === "logo") logoFile.current = file;
     const generation = imageGeneration.current;
     const reader = new FileReader();
     imageReads.current += 1;
@@ -2301,16 +2322,18 @@ export default function AddStore({ embeddedStep = null, readOnly = false, onEdit
       }
       if (store.currency && !/^[A-Z]{3}$/.test(store.currency))
         addError("Currency", "Select a valid three-letter currency code.");
-      for (const row of store.hours) {
-        if (!["Open", "Closed"].includes(row.status))
-          addError(`${row.day} Schedule`, "Select Open or Closed for " + row.day + ".");
-        if (row.status === "Open" && (row.open || row.close) &&
-          (!/^([01]\d|2[0-3]):[0-5]\d$/.test(row.open) ||
-           !/^([01]\d|2[0-3]):[0-5]\d$/.test(row.close) || row.open === row.close))
-          addError(`${row.day} Schedule`, "Enter different opening and closing times for " + row.day + ". Overnight hours are supported.");
-        const shifts = Number(row.shifts);
-        if (!Number.isInteger(shifts) || shifts < 0 || shifts > 100)
-          addError(`${row.day} Schedule`, "Enter a shift count from 0 to 100 for " + row.day + ".");
+      if (!restaurantStore) {
+        for (const row of store.hours) {
+          if (!["Open", "Closed"].includes(row.status))
+            addError(`${row.day} Schedule`, "Select Open or Closed for " + row.day + ".");
+          if (row.status === "Open" && (row.open || row.close) &&
+            (!/^([01]\d|2[0-3]):[0-5]\d$/.test(row.open) ||
+             !/^([01]\d|2[0-3]):[0-5]\d$/.test(row.close) || row.open === row.close))
+            addError(`${row.day} Schedule`, "Enter different opening and closing times for " + row.day + ". Overnight hours are supported.");
+          const shifts = Number(row.shifts);
+          if (!Number.isInteger(shifts) || shifts < 0 || shifts > 100)
+            addError(`${row.day} Schedule`, "Enter a shift count from 0 to 100 for " + row.day + ".");
+        }
       }
       if (errors.length) return errors.join("\n");
     }
@@ -2494,40 +2517,9 @@ export default function AddStore({ embeddedStep = null, readOnly = false, onEdit
     setSaving(true);
     setError("");
     try {
-      const suppliedStoreCode = String(store.storeCode || "").trim();
-      const allocatedStoreCode = !editing && !/^STR-\d{5}$/.test(suppliedStoreCode)
-        ? await allocateId("store")
+      const storeCode = editing
+        ? String(store.storeCode || store.id || storeId || "").trim().slice(0, 50)
         : "";
-      const usedStoreCodes = new Set(
-        merchantStores
-          .map((item) => item.storeCode || item.store_code || item.code || "")
-          .map((code) => String(code).trim().toUpperCase())
-          .filter(Boolean),
-      );
-      const validUnusedCode = (code) =>
-        /^STR-\d{5}$/.test(String(code || "").trim().toUpperCase()) &&
-        !usedStoreCodes.has(String(code).trim().toUpperCase());
-      let generatedStoreId = validUnusedCode(suppliedStoreCode)
-        ? suppliedStoreCode
-        : validUnusedCode(allocatedStoreCode)
-          ? String(allocatedStoreCode).trim().toUpperCase()
-          : "";
-      for (let attempt = 0; !editing && !generatedStoreId && attempt < 100; attempt += 1) {
-        const candidate = `STR-${10000 + Math.floor(Math.random() * 90000)}`;
-        if (validUnusedCode(candidate)) generatedStoreId = candidate;
-      }
-      if (!editing && !generatedStoreId) {
-        throw new Error("Unable to generate an unused store code. Please try again.");
-      }
-      // The onboarding store API keys updates by the immutable store code in
-      // the request body/path. The router parameter is the UI/database UUID.
-      const storeCode =
-        (editing
-          ? String(store.storeCode || store.id || storeId || "")
-          : generatedStoreId
-        )
-          .trim()
-          .slice(0, 50) || generatedStoreId;
       const hours = normalizeHours(hoursRef.current).map((row) => ({
         day: row.day,
         status: row.status,
@@ -2540,7 +2532,7 @@ export default function AddStore({ embeddedStep = null, readOnly = false, onEdit
         : permissions;
       const storePayload = buildStoreSetupPayload(store, {
         merchantId,
-        storeId: storeCode,
+        ...(editing ? { storeId: storeCode } : {}),
         storeTypeId: selectedType?.id || selectedType?.storeTypeId || selectedType?.store_type_id || activeStoreTypeId || selectedType?.storeTypeCode || selectedType?.code || store.type || typeName || "Retail",
         currency: currencyCode,
         status: saveDraft ? "PENDING" : String(store.status || "Active").toUpperCase(),
@@ -2562,6 +2554,10 @@ export default function AddStore({ embeddedStep = null, readOnly = false, onEdit
         ...storeRequest,
         merchant_id: merchantId || storePayload.merchant_id,
       });
+      if (!editing) {
+        delete apiStorePayload.store_code;
+        delete apiStorePayload.store_id;
+      }
       if (storePayload.rolePermissions !== undefined) {
         apiStorePayload.role_permissions = Array.isArray(storePayload.rolePermissions)
           ? storePayload.rolePermissions.map((role) => ({
@@ -2589,6 +2585,10 @@ export default function AddStore({ embeddedStep = null, readOnly = false, onEdit
           createdStore?.storeId ||
           createdStore?.storeID ||
           store.storeCode;
+      if (logoFile.current && persistedStoreId && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(String(persistedStoreId))) {
+        await uploadStoreMedia(persistedStoreId, logoFile.current, { caption: "Store logo" });
+        logoFile.current = null;
+      }
       if (merchantId && persistedStoreId && !saveDraft) {
         await storeRoleTemplatesApi.save(merchantId, persistedStoreId, roles);
       }
@@ -2721,13 +2721,18 @@ export default function AddStore({ embeddedStep = null, readOnly = false, onEdit
   const subscriptionScreen = () => {
     const used = activeMerchantStoreCount;
     const limit = Number.isFinite(storeLimit) ? storeLimit : "—";
-    const planTypeValue =
+    const planTypeValue = editing
+      ? selectedType?.name || selectedType?.storeTypeName || store.type || typeName
+      :
       matchedPlan?.applicableStoreType ??
       matchedPlan?.storeType ??
       plan?.applicableStoreType ??
       plan?.storeType ??
+      subscription?.subscriptionPlan?.storeType ??
+      subscription?.subscription_plan?.store_type ??
       subscription?.storeType ??
       subscription?.storeTypeName ??
+      subscription?.store_type_name ??
       "";
     const planTypeKey =
       planTypeValue && typeof planTypeValue === "object"
@@ -2813,7 +2818,7 @@ export default function AddStore({ embeddedStep = null, readOnly = false, onEdit
               <thead><tr><th>Plan</th><th>Price</th><th>Billing Type</th><th>Stores Used</th><th>Remaining to Map</th><th>Status</th><th>Key Features</th></tr></thead>
               <tbody><tr>
                 <td><span className="sf-plan-details-name"><span className="" /><strong title={planName} data-tooltip={planName}>{planName}</strong></span></td>
-                <td>{planPrice == null ? "—" : `${subscription?.currency || currencyCode} ${planPrice}`}</td>
+                <td>{displayedPlanPrice == null ? "—" : `${matchedPlan?.currency || subscription?.currency || currencyCode} ${displayedPlanPrice}`}</td>
                 <td>{billingType}</td>
                 <td>{used} / {limit}</td>
                 <td>{Number.isFinite(storeLimit) ? Math.max(0, storeLimit - used) : "—"}</td>
@@ -3117,7 +3122,7 @@ export default function AddStore({ embeddedStep = null, readOnly = false, onEdit
               />
             </div>
           </Panel>
-          <Panel
+          {!restaurantStore && <Panel
             title="Operating Schedule"
             subtitle="Configure the opening and closing time for each day."
             action={
@@ -3204,7 +3209,7 @@ export default function AddStore({ embeddedStep = null, readOnly = false, onEdit
                 </tbody>
               </table>
             </div>
-          </Panel>
+          </Panel>}
         </div>
         <div className="sf-details-side">
           <Panel title="Store Logo" subtitle="Upload a logo for this store.">

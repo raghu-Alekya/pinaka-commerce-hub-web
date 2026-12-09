@@ -1,6 +1,4 @@
-/* =========================================================
-   STORE CATEGORIES
-========================================================= */
+@import "./store-taxonomy.css";
 
 .store-categories-page {
   width: 100%;
@@ -11,9 +9,36 @@
   width: 100%;
 }
 
-/* =========================================================
+.store-category-view-page { width: 100%; min-width: 0; min-height: calc(100vh - 64px); box-sizing: border-box; padding: 18px 24px 28px; background: #f5f7fb; color: #183354; }
+.store-category-view-page.is-embedded { min-height: 0; padding: 0; background: transparent; }
+.store-category-view-topbar { display: flex; align-items: center; gap: 13px; min-height: 64px; margin: -18px -24px 20px; padding: 0 28px; background: #fff; font-size: 14px; }
+.store-category-view-topbar button { display: inline-flex; align-items: center; gap: 8px; border: 0; padding: 0; background: none; color: #5143bc; font: inherit; font-weight: 600; cursor: pointer; }
+.store-category-view-topbar > span { color: #a3acc0; }
+.store-category-view-header { display: flex; align-items: center; justify-content: space-between; gap: 18px; padding: 20px; }
+.store-category-view-header h1 { margin: 0; color: #132d50; font-size: 24px; line-height: 32px; font-weight: 600; }
+.store-category-view-header p { margin: 6px 0 0; color: #75819a; font-size: 14px; line-height: 1.45; }
+.store-category-view-actions { display: flex; align-items: center; gap: 12px; }
+.store-category-view-status { display: inline-flex; align-items: center; gap: 8px; padding: 10px 16px; border-radius: 999px; background: #e9fbf3; color: #087b53; font-size: 13px; font-weight: 600; white-space: nowrap; }
+.store-category-view-status i { font-size: 10px; }
+.store-category-view-status.inactive { background: #fff0f0; color: #b42318; }
+.store-category-view-back { display: inline-flex; align-items: center; gap: 7px; height: 40px; padding: 0 15px; border: 1px solid #5143bc; border-radius: 9px; background: #fff; color: #5143bc; font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
+.store-category-view-back:hover { background: #f7f5ff; }
+.store-category-view-sections { display: grid; gap: 16px; }
+.store-category-view-card { min-width: 0; padding: 18px 16px; border-radius: 8px; background: #fff; }
+.store-category-view-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 13px 12px; margin: 0; }
+.store-category-view-field { min-width: 0; }
+.store-category-view-field dt { margin-bottom: 6px; color: #243e60; font-size: 12px; font-weight: 600; }
+.store-category-view-field dd { box-sizing: border-box; min-height: 35px; margin: 0; padding: 9px 10px; border: 1px solid #d5e0ed; border-radius: 5px; background: #fbfcfe; color: #294668; font-size: 13px; overflow-wrap: anywhere; }
+@media (max-width: 700px) {
+  .store-category-view-page { padding: 14px; }
+  .store-category-view-page.is-embedded { padding: 0; }
+  .store-category-view-topbar { margin: -14px -14px 20px; padding: 0 12px; gap: 8px; }
+  .store-category-view-header { align-items: flex-start; flex-direction: column; }
+  .store-category-view-actions { width: 100%; justify-content: space-between; }
+  .store-category-view-grid { grid-template-columns: 1fr; }
+}
+
    HEADER
-========================================================= */
 
 .store-categories-header {
   display: flex;
@@ -25,7 +50,7 @@
 
 .store-categories-header h2 {
   margin: 0;
-  color: #1e2740;
+  color: #17233e;
   line-height: 1.4;
   font-size: 18px;
   font-weight: 600;
@@ -33,8 +58,8 @@
 
 .store-categories-header p {
   margin: 6px 0 0;
-  color: #7d889a;
-  font-size: 13px;
+  color: #73809a;
+  font-size: 14px;
 }
 
 .categories-store-context {
@@ -54,10 +79,6 @@
   color: #b0b7c3;
 }
 
-/* =========================================================
-   MAIN PANEL
-========================================================= */
-
 .categories-panel {
   overflow: hidden;
   border: 1px solid #e3e7ee;
@@ -66,9 +87,6 @@
   box-shadow: 0 1px 2px rgba(25, 35, 55, 0.03);
 }
 
-/* =========================================================
-   TABS
-========================================================= */
 
 .categories-tabs {
   display: flex;
@@ -122,9 +140,6 @@
   background: #6953d8;
 }
 
-/* =========================================================
-   TOOLBAR
-========================================================= */
 
 .categories-toolbar {
   box-sizing: border-box;
@@ -288,9 +303,6 @@
   box-shadow: 0 0 0 3px rgba(105, 83, 216, 0.08);
 }
 
-/* =========================================================
-   TABLE
-========================================================= */
 
 .categories-list-block {
   box-sizing: border-box;
@@ -373,9 +385,6 @@
   background: #fbfcff;
 }
 
-/* =========================================================
-   NAME CELL
-========================================================= */
 
 .category-name-cell {
   display: flex;
@@ -399,83 +408,25 @@
 
 .category-name-cell strong {
   display: block;
-  color: #354159;
-  font-size: 14px;
+  color: #102d59;
+  font-size: 13px;
   font-weight: 600;
 }
 
 .category-name-cell span {
   display: block;
   margin-top: 3px;
-  color: #929caf;
+  color: #5f728e;
   font-size: 12px;
+  font-weight: 400;
 }
 
-.category-name-cell .category-hierarchy-dash {
-  display: inline;
-  margin: 0 5px 0 calc(var(--category-depth, 1) * 12px);
-  color: #a0a8b6;
-  font-size: 14px;
-  font-weight: 500;
-  white-space: pre;
-}
-
-.category-name-cell.is-parent-category strong {
-  color: #263753;
-  font-weight: 650;
-}
-
-.category-name-cell.is-child-category strong {
-  color: #536077;
-  font-weight: 500;
-}
-
-.category-subcategory-list {
-  display: flex;
-  align-items: center;
-  gap: 5px;
-  min-width: 150px;
-  overflow: hidden;
-}
-
-.category-subcategory-chip,
-.category-subcategory-more {
-  display: inline-block;
-  max-width: 120px;
-  overflow: hidden;
-  padding: 4px 8px;
-  border: 1px solid #e2def7;
-  border-radius: 999px;
-  background: #f7f5ff;
-  color: #5b4bb7;
-  font-size: 11px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.category-subcategory-more {
-  flex: 0 0 auto;
-  border-color: #e1e5ec;
-  background: #f8f9fb;
-  color: #69758a;
-}
-
-.category-no-subcategories {
-  color: #a0a8b6;
-}
-
-/* =========================================================
-   SLUG
-========================================================= */
 
 .slug-text {
   color: #69758a;
   font-size: 14px;
 }
 
-/* =========================================================
-   PRODUCT COUNT
-========================================================= */
 
 .count-value {
   color: #44516a;
@@ -483,9 +434,6 @@
   font-weight: 600;
 }
 
-/* =========================================================
-   STATUS
-========================================================= */
 
 .category-status {
   display: inline-flex !important;
@@ -574,9 +522,6 @@
   color: #b91c1c !important;
 }
 
-/* =========================================================
-   ATTRIBUTE TERMS
-========================================================= */
 
 .attribute-terms {
   display: flex;
@@ -612,9 +557,6 @@
   color: #a0a8b6;
 }
 
-/* =========================================================
-   EMPTY STATE
-========================================================= */
 
 .categories-empty-state {
   display: flex;
@@ -658,9 +600,6 @@
 .store-categories-page {
   padding: 18px;
 }
-/* =========================================================
-   CATEGORY TABLE ACTION
-========================================================= */
 
 .categories-table .table-action {
     display: inline-flex;
@@ -683,9 +622,6 @@
     background: #f5f3ff;
 }
 
-/* =========================================================
-   FOOTER
-========================================================= */
 
 .categories-footer {
   display: flex;
@@ -708,9 +644,6 @@
   font-size: 13px;
 }
 
-/* =========================================================
-   RESPONSIVE
-========================================================= */
 
 @media (max-width: 768px) {
   .categories-tabs {

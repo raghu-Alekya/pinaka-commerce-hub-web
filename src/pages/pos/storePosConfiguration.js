@@ -1,5 +1,6 @@
 import { api } from "../../api/http";
 import { endpoints } from "../../api/endpoints";
+import { uploadStoreMedia } from "../../api/media";
 import { getStoredUser } from "../../auth/tokenStore";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -117,31 +118,12 @@ export function posImageUrl(value, { sameOrigin = false } = {}) {
   return `${origin}${encoded}`;
 }
 
-export function uploadStorePosImage(storeId, file, merchantId) {
-  const body = new FormData();
-  body.append("image", file);
-  return api.post(endpoints.storePosConfigurationImage(storeId), body, {
-    headers: {
-      ...(merchantId ? { "x-merchant-id": String(merchantId) } : {}),
-      ...(storeId ? { "x-store-id": String(storeId) } : {}),
-    },
-  }).then((response) => {
-    let payload = response;
-    for (let depth = 0; depth < 4 && payload && typeof payload === "object"; depth += 1) {
-      const nested = payload.data || payload.result || payload.image || payload.file;
-      if (!nested || typeof nested !== "object") break;
-      payload = nested;
-    }
-    const responsePath = payload?.path || payload?.imagePath || payload?.image_path || payload?.filePath || payload?.file_path ||
-      payload?.url || payload?.imageUrl || payload?.image_url;
-    const path = storedPosImagePath(responsePath);
-    if (!path) throw new Error("The icon was not stored in the store images folder.");
-    return {
-      path,
-      url: payload?.url || payload?.imageUrl || payload?.image_url || path,
-      imageName: payload?.imageName || payload?.image_name || file.name,
-    };
-  });
+export async function uploadStorePosImage(storeId, file, merchantId) {
+  void merchantId;
+  const media = await uploadStoreMedia(storeId, file, { caption: "POS configuration image" });
+  const path = storedPosImagePath(media.url);
+  if (!path) throw new Error("The icon was not stored in the store media library.");
+  return { path, url: media.url, imageName: media.file_name || media.original_name || file.name, id: media.id };
 }
 
 export function saveStorePosConfiguration(storeId, configurationName, configurationValue) {

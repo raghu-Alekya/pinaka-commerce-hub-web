@@ -22,10 +22,15 @@ const formatStatus = (status) => {
 
 function toStoreRow(store, subscription) {
   const address = store.address && typeof store.address === "object" ? store.address : null;
-  const typeValue = store.storeType ?? store.type;
-  const type = typeof typeValue === "string"
-    ? typeValue
-    : typeValue?.name || typeValue?.storeTypeName || "Retail";
+  const typeValue = store.storeType ?? store.store_type ?? store.type;
+  const type = [
+    store.storeTypeName,
+    store.store_type_name,
+    typeof typeValue === "object" ? typeValue.name || typeValue.storeTypeName || typeValue.store_type_name || typeValue.storeTypeCode || typeValue.store_type_code || typeValue.code : typeValue,
+    store.type?.name,
+    store.type?.storeTypeName,
+    store.type?.code,
+  ].find((value) => value && !isUuid(value)) || "Retail";
   const locationParts = [
     address?.street || (typeof store.address === "string" ? store.address : store.location),
     address?.addressLine2 || store.addressLine2,

@@ -467,6 +467,7 @@ export default function Devices() {
       value: status,
       options: [
         { label: "All Statuses", value: "All Statuses" },
+        { label: "Active", value: "Active" },
         { label: "Online", value: "Online" },
         { label: "Offline", value: "Offline" },
         { label: "Inactive", value: "Inactive" },
