@@ -408,7 +408,10 @@ export default function ProductManager({ merchantId, storeId, products, onSaved,
       const warningCount = Number(summary.warning_count ?? 0);
       const total = Number(summary.total_rows ?? succeeded + failed);
       const warningMessage = [...new Set((result?.warnings ?? []).map((item) => item.message).filter(Boolean))][0];
-      setNotice(`CSV processed: ${succeeded} imported${failed ? `, ${failed} failed` : ""}${warningCount ? `, ${warningCount} warning(s): ${warningMessage || "review image values"}` : ""} (${total} rows).`);
+      const savedCounts = summary.created_count !== undefined
+        ? `${Number(summary.created_count)} created, ${Number(summary.updated_count ?? 0)} updated`
+        : `${succeeded} imported`;
+      setNotice(`CSV processed: ${savedCounts}${failed ? `, ${failed} failed` : ""}${warningCount ? `, ${warningCount} warning(s): ${warningMessage || "review image values"}` : ""} (${total} rows).`);
       if (failed) {
         const details = (result?.errors ?? []).slice(0, 5).map((item) => `Row ${item.row}${item.sku ? `, SKU ${item.sku}` : ""}${item.field ? `, ${item.field}` : ""}: ${item.message}`).join("\n");
         setError(`${details || `${failed} row(s) could not be imported.`}${summary.errors_truncated ? "\nMore errors were omitted by the server." : ""}`);

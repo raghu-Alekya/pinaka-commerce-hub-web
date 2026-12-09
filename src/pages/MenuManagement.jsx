@@ -415,7 +415,7 @@ export default function MenuManagement({
         }
         let active = true;
         setMenuCategoriesLoading(true);
-        menusApi.menuCatalog(store?.uuid || storeId)
+        pendingStoreRead(`menu-catalog:${store?.uuid || storeId}`, () => menusApi.menuCatalog(store?.uuid || storeId))
             .then((response) => {
                 const rows = Array.isArray(response?.categories) ? response.categories : [];
                 if (active) {
@@ -848,7 +848,7 @@ export default function MenuManagement({
             setLoadError("");
             const [response, categoryRows, tagRows] = await Promise.all([
                 pendingStoreRead(`store-products:${storeId}`, () => showMenuManagement
-                    ? menusApi.menuCatalog(storeId).catch(() => productsApi.getCatalog(storeId))
+                    ? pendingStoreRead(`menu-catalog:${storeId}`, () => menusApi.menuCatalog(storeId)).catch(() => productsApi.getCatalog(storeId))
                     : productsApi.getCatalog(storeId)),
                 showMenuManagement ? Promise.resolve([]) : getStoreCategories(storeId).catch(() => []),
                 showMenuManagement ? Promise.resolve([]) : getStoreTags(storeId).catch(() => []),

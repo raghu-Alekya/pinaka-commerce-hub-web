@@ -287,12 +287,12 @@
 .products-bulk-selected-list > div button { flex: 0 0 auto; padding: 0 4px; border: 0; background: transparent; color: #4a4a4a; font-size: 19px; cursor: pointer; }
 .products-bulk-category-list > label { display: flex; align-items: center; gap: 7px; min-height: 26px; padding-right: 8px; color: #46536a; font-size: 13px; }
 .products-bulk-category-list input { accent-color: #5143bc; }
+.products-bulk-empty-tags { display: block; padding: 8px; color: #6b778b; font-size: 13px; }
+.products-bulk-tags > label { padding-left: 8px; }
 .products-bulk-section-label { display: block; margin: 0 0 8px; color: #46536a; font-size: 13px; }
 .products-bulk-field { display: grid; gap: 5px; margin-top: 12px; color: #46536a; font-size: 12px; }
 .products-bulk-taxonomy select { box-sizing: border-box; width: 100%; height: 38px; padding: 0 10px; border: 1px solid #d1d8e3; border-radius: 6px; background: #fff; color: #34425d; font: 13px Inter, "Segoe UI", sans-serif; outline: none; }
 .products-bulk-taxonomy select:focus { border-color: #8172ef; box-shadow: 0 0 0 2px #5143bc18; }
-.products-bulk-tags textarea { min-height: 62px; padding: 8px; border: 1px solid #d9dee7; border-radius: 3px; resize: vertical; font: inherit; }
-.products-bulk-tags small { color: #7a879b; }
 .products-bulk-data { display: grid; grid-template-columns: minmax(72px, 88px) minmax(0, 1fr); align-content: start; align-items: center; gap: 8px 10px; min-width: 0; }
 .products-bulk-data h3 { grid-column: 1 / -1; margin-bottom: 2px; }
 .products-bulk-data label { display: contents; color: #59667a; font-size: 13px; }
