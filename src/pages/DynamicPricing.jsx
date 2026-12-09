@@ -3,6 +3,7 @@ import { api } from "../api/http";
 import { getStoreCategories, readCategoryPayload } from "../api/categories";
 import { formatCurrency } from "../utils/currency";
 import ListActions from "../components/ListActions";
+import { PrimaryButton, SecondaryButton } from "../components/Buttons";
 import FiltersBar from "../components/FiltersBar";
 import Pagination from "../components/Pagination";
 import FilterDropdown from "../components/FilterDropdown";
@@ -235,7 +236,7 @@ function DynamicPricing({ storeId: storeIdProp, store, embedded = false }) {
   if (form.name || editingId || form.targetId || form.typeRules.length || form.dateRules.length || form._creating) {
     return <div className={`dynamic-pricing-page${embedded ? " is-embedded" : ""}`}>
       <div className="dynamic-pricing-header is-editor"><div><h1>{editingId ? "Edit dynamic price" : "Create dynamic price"}</h1><p>Configure time based pricing rules for a product or category.</p></div>
-        <button className="dynamic-pricing-back" type="button" onClick={startCreate}><i className="bi bi-arrow-left" /> Back to Dynamic Pricing</button></div>
+        <SecondaryButton className="dynamic-pricing-back" onClick={startCreate}><i className="bi bi-arrow-left" /> Back to Dynamic Pricing</SecondaryButton></div>
       {notice && <div className="dynamic-pricing-popup-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setNotice(""); }}>
         <div className="dynamic-pricing-popup" role="alertdialog" aria-modal="true" aria-labelledby="dynamic-pricing-popup-title" aria-describedby="dynamic-pricing-popup-message" onKeyDown={(event) => { if (event.key === "Escape") setNotice(""); }}>
           <div className="dynamic-pricing-popup-icon"><i className="bi bi-exclamation-circle" aria-hidden="true" /></div>
@@ -259,13 +260,13 @@ function DynamicPricing({ storeId: storeIdProp, store, embedded = false }) {
         {form.scheduleType === "type" && <RuleSection rows={form.typeRules} kind="typeRules" onChange={updateRule} onAdd={() => update("typeRules", [...form.typeRules, { ...newTypeRule(), priceType: form.targetType === "category" ? "percentage" : "fixed" }])} onRemove={(index) => update("typeRules", form.typeRules.filter((_, rowIndex) => index !== rowIndex))} currency={currency} symbol={currencySymbol} existingPrice={form.targetType === "product" ? selectedTarget?.price : undefined} targetType={form.targetType} />}
         {form.scheduleType === "date" && <RuleSection rows={form.dateRules} kind="dateRules" onChange={updateRule} onAdd={() => update("dateRules", [...form.dateRules, { ...newDateRule(), priceType: form.targetType === "category" ? "percentage" : "fixed" }])} onRemove={(index) => update("dateRules", form.dateRules.filter((_, rowIndex) => index !== rowIndex))} currency={currency} symbol={currencySymbol} existingPrice={form.targetType === "product" ? selectedTarget?.price : undefined} targetType={form.targetType} />}
       </section>
-      <div className="dynamic-pricing-form-actions"><button type="button" className="dynamic-pricing-cancel" onClick={startCreate}>Cancel</button><button className="dynamic-pricing-save" type="submit" disabled={!selectedTarget || busy}>{busy ? "Saving..." : "Save dynamic price"}</button></div>
+      <div className="dynamic-pricing-form-actions"><SecondaryButton className="dynamic-pricing-cancel" onClick={startCreate}>Cancel</SecondaryButton><PrimaryButton className="dynamic-pricing-save" type="submit" disabled={!selectedTarget || busy}>{busy ? "Saving..." : "Save dynamic price"}</PrimaryButton></div>
       </form>
     </div>;
   }
 
   return <div className={`dynamic-pricing-page${embedded ? " is-embedded" : ""}`}>
-    <div className="dynamic-pricing-header"><div><h1>Dynamic Pricing</h1><p>Create and manage time based prices for products and categories in this store.</p></div><button type="button" className="dynamic-pricing-create" onClick={() => update("_creating", true)}><i className="bi bi-plus-lg" />Create dynamic price</button></div>
+    <div className="dynamic-pricing-header"><div><h1>Dynamic Pricing</h1><p>Create and manage time based prices for products and categories in this store.</p></div><PrimaryButton className="dynamic-pricing-create" onClick={() => update("_creating", true)}><i className="bi bi-plus-lg" />Create dynamic price</PrimaryButton></div>
     {(notice || catalogError) && <div className={`dynamic-pricing-notice${catalogError ? " error" : ""}`} role={catalogError ? "alert" : "status"}><i className="bi bi-info-circle" />{notice || catalogError}</div>}
     <div className="dynamic-pricing-card dynamic-pricing-list-card"><FiltersBar
       className="dynamic-pricing-toolbar"
@@ -307,7 +308,7 @@ function RuleSection({ rows, kind, onChange, onAdd, onRemove, currency, symbol, 
         {targetType === "product" && <label className="dynamic-pricing-field"><span>Changed amount</span><input value={changedRuleAmount(existingPrice, row, currency, symbol)} disabled readOnly /></label>}
       </div>
       <label className="dynamic-pricing-toggle dynamic-status-toggle"><input type="checkbox" checked={row.enabled} onChange={(e) => onChange(kind, index, "enabled", e.target.checked)} /><span>{row.enabled ? "Active" : "Inactive"}</span></label>
-    </div>)}<button className="dynamic-add-rule" type="button" onClick={onAdd}><i className="bi bi-plus-lg" /> Add another rule</button></div>;
+    </div>)}<SecondaryButton className="dynamic-add-rule" onClick={onAdd}><i className="bi bi-plus-lg" /> Add another rule</SecondaryButton></div>;
 }
 
 function TargetPicker({ type, selected, options, search, onSearch, onSelect, loading, currency, symbol }) {

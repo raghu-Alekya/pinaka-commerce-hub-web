@@ -396,7 +396,6 @@
 }
 
 .category-info strong,
-.tag-info strong,
 .attribute-info strong {
   display: block;
   overflow: hidden;
@@ -423,12 +422,6 @@
   min-width: 180px;
 }
 
-
-.tag-icon {
-  border-color: #dce8f6;
-  background: #f2f7fd;
-  color: #4d78a8;
-}
 
 .attribute-icon {
   border-color: #e2e8df;

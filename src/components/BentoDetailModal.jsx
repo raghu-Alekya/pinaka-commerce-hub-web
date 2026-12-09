@@ -169,7 +169,7 @@ export default function BentoDetailModal({
         ? "No products listed"
         : field.label && /note/i.test(field.label)
         ? "No notes provided"
-        : "Not specified");
+        : "Not provided");
 
     const isEmpty = isValueEmpty(field.value);
     const rawValue = isEmpty ? emptyFallback : field.value;

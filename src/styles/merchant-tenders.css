@@ -5,8 +5,8 @@
 .merchant-tenders .mt-header{  display: flex; align-items: center; justify-content: space-between;  gap: 16px;}
 .merchant-tenders h2,.merchant-tenders h3{margin:0 0 4px;padding:0;border:0;font-size:18px;font-weight:600;color:#17233e;}
 .merchant-tenders p{margin:4px 0 12px;color:#81899a;font-size:13px}
-.merchant-tenders button{padding:8px 12px;border:1px solid #5143bc;border-radius:5px;background:#fff;color:#5143bc;cursor:pointer}
-.merchant-tenders button:disabled{opacity:.5;cursor:not-allowed}
+.merchant-tenders button:not(.pch-button):not(.mt-sort):not(.pagination-arrow):not(.pagination-page){padding:8px 12px;border:1px solid #5143bc;border-radius:5px;background:#fff;color:#5143bc;cursor:pointer}
+.merchant-tenders button:not(.pch-button):not(.mt-sort):not(.pagination-arrow):not(.pagination-page):disabled{opacity:.5;cursor:not-allowed}
 .merchant-tenders .mt-primary{background:#5143bc;color:white;border-color:#5143bc;white-space:nowrap}
 .merchant-tenders .mt-toolbar,.merchant-tenders .mt-footer{display:flex;justify-content:space-between;align-items:center;gap:12px;margin:14px 0}
 /* .merchant-tenders input:not([type=checkbox]){height:40px;border:1px solid #dfe3eb;border-radius:6px;padding:10px 12px;font:inherit;width:100%;min-width:0} */
@@ -107,8 +107,8 @@
   font: 500 14px/1.2 Inter, "Segoe UI", Arial, sans-serif;
 }
 .merchant-tenders .mt-existing-heading > button:hover:not(:disabled) { background: #f5f3ff; }
-.merchant-tenders .mt-existing-footer button:not(.mt-primary),
-.merchant-tenders .mt-existing-footer > button:not(.mt-primary) {
+.merchant-tenders .mt-existing-footer button:not(.mt-primary):not(.pch-button),
+.merchant-tenders .mt-existing-footer > button:not(.mt-primary):not(.pch-button) {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -122,8 +122,8 @@
   font: 500 14px/1.2 Inter, "Segoe UI", Arial, sans-serif;
   cursor: pointer;
 }
-.merchant-tenders .mt-existing-footer button:not(.mt-primary):hover:not(:disabled),
-.merchant-tenders .mt-existing-footer > button:not(.mt-primary):hover:not(:disabled) { border-color: #c8d8eb; background: #f8fbff; }
+.merchant-tenders .mt-existing-footer button:not(.mt-primary):not(.pch-button):hover:not(:disabled),
+.merchant-tenders .mt-existing-footer > button:not(.mt-primary):not(.pch-button):hover:not(:disabled) { border-color: #c8d8eb; background: #f8fbff; }
 .merchant-tenders .mt-existing-footer .mt-primary,
 .merchant-tenders .mt-existing-footer > .mt-primary {
   min-width: 144px;

@@ -4,6 +4,7 @@ import FiltersBar from "../components/FiltersBar";
 import ListActions from "../components/ListActions";
 import Pagination from "../components/Pagination";
 import BentoDetailModal from "../components/BentoDetailModal";
+import { PrimaryButton } from "../components/Buttons";
 import { pendingStoreRead } from "../api/http";
 import { syncWordpressAttributes } from "../api/storeConnector";
 import { createStoreCategory, updateStoreCategory, deleteStoreCategory, getStoreCategories, getCategoryImageUrl, readCategoryPayload } from "../api/categories";
@@ -1850,15 +1851,15 @@ export default function StoreTaxonomy({
 
         </div>
 
-        {activeTab === "categories" && <button type="button" className="categories-create-btn" onClick={() => { setEditingCategory(null); setCreateCategoryOpen(true); }} disabled={!storeId}>
+        {activeTab === "categories" && <PrimaryButton onClick={() => { setEditingCategory(null); setCreateCategoryOpen(true); }} disabled={!storeId}>
           <i className="bi bi-plus-lg" aria-hidden="true" /> Add Category
-        </button>}
-        {activeTab === "tags" && <button type="button" className="categories-create-btn" onClick={() => { setEditingTag(null); setCreateTagOpen(true); }} disabled={!storeId}>
+        </PrimaryButton>}
+        {activeTab === "tags" && <PrimaryButton onClick={() => { setEditingTag(null); setCreateTagOpen(true); }} disabled={!storeId}>
           <i className="bi bi-plus-lg" aria-hidden="true" /> Add Tag
-        </button>}
-        {activeTab === "attributes" && <button type="button" className="categories-create-btn" onClick={() => { setEditingAttribute(null); setCreateAttributeOpen(true); }} disabled={!storeId}>
+        </PrimaryButton>}
+        {activeTab === "attributes" && <PrimaryButton onClick={() => { setEditingAttribute(null); setCreateAttributeOpen(true); }} disabled={!storeId}>
           <i className="bi bi-plus-lg" aria-hidden="true" /> Add Attribute
-        </button>}
+        </PrimaryButton>}
 
       </div>
 

@@ -302,9 +302,9 @@
 .products-bulk-data input,
 .products-bulk-data select { box-sizing: border-box; width: 100%; min-width: 0; height: 34px; padding: 0 9px; border: 1px solid #c7ced9; border-radius: 5px; background: #fff; color: #34425d; font: inherit; }
 .products-bulk-edit-panel > footer { grid-column: 1 / -1; display: flex; gap: 8px; padding-top: 4px; }
-.products-bulk-edit-panel > footer button { min-height: 36px; padding: 0 15px; border: 1px solid #5143bc; border-radius: 4px; background: #5143bc; color: #fff; font-weight: 600; cursor: pointer; }
+.products-bulk-edit-panel > footer button:not(.pch-button) { min-height: 36px; padding: 0 15px; border: 1px solid #5143bc; border-radius: 4px; background: #5143bc; color: #fff; font-weight: 600; cursor: pointer; }
 .products-bulk-edit-panel > footer .products-bulk-cancel { border-color: #c7ced9; background: #fff; color: #46536a; }
-.products-bulk-edit-panel > footer button:disabled { opacity: .5; cursor: not-allowed; }
+.products-bulk-edit-panel > footer button:not(.pch-button):disabled { opacity: .5; cursor: not-allowed; }
 .products-col-select { width: 42px; }
 .products-select-heading,
 .products-select-cell { width: 42px; padding-left: 12px !important; padding-right: 6px !important; text-align: center !important; }

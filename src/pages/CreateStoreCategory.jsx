@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { getCategoryImageUrl, readCategoryPayload } from "../api/categories";
 import { uploadStoreImage } from "../api/storeImages";
 import FilterDropdown from "../components/FilterDropdown";
+import { PrimaryButton, SecondaryButton } from "../components/Buttons";
 import "../styles/create-store-category.css";
 import { getPosCurrencyTax } from "./pos/currency-tax/api";
 
@@ -193,7 +194,7 @@ export default function CreateStoreCategory({ categories = [], category, storeId
           </div>
         </div>
         {error && <div className="create-category-error" role="alert">{error}</div>}
-        <footer className="create-category-footer"><button type="button" className="create-category-cancel" onClick={onClose} disabled={saving || uploadingImage}>Cancel</button><button type="submit" className="create-category-submit" disabled={saving || uploadingImage}>{uploadingImage ? "Uploading image…" : saving ? (category ? "Saving…" : "Creating…") : category ? "Save Changes" : "Add Category"}</button></footer>
+        <footer className="create-category-footer"><SecondaryButton onClick={onClose} disabled={saving || uploadingImage}>Cancel</SecondaryButton><PrimaryButton type="submit" disabled={saving || uploadingImage}>{uploadingImage ? "Uploading image…" : saving ? (category ? "Saving…" : "Creating…") : category ? "Save Changes" : "Add Category"}</PrimaryButton></footer>
         </section>
       </form>
   </main>;

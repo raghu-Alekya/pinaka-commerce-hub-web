@@ -85,9 +85,29 @@
   gap: 15px; 
   margin-bottom: 18px; 
 }
-.restaurant-menu-information-heading > span { display: grid; width: 58px; height: 58px; place-items: center; border-radius: 50%; background: #f2efff; color: #6953d8; font-size: 22px; }
-.restaurant-menu-create-fields { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 22px; }
-.restaurant-menu-create-fields label { display: grid; align-content: start; gap: 8px; color: #172c4c; font-size: 14px; font-weight: 500; }
+.restaurant-menu-information-heading > span { 
+  display: grid; 
+  width: 58px; 
+  height: 58px; 
+  place-items: center; 
+  border-radius: 50%; 
+  background: #f2efff; 
+  color: #6953d8; 
+  font-size: 22px; 
+}
+.restaurant-menu-create-fields { 
+  display: grid; 
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); 
+  gap: 22px; 
+}
+.restaurant-menu-create-fields label { 
+  display: grid; 
+  align-content: start; 
+  gap: 8px; 
+  color: #172c4c; 
+  font-size: 14px; 
+  font-weight: 500; 
+}
 .restaurant-menu-create-fields label b { display: contents; color: #e04452; }
 .restaurant-menu-create-fields label small { display: inline; color: #8491a6; font-size: 11px; font-weight: 400; }
 .restaurant-menu-create-fields label small.restaurant-menu-form-error { color: #bd4653; font-weight: 500; }
@@ -97,8 +117,8 @@
 .restaurant-menu-product-modifiers { display: flex; gap: 8px; margin: 0 12px 8px 40px; color: #52617d; font-size: 12px; }
 .restaurant-menu-product-modifiers strong { color: #34435f; }
 .restaurant-menu-create-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 22px; }
-.restaurant-menu-create-actions button { min-height: 40px; min-width: 100px; padding: 0 18px; border: 1px solid #5143bc; border-radius: 7px; background: #fff; color: #5143bc; font: inherit; font-size: 13px; font-weight: 500; cursor: pointer; }
-.restaurant-menu-create-actions button[type="submit"] { border-color: #5143bc; background: #5143bc; color: #fff; }
+.restaurant-menu-create-actions button:not(.pch-button) { min-height: 40px; min-width: 100px; padding: 0 18px; border: 1px solid #5143bc; border-radius: 7px; background: #fff; color: #5143bc; font: inherit; font-size: 13px; font-weight: 500; cursor: pointer; }
+.restaurant-menu-create-actions button:not(.pch-button)[type="submit"] { border-color: #5143bc; background: #5143bc; color: #fff; }
 .restaurant-menu-create-actions button.restaurant-menu-delete-button { margin-right: auto; border-color: #f1d7da; color: #bd4653; }
 .restaurant-menu-create-actions button.restaurant-menu-delete-button:hover { background: #fff3f3; }
 .restaurant-menu-management .products-summary { display: none; }
@@ -263,7 +283,7 @@
 .restaurant-menu-create-fields .restaurant-menu-target-picker[open] > div { grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: center; }
 .restaurant-menu-create-fields .restaurant-menu-target-picker label { display: flex; grid-template-columns: none; align-items: center; gap: 8px; min-width: 0; min-height: 36px; padding: 4px 2px; color: #46536b; font-size: 12px; font-weight: 400; }
 .restaurant-menu-create-fields .restaurant-menu-target-picker label input { box-sizing: border-box; width: 16px; min-width: 16px; height: 16px; min-height: 16px; margin: 0; padding: 0; border: 0; box-shadow: none; }
-.restaurant-menu-create-actions button:disabled { opacity: .5; cursor: not-allowed; }
+.restaurant-menu-create-actions button:not(.pch-button):disabled { opacity: .5; cursor: not-allowed; }
 .restaurant-menu-subnav { display: flex; align-items: center; gap: 14px; margin-top: 0; border-bottom: 1px solid #e0e5ef; }
 .restaurant-menu-tabs { display: flex; flex: 1; min-width: 0; width: auto; gap: 22px; padding: 0 6px; border-bottom: 0; background: transparent; }
 .restaurant-menu-tabs button { display: inline-flex; align-items: center; gap: 8px; min-height: 45px; margin-bottom: -1px; padding: 0 4px; border: 0; border-bottom: 2px solid transparent; border-radius: 0; background: transparent; color: #7b879e; font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; white-space: nowrap; }

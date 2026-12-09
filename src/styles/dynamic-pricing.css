@@ -91,8 +91,8 @@
 .dynamic-pricing-rule-fields input:disabled { background: #f3f5f8; color: #68758a; }
 .dynamic-status-toggle { display: inline-flex; gap: 8px; align-items: center; margin-top: 14px; color: #536178; font-size: 13px; }
 .dynamic-remove-rule { display: inline-flex; align-items: center; gap: 6px; border: 0; background: transparent; color: #a33838; cursor: pointer; font: inherit; font-size: 13px; }
-.dynamic-add-rule { display: inline-flex; align-items: center; gap: 8px; margin: 16px 0 0; padding: 11px 16px; border: 1px solid #f36c35; border-radius: 7px; color: #e85f2a; background: #fff; font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
-.dynamic-add-rule:hover { background: #fff7f3; }
+.dynamic-add-rule:not(.pch-button) { display: inline-flex; align-items: center; gap: 8px; margin: 16px 0 0; padding: 11px 16px; border: 1px solid #f36c35; border-radius: 7px; color: #e85f2a; background: #fff; font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
+.dynamic-add-rule:not(.pch-button):hover { background: #fff7f3; }
 .dynamic-pricing-table { min-width: 850px; }
 .dynamic-pricing-table tbody td:not(.dynamic-pricing-empty) { height: 68px; padding-top: 8px; padding-bottom: 8px; }
 .dynamic-row-actions { white-space: nowrap; }
@@ -145,7 +145,7 @@
 .dynamic-pricing-page.is-embedded { padding: 0; }
 .dynamic-pricing-header { display: flex; align-items: center; justify-content: space-between; gap: 20px; }
 .dynamic-pricing-header p { margin: 7px 0 0; color: #73809a; font-size: 14px; }
-.dynamic-pricing-create {
+.dynamic-pricing-create:not(.pch-button) {
    display: inline-flex;
    align-items: center;
    justify-content: center;
@@ -160,7 +160,7 @@
    cursor: pointer;
 }
 
-.dynamic-pricing-back{
+.dynamic-pricing-back:not(.pch-button){
     display: inline-flex;
     align-items: center;
     gap: 8px;
@@ -177,7 +177,7 @@
 
 }
 
-.dynamic-pricing-cancel, .dynamic-pricing-save{
+.dynamic-pricing-cancel:not(.pch-button), .dynamic-pricing-save:not(.pch-button){
     min-height: 40px;
     min-width: 100px;
     padding: 0 18px;
@@ -191,9 +191,9 @@
     cursor: pointer;
 }
 
-.dynamic-pricing-create, .dynamic-pricing-save { background: #5143bc; color: #fff; }
-.dynamic-pricing-back, .dynamic-pricing-cancel { background: #fff; color: #5143bc; }
-.dynamic-pricing-save:disabled { opacity: .55; cursor: not-allowed; }
+.dynamic-pricing-create:not(.pch-button), .dynamic-pricing-save:not(.pch-button) { background: #5143bc; color: #fff; }
+.dynamic-pricing-back:not(.pch-button), .dynamic-pricing-cancel:not(.pch-button) { background: #fff; color: #5143bc; }
+.dynamic-pricing-save:not(.pch-button):disabled { opacity: .55; cursor: not-allowed; }
 .dynamic-pricing-form { display: grid; gap: 18px; }
 .dynamic-pricing-form-card, .dynamic-pricing-card { min-width: 0; border-radius: 12px; background: #fff; }
 .dynamic-pricing-form-card > h2 { margin: 0 0 20px; color: #17243b; font-size: 22px; }

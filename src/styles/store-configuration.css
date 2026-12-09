@@ -2409,7 +2409,7 @@ body:has(.store-workspace-page),
 }
 .store-workspace-page .store-config-btn:hover:not(:disabled),
 .store-workspace-page .sf-primary:hover:not(:disabled) { background: var(--store-accent-hover); border-color: var(--store-accent-hover); }
-.store-workspace-page .sf-outline { background: #fff; color: var(--store-text); border-color: #cbd5e1; }
+.store-workspace-page .sf-outline { background: #fff; color:#5143bc; border-color: #5143bc; }
 .store-workspace-page .sf-outline:hover:not(:disabled) { background: #f8fafc; border-color: #94a3b8; }
 .store-workspace-page :is(button, a, input, select):focus-visible { outline: 1px solid #c4bdf2; outline-offset: 2px; }
 .store-workspace-page .store-section-editor.sf-root {
@@ -2531,6 +2531,7 @@ body:has(.store-workspace-page),
 } */
 .store-section-editor .sf-table th { height: 44px; padding: 0 14px; font-size: 12px; font-weight: 600; line-height: 18px; color: #58677e; background: #f1f3fd; }
 .store-section-editor .sf-table td { height: 52px; padding: 10px 14px; font-size: 14px; line-height: 18px; color: #929db0 !important; }
+.store-section-editor:not(.store-section-readonly) .sf-employees-table td { color: #34425c !important; }
 .store-section-editor .sf-feature-table td:nth-child(3) { color: var(--store-muted); }
 .store-section-editor .sf-table input[type=checkbox],
 .store-section-editor .sf-template input[type=checkbox] { width: 18px; height: 18px; accent-color: var(--store-accent); flex-shrink: 0; }
@@ -2546,7 +2547,7 @@ body:has(.store-workspace-page),
 .store-section-editor .sf-role-list > button { min-height: 46px; padding: 10px; }
 .store-section-editor .sf-role-list > button span { font-size: 14px; }
 .store-section-editor .sf-role-list > button small,
-.store-section-editor .sf-pin-set { font-size: 12px; font-weight: 400; color: #2b3646; }
+.store-section-editor .sf-pin-set { font-size: 13px; font-weight: 600; color: #2b3646; }
 .store-section-editor .sf-pagination { padding: 16px 20px; font-size: 13px; color: var(--store-muted); flex-wrap: wrap; }
 .store-section-editor .sf-pagination button { min-width: 34px; height: 34px; font-size: 13px; border-radius: 7px; }
 .store-section-editor .sf-pagination-page-size { display: flex; align-items: center; gap: 8px; margin-right: 8px; white-space: nowrap; }
@@ -3063,13 +3064,13 @@ body:has(.store-workspace-page),
   .detail-filter-bar > .shift-back-btn,
   .ea-export,
   .store-config-btn,
-  .products-header-actions button,
+  .products-header-actions button:not(.pch-button),
   .coupons-header-actions button,
   .store-payment-records-header button,
   .shifts-page-header button,
   .fast-keys-heading button,
   .vendor-title-row button,
-  .store-categories-header button,
+  .store-categories-header button:not(.pch-button),
   .ea-header-actions button,
   .pos-config-page-header button,
   .store-panel-heading button
@@ -3334,13 +3335,13 @@ body:has(.store-workspace-page),
   .shift-add-btn,
   .ea-export,
   .store-config-btn,
-  .products-header-actions button,
+  .products-header-actions button:not(.pch-button),
   .coupons-header-actions button,
   .store-payment-records-header button,
   .shifts-page-header button,
   .fast-keys-heading button,
   .vendor-title-row button,
-  .store-categories-header button,
+  .store-categories-header button:not(.pch-button),
   .ea-header-actions button,
   .pos-config-page-header button,
   .store-panel-heading button
@@ -3374,13 +3375,13 @@ body:has(.store-workspace-page),
   .detail-filter-bar > .shift-back-btn,
   .ea-export,
   .store-config-btn,
-  .products-header-actions button,
+  .products-header-actions button:not(.pch-button),
   .coupons-header-actions button,
   .store-payment-records-header button,
   .shifts-page-header button,
   .fast-keys-heading button,
   .vendor-title-row button,
-  .store-categories-header button,
+  .store-categories-header button:not(.pch-button),
   .ea-header-actions button,
   .pos-config-page-header button,
   .store-panel-heading button
@@ -3424,13 +3425,13 @@ body:has(.store-workspace-page),
   .detail-filter-bar > .shift-back-btn,
   .ea-export,
   .store-config-btn,
-  .products-header-actions button,
+  .products-header-actions button:not(.pch-button),
   .coupons-header-actions button,
   .store-payment-records-header button,
   .shifts-page-header button,
   .fast-keys-heading button,
   .vendor-title-row button,
-  .store-categories-header button,
+  .store-categories-header button:not(.pch-button),
   .ea-header-actions button,
   .pos-config-page-header button,
   .store-panel-heading button
@@ -3945,8 +3946,9 @@ body:has(.store-workspace-page),
 .store-workspace-page .store-workspace-card .store-customers-table td {
   height: 42px;
   padding: 8px 12px;
-  color: #465573;
+  color: #102d59;
   font-size: 13px;
+  font-weight: 600;
 }
 .store-workspace-page .store-workspace-card .store-customers-card > .pagination-container {
   width: 100%;
@@ -4624,7 +4626,7 @@ body:has(.store-workspace-page),
   margin-left: auto;
 }
 
-.store-workspace-page .store-config-back-button {
+.store-workspace-page .store-config-back-button:not(.pch-button) {
   box-sizing: border-box;
   height: 35px;
   min-height: 35px;
@@ -4633,10 +4635,11 @@ body:has(.store-workspace-page),
   border-radius: 6px;
   background: #fff;
   color: #5143bc;
-  font: 600 14px Inter, Arial, sans-serif;
+  font-size: 14px;
+  font-weight: 500;
   white-space: nowrap;
 }
-.store-workspace-page .store-config-back-button:hover {
+.store-workspace-page .store-config-back-button:not(.pch-button):hover {
   background: #f5f3ff;
 }
 .store-workspace-page .store-workspace-card .vendor-search input {
