@@ -140,9 +140,16 @@ export const productsApi = {
         const declaredPages = Number(pagination.total_pages ?? pagination.totalPages ?? pagination.pages ?? 0);
         let pages = [];
         if (Number.isFinite(declaredPages) && declaredPages > 1) {
-            pages = await Promise.all(Array.from({ length: Math.min(declaredPages - 1, 99) }, (_, index) => readPage(index + 2)));
+            const batchSize = 25;
+            for (let firstPageInBatch = 2; firstPageInBatch <= declaredPages; firstPageInBatch += batchSize) {
+                const batchPages = Array.from(
+                    { length: Math.min(batchSize, declaredPages - firstPageInBatch + 1) },
+                    (_, index) => firstPageInBatch + index,
+                );
+                pages.push(...await Promise.all(batchPages.map(readPage)));
+            }
         } else if (firstProducts.length >= pageLimit) {
-            for (let page = 2; page <= 100; page += 1) {
+            for (let page = 2; ; page += 1) {
                 const nextPage = await readPage(page);
                 const nextProducts = extractProducts(nextPage);
                 if (!nextProducts.length) break;

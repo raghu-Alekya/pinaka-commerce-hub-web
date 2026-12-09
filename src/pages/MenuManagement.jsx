@@ -1266,7 +1266,6 @@ export default function MenuManagement({
                 <form onSubmit={saveMenuType}>
                     {menuFormError && <p className="restaurant-menu-form-error" role="alert">{menuFormError}</p>}
                     <section className="restaurant-menu-information">
-                        <div className="restaurant-menu-information-heading"><div><h2>Menu Details</h2><p>Configure the basic information for this menu.</p></div></div>
                         <div className="restaurant-menu-create-fields">
                             <label>Menu name <b>*</b><input autoFocus required value={menuTypeName} onChange={(event) => { setMenuTypeName(event.target.value); setMenuFormError(""); }} placeholder="Enter menu name" maxLength={60} /></label>
                             <label className="restaurant-menu-description-field">Description<textarea value={menuDescription} onChange={(event) => setMenuDescription(event.target.value)} placeholder="Add a short description" maxLength={240} /></label>
@@ -1341,7 +1340,6 @@ export default function MenuManagement({
                             Create Menu
                         </button>
                     )}
-                    {!showMenuManagement && <button type="button" className="product-manage-btn secondary" onClick={() => { setProductManagerMode("import"); setShowProductManager(true); }}><i className="bi bi-upload" aria-hidden="true" /> Import</button>}
                     {!showMenuManagement && <button type="button" className="product-manage-btn primary" onClick={() => { setProductManagerMode("form"); setShowProductManager(true); }}><i className="bi bi-plus-lg" /> Add product</button>}
                     {showMenuManagement && menuView === "modifiers" && <button type="button" className="restaurant-modifier-create primary" onClick={createModifierGroup} disabled={Boolean(editingModifierId)}><i className="bi bi-plus-lg" /> Create Add-on/Modifier</button>}
                 </div>
