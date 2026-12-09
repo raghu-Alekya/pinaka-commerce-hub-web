@@ -182,9 +182,6 @@ export default function Products({
 
     const [currentPage, setCurrentPage] = useState(1);
     const [pageSize, setPageSize] = useState(5);
-    const [serverTotalItems, setServerTotalItems] = useState(0);
-    const apiPageSize = 100;
-    const apiPage = Math.floor(((currentPage - 1) * pageSize) / apiPageSize) + 1;
 
     // =========================================================
     // PRODUCT API STATES
@@ -825,9 +822,9 @@ export default function Products({
 
             setLoadError("");
             const [response, categoryRows, tagRows, taxSettings] = await Promise.all([
-                pendingStoreRead(`store-products:${storeId}:${apiPage}:${showMenuManagement}`, () => showMenuManagement
+                pendingStoreRead(`store-products:${storeId}:all:${showMenuManagement}`, () => showMenuManagement
                     ? menusApi.menuCatalog(storeId).catch(() => productsApi.getCatalog(storeId))
-                    : productsApi.getCatalogPage(storeId, { page: apiPage, limit: apiPageSize })),
+                    : productsApi.getCatalog(storeId)),
                 showMenuManagement ? Promise.resolve([]) : getStoreCategories(storeId).catch(() => []),
                 showMenuManagement ? Promise.resolve([]) : getStoreTags(storeId).catch(() => []),
                 showMenuManagement ? Promise.resolve(null) : getPosCurrencyTax(storeId).catch(() => null),
@@ -856,11 +853,6 @@ export default function Products({
             setProductTagRows(tagRows || []);
             setStoreTaxClasses(extractStoreTaxClasses(taxSettings));
             if (showMenuManagement) setMenuFullCategoryRows(catalog.categories || []);
-            if (!showMenuManagement) {
-                const pagination = response?.pagination ?? response?.data?.pagination ?? {};
-                const total = Number(pagination.total ?? pagination.total_items ?? pagination.totalItems ?? response?.total ?? response?.data?.total);
-                setServerTotalItems(Number.isFinite(total) ? total : (apiPage - 1) * apiPageSize + loadedProducts.length + (loadedProducts.length === apiPageSize ? 1 : 0));
-            }
             setProducts(loadedProducts);
 
         } catch (error) {
@@ -887,7 +879,7 @@ export default function Products({
 
     useEffect(() => {
         loadProducts();
-    }, [storeId, showMenuManagement, apiPage]);
+    }, [storeId, showMenuManagement]);
 
     // =========================================================
     // CATEGORIES
@@ -1048,7 +1040,7 @@ export default function Products({
     // PAGINATION CALCULATIONS
     // =========================================================
 
-    const totalItems = showMenuManagement ? filteredProducts.length : serverTotalItems;
+    const totalItems = filteredProducts.length;
 
     const totalPages =
         Math.ceil(
@@ -1063,9 +1055,7 @@ export default function Products({
         const endIndex =
             startIndex + pageSize;
 
-        const pageProducts = showMenuManagement
-            ? filteredProducts.slice(startIndex, endIndex)
-            : filteredProducts.slice(startIndex % apiPageSize, (startIndex % apiPageSize) + pageSize);
+        const pageProducts = filteredProducts.slice(startIndex, endIndex);
         if (!showMenuManagement) return pageProducts;
         const taxonomyName = (product) => {
             const id = product.categoryId ?? product.category_id ?? product.wordpressCategoryId;

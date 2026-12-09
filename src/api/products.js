@@ -92,6 +92,7 @@ export function toPchProductPayload(values = {}) {
             weight: variation.weight ?? null,
             dimensions: variation.dimensions ?? null,
             image: variation.image ? (typeof variation.image === "string" ? { src: variation.image, name: null, alt: null } : variation.image) : null,
+            useParentImage: variation.useParentImage ?? null,
             attributes: variation.attributes ?? null,
             meta_data: variation.meta_data ?? variation.metaData ?? null,
         }));
