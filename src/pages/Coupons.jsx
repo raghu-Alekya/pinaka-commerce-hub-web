@@ -8,10 +8,9 @@ import ListActions from "../components/ListActions";
 import { PrimaryButton, SecondaryButton } from "../components/Buttons";
 import { CalendarField } from "./Merchants";
 import { api, pendingStoreRead } from "../api/http";
-import { normalizeCatalog } from "../api/products";
 import { catalogProductId } from "./discountForm";
 import { formatCurrency } from "../utils/currency";
-import { getStoreCoupons, invalidateStoreCoupons, syncStoreCoupons } from "../api/storeCoupons";
+import { getStoreCoupons, invalidateStoreCoupons } from "../api/storeCoupons";
 import "../styles/coupons.css";
 
 const emptyCoupon = {
@@ -98,6 +97,11 @@ function formatCouponAmount(value, currency, currencySymbol) {
 
 function couponToForm(coupon = {}) {
     const csv = (value) => Array.isArray(value) ? value.join(", ") : (value || "");
+    const metadata = coupon.woocommercePayload?.meta_data || coupon.woocommerce_payload?.meta_data || coupon.meta_data || [];
+    const storedRequiredProducts = Array.isArray(metadata)
+        ? metadata.find(item => item?.key === "required_product_ids" || item?.key === "_required_product_ids")?.value
+        : [];
+    const requiredProducts = coupon.required_product_ids ?? coupon.requiredProductIds;
     const limitValue = value => value == null || value === "" || value === "∞" ? "" : String(value);
     const moneyValue = value => value == null || value === "" ? "" : (Number.isFinite(Number(value)) ? Number(value).toFixed(2) : String(value));
     return {
@@ -108,7 +112,7 @@ function couponToForm(coupon = {}) {
         amount: moneyValue(String(coupon.amount ?? "").replace(/[$,%]/g, "").trim()),
         date_expires: couponExpiryDate(coupon) ? String(couponExpiryDate(coupon)).slice(0, 10) : "",
         product_ids: csv(coupon.product_ids || coupon.productIds),
-        required_product_ids: csv(coupon.required_product_ids || coupon.requiredProductIds),
+        required_product_ids: csv(Array.isArray(requiredProducts) && !requiredProducts.length ? storedRequiredProducts : requiredProducts ?? storedRequiredProducts),
         individual_use: coupon.individual_use ?? coupon.individualUse ?? false,
         free_shipping: coupon.free_shipping ?? coupon.freeShipping ?? false,
         exclude_sale_items: coupon.exclude_sale_items ?? coupon.excludeSaleItems ?? false,
@@ -154,14 +158,29 @@ export default function Coupons({
     const ownerId = merchantId || store?.merchantId || store?.merchant_id || store?.merchant?.id;
     const [catalogProducts, setCatalogProducts] = useState([]);
     const [catalogError, setCatalogError] = useState("");
+    const [catalogCategories, setCatalogCategories] = useState([]);
+    const [categoryError, setCategoryError] = useState("");
+    const [categoryLoading, setCategoryLoading] = useState(false);
     const [editorMode, setEditorMode] = useState("");
     useEffect(() => {
         let active = true;
         if (!storeId || !editorMode) return undefined;
         setCatalogError("");
-        pendingStoreRead(`store-products:${storeId}`, () => api.get(`/stores/${encodeURIComponent(storeId)}/catalog`))
-            .then(result => { if (active) setCatalogProducts(normalizeCatalog(result).products || []); })
+        pendingStoreRead(`coupon-products:${storeId}`, () => api.get(`/api/v1/store/${encodeURIComponent(storeId)}/dynamic-pricing/products?search=`))
+            .then(result => { if (active) setCatalogProducts(Array.isArray(result) ? result : []); })
             .catch(error => { if (active) setCatalogError(error.message || "Unable to load store products."); });
+        return () => { active = false; };
+    }, [storeId, editorMode]);
+    useEffect(() => {
+        if (!storeId || !editorMode) return undefined;
+        let active = true;
+        setCatalogCategories([]);
+        setCategoryError("");
+        setCategoryLoading(true);
+        pendingStoreRead(`coupon-categories:${storeId}`, () => api.get(`/api/v1/store/${encodeURIComponent(storeId)}/store-categories`))
+            .then(result => { if (active) setCatalogCategories(Array.isArray(result) ? result : []); })
+            .catch(error => { if (active) setCategoryError(error.message || "Unable to load store categories."); })
+            .finally(() => { if (active) setCategoryLoading(false); });
         return () => { active = false; };
     }, [storeId, editorMode]);
     useEffect(() => {
@@ -187,8 +206,6 @@ export default function Coupons({
     // =========================================================
 
     const [syncMessage, setSyncMessage] = useState("");
-    const [syncError, setSyncError] = useState("");
-    const [syncingCoupons, setSyncingCoupons] = useState(false);
 
     // =========================================================
     // COUPONS
@@ -332,38 +349,6 @@ export default function Coupons({
         (coupon) => coupon.type === "Percentage discount"
     ).length;
 
-    // =========================================================
-    // LATEST COUPON UPDATES
-    // =========================================================
-
-    const handleLatestCouponUpdates = async () => {
-        if (syncingCoupons) return;
-        setSyncMessage("");
-        setSyncError("");
-        if (!ownerId || !storeId) {
-            setSyncError("Select a store with a merchant ID before syncing coupons.");
-            return;
-        }
-        setSyncingCoupons(true);
-        try {
-            const result = await syncStoreCoupons(ownerId, storeId);
-            if (result?.success === false) throw new Error(result.message || "Unable to sync coupons.");
-            invalidateStoreCoupons(ownerId, storeId);
-            setAttempt(value => value + 1);
-            const summary = result?.summary || result?.data?.summary || result;
-            const counts = ["created", "updated", "skipped", "failed"]
-                .filter(key => summary?.[key] != null)
-                .map(key => `${summary[key]} ${key}`);
-            setSyncMessage(counts.length
-                ? `Latest coupon updates completed: ${counts.join(", ")}.`
-                : "Latest coupon updates completed successfully.");
-        } catch (error) {
-            setSyncError(error.message || "Unable to sync coupons.");
-        } finally {
-            setSyncingCoupons(false);
-        }
-    };
-
     const openCreate = () => {
         setCouponForm(emptyCoupon);
         setFormError("");
@@ -400,9 +385,10 @@ export default function Coupons({
         try {
             const csv = value => String(value || "").split(",").map(item => item.trim()).filter(Boolean);
             const ids = value => csv(value).map(item => {
-                const id = Number(item);
-                if (!Number.isSafeInteger(id) || id <= 0) throw new Error("Product and category IDs must be positive integers.");
-                return id;
+                if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(item)) {
+                    throw new Error("Product and category IDs must be UUIDs from this store.");
+                }
+                return item;
             });
             const limit = value => {
                 if (value === "" || value == null) return null;
@@ -462,7 +448,11 @@ export default function Coupons({
                 error={formError}
                 busy={savingCoupon}
                 products={catalogProducts}
+                categories={catalogCategories}
+                storeId={storeId}
                 catalogError={catalogError}
+                categoryError={categoryError}
+                categoryLoading={categoryLoading}
                 onSubmit={handleSaveCoupon}
                 onClose={() => { if (!couponSaveLock.current) setEditorMode(""); }}
             />
@@ -507,58 +497,15 @@ export default function Coupons({
                         Create Coupon
                     </PrimaryButton>
 
-                    {/* LATEST UPDATES */}
-
-                    <SecondaryButton
-                        className="coupon-sync-btn coupon-sync-update"
-                        onClick={handleLatestCouponUpdates}
-                        disabled={!storeId || syncingCoupons}
-                    >
-                        {syncingCoupons ? <><span className="sync-spinner" /> Updating...</> : <><i className="bi bi-arrow-repeat" /> Latest Updates</>}
-                    </SecondaryButton>
-
                 </div>
 
             </div>
 
-            {/* =================================================
-                SYNC MESSAGE
-            ================================================= */}
-
-            {(syncMessage || syncError) && (
-                <div
-                    className={
-                        syncError
-                            ? "coupons-sync-message error"
-                            : "coupons-sync-message success"
-                    }
-                >
-
-                    <i
-                        className={
-                            syncError
-                                ? "bi bi-exclamation-circle"
-                                : "bi bi-check-circle"
-                        }
-                    />
-
-                    <span>
-                        {syncError || syncMessage}
-                    </span>
-
-                    <button
-                        type="button"
-                        onClick={() => {
-                            setSyncMessage("");
-                            setSyncError("");
-                        }}
-                        aria-label="Close"
-                    >
-                        <i className="bi bi-x" />
-                    </button>
-
-                </div>
-            )}
+            {syncMessage && <div className="coupons-sync-message success">
+                <i className="bi bi-check-circle" />
+                <span>{syncMessage}</span>
+                <button type="button" onClick={() => setSyncMessage("")} aria-label="Close"><i className="bi bi-x" /></button>
+            </div>}
 
             {!storeId && (
                 <div className="coupons-sync-message error" role="alert">
@@ -780,24 +727,6 @@ export default function Coupons({
                     />
                 )}
 
-                {/* =================================================
-                    FOOTER
-                ================================================= */}
-
-                {filteredCoupons.length > 0 && (
-                    <div className="coupons-footer">
-
-                        <span className="coupons-source">
-
-                            <i className="bi bi-arrow-repeat" />
-
-                            Synced from WooCommerce
-
-                        </span>
-
-                    </div>
-                )}
-
             </div>
 
             {/* =================================================
@@ -935,7 +864,7 @@ export default function Coupons({
             <DeleteConfirmationDialog
                 isOpen={Boolean(deleteTarget)}
                 title="Delete coupon?"
-                message={deleteTarget ? `Delete “${deleteTarget.code}” from this store and sync the change to WooCommerce?` : "This coupon will be removed from this store and synced to WooCommerce."}
+                message={deleteTarget ? `Delete “${deleteTarget.code}” from this store?` : "This coupon will be removed from this store."}
                 busy={savingCoupon}
                 error={deleteError}
                 onCancel={() => { if (!couponSaveLock.current) setDeleteTarget(null); }}
@@ -946,13 +875,51 @@ export default function Coupons({
     );
 }
 
-function CouponProductPicker({ label, products, value, onChange }) {
+function CouponProductPicker({ label, products, storeId, value, onChange }) {
     const [open, setOpen] = useState(false);
     const [query, setQuery] = useState("");
+    const [matches, setMatches] = useState([]);
+    const [knownProducts, setKnownProducts] = useState([]);
+    const [loading, setLoading] = useState(false);
+    const [searchError, setSearchError] = useState("");
     const root = useRef(null);
     const ids = String(value || "").split(",").map(item => item.trim()).filter(Boolean);
     const productName = product => String(product?.name || "Unnamed product");
-    const selected = products.filter(product => ids.includes(catalogProductId(product)));
+    const available = query.trim() ? matches : products;
+    const selected = [...products, ...knownProducts].filter((product, index, all) => ids.includes(catalogProductId(product)) && all.findIndex(item => catalogProductId(item) === catalogProductId(product)) === index);
+    const selectedNames = ids.map(id => selected.find(product => catalogProductId(product) === id)?.name || id).join(", ");
+    const missingIds = ids.filter(id => !selected.some(product => catalogProductId(product) === id));
+    const missingIdsKey = missingIds.join(",");
+    useEffect(() => { setMatches([]); setKnownProducts([]); setSearchError(""); }, [storeId]);
+    useEffect(() => {
+        if (!storeId || !missingIdsKey) return undefined;
+        let active = true;
+        Promise.all(missingIdsKey.split(",").map(id =>
+            pendingStoreRead(`coupon-product:${storeId}:${id}`, () =>
+                api.get(`/api/v1/store/${encodeURIComponent(storeId)}/dynamic-pricing/products?search=${encodeURIComponent(id)}`))
+                .then(result => (Array.isArray(result) ? result : []).find(product => catalogProductId(product) === id))
+        )).then(found => {
+            if (active) setKnownProducts(current => [...new Map([...current, ...found.filter(Boolean)].map(product => [catalogProductId(product), product])).values()]);
+        }).catch(() => {});
+        return () => { active = false; };
+    }, [storeId, missingIdsKey]);
+    useEffect(() => {
+        if (!open || !storeId || !query.trim()) { setLoading(false); setSearchError(""); return undefined; }
+        let active = true;
+        setLoading(true);
+        setSearchError("");
+        const timer = setTimeout(() => {
+            api.get(`/api/v1/store/${encodeURIComponent(storeId)}/dynamic-pricing/products?search=${encodeURIComponent(query.trim())}`)
+                .then(result => { if (active) {
+                    const items = Array.isArray(result) ? result : [];
+                    setMatches(items);
+                    setKnownProducts(current => [...new Map([...current, ...items].map(product => [catalogProductId(product), product])).values()]);
+                } })
+                .catch(error => { if (active) setSearchError(error.message || "Unable to search products."); })
+                .finally(() => { if (active) setLoading(false); });
+        }, 250);
+        return () => { active = false; clearTimeout(timer); };
+    }, [open, query, storeId]);
     useEffect(() => {
         const dismiss = event => { if (!root.current?.contains(event.target)) { setOpen(false); setQuery(""); } };
         document.addEventListener("pointerdown", dismiss);
@@ -962,26 +929,62 @@ function CouponProductPicker({ label, products, value, onChange }) {
         <div className="discount-product-search">
             <i className="bi bi-search" aria-hidden="true" />
             <input aria-label={label} role="combobox" aria-expanded={open} autoComplete="off"
-                placeholder={selected.length ? selected.map(productName).join(", ") : "Search store products..."}
-                value={open ? query : selected.map(productName).join(", ")}
+                placeholder={ids.length ? selectedNames : "Search store products..."}
+                value={open ? query : selectedNames}
                 onFocus={() => { setOpen(true); setQuery(""); }}
                 onChange={event => { setQuery(event.target.value); setOpen(true); }}
                 onKeyDown={event => { if (event.key === "Escape") { setOpen(false); setQuery(""); } }} />
         </div>
         {open && <div className="discount-product-menu" role="listbox">
-            {products.filter(product => productName(product).toLowerCase().includes(query.toLowerCase()) && catalogProductId(product)).map(product => {
+            {available.filter(product => catalogProductId(product) && (query.trim() || productName(product).toLowerCase().includes(query.toLowerCase()))).map(product => {
                 const id = catalogProductId(product);
                 const chosen = ids.includes(id);
                 return <button type="button" key={id} role="option" aria-selected={chosen} onClick={() => {
+                    setKnownProducts(current => [...new Map([...current, product].map(item => [catalogProductId(item), item])).values()]);
                     onChange((chosen ? ids.filter(item => item !== id) : [...ids, id]).join(","));
                 }}><span>{productName(product)}</span>{chosen && <i className="bi bi-check2" aria-hidden="true" />}</button>;
             })}
-            {!products.some(product => productName(product).toLowerCase().includes(query.toLowerCase()) && catalogProductId(product)) && <p>No store products found.</p>}
+            {loading ? <p>Searching products...</p> : searchError ? <p>{searchError}</p> : !available.some(product => catalogProductId(product)) && <p>No store products found.</p>}
         </div>}
     </div>;
 }
 
-function CouponEditor({ mode, form, setForm, error, busy, products = [], catalogError = "", onSubmit, onClose }) {
+function CouponCategoryPicker({ label, categories, loading, value, onChange }) {
+    const [open, setOpen] = useState(false);
+    const [query, setQuery] = useState("");
+    const root = useRef(null);
+    const ids = String(value || "").split(",").map(item => item.trim()).filter(Boolean);
+    const names = ids.map(id => categories.find(category => String(category.id) === id)?.name || id).join(", ");
+    const matches = categories.filter(category => String(category.name || "").toLowerCase().includes(query.trim().toLowerCase())).slice(0, 50);
+    useEffect(() => {
+        const dismiss = event => { if (!root.current?.contains(event.target)) { setOpen(false); setQuery(""); } };
+        document.addEventListener("pointerdown", dismiss);
+        return () => document.removeEventListener("pointerdown", dismiss);
+    }, []);
+    return <div className="discount-product-picker" ref={root}>
+        <div className="discount-product-search">
+            <i className="bi bi-search" aria-hidden="true" />
+            <input aria-label={label} role="combobox" aria-expanded={open} autoComplete="off"
+                placeholder="Search store categories..." value={open ? query : names}
+                onFocus={() => { setOpen(true); setQuery(""); }}
+                onChange={event => { setQuery(event.target.value); setOpen(true); }}
+                onKeyDown={event => { if (event.key === "Escape") { setOpen(false); setQuery(""); } }} />
+        </div>
+        {open && <div className="discount-product-menu" role="listbox">
+            {matches.map(category => {
+                const id = String(category.id);
+                const chosen = ids.includes(id);
+                return <button type="button" key={id} role="option" aria-selected={chosen}
+                    onClick={() => onChange((chosen ? ids.filter(item => item !== id) : [...ids, id]).join(","))}>
+                    <span>{category.name || "Unnamed category"}</span>{chosen && <i className="bi bi-check2" aria-hidden="true" />}
+                </button>;
+            })}
+            {!matches.length && <p>{loading ? "Loading categories..." : "No store categories found."}</p>}
+        </div>}
+    </div>;
+}
+
+function CouponEditor({ mode, form, setForm, error, busy, products = [], categories = [], storeId, catalogError = "", categoryError = "", categoryLoading = false, onSubmit, onClose }) {
     const [activeTab, setActiveTab] = useState("general");
     const editorTabs = [
         ["general", "General", "bi-ticket-perforated"],
@@ -1053,29 +1056,31 @@ function CouponEditor({ mode, form, setForm, error, busy, products = [], catalog
                                 <div className="coupon-editor-grid">
                                     {field("Minimum spend", "minimum_amount", { type: "number", min: "0", step: "0.01" })}
                                     {field("Maximum spend", "maximum_amount", { type: "number", min: "0", step: "0.01" })}
-                                    {products.length ? (
-                                        <label className="coupon-form-field" key="product_ids">
-                                            <span>Products</span>
-                                            <CouponProductPicker label="Products" products={products} value={form.product_ids} onChange={value => setForm(current => ({ ...current, product_ids: value }))} />
-                                            <small>{catalogError || "Choose products stored for this store."}</small>
-                                        </label>
-                                    ) : field("Product IDs", "product_ids", { help: catalogError || "Comma-separated product IDs from this store." })}
-                                    {products.length ? (
-                                        <label className="coupon-form-field" key="required_product_ids">
-                                            <span>Required products</span>
-                                            <CouponProductPicker label="Required products" products={products} value={form.required_product_ids} onChange={value => setForm(current => ({ ...current, required_product_ids: value }))} />
-                                            <small>Optional. The cart must include these store products.</small>
-                                        </label>
-                                    ) : field("Required product IDs", "required_product_ids", { help: "Comma-separated product IDs from this store." })}
-                                    {products.length ? (
-                                        <label className="coupon-form-field" key="excluded_product_ids">
-                                            <span>Excluded products</span>
-                                            <CouponProductPicker label="Excluded products" products={products} value={form.excluded_product_ids} onChange={value => setForm(current => ({ ...current, excluded_product_ids: value }))} />
-                                            <small>Optional. These store products cannot use the coupon.</small>
-                                        </label>
-                                    ) : field("Excluded product IDs", "excluded_product_ids", { help: "Comma-separated product IDs from this store." })}
-                                    {field("Product category IDs", "product_categories", { help: "Comma-separated category IDs." })}
-                                    {field("Excluded category IDs", "excluded_product_categories", { help: "Comma-separated category IDs." })}
+                                    <label className="coupon-form-field" key="product_ids">
+                                        <span>Products</span>
+                                        <CouponProductPicker label="Products" products={products} storeId={storeId} value={form.product_ids} onChange={value => setForm(current => ({ ...current, product_ids: value }))} />
+                                        <small>{catalogError || "Search products in this store."}</small>
+                                    </label>
+                                    <label className="coupon-form-field" key="required_product_ids">
+                                        <span>Required products</span>
+                                        <CouponProductPicker label="Required products" products={products} storeId={storeId} value={form.required_product_ids} onChange={value => setForm(current => ({ ...current, required_product_ids: value }))} />
+                                        <small>Optional. The cart must include these store products.</small>
+                                    </label>
+                                    <label className="coupon-form-field" key="excluded_product_ids">
+                                        <span>Excluded products</span>
+                                        <CouponProductPicker label="Excluded products" products={products} storeId={storeId} value={form.excluded_product_ids} onChange={value => setForm(current => ({ ...current, excluded_product_ids: value }))} />
+                                        <small>Optional. These store products cannot use the coupon.</small>
+                                    </label>
+                                    <label className="coupon-form-field" key="product_categories">
+                                        <span>Product categories</span>
+                                        <CouponCategoryPicker label="Product categories" categories={categories} loading={categoryLoading} value={form.product_categories} onChange={value => setForm(current => ({ ...current, product_categories: value }))} />
+                                        <small>{categoryError || "Choose categories from this store."}</small>
+                                    </label>
+                                    <label className="coupon-form-field" key="excluded_product_categories">
+                                        <span>Excluded categories</span>
+                                        <CouponCategoryPicker label="Excluded categories" categories={categories} loading={categoryLoading} value={form.excluded_product_categories} onChange={value => setForm(current => ({ ...current, excluded_product_categories: value }))} />
+                                        <small>Optional. Products in these categories cannot use the coupon.</small>
+                                    </label>
                                     {field("Allowed emails", "email_restrictions", { help: "Comma-separated email addresses." })}
                                 </div>
                                 <div className="coupon-editor-toggles">

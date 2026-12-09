@@ -1,6 +1,8 @@
 export function catalogProductId(product) {
-  const candidates = [product?.wordpressId, product?.wordpress_id, product?.payload?.id, product?.id];
+  const candidates = [product?.id, product?.payload?.id, product?.wordpressId, product?.wordpress_id];
   for (const candidate of candidates) {
+    const value = String(candidate ?? "").trim();
+    if (/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value)) return value;
     const id = Number(candidate);
     if (String(candidate ?? "").trim() !== "" && Number.isInteger(id) && id > 0) return String(id);
   }
@@ -28,8 +30,8 @@ export function validateDiscountForm(form, { orderLevel = false } = {}) {
         : "Enter a valid discount amount greater than 0.",
     };
   }
-  const productId = Number(form.product);
-  if (!orderLevel && (!Number.isInteger(productId) || productId <= 0)) {
+  const productId = String(form.product || "").trim();
+  if (!orderLevel && !isUuid(productId)) {
     return {
       tab: "rules",
       message: form.type === "mix_match" ? "Choose a main trigger product." : "Select a product.",
@@ -59,7 +61,7 @@ export function validateDiscountForm(form, { orderLevel = false } = {}) {
 }
 
 export function buildDiscountPayload(form, { orderLevel = false } = {}) {
-  const productId = Number(form.product);
+  const productId = String(form.product || "").trim();
   const discountedIds = productIdList(form.discounted_products);
   const payload = {
     type: form.type,
@@ -84,6 +86,10 @@ export function buildDiscountPayload(form, { orderLevel = false } = {}) {
 function productIdList(value) {
   return String(value || "")
     .split(",")
-    .map(item => Number(item.trim()))
-    .filter(id => Number.isInteger(id) && id > 0);
+    .map(item => item.trim())
+    .filter(isUuid);
+}
+
+function isUuid(value) {
+  return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value);
 }
