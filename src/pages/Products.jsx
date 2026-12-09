@@ -1,5 +1,6 @@
 import { api, pendingStoreRead } from "../api/http";
 import FiltersBar from "../components/FiltersBar";
+import FilterDropdown from "../components/FilterDropdown";
 import { useLocation } from "react-router-dom";
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import Pagination from "../components/Pagination";
@@ -1434,7 +1435,6 @@ export default function Products({
                             Create Menu
                         </button>
                     )}
-                    {!showMenuManagement && <button type="button" className="product-manage-btn secondary" onClick={() => { setProductManagerMode("import"); setShowProductManager(true); }}><i className="bi bi-upload" aria-hidden="true" /> Import</button>}
                     {!showMenuManagement && <button type="button" className="product-manage-btn primary" onClick={() => { setProductManagerMode("form"); setShowProductManager(true); }}><i className="bi bi-plus-lg" /> Add product</button>}
                     {showMenuManagement && menuView === "modifiers" && <button type="button" className="restaurant-modifier-create primary" onClick={createModifierGroup} disabled={Boolean(editingModifierId)}><i className="bi bi-plus-lg" /> Create Add-on/Modifier</button>}
                 </div>
@@ -1731,11 +1731,11 @@ export default function Products({
             <FiltersBar
                 className="products-toolbar"
                 leadingAction={!showMenuManagement && <div className="products-bulk-toolbar">
-                    <select aria-label="Bulk actions" value={bulkAction} onChange={(event) => setBulkAction(event.target.value)}>
+                    <FilterDropdown aria-label="Bulk actions" value={bulkAction} onChange={(event) => setBulkAction(event.target.value)}>
                         <option value="">Bulk actions</option>
                         <option value="edit">Bulk edit</option>
                         <option value="trash">Move to trash</option>
-                    </select>
+                    </FilterDropdown>
                     <button type="button" onClick={applyBulkAction} disabled={!bulkAction || !selectedBulkProductIds.size || bulkBusy}>{bulkBusy ? "Applying…" : "Apply"}</button>
                 </div>}
                 searchValue={search}

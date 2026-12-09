@@ -5878,17 +5878,52 @@ body:has(.store-workspace-page),
   overflow-x: visible;
 }
 .store-workspace-page .store-workspace-card .products-toolbar .filter-search {
-  flex: 0 1 200px;
-  min-width: 120px;
-  max-width: 200px;
+  order: 1;
+  flex: 0 1 190px;
+  width: 190px;
+  min-width: 150px;
+  max-width: 190px;
+  margin-left: 0 !important;
 }
 .store-workspace-page .store-workspace-card .products-toolbar .filter-options {
-  flex: 0 1 auto;
-  max-width: 100%;
-  overflow: visible;
+  display: contents;
 }
-.store-workspace-page .store-workspace-card .products-toolbar .filter-select-wrapper {
-  flex: 0 1 132px;
-  width: 132px;
-  min-width: 96px;
+.store-workspace-page .store-workspace-card .products-toolbar .products-bulk-toolbar {
+  order: 0;
+  flex: 0 0 auto;
+}
+.store-workspace-page .store-workspace-card .products-toolbar .filter-options > .filter-select-wrapper {
+  order: 2;
+  box-sizing: border-box;
+  flex: 0 0 142px !important;
+  width: 142px !important;
+  min-width: 142px !important;
+}
+.store-workspace-page .store-workspace-card .products-toolbar .filter-options > .filter-select-wrapper:nth-of-type(2) {
+  order: 3;
+}
+.store-workspace-page .store-workspace-card .products-toolbar .filter-options > .filter-select-wrapper:nth-of-type(3) {
+  order: 4;
+}
+.store-workspace-page .store-workspace-card .products-toolbar .filter-options > .filter-reset-btn {
+  order: 5;
+  flex: 0 0 auto;
+  margin-left: auto;
+}
+.store-workspace-page .store-workspace-card .products-toolbar .filter-select-wrapper > .pch-filter-dropdown {
+  width: 100% !important;
+  min-width: 0 !important;
+}
+.store-workspace-page .store-workspace-card .products-toolbar .filter-select-wrapper select.pch-filter-sizing {
+  box-sizing: border-box;
+  width: 100% !important;
+  min-width: 0 !important;
+}
+.store-workspace-page .store-workspace-card .products-toolbar .filter-options {
+  min-width: 0;
+}
+.store-workspace-page .store-workspace-card .products-toolbar .products-bulk-toolbar select {
+  box-sizing: border-box;
+  width: 120px;
+  min-width: 120px;
 }
