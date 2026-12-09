@@ -128,14 +128,59 @@ function getOverflowingText(target) {
 
 export default function TableOverflowTooltip() {
   const [tooltip, setTooltip] = useState(null);
+  const [copied, setCopied] = useState(false);
   const hoveredElementRef = useRef(null);
   const tooltipRef = useRef(null);
   const pointerRef = useRef({ x: 0, y: 0 });
+  const copyTimerRef = useRef(null);
+  const hideTimerRef = useRef(null);
 
   const hideTooltip = useCallback(() => {
     hoveredElementRef.current = null;
+    setCopied(false);
+    if (copyTimerRef.current) window.clearTimeout(copyTimerRef.current);
+    if (hideTimerRef.current) window.clearTimeout(hideTimerRef.current);
     setTooltip(null);
   }, []);
+
+  const keepTooltipOpen = useCallback(() => {
+    if (hideTimerRef.current) {
+      window.clearTimeout(hideTimerRef.current);
+      hideTimerRef.current = null;
+    }
+  }, []);
+
+  const scheduleTooltipHide = useCallback(() => {
+    keepTooltipOpen();
+    hideTimerRef.current = window.setTimeout(() => {
+      hideTimerRef.current = null;
+      hideTooltip();
+    }, 160);
+  }, [keepTooltipOpen, hideTooltip]);
+
+  const copyTooltipText = useCallback(async () => {
+    if (!tooltip?.text) return;
+
+    try {
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(tooltip.text);
+      } else {
+        const textarea = document.createElement("textarea");
+        textarea.value = tooltip.text;
+        textarea.style.position = "fixed";
+        textarea.style.opacity = "0";
+        document.body.appendChild(textarea);
+        textarea.select();
+        document.execCommand("copy");
+        textarea.remove();
+      }
+      setCopied(true);
+      if (copyTimerRef.current) window.clearTimeout(copyTimerRef.current);
+      copyTimerRef.current = window.setTimeout(() => setCopied(false), 1400);
+    } catch {
+      setCopied(false);
+    }
+  }, [tooltip?.text]);
 
   const updateTooltip = useCallback((x, y) => {
     pointerRef.current = { x, y };
@@ -144,10 +189,11 @@ export default function TableOverflowTooltip() {
     const overflow = getOverflowingText(target);
 
     if (!overflow) {
-      hideTooltip();
+      scheduleTooltipHide();
       return;
     }
 
+    keepTooltipOpen();
     hoveredElementRef.current = overflow.element;
 
     setTooltip({
@@ -155,10 +201,14 @@ export default function TableOverflowTooltip() {
       x,
       y,
     });
-  }, [hideTooltip]);
+  }, [keepTooltipOpen, scheduleTooltipHide]);
 
   useEffect(() => {
     const handlePointerMove = (event) => {
+      if (tooltipRef.current?.contains(event.target)) {
+        keepTooltipOpen();
+        return;
+      }
       updateTooltip(event.clientX, event.clientY);
     };
 
@@ -184,8 +234,18 @@ export default function TableOverflowTooltip() {
       document.removeEventListener("pointerleave", handlePointerLeave);
       window.removeEventListener("scroll", handleScroll, true);
       window.removeEventListener("resize", handleResize);
+      if (hideTimerRef.current) window.clearTimeout(hideTimerRef.current);
     };
-  }, [updateTooltip, hideTooltip]);
+  }, [updateTooltip, hideTooltip, keepTooltipOpen]);
+
+  useEffect(() => {
+    setCopied(false);
+  }, [tooltip?.text]);
+
+  useEffect(() => () => {
+    if (copyTimerRef.current) window.clearTimeout(copyTimerRef.current);
+    if (hideTimerRef.current) window.clearTimeout(hideTimerRef.current);
+  }, []);
 
   if (!tooltip || typeof document === "undefined") {
     return null;
@@ -223,10 +283,21 @@ export default function TableOverflowTooltip() {
         top,
         zIndex: 99999,
         maxWidth: `min(${tooltipWidth}px, calc(100vw - 24px))`,
-        pointerEvents: "none",
+        pointerEvents: "auto",
       }}
     >
-      {tooltip.text}
+      <div className="pch-overflow-tooltip-content">
+        <span>{tooltip.text}</span>
+        <button
+          type="button"
+          className="pch-overflow-tooltip-copy"
+          onClick={copyTooltipText}
+          aria-label="Copy tooltip text"
+          title="Copy"
+        >
+          {copied ? <span className="pch-overflow-tooltip-copied" aria-hidden="true">✓</span> : <i className="bi bi-copy" aria-hidden="true" />}
+        </button>
+      </div>
     </div>,
     document.body
   );

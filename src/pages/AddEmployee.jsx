@@ -259,7 +259,9 @@ export default function AddEmployee() {
         return "";
 
       case "pinCode":
-        return trimmed ? "" : "Postal Code is required.";
+        if (!trimmed) return "Postal Code is required.";
+        if (!/^\d{1,20}$/.test(trimmed)) return "Postal Code must contain digits only and cannot exceed 20 digits.";
+        return "";
 
       case "country":
         if (!trimmed) return "Country is required.";
@@ -422,6 +424,8 @@ export default function AddEmployee() {
     const nextValue =
       name === "employeeLoginPin"
         ? value.replace(/\D/g, "").slice(0, 6)
+        : name === "pinCode"
+          ? value.replace(/\D/g, "").slice(0, 20)
         : type === "checkbox"
           ? checked
           : value;
@@ -746,6 +750,7 @@ export default function AddEmployee() {
                 <FormField
                   label="Postal Code" required name="pinCode" placeholder="Enter postal code"
                   value={formData.pinCode} onChange={handleChange} error={errors.pinCode}
+                  inputMode="numeric" maxLength={20}
                 />
               </div>
             </section>

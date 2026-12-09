@@ -769,7 +769,9 @@ export default function EditEmployee({ employee: employeeProp, onBack: onBackPro
 
       case "pinCode":
 
-        return trimmed ? "" : "Postal Code is required.";
+        if (!trimmed) return "Postal Code is required.";
+        if (!/^\d{1,20}$/.test(trimmed)) return "Postal Code must contain digits only and cannot exceed 20 digits.";
+        return "";
 
 
 
@@ -918,6 +920,10 @@ export default function EditEmployee({ employee: employeeProp, onBack: onBackPro
       name === "employeeLoginPin"
 
         ? value.replace(/\D/g, "").slice(0, 6)
+
+        : name === "pinCode"
+
+          ? value.replace(/\D/g, "").slice(0, 20)
 
         : type === "checkbox"
 
@@ -1673,7 +1679,8 @@ export default function EditEmployee({ employee: employeeProp, onBack: onBackPro
 
                 <FormField label="Postal Code" required name="pinCode" placeholder="Enter postal code"
 
-                  value={formData.pinCode} onChange={handleChange} error={errors.pinCode} />
+                  value={formData.pinCode} onChange={handleChange} error={errors.pinCode}
+                  inputMode="numeric" maxLength={20} />
 
               </div>
 

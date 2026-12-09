@@ -549,6 +549,32 @@
 .merchant-vendors tbody tr:hover td {
     background: #fbfbfe;
 }
+.mv-device-mapped-page tbody tr,
+.mv-device-picker tbody tr {
+    cursor: pointer;
+    transition: background-color 0.12s ease;
+}
+.mv-device-mapped-page tbody tr:hover td,
+.mv-device-picker tbody tr:hover td {
+    background: #fbfcff;
+}
+
+.bento-modal-container.size-compact.device-details-modal {
+    display: flex;
+    flex-direction: column;
+    max-height: 90vh !important;
+    min-height: 0;
+    overflow: hidden !important;
+}
+.bento-modal-container.size-compact.device-details-modal .bento-modal-header {
+    min-height: 0;
+    flex-shrink: 0;
+}
+.bento-modal-container.size-compact.device-details-modal .bento-modal-body {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto !important;
+}
 
 /* =========================================================
    SORT BUTTON
@@ -1512,7 +1538,7 @@
     transition: background-color 0.12s ease; 
 }
 .mv-existing-table-wrap tbody tr:hover { 
-    background: #f8f7ff; 
+    background: #fbfcff; 
 }
 .mv-existing-table-wrap tbody tr.mv-row-selected { 
     background: #f0edff; 
