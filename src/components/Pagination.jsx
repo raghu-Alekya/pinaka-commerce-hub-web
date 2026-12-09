@@ -10,6 +10,7 @@ export default function Pagination({
   itemLabel = "items",
   showWhenEmpty = false,
   pageSizeOptions = [5, 10, 25, 50, 100],
+  className = "",
   style,
 }) {
   if (!totalItems && !showWhenEmpty) {return null;}
@@ -49,7 +50,7 @@ export default function Pagination({
 
   return (
     <div
-      className="pagination-container table-pagination-footer" >
+      className={`pagination-container table-pagination-footer ${className}`.trim()} >
       <div className="pagination-info" >
         {`Showing `}
         <strong>{startItem}</strong>

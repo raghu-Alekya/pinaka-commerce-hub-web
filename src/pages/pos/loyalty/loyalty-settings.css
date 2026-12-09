@@ -176,8 +176,13 @@
 .loyalty-table td:last-child,
 .loyalty-table th:last-child{text-align:center}
 .loyalty-table td{
-    color:#2f3d56
+    color:#102d59;
+    font-size:13px;
+    font-weight:600;
 }
+.loyalty-table .loyalty-timestamp{display:inline-flex;flex-direction:column;gap:3px;line-height:1.5;white-space:nowrap;text-align:left}
+.loyalty-table .loyalty-timestamp>span{font-size:13px;font-weight:600;color:#102d59}
+.loyalty-table .loyalty-timestamp small{font-size:12px;font-weight:400;color:#5f728e}
 .loyalty-table-message{
     text-align:center!important;
     padding:34px!important;

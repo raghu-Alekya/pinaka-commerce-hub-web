@@ -1,6 +1,7 @@
 import { pendingStoreRead } from "../api/http";
 import React, { useEffect, useRef, useState } from "react";
 import DeviceNavigation from "../components/DeviceNavigation";
+import { PrimaryButton, SecondaryButton } from "../components/Buttons";
 import { useNavigate } from "react-router-dom";
 import { Settings, ChevronDown } from "lucide-react";
 
@@ -300,23 +301,20 @@ export default function AddDevice({ merchantId: scopedMerchantId = "", merchant:
 
       {/* ACTIONS */}
       <div className="add-device-actions">
-        <button
-          type="button"
-          className="device-cancel-btn"
+        <SecondaryButton
           onClick={() => (onCancel ? onCancel() : navigate("/devices"))}
           disabled={saving}
         >
           Cancel
-        </button>
+        </SecondaryButton>
 
-        <button
+        <PrimaryButton
           type="submit"
           form="add-device-form"
-          className="device-save-btn"
           disabled={saving}
         >
           {saving ? "Saving..." : editing ? editSubmitLabel : "Save Device"}
-        </button>
+        </PrimaryButton>
       </div>
     </div>
   );

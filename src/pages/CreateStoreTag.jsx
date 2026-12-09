@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { readTagPayload } from "../api/tags";
+import { PrimaryButton, SecondaryButton } from "../components/Buttons";
 import "../styles/create-store-tag.css";
 
 const slugify = (value) => value.toLowerCase().trim()
@@ -48,7 +49,7 @@ export default function CreateStoreTag({ tag, onClose, onSubmit }) {
         </div>
         {error && <div className="create-tag-error" role="alert">{error}</div>}
       </section>
-      <footer className="create-tag-footer"><button type="button" className="create-tag-cancel" onClick={onClose} disabled={saving}>Cancel</button><button type="submit" className="create-tag-submit" disabled={saving}>{saving ? "Saving…" : tag ? "Save Changes" : "Add Tag"}</button></footer>
+      <footer className="create-tag-footer"><SecondaryButton onClick={onClose} disabled={saving}>Cancel</SecondaryButton><PrimaryButton type="submit" disabled={saving}>{saving ? "Saving…" : tag ? "Save Changes" : "Add Tag"}</PrimaryButton></footer>
     </form>
   </main>;
 }

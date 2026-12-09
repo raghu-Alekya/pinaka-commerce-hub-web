@@ -1786,7 +1786,7 @@ dialog.merchant-delete-dialog::backdrop {
   padding: 0;
   border: 0;
 }
-.mel button {
+.mel button:not(.pch-button):not(.pagination-arrow):not(.pagination-page) {
   font-family: inherit;
   padding: 8px 12px;
   border: 1px solid #dfe3eb;
@@ -1795,11 +1795,11 @@ dialog.merchant-delete-dialog::backdrop {
   color: #5143bc;
   cursor: pointer;
 }
-.mel button:disabled {
+.mel button:not(.pch-button):not(.pagination-arrow):not(.pagination-page):disabled {
   opacity: .45;
   cursor: not-allowed;
 }
-.mel .mel-primary {
+.mel .mel-primary:not(.pch-button) {
   background: #5143bc;
   color: white;
   border-color: #5143bc;
@@ -1971,9 +1971,9 @@ dialog.merchant-delete-dialog::backdrop {
 .mdl .mdl-header{display:flex;align-items:center;justify-content:space-between;gap:16px;}
 .mdl h2,.mdl h3{margin:0 0 4px;padding:0;border:0;font-size:18px;font-weight:600;color:#17233e;}
 .mdl p{margin:4px 0 12px;color:#81899a;font-size:13px}
-.mdl button{padding:8px 12px;border:1px solid #dfe3eb;border-radius:5px;background:#fff;color:#5143bc;font-family:inherit;cursor:pointer}
-.mdl button:disabled{opacity:.5;cursor:not-allowed}
-.mdl .mdl-primary{background:#5143bc;color:white;border-color:#5143bc;white-space:nowrap}
+.mdl button:not(.pch-button):not(.mdl-sort){padding:8px 12px;border:1px solid #dfe3eb;border-radius:5px;background:#fff;color:#5143bc;font-family:inherit;cursor:pointer}
+.mdl button:not(.pch-button):not(.mdl-sort):disabled{opacity:.5;cursor:not-allowed}
+.mdl .mdl-primary:not(.pch-button){background:#5143bc;color:white;border-color:#5143bc;white-space:nowrap}
 .mdl .mdl-toolbar,.mdl .mdl-footer{display:flex;justify-content:space-between;align-items:center;gap:12px;margin:14px 0}
 /* .mdl input:not([type=checkbox]){height:40px;border:1px solid #dfe3eb;border-radius:6px;padding:10px 12px;font:inherit;width:100%;min-width:0} */
 .mdl .mdl-toolbar input{max-width:460px}

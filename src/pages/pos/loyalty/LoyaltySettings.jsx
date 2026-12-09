@@ -8,6 +8,13 @@ import { ConfigHeader, usePosSettings } from "../shared";
 import { apiRequest } from "../../../api/http";
 import "./loyalty-settings.css";
 
+function formatLoyaltyTimestamp(value) {
+  if (!value) return "—";
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "—";
+  return <span className="loyalty-timestamp"><span>{date.toLocaleDateString("en-US", { month: "short", day: "2-digit", year: "numeric" })}</span><small>{date.toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit", hour12: true })}</small></span>;
+}
+
 const DEFAULT_SETTINGS = {
   ratio_dollar: 10,
   ratio_point: 1,
@@ -345,8 +352,8 @@ function CustomerRow({ customer, onView }) {
     <td>{customer.credited ?? "—"}</td>
     <td>{customer.redeemed ?? "—"}</td>
     <td>{customer.expired ?? "—"}</td>
-    <td><strong>{customer.available ?? "—"}</strong></td>
-    <td>{customer.last_updated || "—"}</td>
+    <td>{customer.available ?? "—"}</td>
+    <td>{formatLoyaltyTimestamp(customer.last_updated)}</td>
     <td><ListActions onView={onView} viewLabel={`View loyalty details for ${customer.name || customer.contact || "customer"}`} /></td>
   </tr>;
 }

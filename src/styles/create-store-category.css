@@ -262,7 +262,7 @@
    border:0;
    background:transparent
 }
-.create-category-footer button{
+.create-category-footer button:not(.pch-button){
    display:inline-flex;
    min-height:40px;
    min-width:100px;
@@ -291,12 +291,12 @@
    outline:3px solid rgba(90,75,210,.2);
    outline-offset:2px
 }
-.create-category-footer button:disabled{
+.create-category-footer button:not(.pch-button):disabled{
    opacity:.6;
    cursor:not-allowed
 }
 @media(max-width:600px){
    .create-category-footer{padding:14px 16px}
-   .create-category-footer button{flex:1;padding:0 12px}
+   .create-category-footer button:not(.pch-button){flex:1;padding:0 12px}
    .create-category-tax-controls{grid-template-columns:minmax(0,1fr) 82px;gap:8px}
 }

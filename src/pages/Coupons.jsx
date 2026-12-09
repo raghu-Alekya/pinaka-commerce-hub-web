@@ -5,6 +5,7 @@ import Pagination from "../components/Pagination";
 import BentoDetailModal from "../components/BentoDetailModal";
 import DeleteConfirmationDialog from "../components/DeleteConfirmationDialog";
 import ListActions from "../components/ListActions";
+import { PrimaryButton, SecondaryButton } from "../components/Buttons";
 import { CalendarField } from "./Merchants";
 import { api, pendingStoreRead } from "../api/http";
 import { catalogProductId } from "./discountForm";
@@ -487,15 +488,14 @@ export default function Coupons({
 
                 <div className="coupons-header-actions">
 
-                    <button
-                        type="button"
+                    <PrimaryButton
                         className="coupon-create-btn"
                         onClick={openCreate}
                         disabled={!storeId}
                     >
                         <i className="bi bi-plus-lg" />
                         Create Coupon
-                    </button>
+                    </PrimaryButton>
 
                 </div>
 
@@ -1029,7 +1029,7 @@ function CouponEditor({ mode, form, setForm, error, busy, products = [], categor
                         <p>Set coupon details and optional restrictions.</p>
                     </div>
                 </div>
-                <button type="button" className="coupon-form-cancel coupon-editor-back store-config-back-button" onClick={onClose}><i className="bi bi-arrow-left" /> Back to Coupons</button>
+                <SecondaryButton className="coupon-form-cancel coupon-editor-back store-config-back-button" onClick={onClose}><i className="bi bi-arrow-left" /> Back to Coupons</SecondaryButton>
                 </header>
                 <section className="coupon-editor-layout">
                     <nav className="coupon-editor-tabs" role="tablist" aria-label="Coupon settings">
@@ -1111,8 +1111,8 @@ function CouponEditor({ mode, form, setForm, error, busy, products = [], categor
                         </div>
                         {error && <p className="coupon-form-error" role="alert">{error}</p>}
                     <footer className="coupon-editor-actions">
-                        <button type="button" className="coupon-form-cancel" onClick={onClose} disabled={busy}>Cancel</button>
-                        <button type="submit" className="coupon-form-save" disabled={busy}>{busy ? "Saving…" : mode === "edit" ? "Save Changes" : "Create Coupon"}</button>
+                        <SecondaryButton className="coupon-form-cancel" onClick={onClose} disabled={busy}>Cancel</SecondaryButton>
+                        <PrimaryButton type="submit" className="coupon-form-save" disabled={busy}>{busy ? "Saving…" : mode === "edit" ? "Save Changes" : "Create Coupon"}</PrimaryButton>
                     </footer>
                     </form>
                 </section>

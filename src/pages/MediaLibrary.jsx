@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import DeleteConfirmationDialog from "../components/DeleteConfirmationDialog";
+import { PrimaryButton, SecondaryButton } from "../components/Buttons";
 import { storeMediaApi } from "../api/media";
 import "../styles/media-library.css";
 
@@ -242,9 +243,9 @@ export default function MediaLibrary({ storeId }) {
   return <section className="media-library" aria-label="Store media library">
     <header className="media-library-heading">
       <div><h2>Media Library</h2><p>Browse and manage files connected to this store.</p></div>
-      <button type="button" className="media-upload-button" onClick={() => inputRef.current?.click()} disabled={busy}>
+      <PrimaryButton onClick={() => inputRef.current?.click()} disabled={busy}>
         <i className={`bi ${busy ? "bi-arrow-repeat" : "bi-upload"}`} aria-hidden="true" /> {uploading ? "Uploading…" : busy ? "Working…" : "Add Media File"}
-      </button>
+      </PrimaryButton>
       <input ref={inputRef} type="file" accept="image/*,video/*,audio/*,.pdf,.doc,.docx,.txt" multiple hidden onChange={(event) => uploadFiles(Array.from(event.target.files || []))} />
     </header>
 
@@ -261,7 +262,7 @@ export default function MediaLibrary({ storeId }) {
         <select aria-label="Filter by type" value={mediaType} onChange={(event) => { setPage(1); setMediaType(event.target.value); }}><option value="">All media items</option><option value="image">Images</option><option value="video">Videos</option><option value="audio">Audio</option><option value="document">Documents</option></select>
         <select aria-label="Filter by date" value={month} onChange={(event) => setMonth(event.target.value)}><option value="all">All dates</option>{months.map((value) => <option key={value} value={value}>{new Date(`${value}-01T00:00:00`).toLocaleDateString(undefined, { month: "long", year: "numeric" })}</option>)}</select>
         <select aria-label="Media status" value={status} onChange={(event) => { setPage(1); setStatus(event.target.value); setSelected(new Set()); }}><option value="active">Library</option><option value="trash">Trash</option><option value="all">All statuses</option></select>
-        <button type="button" className="media-bulk-button" aria-pressed={selectionMode} onClick={() => { setSelectionMode((current) => !current); setSelected(new Set()); }} disabled={!visibleItems.length || busy}>{selectionMode ? "Cancel selection" : "Bulk select"}</button>
+        <SecondaryButton aria-pressed={selectionMode} onClick={() => { setSelectionMode((current) => !current); setSelected(new Set()); }} disabled={!visibleItems.length || busy}>{selectionMode ? "Cancel selection" : "Bulk select"}</SecondaryButton>
       </div>
       <label className="media-search"><i className="bi bi-search" aria-hidden="true" /><input type="search" aria-label="Search media" title="Search media" value={query} onChange={(event) => setQuery(event.target.value)} /></label>
     </div>
