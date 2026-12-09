@@ -119,17 +119,23 @@ export const productsApi = {
     // GET STORE CATALOG
     // -----------------------------------------------------
 
+    getCatalogPage: (storeId, { page = 1, limit = 100 } = {}) => {
+        if (!storeId) throw new Error("Store ID is required to load products.");
+        const params = new URLSearchParams({ page: String(page), limit: String(limit) });
+        return api.get(`${storeProductsReadPath(storeId)}?${params}`);
+    },
+
     getCatalog: async (
         storeId,
         token,
-        { limit = 10 } = {},
+        { limit = 100 } = {},
     ) => {
         if (!storeId) {
             throw new Error(
                 "Store ID is required to load products."
             );
         }
-        const pageLimit = Math.max(1, Number(limit) || 10);
+        const pageLimit = Math.max(1, Number(limit) || 100);
         const readPage = (page) => {
             const params = new URLSearchParams({ page: String(page), limit: String(pageLimit) });
             return api.get(`${storeProductsReadPath(storeId)}?${params}`, { token });
@@ -183,6 +189,11 @@ export const productsApi = {
     updateProduct: (storeId, productId, payload) => {
         if (!storeId || !productId) throw new Error("Store and product IDs are required to update a product.");
         return api.put(`${storeProductsPath(storeId)}/${encodeURIComponent(productId)}`, toPchProductPayload(payload));
+    },
+
+    bulkUpdate: (storeId, payload) => {
+        if (!storeId) throw new Error("Store ID is required to update products.");
+        return api.put(`${storeProductsPath(storeId)}/bulk`, payload);
     },
 
     deleteProduct: (storeId, productId) => {

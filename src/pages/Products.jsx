@@ -182,6 +182,9 @@ export default function Products({
 
     const [currentPage, setCurrentPage] = useState(1);
     const [pageSize, setPageSize] = useState(5);
+    const [serverTotalItems, setServerTotalItems] = useState(0);
+    const apiPageSize = 100;
+    const apiPage = Math.floor(((currentPage - 1) * pageSize) / apiPageSize) + 1;
 
     // =========================================================
     // PRODUCT API STATES
@@ -200,7 +203,7 @@ export default function Products({
     const [selectedBulkProductIds, setSelectedBulkProductIds] = useState(() => new Set());
     const [bulkAction, setBulkAction] = useState("");
     const [bulkEditOpen, setBulkEditOpen] = useState(false);
-    const [bulkEditValues, setBulkEditValues] = useState({ price: "", priceAction: "", salePrice: "", quantity: "", quantityAction: "", visibility: "", categoryIds: [], tags: "", brand: "", taxStatus: "", taxClass: "", featured: "", inStock: "", manageStock: "" });
+    const [bulkEditValues, setBulkEditValues] = useState({ price: "", priceAction: "", salePrice: "", quantity: "", quantityAction: "", categoryIds: [], tagIds: [], brand: "", taxStatus: "", taxClass: "", inStock: "", manageStock: "" });
     const [bulkBusy, setBulkBusy] = useState(false);
     const [bulkNotice, setBulkNotice] = useState("");
     const [menuChannel, setMenuChannel] = useState("dinein");
@@ -822,9 +825,9 @@ export default function Products({
 
             setLoadError("");
             const [response, categoryRows, tagRows, taxSettings] = await Promise.all([
-                pendingStoreRead(`store-products:${storeId}`, () => showMenuManagement
+                pendingStoreRead(`store-products:${storeId}:${apiPage}:${showMenuManagement}`, () => showMenuManagement
                     ? menusApi.menuCatalog(storeId).catch(() => productsApi.getCatalog(storeId))
-                    : productsApi.getCatalog(storeId)),
+                    : productsApi.getCatalogPage(storeId, { page: apiPage, limit: apiPageSize })),
                 showMenuManagement ? Promise.resolve([]) : getStoreCategories(storeId).catch(() => []),
                 showMenuManagement ? Promise.resolve([]) : getStoreTags(storeId).catch(() => []),
                 showMenuManagement ? Promise.resolve(null) : getPosCurrencyTax(storeId).catch(() => null),
@@ -853,6 +856,11 @@ export default function Products({
             setProductTagRows(tagRows || []);
             setStoreTaxClasses(extractStoreTaxClasses(taxSettings));
             if (showMenuManagement) setMenuFullCategoryRows(catalog.categories || []);
+            if (!showMenuManagement) {
+                const pagination = response?.pagination ?? response?.data?.pagination ?? {};
+                const total = Number(pagination.total ?? pagination.total_items ?? pagination.totalItems ?? response?.total ?? response?.data?.total);
+                setServerTotalItems(Number.isFinite(total) ? total : (apiPage - 1) * apiPageSize + loadedProducts.length + (loadedProducts.length === apiPageSize ? 1 : 0));
+            }
             setProducts(loadedProducts);
 
         } catch (error) {
@@ -879,7 +887,7 @@ export default function Products({
 
     useEffect(() => {
         loadProducts();
-    }, [storeId, showMenuManagement]);
+    }, [storeId, showMenuManagement, apiPage]);
 
     // =========================================================
     // CATEGORIES
@@ -1040,8 +1048,7 @@ export default function Products({
     // PAGINATION CALCULATIONS
     // =========================================================
 
-    const totalItems =
-        filteredProducts.length;
+    const totalItems = showMenuManagement ? filteredProducts.length : serverTotalItems;
 
     const totalPages =
         Math.ceil(
@@ -1056,10 +1063,9 @@ export default function Products({
         const endIndex =
             startIndex + pageSize;
 
-        const pageProducts = filteredProducts.slice(
-            startIndex,
-            endIndex
-        );
+        const pageProducts = showMenuManagement
+            ? filteredProducts.slice(startIndex, endIndex)
+            : filteredProducts.slice(startIndex % apiPageSize, (startIndex % apiPageSize) + pageSize);
         if (!showMenuManagement) return pageProducts;
         const taxonomyName = (product) => {
             const id = product.categoryId ?? product.category_id ?? product.wordpressCategoryId;
@@ -1102,73 +1108,29 @@ export default function Products({
 
     const applyBulkEdit = async () => {
         const selectedProducts = productGroups.map(({ product }) => product).filter((product) => selectedBulkProductIds.has(String(product.id)));
-        const updates = {};
-        if (bulkEditValues.salePrice !== "") { updates.salePrice = bulkEditValues.salePrice; updates.sale_price = bulkEditValues.salePrice; }
-        if (bulkEditValues.visibility) { updates.catalogVisibility = bulkEditValues.visibility; updates.catalog_visibility = bulkEditValues.visibility; }
-        if (bulkEditValues.brand) updates.brand = bulkEditValues.brand;
-        if (bulkEditValues.taxStatus) { updates.taxStatus = bulkEditValues.taxStatus; updates.tax_status = bulkEditValues.taxStatus; }
-        if (bulkEditValues.taxClass !== "") { const taxClass = bulkEditValues.taxClass === "__default__" ? "" : bulkEditValues.taxClass; updates.taxClass = taxClass; updates.tax_class = taxClass; }
-        if (bulkEditValues.featured) updates.featured = bulkEditValues.featured === "yes";
-        if (bulkEditValues.inStock) {
-            updates.in_stock = bulkEditValues.inStock === "yes" ? "Yes" : "No";
-            updates.stockStatus = bulkEditValues.inStock === "yes" ? "instock" : "outofstock";
-            updates.stock_status = updates.stockStatus;
-        }
-        if (bulkEditValues.manageStock) { updates.manageStock = bulkEditValues.manageStock === "yes"; updates.manage_stock = bulkEditValues.manageStock === "yes"; }
-        const hasTaxonomyUpdates = bulkEditValues.categoryIds.length > 0 || bulkEditValues.tags.trim().length > 0;
-        const hasPriceUpdate = Boolean(bulkEditValues.priceAction && bulkEditValues.price !== "");
-        const hasQuantityUpdate = Boolean(bulkEditValues.quantityAction && bulkEditValues.quantity !== "");
-        if (!selectedProducts.length || (!Object.keys(updates).length && !hasTaxonomyUpdates && !hasPriceUpdate && !hasQuantityUpdate)) return;
+        if (!selectedProducts.length || !bulkEditHasChanges) return;
         setBulkBusy(true);
         setLoadError("");
         setBulkNotice("");
         try {
-            const extraTags = bulkEditValues.tags.split(",").map((value) => value.trim()).filter(Boolean);
-            const getTagName = (tagRow) => tagRow.name || tagRow.tag_name || tagRow.tagName || readTagPayload(tagRow).tag_name || readTagPayload(tagRow).tagName || readTagPayload(tagRow).name || "";
-            const getTagId = (tagRow) => tagRow.id ?? tagRow.tag_id ?? tagRow.slug;
-            const findTag = (name) => productTagRows.find((tagRow) => String(getTagName(tagRow)).toLowerCase() === name.toLowerCase());
-            const unknownTags = extraTags.filter((name) => !findTag(name));
-            if (unknownTags.length) throw new Error(`These tags are not configured for this store: ${unknownTags.join(", ")}.`);
-            const extraTagIds = extraTags.map((name) => { const row = findTag(name); return row && getTagId(row); }).filter(Boolean).map(String);
-            const categoryIds = bulkEditValues.categoryIds.map(String);
-            await Promise.all(selectedProducts.map((product) => {
-                const productUpdates = { ...updates };
-                if (hasPriceUpdate) {
-                    const basePrice = Number(product.price ?? product.regularPrice ?? product.regular_price ?? 0) || 0;
-                    const amount = Number(bulkEditValues.price) || 0;
-                    const delta = bulkEditValues.priceAction.endsWith("percent") ? basePrice * amount / 100 : amount;
-                    const nextPrice = bulkEditValues.priceAction.startsWith("increase") ? basePrice + delta : Math.max(0, basePrice - delta);
-                    productUpdates.price = nextPrice.toFixed(2);
-                    productUpdates.regularPrice = productUpdates.price;
-                    productUpdates.regular_price = productUpdates.price;
-                }
-                if (hasQuantityUpdate) {
-                    const currentQuantity = Number(product.quantity ?? product.stockQuantity ?? product.stock_quantity ?? 0) || 0;
-                    const amount = Number(bulkEditValues.quantity) || 0;
-                    const nextQuantity = bulkEditValues.quantityAction === "increase" ? currentQuantity + amount : Math.max(0, currentQuantity - amount);
-                    productUpdates.quantity = nextQuantity;
-                    productUpdates.stockQuantity = nextQuantity;
-                    productUpdates.stock_quantity = nextQuantity;
-                }
-                const currentTagIds = (product.tags || []).map((tag) => {
-                    if (tag && typeof tag === "object") return tag.id ?? tag.tag_id;
-                    const row = productTagRows.find((tagRow) => String(getTagName(tagRow)).toLowerCase() === String(tag).toLowerCase() || String(getTagId(tagRow)) === String(tag));
-                    return row ? getTagId(row) : undefined;
-                }).filter(Boolean).map(String);
-                const existingCategoryIds = [...(product.categoryIds || []), ...(Array.isArray(product.categories) ? product.categories.map((ref) => typeof ref === "object" ? ref?.id : ref) : []), product.categoryId].filter(Boolean).map(String);
-                const productCategoryIds = [...new Set([...existingCategoryIds, ...categoryIds])];
-                return productsApi.updateProduct(storeId, product.id, {
-                    ...product,
-                    ...productUpdates,
-                    categoryIds: productCategoryIds,
-                    categories: productCategoryIds,
-                    tags: [...new Set([...currentTagIds, ...extraTagIds])],
-                });
-            }));
+            const payload = {
+                productIds: selectedProducts.map((product) => String(product.id)),
+                ...(bulkEditValues.priceAction && bulkEditValues.price !== "" ? { priceAction: bulkEditValues.priceAction, priceAmount: Number(bulkEditValues.price) } : {}),
+                ...(bulkEditValues.salePrice !== "" ? { salePrice: String(bulkEditValues.salePrice) } : {}),
+                ...(bulkEditValues.quantityAction && bulkEditValues.quantity !== "" ? { quantityAction: bulkEditValues.quantityAction, quantityAmount: Number(bulkEditValues.quantity) } : {}),
+                ...(bulkEditValues.categoryIds.length ? { categoryIds: bulkEditValues.categoryIds.map(String) } : {}),
+                ...(bulkEditValues.tagIds.length ? { tagIds: bulkEditValues.tagIds } : {}),
+                ...(bulkEditValues.brand ? { brand: bulkEditValues.brand } : {}),
+                ...(bulkEditValues.taxStatus ? { taxStatus: bulkEditValues.taxStatus } : {}),
+                ...(bulkEditValues.taxClass !== "" ? { taxClass: bulkEditValues.taxClass === "__default__" ? "" : bulkEditValues.taxClass } : {}),
+                ...(bulkEditValues.inStock ? { inStock: bulkEditValues.inStock === "yes" } : {}),
+                ...(bulkEditValues.manageStock ? { manageStock: bulkEditValues.manageStock === "yes" } : {}),
+            };
+            await productsApi.bulkUpdate(storeId, payload);
             setBulkEditOpen(false);
             setSelectedBulkProductIds(new Set());
             setBulkAction("");
-            setBulkEditValues({ price: "", priceAction: "", salePrice: "", quantity: "", quantityAction: "", visibility: "", categoryIds: [], tags: "", brand: "", taxStatus: "", taxClass: "", featured: "", inStock: "", manageStock: "" });
+            setBulkEditValues({ price: "", priceAction: "", salePrice: "", quantity: "", quantityAction: "", categoryIds: [], tagIds: [], brand: "", taxStatus: "", taxClass: "", inStock: "", manageStock: "" });
             setBulkNotice(`${selectedProducts.length} ${selectedProducts.length === 1 ? "product" : "products"} updated.`);
             await loadProducts();
         } catch (error) {
@@ -1229,9 +1191,9 @@ export default function Products({
     const bulkEditHasChanges = Boolean(
         (bulkEditValues.priceAction && bulkEditValues.price !== "") ||
         (bulkEditValues.quantityAction && bulkEditValues.quantity !== "") ||
-        bulkEditValues.salePrice !== "" || bulkEditValues.visibility || bulkEditValues.categoryIds.length ||
-        bulkEditValues.tags.trim() || bulkEditValues.brand || bulkEditValues.taxStatus || bulkEditValues.taxClass ||
-        bulkEditValues.featured || bulkEditValues.inStock || bulkEditValues.manageStock
+        bulkEditValues.salePrice !== "" || bulkEditValues.categoryIds.length ||
+        bulkEditValues.tagIds.length || bulkEditValues.brand || bulkEditValues.taxStatus || bulkEditValues.taxClass ||
+        bulkEditValues.inStock || bulkEditValues.manageStock
     );
 
     // =========================================================
@@ -1898,13 +1860,13 @@ export default function Products({
                                 {!showMenuManagement && bulkEditOpen && <tr className="products-bulk-edit-row"><td colSpan="8">
                                     <div className="products-bulk-edit-panel">
                                         <section className="products-bulk-selected"><h3>Bulk edit · {selectedBulkProductIds.size} products</h3><div className="products-bulk-selected-list">{productGroups.filter(({ product }) => selectedBulkProductIds.has(String(product.id))).map(({ product }) => <div key={product.id}><span>{product.name}</span><button type="button" aria-label={`Remove ${product.name} from bulk edit`} onClick={() => setSelectedBulkProductIds((current) => { const next = new Set(current); next.delete(String(product.id)); return next; })}>×</button></div>)}</div></section>
-                                        <section className="products-bulk-taxonomy"><label className="products-bulk-field">Product brands<select value={bulkEditValues.brand} onChange={(event) => setBulkEditValues((current) => ({ ...current, brand: event.target.value }))}><option value="">No change</option>{[...new Set(productGroups.map(({ product }) => String(product.brand || "").trim()).filter(Boolean))].sort().map((brand) => <option key={brand} value={brand}>{brand}</option>)}</select></label><label className="products-bulk-section-label">Product categories</label><div className="products-bulk-category-list">{categoryFilterOptions.map((option) => <label key={option.id} style={{ paddingLeft: `${8 + option.depth * 16}px` }}><input type="checkbox" checked={bulkEditValues.categoryIds.includes(option.id)} onChange={(event) => setBulkEditValues((current) => ({ ...current, categoryIds: event.target.checked ? [...new Set([...current.categoryIds, option.id])] : current.categoryIds.filter((id) => id !== option.id) }))} /><span>{option.name}</span></label>)}</div><label className="products-bulk-field products-bulk-tags">Product tags<textarea value={bulkEditValues.tags} onChange={(event) => setBulkEditValues((current) => ({ ...current, tags: event.target.value }))} placeholder="Add tags, separated by commas" /><small>Separate tags with commas. Existing tags are matched by name.</small></label></section>
+                                        <section className="products-bulk-taxonomy"><label className="products-bulk-field">Product brands<select value={bulkEditValues.brand} onChange={(event) => setBulkEditValues((current) => ({ ...current, brand: event.target.value }))}><option value="">No change</option>{[...new Set(productGroups.map(({ product }) => String(product.brand || "").trim()).filter(Boolean))].sort().map((brand) => <option key={brand} value={brand}>{brand}</option>)}</select></label><label className="products-bulk-section-label">Product categories</label><div className="products-bulk-category-list">{categoryFilterOptions.map((option) => <label key={option.id} style={{ paddingLeft: `${8 + option.depth * 16}px` }}><input type="checkbox" checked={bulkEditValues.categoryIds.includes(option.id)} onChange={(event) => setBulkEditValues((current) => ({ ...current, categoryIds: event.target.checked ? [...new Set([...current.categoryIds, option.id])] : current.categoryIds.filter((id) => id !== option.id) }))} /><span>{option.name}</span></label>)}</div><span className="products-bulk-section-label">Product tags</span><div className="products-bulk-category-list products-bulk-tags">{productTagRows.map((tagRow) => { const id = String(tagRow.id ?? tagRow.tag_id ?? ""); const payload = readTagPayload(tagRow); const name = tagRow.name || tagRow.tag_name || tagRow.tagName || payload.tag_name || payload.tagName || payload.name || "Unnamed tag"; return id && <label key={id}><input type="checkbox" checked={bulkEditValues.tagIds.includes(id)} onChange={(event) => setBulkEditValues((current) => ({ ...current, tagIds: event.target.checked ? [...new Set([...current.tagIds, id])] : current.tagIds.filter((tagId) => tagId !== id) }))} /><span>{name}</span></label>; })}{!productTagRows.length && <span className="products-bulk-empty-tags">No product tags configured for this store.</span>}</div></section>
                                         <section className="products-bulk-data">
                                             <h3>Product data</h3>
                                             <div className="products-bulk-price-controls"><label>Price action<select value={bulkEditValues.priceAction} onChange={(event) => setBulkEditValues((current) => ({ ...current, priceAction: event.target.value }))}><option value="">No change</option><option value="increase-amount">Increase by amount</option><option value="increase-percent">Increase by percentage</option><option value="decrease-amount">Decrease by amount</option><option value="decrease-percent">Decrease by percentage</option></select></label><input aria-label="Price change amount" type="number" min="0" step="0.01" value={bulkEditValues.price} onChange={(event) => setBulkEditValues((current) => ({ ...current, price: event.target.value }))} placeholder={bulkEditValues.priceAction ? "Amount" : "No change"} disabled={!bulkEditValues.priceAction} /></div>
                                             <label>Sale price<input type="number" min="0" step="0.01" value={bulkEditValues.salePrice} onChange={(event) => setBulkEditValues((current) => ({ ...current, salePrice: event.target.value }))} placeholder="No change" /></label>
                                             <div className="products-bulk-price-controls"><label>Stock quantity<select value={bulkEditValues.quantityAction} onChange={(event) => setBulkEditValues((current) => ({ ...current, quantityAction: event.target.value }))}><option value="">No change</option><option value="increase">Increase existing stock by</option><option value="decrease">Decrease existing stock by</option></select></label><input aria-label="Stock quantity change amount" type="number" min="0" step="1" value={bulkEditValues.quantity} onChange={(event) => setBulkEditValues((current) => ({ ...current, quantity: event.target.value }))} placeholder={bulkEditValues.quantityAction ? "Quantity" : "No change"} disabled={!bulkEditValues.quantityAction} /></div>
-                                            {[["Tax status", "taxStatus", [["", "No change"], ["taxable", "Taxable"], ["shipping", "Shipping only"], ["none", "None"]]], ["Visibility", "visibility", [["", "No change"], ["visible", "Visible"], ["catalog", "Catalog only"], ["search", "Search only"], ["hidden", "Hidden"]]], ["Featured", "featured", [["", "No change"], ["yes", "Yes"], ["no", "No"]]], ["In stock?", "inStock", [["", "No change"], ["yes", "In stock"], ["no", "Out of stock"]]], ["Manage stock?", "manageStock", [["", "No change"], ["yes", "Yes"], ["no", "No"]]]].map(([label, key, options]) => <label key={key}>{label}<select value={bulkEditValues[key]} onChange={(event) => setBulkEditValues((current) => ({ ...current, [key]: event.target.value }))}>{options.map(([value, text], index) => <option key={`${value}-${index}`} value={value}>{text}</option>)}</select></label>)}
+                                            {[["Tax status", "taxStatus", [["", "No change"], ["taxable", "Taxable"], ["shipping", "Shipping only"], ["none", "None"]]], ["In stock?", "inStock", [["", "No change"], ["yes", "In stock"], ["no", "Out of stock"]]], ["Manage stock?", "manageStock", [["", "No change"], ["yes", "Yes"], ["no", "No"]]]].map(([label, key, options]) => <label key={key}>{label}<select value={bulkEditValues[key]} onChange={(event) => setBulkEditValues((current) => ({ ...current, [key]: event.target.value }))}>{options.map(([value, text], index) => <option key={`${value}-${index}`} value={value}>{text}</option>)}</select></label>)}
                                             <label>Tax class<select value={bulkEditValues.taxClass} onChange={(event) => setBulkEditValues((current) => ({ ...current, taxClass: event.target.value }))}><option value="">No change</option><option value="__default__">Store default</option>{storeTaxClasses.map((taxClass) => <option key={taxClass.id ?? taxClass.name} value={taxClass.name}>{taxClass.name}{taxClass.rate !== undefined ? ` (${taxClass.rate}%)` : ""}</option>)}</select>{!storeTaxClasses.length && <small>No tax classes are configured for this store.</small>}</label>
                                         </section>
                                         <footer><button type="button" className="products-bulk-cancel" onClick={() => setBulkEditOpen(false)}>Cancel</button><button type="button" onClick={applyBulkEdit} disabled={bulkBusy || !bulkEditHasChanges}>{bulkBusy ? "Updating…" : "Update"}</button></footer>
