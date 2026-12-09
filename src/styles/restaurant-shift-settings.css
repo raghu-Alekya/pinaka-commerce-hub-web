@@ -13,6 +13,3 @@
 .restaurant-shift-save { margin-top: 24px; padding: 10px 20px; border: 0; border-radius: 6px; background: #6955d8; color: white; font: inherit; cursor: pointer; }
 .restaurant-shift-save:disabled { opacity: .5; cursor: default; }
 @media (max-width: 760px) { .restaurant-shift-settings { padding: 16px; } .restaurant-shift-summary { grid-template-columns: 1fr; gap: 10px; } .restaurant-shift-rows fieldset { display: block; } .restaurant-shift-settings .restaurant-shift-rows legend { float: none; width: auto; } .restaurant-shift-fields { flex-direction: column; } .restaurant-shift-fields label { justify-content: space-between; } .restaurant-shift-fields input { width: 65%; } }
-
-
-.restaurant-shift-settings header > button { margin-bottom: 16px; }

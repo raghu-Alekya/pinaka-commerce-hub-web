@@ -14,7 +14,7 @@ export function readTagPayload(item) {
 
 async function fetchStoreTags(storeId, signal) {
   if (!storeId) return [];
-  const limit = 10;
+  const limit = 100;
   const rowsFor = (response) => {
     const candidates = [response, response?.data, response?.result, response?.data?.data];
     for (const candidate of candidates) {

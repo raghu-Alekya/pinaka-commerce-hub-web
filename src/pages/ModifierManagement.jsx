@@ -56,7 +56,10 @@ export default function ModifierManagement({ storeId, store }) {
   useEffect(() => {
     let active = true;
     if (!storeId) { setGroups([]); return; }
-    Promise.all([modifierGroupsApi.list(storeId), modifiersApi.list(storeId)]).then(([groupRows, modifierRows]) => {
+    pendingStoreRead(`modifier-records:${storeId}`, () => Promise.all([
+      modifierGroupsApi.list(storeId),
+      modifiersApi.list(storeId),
+    ])).then(([groupRows, modifierRows]) => {
       if (!active) return;
       const modifiers = Array.isArray(modifierRows) ? modifierRows : [];
       setModifierRecords(modifiers);
@@ -84,27 +87,15 @@ export default function ModifierManagement({ storeId, store }) {
       return undefined;
     }
     setProductsLoading(true);
-    pendingStoreRead(`modifier-products:${storeId}`, () => Promise.allSettled([
-      menusApi.menuCatalog(storeId),
-      productsApi.getCatalog(storeId),
-      menusApi.menuTemplate(storeId),
-    ]))
-      .then((results) => {
+    pendingStoreRead(`modifier-products:${storeId}`, () => menusApi.menuCatalog(storeId))
+      .then(async (response) => {
         if (!active) return;
-        const catalogs = results.filter((result) => result.status === "fulfilled")
-          .map((result) => normalizeCatalog(result.value, result.value?.categories, result.value?.tags));
-        const byId = new Map();
-        for (const catalog of catalogs) {
-          for (const product of catalog.products || []) {
-            const id = String(product.id ?? "");
-            if (!id) continue;
-            const previous = byId.get(id);
-            byId.set(id, previous ? { ...previous, ...product,
-              name: product.name || previous.name,
-              category: product.category || previous.category } : product);
-          }
+        let rows = normalizeCatalog(response, response?.categories, response?.tags).products || [];
+        if (!rows.length) {
+          const fallback = await productsApi.getCatalog(storeId);
+          rows = normalizeCatalog(fallback).products || [];
         }
-        setProducts([...byId.values()]);
+        if (active) setProducts(rows);
       })
       .catch(() => { if (active) setProducts([]); })
       .finally(() => { if (active) setProductsLoading(false); });

@@ -92,6 +92,7 @@ export function toPchProductPayload(values = {}) {
             weight: variation.weight ?? null,
             dimensions: variation.dimensions ?? null,
             image: variation.image ? (typeof variation.image === "string" ? { src: variation.image, name: null, alt: null } : variation.image) : null,
+            useParentImage: variation.useParentImage ?? null,
             attributes: variation.attributes ?? null,
             meta_data: variation.meta_data ?? variation.metaData ?? null,
         }));
@@ -119,17 +120,23 @@ export const productsApi = {
     // GET STORE CATALOG
     // -----------------------------------------------------
 
+    getCatalogPage: (storeId, { page = 1, limit = 100 } = {}) => {
+        if (!storeId) throw new Error("Store ID is required to load products.");
+        const params = new URLSearchParams({ page: String(page), limit: String(limit) });
+        return api.get(`${storeProductsReadPath(storeId)}?${params}`);
+    },
+
     getCatalog: async (
         storeId,
         token,
-        { limit = 10 } = {},
+        { limit = 100 } = {},
     ) => {
         if (!storeId) {
             throw new Error(
                 "Store ID is required to load products."
             );
         }
-        const pageLimit = Math.max(1, Number(limit) || 10);
+        const pageLimit = Math.max(1, Number(limit) || 100);
         const readPage = (page) => {
             const params = new URLSearchParams({ page: String(page), limit: String(pageLimit) });
             return api.get(`${storeProductsReadPath(storeId)}?${params}`, { token });
@@ -140,9 +147,16 @@ export const productsApi = {
         const declaredPages = Number(pagination.total_pages ?? pagination.totalPages ?? pagination.pages ?? 0);
         let pages = [];
         if (Number.isFinite(declaredPages) && declaredPages > 1) {
-            pages = await Promise.all(Array.from({ length: Math.min(declaredPages - 1, 99) }, (_, index) => readPage(index + 2)));
+            const batchSize = 25;
+            for (let firstPageInBatch = 2; firstPageInBatch <= declaredPages; firstPageInBatch += batchSize) {
+                const batchPages = Array.from(
+                    { length: Math.min(batchSize, declaredPages - firstPageInBatch + 1) },
+                    (_, index) => firstPageInBatch + index,
+                );
+                pages.push(...await Promise.all(batchPages.map(readPage)));
+            }
         } else if (firstProducts.length >= pageLimit) {
-            for (let page = 2; page <= 100; page += 1) {
+            for (let page = 2; ; page += 1) {
                 const nextPage = await readPage(page);
                 const nextProducts = extractProducts(nextPage);
                 if (!nextProducts.length) break;
@@ -176,6 +190,11 @@ export const productsApi = {
     updateProduct: (storeId, productId, payload) => {
         if (!storeId || !productId) throw new Error("Store and product IDs are required to update a product.");
         return api.put(`${storeProductsPath(storeId)}/${encodeURIComponent(productId)}`, toPchProductPayload(payload));
+    },
+
+    bulkUpdate: (storeId, payload) => {
+        if (!storeId) throw new Error("Store ID is required to update products.");
+        return api.put(`${storeProductsPath(storeId)}/bulk`, payload);
     },
 
     deleteProduct: (storeId, productId) => {

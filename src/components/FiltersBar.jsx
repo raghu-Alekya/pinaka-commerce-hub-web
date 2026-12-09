@@ -40,6 +40,7 @@ export default function FiltersBar({
 
     <div className="filter-options">
         {leadingAction}
+
         {filters.map((filter) => (
             <div
                 className="filter-select-wrapper"

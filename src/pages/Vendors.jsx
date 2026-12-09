@@ -461,6 +461,9 @@ export default function Vendors({
       name,
       value,
     } = event.target;
+    const nextValue = name === "zipCode"
+      ? value.replace(/\D/g, "").slice(0, 20)
+      : value;
     setValidationErrors((current) => {
       const next = { ...current };
       delete next[name];
@@ -471,7 +474,7 @@ export default function Vendors({
     setForm((current) => {
       const updated = {
         ...current,
-        [name]: value,
+        [name]: nextValue,
       };
       if (name === "country") updated.state = "";
 
@@ -608,6 +611,7 @@ export default function Vendors({
     for (const field of ["name", "vendorType", "phone", "email", "category", "addressLine1", "city", "state", "zipCode", "country"]) {
       if (!String(form[field] || "").trim()) nextValidationErrors[field] = true;
     }
+    if (form.zipCode && !/^\d{1,20}$/.test(form.zipCode)) nextValidationErrors.zipCode = "digits";
     if (form.vendorType === "Organizer" && !form.contactPerson.trim()) nextValidationErrors.contactPerson = true;
     const phoneError = validatePhoneForCountry(form.phone, form.country, selectedPhoneCountry?.phoneCode);
     if (phoneError) nextValidationErrors.phone = phoneError;
@@ -1374,11 +1378,13 @@ export default function Vendors({
               onChange={handleChange}
               placeholder="Enter ZIP code"
               autoComplete="off"
+              inputMode="numeric"
+              maxLength={20}
               required
               disabled={saving || viewingId !== null}
               aria-invalid={Boolean(validationErrors.zipCode)}
             />
-            {validationErrors.zipCode && <small className="vendors-field-error">ZIP Code is required.</small>}
+            {validationErrors.zipCode && <small className="vendors-field-error">{validationErrors.zipCode === "digits" ? "ZIP Code must contain digits only and cannot exceed 20 digits." : "ZIP Code is required."}</small>}
 
           </label>
 
