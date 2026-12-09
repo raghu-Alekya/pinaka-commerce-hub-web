@@ -27,6 +27,7 @@ import { devicesApi } from "../api/devices";
 import { storeListFromResponse, normalizeStore } from "../api/stores";
 import { getStoreDeviceMappings } from "../api/storeDeviceMappings";
 import Pagination from "../components/Pagination";
+import { PrimaryButton } from "../components/Buttons";
 import ListActions from "../components/ListActions";
 import { useAuth } from "../auth/AuthContext";
 import FiltersBar from "../components/FiltersBar";
@@ -39,9 +40,9 @@ import { formatPhoneDisplay } from "../utils/formatPhoneDisplay";
 import { countryNameFor, loadLocations } from "../data/locations";
 
 function readValue(value) {
-  if (value === null || value === undefined || value === '') return '—';
-  if (typeof value === 'boolean') return value ? 'Yes' : 'No';
-  return typeof value === 'object' ? (value.name || value.label || '—') : String(value);
+  if (value === null || value === undefined || (typeof value === "string" && ["", "—", "–", "-"].includes(value.trim()))) return "Not provided";
+  if (typeof value === "boolean") return value ? "Yes" : "No";
+  return typeof value === "object" ? (value.name || value.label || "Not provided") : String(value);
 }
 function ViewSection({ title, subtitle, children, actions }) {
   const heading = subtitle
@@ -1620,10 +1621,10 @@ function MerchantEmployeeList({employees,merchantName,onAdd,onRefresh,onEdit}) {
     <p>These are the employees connected to this merchant.</p>
   </div>
 
-  <button type="button" className="mel-primary" onClick={onAdd}>
+  <PrimaryButton className="mel-primary" onClick={onAdd}>
     <i className="bi bi-plus-lg" aria-hidden="true" />
     Add Employee
-  </button>
+  </PrimaryButton>
 </div>
 
 <FiltersBar
@@ -1884,9 +1885,9 @@ return (
       <p>These are the devices connected to this merchant.</p>
     </div>
 
-    <button className="mdl-primary" onClick={onAdd}>
+    <PrimaryButton className="mdl-primary" onClick={onAdd}>
       ＋ Add Device
-    </button>
+    </PrimaryButton>
   </header>
 
   {error && (

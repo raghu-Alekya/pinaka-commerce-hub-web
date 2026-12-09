@@ -7,6 +7,7 @@ import { activateStore, deactivateStore } from "../api/stores";
 import { endpoints } from "../api/endpoints";
 import DeleteConfirmationDialog from "../components/DeleteConfirmationDialog";
 import Pagination from "../components/Pagination";
+import { PrimaryButton } from "../components/Buttons";
 import FiltersBar from "../components/FiltersBar";
 import ListActions from "../components/ListActions";
 
@@ -362,14 +363,13 @@ export default function MerchantStores({
                 <h2>Store List</h2>
                 <p> Manage the store locations for this merchant. </p>
               </div>
-              <button
+              <PrimaryButton
                 className="btn-new-store"
-                type="button"
                 onClick={handleNewStore}
               >
                 <i className="bi bi-plus-lg" />
                 New Store
-              </button>
+              </PrimaryButton>
             </div>
 
             {/* SEARCH + FILTERS */}

@@ -228,11 +228,15 @@ function StoreOverviewCardHeading({ title, subtitle }) {
   </div>;
 }
 
+function isMissingDetailValue(value) {
+  return value == null || (typeof value === "string" && ["", "—", "–", "-"].includes(value.trim()));
+}
+
 function SummaryFields({ title, subtitle, items }) {
   return <section className="store-overview-card">
     <StoreOverviewCardHeading title={title} subtitle={subtitle} />
     <dl>{items.map(([label, value]) => <div key={label}>
-      <dt>{label}</dt><dd>{value == null || value === "" ? "—" : value}</dd>
+      <dt>{label}</dt><dd>{isMissingDetailValue(value) ? "Not provided" : value}</dd>
     </div>)}</dl>
   </section>;
 }
@@ -260,7 +264,7 @@ function StoreDetailsSummary({ store, merchant }) {
       <div className="store-overview-table"><table>
         <thead><tr>{["Day", "Status", "Open", "Close", "Shifts"].map(label => <th key={label}>{label}</th>)}</tr></thead>
         <tbody>{Array.isArray(hours) && hours.length ? hours.map((row, index) => <tr key={row.day || index}>
-          <td>{row.day || "—"}</td><td>{row.status || "—"}</td><td>{row.open || "—"}</td><td>{row.close || "—"}</td><td>{row.shifts ?? "—"}</td>
+          <td>{isMissingDetailValue(row.day) ? "Not provided" : row.day}</td><td>{isMissingDetailValue(row.status) ? "Not provided" : row.status}</td><td>{isMissingDetailValue(row.open) ? "Not provided" : row.open}</td><td>{isMissingDetailValue(row.close) ? "Not provided" : row.close}</td><td>{isMissingDetailValue(row.shifts) ? "Not provided" : row.shifts}</td>
         </tr>) : <tr><td colSpan={5}>No operating hours saved.</td></tr>}</tbody>
       </table></div>
     </section>}
@@ -946,7 +950,6 @@ export default function StoreConfiguration() {
 
                 <MerchantVendors
                   storeId={store?.uuid || storeId}
-                  store={store}
                   merchantId={merchant?.id || merchant?.merchantId || merchant?.merchant_id || store?.merchantId || store?.merchant_id || store?.merchant?.id || merchantId}
                   currency={store?.currency}
                   currencySymbol={store?.currencySymbol}

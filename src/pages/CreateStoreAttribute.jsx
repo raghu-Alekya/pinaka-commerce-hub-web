@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { PrimaryButton, SecondaryButton } from "../components/Buttons";
 import "../styles/create-store-attribute.css";
 
 const slugify = (value) => value.toLowerCase().trim()
@@ -34,7 +35,7 @@ export default function CreateStoreAttribute({ attribute, onClose, onSubmit }) {
         </div>
         {error && <div className="create-attribute-error" role="alert">{error}</div>}
       </section>
-      <footer className="create-attribute-footer"><button type="button" className="create-attribute-cancel" onClick={onClose} disabled={saving}>Cancel</button><button type="submit" className="create-attribute-submit" disabled={saving}>{saving ? "Saving…" : attribute ? "Save Changes" : "Add Attribute"}</button></footer>
+      <footer className="create-attribute-footer"><SecondaryButton onClick={onClose} disabled={saving}>Cancel</SecondaryButton><PrimaryButton type="submit" disabled={saving}>{saving ? "Saving…" : attribute ? "Save Changes" : "Add Attribute"}</PrimaryButton></footer>
     </form>
   </main>;
 }
