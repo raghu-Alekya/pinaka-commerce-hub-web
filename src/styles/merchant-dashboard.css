@@ -27,7 +27,7 @@
   letter-spacing: .11em;
 }
  
-.merchant-dashboard-header h1 { margin: 0; color: #152348; font-size: 20px; font-weight: 650; }
+.merchant-dashboard-header h1 { margin: 0; color: #152348; font-size: 20px; font-weight: 600; }
 .merchant-dashboard-header p { margin: 7px 0 0; color:#7d8697; font-size: 14px; }
 .merchant-dashboard-merchant { overflow: hidden; margin: 0 0 4px !important; color: #6552d2; font-size: 11px !important; font-weight: 650; text-overflow: ellipsis; white-space: nowrap; }
 .merchant-dashboard-merchant > strong { color: #6552d2; font-size: inherit; font-weight: inherit; }
@@ -73,11 +73,12 @@
 .merchant-dashboard-card { min-width: 0; padding: 18px; border: 1px solid var(--md-border); border-radius: 11px; background: #fff; box-shadow: 0 3px 10px rgba(27, 46, 80, .035); }
 .merchant-dashboard .merchant-dashboard-card { display: block; min-height: 0; align-items: initial; gap: 0; }
 .merchant-dashboard-grid > .merchant-dashboard-card { box-sizing: border-box; height: 100%; }
+.merchant-dashboard .merchant-running-shift { display: flex; flex-direction: column; }
 .merchant-dashboard-card-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 15px; padding-bottom: 12px; border-bottom: 1px solid #e7ebf2; }
 .merchant-dashboard-card-heading h2 { margin: 0; color: #203456; font-size: 16px; font-weight: 650; }
 .merchant-dashboard-card-heading p { margin: 5px 0 0; color: #8793a7; font-size: 12px; }
 .merchant-dashboard-card-heading > a { flex: 0 0 auto; color: #5b4bc6; font-size: 13px; font-weight: 600; text-decoration: none; }
-.merchant-dashboard-card-heading > a i { margin-left: 5px; }
+.merchant-dashboard-card-heading > a .merchant-dashboard-chevron { margin-left: 5px; color: #5143bc; }
 .merchant-dashboard-card-heading > .merchant-view-roles-link { padding: 0; border: 0; border-radius: 0; background: transparent; }
 .merchant-dashboard-card-heading > .merchant-view-roles-link:hover { background: transparent; }
 .merchant-information-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin-bottom: 16px; align-items: stretch; }
@@ -139,10 +140,14 @@
  
 .merchant-quick-actions { margin-bottom: 10px; }
 .merchant-quick-links { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
-.merchant-quick-links > a { display: flex; min-width: 0; align-items: center; gap: 10px; padding: 12px; border: 1px solid #e6eaf1; border-radius: 8px; color: #5a4bc5; text-decoration: none; transition: border-color .15s ease, background .15s ease; }
+.merchant-quick-links > a { display: flex; min-width: 0; align-items: center; gap: 12px; padding: 12px; border: 1px solid #e6eaf1; border-radius: 8px; color: #5a4bc5; text-decoration: none; transition: border-color .15s ease, background .15s ease; }
 .merchant-quick-links > a:hover { border-color: #c9c0f7; background: #faf9ff; }
-.merchant-quick-links > a > i:first-child { font-size: 20px; }
-.merchant-quick-links > a > i:last-child { margin-left: auto; color: #5143bc; font-size: 12px; }
+.merchant-quick-links > a > i:first-child { display: inline-grid; width: 36px; height: 36px; flex: 0 0 36px; place-items: center; border-radius: 50%; background: var(--quick-link-icon-bg); color: var(--quick-link-icon-color); font-size: 18px; }
+.merchant-quick-links > a:nth-child(1) { --quick-link-icon-color: #2563eb; --quick-link-icon-bg: #eff6ff; }
+.merchant-quick-links > a:nth-child(2) { --quick-link-icon-color: #0f9f8c; --quick-link-icon-bg: #e9f8f5; }
+.merchant-quick-links > a:nth-child(3) { --quick-link-icon-color: #d97706; --quick-link-icon-bg: #fff7e6; }
+.merchant-quick-links > a:nth-child(4) { --quick-link-icon-color: #7c3aed; --quick-link-icon-bg: #f4efff; }
+.merchant-quick-links > a > .merchant-dashboard-chevron:last-child { margin-left: auto; color: #5143bc; }
 .merchant-quick-links > a span { display: grid; min-width: 0; gap: 3px; }
 .merchant-quick-links strong { color: #102d59; font-size: 13px; font-weight: 600; }
 .merchant-quick-links small { overflow: hidden; color: #5f728e; font-size: 12px;font-weight: 400; text-overflow: ellipsis; white-space: nowrap; }
@@ -152,7 +157,8 @@
 .merchant-metric-card.green { background: linear-gradient(110deg, #fff 65%, #e9faf2); }
 .merchant-metric-card.orange { background: linear-gradient(110deg, #fff 65%, #fff2e4); }
 .merchant-metric-card.violet { background: linear-gradient(110deg, #fff 65%, #f2ecff); }
-.merchant-shift-static-note { margin-top: 14px; padding: 10px 12px; border-radius: 7px; background: #f1edff; color: #5b4bc6; font-size: 12px; font-weight: 600; text-align: center; }
+.merchant-running-shift .merchant-shift-static-note { margin-top: auto; }
+.merchant-shift-static-note { padding: 10px 12px; border-radius: 7px; background: #f1edff; color: #5b4bc6; font-size: 12px; font-weight: 600; text-align: center; }
  
 .merchant-demo-banner { display: flex; align-items: center; gap: 8px; margin: -5px 0 16px; padding: 10px 13px; border: 1px solid #d6e4ff; border-radius: 8px; background: #eef5ff; color: #536b91; font-size: 11px; }
 .merchant-demo-banner i { color: #5a4bc5; font-size: 14px; }

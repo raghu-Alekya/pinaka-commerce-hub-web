@@ -1449,6 +1449,24 @@ const [statusFilter, setStatusFilter] = useState("");
   );
 }
 
+function employeePhoneDisplay(employee) {
+  const firstPhone = (...values) => values
+    .map((value) => String(value ?? "").trim())
+    .find((phone) => phone && !["—", "-", "n/a", "null", "undefined"].includes(phone.toLowerCase())) || "";
+  const internationalPhone = firstPhone(employee.contactNo, employee.contact_no);
+  const phone = internationalPhone || firstPhone(
+    employee.phone,
+    employee.phoneNumber,
+    employee.phone_number,
+    employee.contactNumber,
+  );
+  const formattedPhone = internationalPhone && !/^(?:\+|00)/.test(internationalPhone)
+    ? `+${internationalPhone.replace(/\D/g, "")}`
+    : phone;
+  const country = employee.country || employee.address?.country || employee.businessAddress?.country;
+  return formatPhoneDisplay(formattedPhone, country) || "—";
+}
+
 function MerchantEmployeeList({employees,merchantName,onAdd,onRefresh,onEdit}) {
   const [deleteTarget, setDeleteTarget] = useState(null);
   const [deleteBusy, setDeleteBusy] = useState(false);
@@ -1618,7 +1636,7 @@ function MerchantEmployeeList({employees,merchantName,onAdd,onRefresh,onEdit}) {
 
         <td>{e.email || '—'}</td>
 
-        <td>{e.phone || e.phoneNumber || '—'}</td>
+        <td>{employeePhoneDisplay(e)}</td>
 
         <td>{e.loginPin || e.login_pin || e.employeeLoginPin || (e.pinSet ? 'Set' : '—')}</td>
 

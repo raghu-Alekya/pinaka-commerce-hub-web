@@ -2178,9 +2178,9 @@ dialog.merchant-delete-dialog::backdrop {
 }
 
 .merchant-table-card > .table-wrapper > .merchant-table th:nth-child(1),
-.merchant-table-card > .table-wrapper > .merchant-table td:nth-child(1) { width: 16%; }
+.merchant-table-card > .table-wrapper > .merchant-table td:nth-child(1) { width: 12%; }
 .merchant-table-card > .table-wrapper > .merchant-table th:nth-child(2),
-.merchant-table-card > .table-wrapper > .merchant-table td:nth-child(2) { width: 20%; }
+.merchant-table-card > .table-wrapper > .merchant-table td:nth-child(2) { width: 12%; }
 .merchant-table-card > .table-wrapper > .merchant-table th:nth-child(3),
 .merchant-table-card > .table-wrapper > .merchant-table td:nth-child(3) { width: 9%; }
 .merchant-table-card > .table-wrapper > .merchant-table th:nth-child(4),
@@ -2192,7 +2192,7 @@ dialog.merchant-delete-dialog::backdrop {
 .merchant-table-card > .table-wrapper > .merchant-table th:nth-child(7),
 .merchant-table-card > .table-wrapper > .merchant-table td:nth-child(7),
 .merchant-table-card > .table-wrapper > .merchant-table th:nth-child(8),
-.merchant-table-card > .table-wrapper > .merchant-table td:nth-child(8) { width: 10%; }
+.merchant-table-card > .table-wrapper > .merchant-table td:nth-child(8) { width: 8%; }
 .merchant-table-card > .table-wrapper > .merchant-table th:nth-child(9),
 .merchant-table-card > .table-wrapper > .merchant-table td:nth-child(9) { width: 10%; }
 
@@ -2222,6 +2222,9 @@ dialog.merchant-delete-dialog::backdrop {
     text-overflow: ellipsis;
     white-space: nowrap;
 }
+
+.mel-scroll table th:nth-child(3),
+.mel-scroll table td:nth-child(3) { min-width: 180px; white-space: nowrap; }
 
 .merchant-table-card > .filter-bar {
     border-bottom: 0;

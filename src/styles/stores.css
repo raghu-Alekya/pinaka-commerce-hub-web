@@ -921,7 +921,7 @@
 
 .stores-card .stores-table th:nth-child(5),
 .stores-card .stores-table td:nth-child(5) {
-    min-width: 170px;
+    min-width: 220px;
 }
 
 .stores-card .stores-table th:nth-child(7),

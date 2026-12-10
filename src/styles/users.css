@@ -322,6 +322,9 @@
     font-size: 13px;
 }
 
+.users-table th:nth-child(5),
+.users-table td:nth-child(5) { min-width: 170px; white-space: nowrap; }
+
 .users-table tbody tr:hover {
     background: #fafaff;
 }
