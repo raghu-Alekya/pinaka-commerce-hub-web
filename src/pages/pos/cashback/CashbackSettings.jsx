@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { PrimaryButton, SecondaryButton } from "../../../components/Buttons";
 import Pagination from "../../../components/Pagination";
 import ListActions from "../../../components/ListActions";
 import { ApiError } from "../../../api/http";
@@ -444,20 +445,16 @@ export function CashbackSettings() {
 
             <div className="cashback-page-actions pos-form-actions">
 
-                <button
-                    type="button"
-                    className="cashback-cancel-button"
+                <SecondaryButton
                  onClick={() => settings.requestLeave(null)}>
                     Cancel
-                </button>
+                </SecondaryButton>
 
-                <button
-                    type="button"
-                    className="cashback-save-button"
+                <PrimaryButton
                     onClick={saveCashbackSettings}
                 >
                     Save Changes
-                </button>
+                </PrimaryButton>
 
             </div>
 

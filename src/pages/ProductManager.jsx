@@ -7,7 +7,7 @@ import { listProductAttributeTerms, listProductAttributes } from "../api/product
 import { uploadStoreImage } from "../api/storeImages";
 import { storeMediaApi } from "../api/media";
 import FilterDropdown from "../components/FilterDropdown";
-import { PrimaryButton, SecondaryButton } from "../components/Buttons";
+import { BackButton, PrimaryButton, SecondaryButton } from "../components/Buttons";
 import { getPosCurrencyTax } from "./pos/pos/currency-tax/api";
 import "../styles/product-manager.css";
 
@@ -520,7 +520,7 @@ export default function ProductManager({ merchantId, storeId, products, onSaved,
       <section className="pm-modal pm-page-content" aria-labelledby="pm-title">
         <header className="pm-header">
           <div> <h2 id="pm-title">{modalTitle}</h2><p>Create and manage products for this store.</p></div>
-          <button type="button" className="pm-back" onClick={close}><i className="bi bi-arrow-left" aria-hidden="true" /> Back to products</button>
+          <BackButton onClick={close}>Back to products</BackButton>
         </header>
 
         {!initialProduct && <nav className="pm-tabs" aria-label="Product management">

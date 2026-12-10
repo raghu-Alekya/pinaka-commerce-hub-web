@@ -1,7 +1,7 @@
 import { pendingStoreRead } from "../api/http";
 import { loadLocations } from "../data/locations";
 import { EmployeeToast } from "../components/EmployeeFeedback";
-import { PrimaryButton, SecondaryButton } from "../components/Buttons";
+import { BackButton, PrimaryButton, SecondaryButton } from "../components/Buttons";
 import React, { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import PhoneInputModule from "react-phone-input-2";
@@ -558,9 +558,7 @@ export default function AddEmployee() {
       ===================================================== */}
 
       <header className="sf-topbar add-employee-topbar">
-        <button type="button" className="sf-back-link" onClick={handleBack}>
-          <i className="bi bi-arrow-left" aria-hidden="true" /> Employees
-        </button>
+        <BackButton className="sf-back-link" onClick={handleBack}>Employees</BackButton>
         <span>/</span>
         <strong>Add Employee</strong>
         <span className="sf-topbar-spacer" />

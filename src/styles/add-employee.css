@@ -111,6 +111,24 @@
   cursor: pointer;
 }
 
+.add-employee-topbar .sf-back-link.pch-button {
+  min-width: 0;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: #5143bc;
+  font-size: 13px;
+  font-weight: 600;
+  box-shadow: none;
+}
+
+.add-employee-topbar .sf-back-link.pch-button:hover:not(:disabled) {
+  border-color: transparent;
+  background: transparent;
+}
+
 .add-employee-topbar .sf-back-link:focus-visible {
   outline: 3px solid #b9adff;
   outline-offset: 2px;

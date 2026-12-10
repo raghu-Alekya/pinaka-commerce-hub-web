@@ -6,7 +6,7 @@ import ListActions from "../components/ListActions";
 import "../styles/merchant-tenders.css";
 import Pagination from "../components/Pagination";
 import FiltersBar from "../components/FiltersBar";
-import { PrimaryButton, SecondaryButton } from "../components/Buttons";
+import { BackButton, PrimaryButton, SecondaryButton } from "../components/Buttons";
 import { tendorsApi } from "../api/tendors";
 
 const idOf = (value) =>
@@ -453,9 +453,7 @@ export default function MerchantTenders({
               <h2>Add Existing Tender</h2>
               <p>Choose one or more tenders to add to this merchant.</p>
             </div>
-            <button type="button" disabled={busy} onClick={close}>
-              <i className="bi bi-arrow-left" /> Back to Tenders
-            </button>
+            <BackButton disabled={busy} onClick={close}>Back to Tenders</BackButton>
           </header>
           <div className="mt-existing-content">
             <div className="mt-existing-selection-card">

@@ -1325,14 +1325,14 @@ label span.required,
   align-items: center;
   justify-content: center;
   gap: 8px;
-  min-height: 40px;
+  min-height: 38px;
   min-width: 120px;
   padding: 0 16px;
   border: 1px solid transparent;
   border-radius: 7px;
   font: inherit;
-  font-size: 14px;
-  font-weight: 600;
+  font-size: 13px;
+  font-weight: 500;
   line-height: 1.2;
   text-align: center;
   cursor: pointer;
@@ -1354,6 +1354,10 @@ label span.required,
   border-color: #5143bc;
   background: #fff;
   color: #5143bc;
+}
+
+.pch-button--back {
+  min-width: 0;
 }
 
 .pch-button--secondary:hover:not(:disabled) {

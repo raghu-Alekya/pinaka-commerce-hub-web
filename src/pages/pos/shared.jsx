@@ -1,4 +1,5 @@
 import { createContext, useContext, useEffect, useRef, useState } from "react";
+import { BackButton, PrimaryButton, SecondaryButton } from "../../components/Buttons";
 import ListActions from "../../components/ListActions";
 import { posImageUrl } from "./storePosConfiguration";
 
@@ -56,9 +57,9 @@ export function SettingsChangeDialog({ busy, onSave, onDiscard, onStay }) {
         <h2 id="pos-change-title">Unsaved changes</h2>
         <p id="pos-change-description">Save or discard your changes. You will stay on this screen.</p>
         <div className="pos-change-actions">
-            <button type="button" className="pc-button" disabled={busy} onClick={onStay}>Keep Editing</button>
-            <button type="button" className="pc-button" disabled={busy} onClick={onDiscard}>Discard Changes</button>
-            <button type="button" className="pc-button pc-primary" disabled={busy} onClick={onSave}>{busy ? "Saving…" : "Save Changes"}</button>
+            <SecondaryButton type="button" disabled={busy} onClick={onStay}>Keep Editing</SecondaryButton>
+            <SecondaryButton type="button" disabled={busy} onClick={onDiscard}>Discard Changes</SecondaryButton>
+            <PrimaryButton type="button" disabled={busy} onClick={onSave}>{busy ? "Saving…" : "Save Changes"}</PrimaryButton>
         </div>
     </dialog>;
 }
@@ -283,23 +284,22 @@ export function CashRegisterIcon() {
 }
 export function ConfigHeader({ icon, title, description, children }) {
     const settings = usePosSettings();
-    icon = icon || settings.card.icon;
-    title = title || settings.card.title;
-    description = description || settings.card.description;
+    const card = settings?.card || {};
+    icon = icon || card.icon || "gear";
+    title = title || card.title || "POS Settings";
+    description = description || card.description || "Configure point-of-sale settings for this store.";
     return <header className="pc-heading"><div className="pc-heading-title">
         <span className="pc-icon">{icon === "cash-register" ? <CashRegisterIcon /> : icon === "gear" ? <SettingsGearIcon /> : <i className={`bi bi-${icon}`} aria-hidden="true" />}</span>
         <div><h2>{title}</h2><p>{description}</p></div>
     </div><div className="pc-heading-actions">
-        <button type="button" className="pc-button pos-config-heading-back" onClick={() => settings.requestLeave(null)}>
-            <i className="bi bi-arrow-left" aria-hidden="true" /> Back
-        </button>
+        <BackButton onClick={() => settings.requestLeave(null)} />
         {children}
     </div></header>;
 }
 export function ConfigFooter({ onBack, onSave, disabled, message, hideCancel = false }) {
     return <footer className="pc-footer pos-form-actions"><p role="status"></p>
-        {!hideCancel && <button type="button" className="pc-button" onClick={onBack}>Cancel</button>}
-        <button type="button" className="pc-button pc-primary" disabled={disabled} onClick={onSave}>Save Changes</button>
+        {!hideCancel && <SecondaryButton type="button" onClick={onBack}>Cancel</SecondaryButton>}
+        <PrimaryButton type="button" disabled={disabled} onClick={onSave}>Save Changes</PrimaryButton>
     </footer>;
 }
 export function ConfigBadge({ children }) {

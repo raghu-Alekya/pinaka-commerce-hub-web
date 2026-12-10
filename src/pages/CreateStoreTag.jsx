@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { readTagPayload } from "../api/tags";
-import { PrimaryButton, SecondaryButton } from "../components/Buttons";
+import { BackButton, PrimaryButton, SecondaryButton } from "../components/Buttons";
 import "../styles/create-store-tag.css";
 
 const slugify = (value) => value.toLowerCase().trim()
@@ -37,7 +37,7 @@ export default function CreateStoreTag({ tag, onClose, onSubmit }) {
   return <main className="create-tag-page">
     <header className="create-tag-header">
       <div><h2>{tag ? "Edit Tag" : "Add Tag"}</h2><p>Enter the details of the tag.</p></div>
-      <button type="button" className="create-tag-back" onClick={onClose}><i className="bi bi-arrow-left" /> Back to Tags</button>
+      <BackButton onClick={onClose}>Back to Tags</BackButton>
     </header>
     <form className="create-tag-form" onSubmit={submit}>
       <section className="create-tag-card">

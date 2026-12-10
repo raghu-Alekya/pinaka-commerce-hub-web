@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { PrimaryButton, SecondaryButton } from "../../../components/Buttons";
 import { ApiError } from "../../../api/http";
 import { getStoreDeviceMappings } from "../../../api/storeDeviceMappings";
 import { ConfigHeader, ConfigSwitch, SettingInput, useConfigState, usePosSettings, useSaveAction } from "../shared";
@@ -308,8 +309,8 @@ export function PaymentSettings() {
       })}
     </div>
     <div className="settings-actions pos-form-actions">
-      <button type="button" className="pc-button" onClick={() => settings.requestLeave(null)}>Cancel</button>
-      <button type="button" className="pos-primary-button" onClick={savePaymentSettings}>Save Changes</button>
+      <SecondaryButton onClick={() => settings.requestLeave(null)}>Cancel</SecondaryButton>
+      <PrimaryButton onClick={savePaymentSettings}>Save Changes</PrimaryButton>
     </div>
   </div>;
 }

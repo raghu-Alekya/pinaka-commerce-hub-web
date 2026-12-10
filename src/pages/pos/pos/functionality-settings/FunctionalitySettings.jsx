@@ -1,4 +1,5 @@
 import { useEffect } from "react";
+import { PrimaryButton, SecondaryButton } from "../../../../components/Buttons";
 import { ApiError } from "../../../../api/http";
 import { ConfigHeader, ConfigSwitch, useConfigState, usePosSettings, useSaveAction } from "../../shared";
 import { loadStorePosConfiguration, saveStorePosConfiguration } from "../../storePosConfiguration";
@@ -163,8 +164,8 @@ export function FunctionalitySettings() {
       </div>
     </section>)}
     <div className="pos-form-actions">
-      <button type="button" className="pc-button" onClick={() => settings.requestLeave(null)}>Cancel</button>
-      <button type="button" className="pc-button pc-primary" onClick={saveSettings}>Save Changes</button>
+      <SecondaryButton onClick={() => settings.requestLeave(null)}>Cancel</SecondaryButton>
+      <PrimaryButton onClick={saveSettings}>Save Changes</PrimaryButton>
     </div>
   </div>;
 }

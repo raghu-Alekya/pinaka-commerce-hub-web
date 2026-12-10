@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { PrimaryButton, SecondaryButton } from "../components/Buttons";
+import { BackButton, PrimaryButton, SecondaryButton } from "../components/Buttons";
 import "../styles/create-store-attribute.css";
 
 const slugify = (value) => value.toLowerCase().trim()
@@ -26,7 +26,7 @@ export default function CreateStoreAttribute({ attribute, onClose, onSubmit }) {
   };
 
   return <main className="create-attribute-page">
-    <header className="create-attribute-header"><div><h2>{attribute ? "Edit Attribute" : "Add Attribute"}</h2><p>Enter the details of the attribute.</p></div><button type="button" className="create-attribute-back" onClick={onClose}><i className="bi bi-arrow-left" /> Back to Attributes</button></header>
+    <header className="create-attribute-header"><div><h2>{attribute ? "Edit Attribute" : "Add Attribute"}</h2><p>Enter the details of the attribute.</p></div><BackButton onClick={onClose}>Back to Attributes</BackButton></header>
     <form className="create-attribute-form" onSubmit={submit}>
       <section className="create-attribute-card">
         <div className="create-attribute-fields">
