@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { pendingStoreRead } from "../api/http";
 import { productsApi } from "../api/products";
 import { getStoreCategories, readCategoryPayload } from "../api/categories";
 import { getStoreTags, readTagPayload } from "../api/tags";
@@ -115,21 +116,21 @@ function extractTaxClasses(response) {
   return [];
 }
 
-async function fetchAttributeCatalog(merchantId, storeId, signal) {
+async function fetchAttributeCatalog(merchantId, storeId) {
   if (!merchantId || !storeId) return [];
-  const first = await listProductAttributes(merchantId, storeId, { page: 1, limit: 100, signal });
+  const first = await listProductAttributes(merchantId, storeId, { page: 1, limit: 100 });
   const rows = attributeRows(first);
   const pagination = first?.data?.pagination || first?.pagination || first?.result?.pagination || {};
   const totalPages = Math.max(1, Number(pagination.total_pages ?? pagination.totalPages ?? 1));
   const remaining = await Promise.all(Array.from({ length: Math.min(totalPages - 1, 99) }, (_, index) =>
-    listProductAttributes(merchantId, storeId, { page: index + 2, limit: 100, signal })
+    listProductAttributes(merchantId, storeId, { page: index + 2, limit: 100 })
   ));
   const allRows = [...rows, ...remaining.flatMap(attributeRows)];
   return Promise.all(allRows.map(async (attribute) => {
     const normalized = normalizeAttributeCatalog(attribute);
     if (normalized.terms.length) return normalized;
     try {
-      const response = await listProductAttributeTerms(merchantId, storeId, normalized.id, { page: 1, limit: 100, signal });
+      const response = await listProductAttributeTerms(merchantId, storeId, normalized.id, { page: 1, limit: 100 });
       return { ...normalized, terms: attributeTerms(response) };
     } catch (error) {
       if (error?.name === "AbortError") throw error;
@@ -161,7 +162,7 @@ function makeVariations(attributes, previousVariations = []) {
   });
 }
 
-export default function ProductManager({ merchantId, storeId, products, onSaved, onClose, initialProduct = null, initialAction = "edit", startMode = "form" }) {
+export default function ProductManager({ merchantId, storeId, products, onSaved, onClose, initialProduct = null, initialAction = "edit", startMode = "form", initialCategories, initialTags }) {
   const [mode, setMode] = useState(initialProduct ? "edit" : startMode);
   const [editingProduct, setEditingProduct] = useState(initialProduct);
   const [draft, setDraft] = useState(() => readProductForm(initialProduct));
@@ -171,11 +172,12 @@ export default function ProductManager({ merchantId, storeId, products, onSaved,
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState(initialAction === "delete" ? initialProduct : null);
-  const [categories, setCategories] = useState([]);
-  const [tags, setTags] = useState([]);
+  const [categories, setCategories] = useState(() => Array.isArray(initialCategories) ? initialCategories : []);
+  const [tags, setTags] = useState(() => Array.isArray(initialTags) ? initialTags : []);
   const [availableAttributes, setAvailableAttributes] = useState([]);
   const [taxClasses, setTaxClasses] = useState([]);
   const [taxonomyLoading, setTaxonomyLoading] = useState(true);
+  const [attributesLoading, setAttributesLoading] = useState(false);
   const [taxonomiesError, setTaxonomiesError] = useState("");
   const [categoriesLoadFailed, setCategoriesLoadFailed] = useState(false);
   const [attributeOptionsUnavailable, setAttributeOptionsUnavailable] = useState(false);
@@ -187,17 +189,19 @@ export default function ProductManager({ merchantId, storeId, products, onSaved,
   const [showAllAttributes, setShowAllAttributes] = useState(false);
   const [productImageFile, setProductImageFile] = useState(null);
   const fileInput = useRef(null);
+  const initialTaxonomyOptions = useRef({ categories: initialCategories, tags: initialTags });
+  const loadedAttributeCatalog = useRef("");
 
   useEffect(() => {
     if (!storeId) { setCategories([]); setTags([]); setAvailableAttributes([]); setTaxClasses([]); setTaxonomyLoading(false); return undefined; }
     const controller = new AbortController();
     setTaxonomyLoading(true); setTaxonomiesError(""); setCategoriesLoadFailed(false); setAttributeOptionsUnavailable(false);
+    const options = initialTaxonomyOptions.current;
     Promise.allSettled([
-      getStoreCategories(storeId, { signal: controller.signal }),
-      getStoreTags(storeId, { signal: controller.signal }),
-      fetchAttributeCatalog(merchantId, storeId, controller.signal),
+      Array.isArray(options.categories) ? Promise.resolve(options.categories) : getStoreCategories(storeId),
+      Array.isArray(options.tags) ? Promise.resolve(options.tags) : getStoreTags(storeId),
       getPosCurrencyTax(storeId),
-    ]).then(([categoriesResult, tagsResult, attributesResult, taxResult]) => {
+    ]).then(([categoriesResult, tagsResult, taxResult]) => {
       if (controller.signal.aborted) return;
       if (categoriesResult.status === "fulfilled") {
         setCategories((Array.isArray(categoriesResult.value) ? categoriesResult.value : []).map((item) => {
@@ -216,9 +220,6 @@ export default function ProductManager({ merchantId, storeId, products, onSaved,
           return { ...row, id: row.id ?? row.tag_id ?? row.slug ?? name ?? `tag-${index}`, name: name || "Unnamed tag" };
         }).filter((item) => item.name !== "Unnamed tag"));
       }
-      if (attributesResult.status === "fulfilled") {
-        setAvailableAttributes((Array.isArray(attributesResult.value) ? attributesResult.value : []).map(normalizeAttributeCatalog));
-      } else if (attributesResult.reason?.name !== "AbortError") setAttributeOptionsUnavailable(true);
       const failedOptions = [["Categories", categoriesResult], ["Tags", tagsResult]]
         .filter(([, result]) => result.status === "rejected" && result.reason?.name !== "AbortError")
         .map(([name, result]) => `${name}: ${result.reason?.message || "request failed"}`);
@@ -231,6 +232,28 @@ export default function ProductManager({ merchantId, storeId, products, onSaved,
     }).finally(() => { if (!controller.signal.aborted) setTaxonomyLoading(false); });
     return () => controller.abort();
   }, [merchantId, storeId]);
+
+  useEffect(() => {
+    if (draft.type !== "variable" || !merchantId || !storeId) return undefined;
+    const scope = `${merchantId}:${storeId}`;
+    if (loadedAttributeCatalog.current === scope) return undefined;
+    let active = true;
+    setAttributesLoading(true);
+    setAttributeOptionsUnavailable(false);
+    pendingStoreRead(`product-attribute-options:${scope}`, () => fetchAttributeCatalog(merchantId, storeId))
+      .then((rows) => {
+        if (!active) return;
+        loadedAttributeCatalog.current = scope;
+        setAvailableAttributes((Array.isArray(rows) ? rows : []).map(normalizeAttributeCatalog));
+      })
+      .catch(() => {
+        if (active) setAttributeOptionsUnavailable(true);
+      })
+      .finally(() => {
+        if (active) setAttributesLoading(false);
+      });
+    return () => { active = false; };
+  }, [draft.type, merchantId, storeId]);
 
   useEffect(() => {
     if (draft.type !== "variable") return;
@@ -484,7 +507,7 @@ export default function ProductManager({ merchantId, storeId, products, onSaved,
             <label>Sale price<input type="number" min="0" step="0.01" value={draft.salePrice} onChange={(e) => set("salePrice", e.target.value)} /></label>
           </div><div className="pm-stock-card"><div className="pm-stock-heading"><div><strong>Track inventory</strong></div><button type="button" className={`pm-stock-toggle ${draft.manageStock ? "enabled" : "disabled"}`} aria-pressed={draft.manageStock} onClick={() => set("manageStock", !draft.manageStock)}><i className={`bi ${draft.manageStock ? "bi-toggle-on" : "bi-toggle-off"}`} aria-hidden="true" />{draft.manageStock ? "Enabled" : "Disabled"}</button></div>{draft.manageStock && <div className="pm-stock-fields"><label>Stock quantity<input type="number" min="0" value={draft.quantity} onChange={(e) => set("quantity", e.target.value)} /></label><label>Low stock threshold<input type="number" min="0" value={draft.lowStockAmount} onChange={(e) => set("lowStockAmount", e.target.value)} placeholder="Optional" /></label></div>}<div className="pm-stock-status"><strong>Availability</strong>{[ ["instock", "In stock"], ["outofstock", "Out of stock"], ["onbackorder", "On backorder"] ].map(([value, label]) => <label key={value}><input type="radio" name="product-stock-status" checked={draft.stockStatus === value} onChange={() => set("stockStatus", value)} />{label}</label>)}</div></div></div> : <div className="pm-section"><h3>Attributes and variations</h3><p className="pm-help">Select existing attributes and their values to create variations.</p>
             <label className="pm-attribute-search-wrap"><i className="bi bi-search" aria-hidden="true" /><input className="pm-attribute-search" type="search" aria-label="Search attributes" placeholder="Search existing attributes" value={attributeSearch} onChange={(event) => { setAttributeSearch(event.target.value); setShowAllAttributes(false); }} /></label>
-            <div className="pm-attribute-library">{visibleAttributes.map((attribute) => { const checked = draft.attributes.some((item) => String(item.id) === String(attribute.id)); return <label className="pm-attribute-choice" key={attribute.id}><input type="checkbox" checked={checked} onChange={(event) => set("attributes", event.target.checked ? [...draft.attributes, { id: attribute.id, name: attribute.name, options: [], variation: true }] : draft.attributes.filter((item) => String(item.id) !== String(attribute.id)))} /><span><strong>{attribute.name}</strong><small>{attribute.terms.length} existing options</small></span></label>; })}{!taxonomyLoading && !availableAttributes.length && <p className="pm-help">No existing product attributes are configured for this store.</p>}{filteredAttributes.length === 0 && availableAttributes.length > 0 && <p className="pm-help">No matching attributes.</p>}</div>{!attributeSearch.trim() && filteredAttributes.length > 6 && <button type="button" className="pm-attribute-more" onClick={() => setShowAllAttributes((visible) => !visible)}>{showAllAttributes ? "Show fewer" : `+${filteredAttributes.length - 6} more`}</button>}
+            <div className="pm-attribute-library">{visibleAttributes.map((attribute) => { const checked = draft.attributes.some((item) => String(item.id) === String(attribute.id)); return <label className="pm-attribute-choice" key={attribute.id}><input type="checkbox" checked={checked} onChange={(event) => set("attributes", event.target.checked ? [...draft.attributes, { id: attribute.id, name: attribute.name, options: [], variation: true }] : draft.attributes.filter((item) => String(item.id) !== String(attribute.id)))} /><span><strong>{attribute.name}</strong><small>{attribute.terms.length} existing options</small></span></label>; })}{attributesLoading && <p className="pm-help">Loading product attributes…</p>}{!attributesLoading && !attributeOptionsUnavailable && !availableAttributes.length && <p className="pm-help">No existing product attributes are configured for this store.</p>}{filteredAttributes.length === 0 && availableAttributes.length > 0 && <p className="pm-help">No matching attributes.</p>}</div>{!attributeSearch.trim() && filteredAttributes.length > 6 && <button type="button" className="pm-attribute-more" onClick={() => setShowAllAttributes((visible) => !visible)}>{showAllAttributes ? "Show fewer" : `+${filteredAttributes.length - 6} more`}</button>}
             {draft.attributes.map((attribute, index) => { const catalogAttribute = attribute.id == null ? null : availableAttributes.find((item) => String(item.id) === String(attribute.id)); return <div className="pm-attribute-block" key={attribute.id || attribute.name}><div className="pm-attribute-block-heading"><h4>{attribute.name}</h4><button type="button" className="pm-link danger" onClick={() => set("attributes", draft.attributes.filter((_, i) => i !== index))}>Remove attribute</button></div><div className="pm-attribute-values">{(catalogAttribute?.terms || attribute.options).map((option) => <label className="pm-attribute-value" key={option}><input type="checkbox" checked={attribute.options.includes(option)} onChange={(event) => set("attributes", draft.attributes.map((item, i) => i === index ? { ...item, options: event.target.checked ? [...new Set([...item.options, option])] : item.options.filter((value) => value !== option) } : item))} />{option}</label>)}{!catalogAttribute?.terms?.length && !attribute.options.length && <small>No existing values are available for this attribute.</small>}</div></div>; })}
             <div className="pm-generate-row"><PrimaryButton onClick={generateVariations} disabled={!draft.attributes.length || draft.attributes.some((attribute) => !attribute.options.length)}>Generate variations</PrimaryButton><span>{draft.variations.length} variation{draft.variations.length === 1 ? "" : "s"}</span></div>
             {draft.variations.map((variant, index) => <div className="pm-variation" key={variant.id || variationKey(variant.attributes) || `variation-${index}`}>

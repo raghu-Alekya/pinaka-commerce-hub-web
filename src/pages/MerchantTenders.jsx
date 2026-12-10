@@ -168,41 +168,6 @@ export default function MerchantTenders({
   useEffect(() => {
     let cancelled = false;
 
-    async function loadMasterTenders() {
-      setMasterLoading(true);
-      setMasterError("");
-
-      try {
-        const response = await pendingStoreRead("tendors", () => tendorsApi.getAll());
-
-        if (!cancelled) {
-          setMasterTenders(tendorsFrom(response));
-        }
-      } catch (loadError) {
-        console.error("Failed to load master tenders:", loadError);
-
-        if (!cancelled) {
-          setMasterError(
-            loadError?.message || "Unable to load master tenders.",
-          );
-        }
-      } finally {
-        if (!cancelled) {
-          setMasterLoading(false);
-        }
-      }
-    }
-
-    loadMasterTenders();
-
-    return () => {
-      cancelled = true;
-    };
-  }, []);
-
-  useEffect(() => {
-    let cancelled = false;
-
     async function loadAssignments() {
       setAssignmentsLoading(true);
       setAssignmentError("");
@@ -211,6 +176,8 @@ export default function MerchantTenders({
         const response = await pendingStoreRead(`merchant-tendors:${merchantId}`, () => tendorsApi.getMerchantTendors(merchantId));
 
         if (!cancelled) {
+          const assignedTenders = tendorsFrom(response);
+          if (assignedTenders.length) setMasterTenders((current) => current.length ? current : assignedTenders);
           setIds(assignedIdsFrom(response));
         }
       } catch (loadError) {

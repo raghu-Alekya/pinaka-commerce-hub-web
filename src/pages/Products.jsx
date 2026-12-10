@@ -191,6 +191,7 @@ export default function Products({
     const [products, setProducts] = useState([]);
     const [productCategoryRows, setProductCategoryRows] = useState([]);
     const [productTagRows, setProductTagRows] = useState([]);
+    const [taxonomyOptionsLoaded, setTaxonomyOptionsLoaded] = useState(false);
     const [storeTaxClasses, setStoreTaxClasses] = useState([]);
     const [loading, setLoading] = useState(false);
     const [showProductManager, setShowProductManager] = useState(false);
@@ -822,19 +823,19 @@ export default function Products({
             setLoading(true);
 
             setLoadError("");
-            const [response, categoryRows, tagRows, taxSettings] = await Promise.all([
+            setTaxonomyOptionsLoaded(false);
+            const [response, categoryRows, tagRows] = await Promise.all([
                 pendingStoreRead(`store-products:${storeId}:all:${showMenuManagement}`, () => showMenuManagement
                     ? menusApi.menuCatalog(storeId).catch(() => productsApi.getCatalog(storeId))
                     : productsApi.getCatalog(storeId)),
-                showMenuManagement ? Promise.resolve([]) : getStoreCategories(storeId).catch(() => []),
-                showMenuManagement ? Promise.resolve([]) : getStoreTags(storeId).catch(() => []),
-                showMenuManagement ? Promise.resolve(null) : getPosCurrencyTax(storeId).catch(() => null),
+                showMenuManagement ? Promise.resolve([]) : getStoreCategories(storeId).catch(() => null),
+                showMenuManagement ? Promise.resolve([]) : getStoreTags(storeId).catch(() => null),
             ]);
 
             const catalog = normalizeCatalog(
                 response,
-                showMenuManagement ? response?.categories : categoryRows,
-                showMenuManagement ? response?.tags : tagRows,
+                showMenuManagement ? response?.categories : (Array.isArray(categoryRows) ? categoryRows : undefined),
+                showMenuManagement ? response?.tags : (Array.isArray(tagRows) ? tagRows : []),
             );
 
             let loadedProducts = catalog.products || [];
@@ -851,8 +852,8 @@ export default function Products({
             }
             if (requestId !== catalogRequestId.current) return;
             setProductCategoryRows(catalog.categories || []);
-            setProductTagRows(tagRows || []);
-            setStoreTaxClasses(extractStoreTaxClasses(taxSettings));
+            setProductTagRows(showMenuManagement ? response?.tags || [] : tagRows || []);
+            setTaxonomyOptionsLoaded(showMenuManagement || (Array.isArray(categoryRows) && Array.isArray(tagRows)));
             if (showMenuManagement) setMenuFullCategoryRows(catalog.categories || []);
             setProducts(loadedProducts);
 
@@ -1076,6 +1077,10 @@ export default function Products({
         const selectedProducts = productGroups.map(({ product }) => product).filter((product) => selectedBulkProductIds.has(String(product.id)));
         if (!bulkAction || !selectedProducts.length) return;
         if (bulkAction === "edit") {
+            setBulkBusy(true);
+            const taxSettings = await getPosCurrencyTax(storeId).catch(() => null);
+            setStoreTaxClasses(extractStoreTaxClasses(taxSettings));
+            setBulkBusy(false);
             setBulkEditOpen(true);
             setBulkNotice("");
             return;
@@ -1313,6 +1318,8 @@ export default function Products({
         merchantId={merchantId || store?.merchantId || store?.merchant_id || store?.merchant?.id}
         storeId={storeId}
         products={products}
+        initialCategories={taxonomyOptionsLoaded ? productCategoryRows : undefined}
+        initialTags={taxonomyOptionsLoaded ? productTagRows : undefined}
         startMode={productManagerMode}
         onSaved={loadProducts}
         onClose={() => setShowProductManager(false)}
@@ -1323,6 +1330,8 @@ export default function Products({
         merchantId={merchantId || store?.merchantId || store?.merchant_id || store?.merchant?.id}
         storeId={storeId}
         products={products}
+        initialCategories={taxonomyOptionsLoaded ? productCategoryRows : undefined}
+        initialTags={taxonomyOptionsLoaded ? productTagRows : undefined}
         initialProduct={actionProduct}
         initialAction={productAction}
         onSaved={loadProducts}

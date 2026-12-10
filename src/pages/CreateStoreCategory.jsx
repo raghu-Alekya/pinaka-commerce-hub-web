@@ -1,10 +1,9 @@
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { getCategoryImageUrl, readCategoryPayload } from "../api/categories";
 import { uploadStoreImage } from "../api/storeImages";
 import FilterDropdown from "../components/FilterDropdown";
 import { PrimaryButton, SecondaryButton } from "../components/Buttons";
 import "../styles/create-store-category.css";
-import { getPosCurrencyTax } from "./pos/currency-tax/api";
 
 const slugify = (value) => value.toLowerCase().trim()
   .replace(/[^\w\s-]/g, "").replace(/[\s_-]+/g, "-").replace(/^-+|-+$/g, "");
@@ -22,8 +21,7 @@ export default function CreateStoreCategory({ categories = [], category, storeId
   const categoryTaxClass = category?.taxClass ?? category?.tax_class ?? categoryPayload.tax_class;
   const initialTaxClassKey = categoryTaxClass?.slug || categoryTaxClass?.id || categoryTaxClass?.tax_class_id || categoryTaxClass?.name || categoryTaxClass || "";
   const [taxClassSlug, setTaxClassSlug] = useState(String(initialTaxClassKey || "standard"));
-  const [taxClasses, setTaxClasses] = useState([{ key: "standard", slug: "standard", name: "Standard", rate: "" }]);
-  const [taxClassesLoading, setTaxClassesLoading] = useState(Boolean(storeId));
+  const [taxClasses] = useState([{ key: "standard", slug: "standard", name: "Standard", rate: "" }]);
   const [image, setImage] = useState(null);
   const [uploadedCategoryImage, setUploadedCategoryImage] = useState(null);
   const [uploadingImage, setUploadingImage] = useState(false);
@@ -32,51 +30,6 @@ export default function CreateStoreCategory({ categories = [], category, storeId
   const [imagePreview, setImagePreview] = useState(initialImage);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
-
-  useEffect(() => {
-    if (!storeId) return undefined;
-    let active = true;
-    const loadTaxClasses = async () => {
-      setTaxClassesLoading(true);
-      try {
-        const settings = await getPosCurrencyTax(storeId).catch(() => null);
-        let rows = settings?.taxClasses || settings?.tax_classes || settings?.configurationValue?.taxClasses || settings?.configuration_value?.tax_classes;
-        if (!Array.isArray(rows)) rows = [];
-        const defaultRate = settings?.defaultTaxRate ?? settings?.default_tax_rate ?? settings?.default_tax_rate_percent ?? settings?.configurationValue?.defaultTaxRate ?? settings?.configuration_value?.default_tax_rate ?? "";
-        const normalized = (Array.isArray(rows) ? rows : []).map((row) => {
-          const slug = row.slug || row.taxClassSlug || row.tax_class_slug || "";
-          const id = row.id || row.taxClassId || row.tax_class_id || "";
-          const name = row.name || row.taxClassName || row.tax_class_name || "";
-          return {
-            ...row,
-            id,
-            slug,
-            name,
-            key: String(slug || id || name),
-            rate: row.rate ?? row.taxRate ?? row.tax_rate ?? "",
-          };
-        }).filter((row) => row.key && row.name);
-        const standardIndex = normalized.findIndex((row) => String(row.slug).toLowerCase() === "standard" || String(row.name).toLowerCase() === "standard");
-        if (standardIndex >= 0) {
-          normalized[standardIndex] = { ...normalized[standardIndex], rate: normalized[standardIndex].rate === "" ? defaultRate : normalized[standardIndex].rate };
-        } else if (!normalized.length) normalized.push({ id: "", key: "standard", slug: "standard", name: "Standard", rate: defaultRate });
-        if (active) {
-          setTaxClasses(normalized);
-          const matchingClass = normalized.find((row) => String(row.key) === String(initialTaxClassKey)
-            || String(row.slug).toLowerCase() === String(initialTaxClassKey).toLowerCase()
-            || String(row.name).toLowerCase() === String(initialTaxClassKey).toLowerCase());
-          if (matchingClass) setTaxClassSlug(matchingClass.key);
-          else if (!initialTaxClassKey) setTaxClassSlug((normalized.find((row) => row.slug === "standard" || row.name.toLowerCase() === "standard") || normalized[0]).key);
-        }
-      } catch {
-        if (active) setTaxClasses([{ id: "", key: "standard", slug: "standard", name: "Standard", rate: "" }]);
-      } finally {
-        if (active) setTaxClassesLoading(false);
-      }
-    };
-    loadTaxClasses();
-    return () => { active = false; };
-  }, [storeId, initialTaxClassKey]);
 
   const selectedTaxClass = taxClasses.find((item) => String(item.key) === String(taxClassSlug)
     || String(item.slug).toLowerCase() === String(taxClassSlug).toLowerCase());
@@ -181,7 +134,7 @@ export default function CreateStoreCategory({ categories = [], category, storeId
           <div className="create-category-tax">
             <label className="create-category-tax-label">Assigned Tax Class (POS)</label>
             <div className="create-category-tax-controls">
-              <FilterDropdown id="category-tax-class" aria-label="Assigned Tax Class (POS)" value={taxClassSlug} onChange={(event) => setTaxClassSlug(event.target.value)} disabled={taxClassesLoading}>
+              <FilterDropdown id="category-tax-class" aria-label="Assigned Tax Class (POS)" value={taxClassSlug} onChange={(event) => setTaxClassSlug(event.target.value)}>
                 {taxClasses.map((taxClass) => <option key={taxClass.key} value={taxClass.key}>{taxClass.name}</option>)}
               </FilterDropdown>
               <input type="text" aria-label="Selected tax rate" value={displayedTaxRate} placeholder="—" disabled readOnly />

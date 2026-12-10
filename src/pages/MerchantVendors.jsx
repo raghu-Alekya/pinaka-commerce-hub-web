@@ -9,7 +9,6 @@ import Pagination from "../components/Pagination";
 import { PrimaryButton, SecondaryButton } from "../components/Buttons";
 import "../styles/merchant-vendors.css";
 import Vendors from "./Vendors";
-import { listMerchantStores } from "../api/stores";
 
 import {
     getMappedMerchantVendors,
@@ -18,7 +17,6 @@ import {
     createVendor,
     unmapMerchantVendor,
     getMappedStoreVendors,
-    getVendors,
     addStoreVendors,
     unmapStoreVendor,
 } from "../api/vendors";
@@ -222,56 +220,21 @@ export default function MerchantVendors({
             const mapped = storeScope
                 ? await pendingStoreRead(`store-vendors:${mappingId}:${searchValue}`, () => getMappedStoreVendors(mappingId, { search: searchValue }))
                 : await pendingStoreRead(`merchant-vendors:${mappingId}:${searchValue}`, () => getMappedMerchantVendors(mappingId, { search: searchValue }));
-            // Store mapping responses can contain only vendor IDs. Load the
-            // vendor records as well so the assigned rows show their details
-            // on the first visit to a store's Vendors section.
-            const storeVendorDetails = storeScope
-                ? await getVendors().catch(() => [])
-                : [];
-            let assignedStoreCounts = new Map();
-            if (storeScope && merchantId) {
-                const merchantStores = await listMerchantStores(merchantId).catch(() => []);
-                const storeIds = [...new Set([
-                    mappingId,
-                    ...merchantStores.map(store => store.value),
-                ].filter(Boolean).map(String))];
-                const storeAssignments = await Promise.all(storeIds.map(async storeId => {
-                    try {
-                        const vendorsForStore = await pendingStoreRead(
-                            `store-vendors:${storeId}:`,
-                            () => getMappedStoreVendors(storeId),
-                        );
-                        return vendorsForStore.map(idOf);
-                    } catch {
-                        return [];
-                    }
-                }));
-                assignedStoreCounts = new Map();
-                storeAssignments.forEach(vendorIds => vendorIds.forEach(vendorId => {
-                    if (vendorId) assignedStoreCounts.set(vendorId, (assignedStoreCounts.get(vendorId) || 0) + 1);
-                }));
-            }
-
             const mappedIds = mapped.map(idOf);
 
             setMasterVendors((current) => {
-                const byId = new Map(
-                    [...current, ...storeVendorDetails].map((vendor) => [idOf(vendor), vendor])
-                );
+                const byId = new Map(current.map((vendor) => [idOf(vendor), vendor]));
 
                 mapped.forEach((vendor) => {
                     const id = idOf(vendor);
                     if (!id) return;
                     const details = byId.get(id) || {};
-                    // Keep full merchant vendor details when the store mapping
-                    // endpoint returns only IDs and mapping metadata.
                     byId.set(id, {
-                        ...vendor,
                         ...details,
+                        ...vendor,
                         id,
                         vendorId: id,
                         mappingId: vendor.mappingId || details.mappingId || "",
-                        ...(storeScope ? { assignedStoreCount: assignedStoreCounts.get(id) ?? details.assignedStoreCount ?? vendor.assignedStoreCount ?? 0 } : {}),
                     });
                 });
 
@@ -446,16 +409,6 @@ useEffect(() => {
 
         try {
             let latestMappedIds = ids;
-            if (storeScope) {
-                const latestMappings = await getMappedStoreVendors(mappingId);
-                latestMappedIds = latestMappings.map(idOf);
-                setIds(latestMappedIds);
-                setMasterVendors((current) => {
-                    const byId = new Map(current.map((vendor) => [idOf(vendor), vendor]));
-                    latestMappings.forEach((vendor) => byId.set(idOf(vendor), vendor));
-                    return Array.from(byId.values());
-                });
-            }
             const merchantMappedVendors = storeScope
                 ? await getMappedMerchantVendors(merchantId)
                 : null;
@@ -571,12 +524,7 @@ useEffect(() => {
                 }
 
                 if (storeScope) {
-                    let latestIds = ids;
-                    try {
-                        latestIds = (await getMappedStoreVendors(mappingId)).map(idOf);
-                    } catch {
-                        // Continue with the latest IDs already loaded in the screen.
-                    }
+                    const latestIds = ids;
                     const idsToAdd = addedIds.filter((id) => !latestIds.includes(id));
                     if (idsToAdd.length) {
                         try {
@@ -601,7 +549,9 @@ useEffect(() => {
                 }
             }
 
-            await loadMappedVendors("", { preserveIdsWhenEmpty: storeScope });
+            // Store-scope changes are reflected in local state above; avoid an
+            // extra mapping read after a successful add/remove.
+            if (!storeScope) await loadMappedVendors();
 
             setModal(null);
             if (removingVendor) {

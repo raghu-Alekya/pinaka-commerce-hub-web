@@ -179,6 +179,22 @@ export default function Discounts({ embedded = false, storeId: storeIdProp, stor
 
   useEffect(() => {
     let active = true;
+    if (!mode || !storeId || orderLevel) return undefined;
+    if (catalogCache.current[storeId]) {
+      catalogCache.current[storeId].then(products => { if (active) setCatalogProducts(products); })
+        .catch(error => { if (active) setCatalogError(error.message || "Unable to load store products."); });
+      return () => { active = false; };
+    }
+    catalogCache.current[storeId] = pendingStoreRead(`store-products:${storeId}`, () => api.get(`/stores/${encodeURIComponent(storeId)}/catalog`))
+      .then(result => normalizeCatalog(result).products)
+      .catch(error => { delete catalogCache.current[storeId]; throw error; });
+    catalogCache.current[storeId].then(products => { if (active) setCatalogProducts(products); })
+      .catch(error => { if (active) setCatalogError(error.message || "Unable to load store products."); });
+    return () => { active = false; };
+  }, [mode, orderLevel, storeId]);
+
+  useEffect(() => {
+    let active = true;
     if (!storeId) {
       setLoading(false);
       setLoadError("Select a store before managing discounts.");
@@ -249,11 +265,8 @@ export default function Discounts({ embedded = false, storeId: storeIdProp, stor
           }
         }
         if (!active) return;
-        setCatalogProducts(catalog);
+        setCatalogProducts([]);
         const productNames = new Map();
-        catalog.forEach(product => {
-          [product.id, product.product_id, product.wordpressId, product.wordpress_id, product.payload?.id].filter(id => id != null).forEach(id => productNames.set(String(id), product.name));
-        });
         const names = value => {
           const values = Array.isArray(value) ? value : String(value ?? "").split(",").map(item => item.trim()).filter(Boolean);
           return values.map(item => {
