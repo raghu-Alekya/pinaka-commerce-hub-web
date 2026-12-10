@@ -241,18 +241,27 @@ export default function CreateStoreCategory({ categories = [], category, storeId
     if (image && !uploadedCategoryImage) return setError("Wait for the category image to finish uploading, then save again.");
     setSaving(true);
     try {
-      const taxRateValue = selectedTaxClass?.rate;
-      const taxClass = selectedTaxClass ? {
-        id: selectedTaxClass.id || selectedTaxClass.taxClassId || selectedTaxClass.tax_class_id || selectedTaxClass.slug,
-        name: selectedTaxClass.name || selectedTaxClass.tax_class_name || selectedTaxClass.slug,
-        ...(taxRateValue !== "" && taxRateValue != null && Number.isFinite(Number(taxRateValue)) ? { rate: Number(taxRateValue) } : {}),
-      } : taxClassValue === initialTaxClassValue ? categoryTaxClass ?? null : null;
+      const taxClass = selectedTaxClass
+        ? selectedTaxClass.name || selectedTaxClass.tax_class_name || selectedTaxClass.slug
+        : taxClassValue === initialTaxClassValue ? categoryTaxClass ?? null : null;
+      const selectedRate = selectedTaxClass?.rate;
+      const posTaxPercent = selectedTaxClass
+        ? selectedRate === "" || selectedRate == null || !Number.isFinite(Number(selectedRate)) ? null : String(selectedRate)
+        : taxClassValue === initialTaxClassValue ? categoryPayload.pos_tax_percent ?? null : null;
+      const {
+        pos_tax_class: _savedTaxClass,
+        pos_tax_percent: _savedTaxPercent,
+        payload: _nestedPayload,
+        ...posTaxClassPayload
+      } = categoryPayload;
       const payload = {
         category_name: name.trim(),
         slug: (slug || slugify(name)).trim(),
         parent_category_id: parentId || null,
         description: description.trim(),
-        tax_class: taxClass,
+        pos_tax_class: taxClass,
+        pos_tax_percent: posTaxPercent,
+        payload: posTaxClassPayload,
         category_image: uploadedCategoryImage || categoryImage || null,
       };
       await onSubmit(payload);
