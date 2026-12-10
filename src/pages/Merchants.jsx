@@ -808,6 +808,8 @@ function dateRangeMatch(merchant, value, from = '', to = '', now = new Date()) {
 export function CalendarField({ label, value, onChange, min, max, showLabel = true, yearMonthSelect = false }) {
   const selectedDate = value ? new Date(`${value}T00:00:00`) : null;
   const [open, setOpen] = useState(false);
+  const [openAbove, setOpenAbove] = useState(false);
+  const pickerRef = useRef(null);
   const [month, setMonth] = useState(() => selectedDate || new Date());
   const [calendarView, setCalendarView] = useState("days");
   const firstDay = new Date(month.getFullYear(), month.getMonth(), 1).getDay();
@@ -843,11 +845,11 @@ export function CalendarField({ label, value, onChange, min, max, showLabel = tr
 
   return <div className="merchant-date-field">
     {showLabel && <span>{label}</span>}
-    <div className="merchant-date-picker">
-      <button type="button" className={`merchant-date-trigger${value ? " has-value" : ""}`} aria-label={`${label}: ${displayValue}`} aria-expanded={open} onClick={() => { if (!open && selectedDate) setMonth(selectedDate); setCalendarView("days"); setOpen(current => !current); }}>
+    <div className="merchant-date-picker" ref={pickerRef}>
+      <button type="button" className={`merchant-date-trigger${value ? " has-value" : ""}`} aria-label={`${label}: ${displayValue}`} aria-expanded={open} onClick={() => { if (!open) { if (selectedDate) setMonth(selectedDate); const rect = pickerRef.current?.getBoundingClientRect(); setOpenAbove(Boolean(rect && window.innerHeight - rect.bottom < 370 && rect.top > window.innerHeight - rect.bottom)); } setCalendarView("days"); setOpen(current => !current); }}>
         <span>{displayValue}</span><CalendarDays size={16} aria-hidden="true" />
       </button>
-      {open && <div className="merchant-calendar-popover" role="dialog" aria-label={`${label} calendar`}>
+      {open && <div className={`merchant-calendar-popover${openAbove ? " open-above" : ""}`} role="dialog" aria-label={`${label} calendar`}>
         <div className="merchant-calendar-heading">
           {yearMonthSelect && calendarView !== "years" ? <button type="button" className="merchant-calendar-title" aria-label="Choose year" onClick={() => setCalendarView("years")}>
             {calendarView === "months" ? month.getFullYear() : month.toLocaleDateString("en-US", { month: "long", year: "numeric" })}

@@ -2654,6 +2654,11 @@ dialog.merchant-delete-dialog::backdrop {
   box-shadow: 0 10px 28px rgba(31, 41, 75, .16);
 }
 
+.merchant-calendar-popover.open-above {
+  top: auto;
+  bottom: calc(100% + 6px);
+}
+
 .merchant-calendar-heading,
 .merchant-calendar-heading > div,
 .merchant-calendar-footer {

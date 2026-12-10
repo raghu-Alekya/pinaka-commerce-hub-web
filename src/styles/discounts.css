@@ -253,7 +253,7 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   min-height: 0;
-  overflow: hidden;
+  overflow: visible;
   border: 1px solid #e0e4ec;
   border-radius: 11px;
   background: #fff;
@@ -323,6 +323,10 @@
 
 .discount-editor-body .coupon-form-field {
   position: relative;
+}
+
+.discount-editor-body .coupon-form-field:focus-within {
+  z-index: 40;
 }
 
 .discount-editor-body .coupon-form-field input[type="checkbox"] {

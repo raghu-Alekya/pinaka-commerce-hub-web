@@ -878,7 +878,7 @@ export default function StoreConfiguration() {
                 <PosConfiguration
                   key={store?.uuid || storeId}
                   merchantId={merchant?.id || merchant?.merchantId || merchant?.merchant_id || store?.merchantId || store?.merchant_id || store?.merchant?.id || merchantId}
-                  storeId={store?.uuid || ""}
+                  storeId={store?.uuid || storeId}
                   store={store}
                   onCurrencyChange={updateStoreCurrency}
                   embedded
@@ -1061,7 +1061,7 @@ export default function StoreConfiguration() {
 
               ) : section === "voiditems" ? (
 
-                <VoidItems store={store} />
+                <VoidItems store={store} storeId={storeId} />
 
               ) : section === "attendance" ? (
 
