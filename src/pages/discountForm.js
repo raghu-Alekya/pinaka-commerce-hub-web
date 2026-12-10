@@ -15,7 +15,23 @@ export function storedProductId(discount) {
   });
 }
 
-export function validateDiscountForm(form, { orderLevel = false } = {}) {
+export function catalogProductNames(products) {
+  const names = new Map();
+  for (const product of Array.isArray(products) ? products : []) {
+    const name = String(
+      product?.name ?? product?.product_name ?? product?.productName ?? product?.title ??
+      product?.payload?.name ?? product?.payload?.product_name ?? product?.payload?.title ?? ""
+    ).trim();
+    if (!name) continue;
+    const ids = [product?.id, product?.payload?.id, product?.wordpressId, product?.wordpress_id, catalogProductId(product)]
+      .map(value => String(value ?? "").trim())
+      .filter(Boolean);
+    ids.forEach(id => names.set(id, name));
+  }
+  return names;
+}
+
+export function validateDiscountForm(form, { orderLevel = false, mode = "" } = {}) {
   if (!form?.type) return { tab: "details", message: "Select a discount type." };
   if (orderLevel && form.type !== "auto") return { tab: "details", message: "Restaurant discounts apply to the entire order; select Auto Discount." };
   if (!String(form.code || "").trim() || !form.discount_type || form.amount === "" || form.amount == null) {
@@ -53,6 +69,15 @@ export function validateDiscountForm(form, { orderLevel = false } = {}) {
   }
   if (form.min_qty !== "" && form.max_qty !== "" && Number(form.min_qty) > Number(form.max_qty)) {
     return { tab: "limits", message: "Maximum quantity must be greater than or equal to minimum quantity." };
+  }
+  if (mode === "create") {
+    const today = localIsoDate();
+    if (form.date_starts && form.date_starts < today) {
+      return { tab: "limits", message: "Start date must be today or later." };
+    }
+    if (form.date_expires && form.date_expires < today) {
+      return { tab: "limits", message: "Expiry date must be today or later." };
+    }
   }
   if (form.date_starts && form.date_expires && form.date_starts > form.date_expires) {
     return { tab: "limits", message: "Expiry date must be on or after the start date." };
@@ -92,4 +117,8 @@ function productIdList(value) {
 
 function isUuid(value) {
   return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value);
+}
+
+function localIsoDate(date = new Date()) {
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
 }
