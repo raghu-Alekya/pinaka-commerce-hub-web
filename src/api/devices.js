@@ -210,7 +210,16 @@ export async function updateDevice(deviceId, data) {
   }
 
   const current = await getDevice(deviceId);
-  await ensureMerchantSerialIsUnique({ ...current, ...data, id: deviceId, merchantId: current?.merchantId || current?.merchant_id });
+  const serialWasProvided = data.serialNumber !== undefined || data.serial_number !== undefined || data.serial !== undefined;
+  const merchantWasProvided = data.merchantId !== undefined || data.merchant_id !== undefined || data.merchant !== undefined;
+  const nextSerial = normalizedSerial(data.serialNumber || data.serial_number || data.serial || current?.serial);
+  const currentSerial = normalizedSerial(current?.serial || current?.serialNumber || current?.serial_number);
+  const nextMerchantId = String(data.merchantId || data.merchant_id || data.merchant || current?.merchantId || current?.merchant_id || "");
+  const currentMerchantId = String(current?.merchantId || current?.merchant_id || "");
+
+  if ((serialWasProvided && nextSerial !== currentSerial) || (merchantWasProvided && nextMerchantId !== currentMerchantId)) {
+    await ensureMerchantSerialIsUnique({ ...current, ...data, id: deviceId, merchantId: nextMerchantId });
+  }
   const payload = toDevicePayload(data, { includeMerchant: false });
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 30000);
