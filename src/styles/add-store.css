@@ -2276,6 +2276,7 @@
 .sf-employees-table th:nth-child(2), .sf-employees-table td:nth-child(2) { min-width: 180px; }
 .sf-employees-table .sf-employee-name { color: #2c3a55; font-weight: 600; }
 .sf-employees-table th:nth-child(3), .sf-employees-table td:nth-child(3) { min-width: 115px; }
+.sf-employees-table th:nth-child(4), .sf-employees-table td:nth-child(4) { min-width: 180px; }
 .sf-employees-table th:nth-child(6), .sf-employees-table td:nth-child(6) { min-width: 145px; }
 .sf-employees-table th:nth-child(7), .sf-employees-table td:nth-child(7) { min-width: 155px; }
 .sf-employees-table th:last-child, .sf-employees-table td:last-child { min-width: 105px; }

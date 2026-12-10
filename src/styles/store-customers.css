@@ -483,6 +483,9 @@
     border-collapse: collapse;
 }
 
+.store-customers-table th:nth-child(2),
+.store-customers-table td:nth-child(2) { min-width: 180px; }
+
 .store-customers-table th {
     height: 44px;
     padding: 0 14px;

@@ -126,6 +126,9 @@
   white-space: nowrap;
 }
 
+.pch-users-table th:nth-child(5),
+.pch-users-table td:nth-child(5) { min-width: 170px; }
+
 .pch-users-table tbody tr:last-child td { border-bottom: 0; }
 .pch-users-table tbody tr:hover { background: #fbfcff; }
 .pch-users-table td strong { color: #354159; font-weight: 600; }
