@@ -379,8 +379,8 @@
 /* =========================================================
    BACK TO EMPLOYEES BUTTON
 ========================================================= */
-.add-employee-back-button,
-.merchant-employee-create-page .store-config-back-button {
+.add-employee-back-button:not(.pch-button),
+.merchant-employee-create-page .store-config-back-button:not(.pch-button) {
   display: inline-flex !important;
   align-items: center !important;
   justify-content: center !important;

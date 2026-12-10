@@ -4,7 +4,7 @@ import { uploadStoreImage } from "../api/storeImages";
 import { getPosCurrencyTax } from "./pos/currency-tax/api";
 import { storeMediaApi } from "../api/media";
 import FilterDropdown from "../components/FilterDropdown";
-import { PrimaryButton, SecondaryButton } from "../components/Buttons";
+import { BackButton, PrimaryButton, SecondaryButton } from "../components/Buttons";
 import "../styles/create-store-category.css";
 
 const slugify = (value) => value.toLowerCase().trim()
@@ -274,7 +274,7 @@ export default function CreateStoreCategory({ categories = [], category, storeId
   return <main className="create-category-page">
       <header className="create-category-header">
         <div><div><h2 id="create-category-title">{category ? "Edit Category" : "Add Category"}</h2><p>Enter the details of the category.</p></div></div>
-        <button type="button" className="create-category-back" onClick={onClose}><i className="bi bi-arrow-left" /> Back to Categories</button>
+        <BackButton onClick={onClose}>Back to Categories</BackButton>
       </header>
       <form className="create-category-form" onSubmit={submit}>
         <section className="create-category-card">

@@ -21,7 +21,7 @@ import {
 } from "lucide-react";
 
 import FilterDropdown from "../components/FilterDropdown";
-import { PrimaryButton, SecondaryButton } from "../components/Buttons";
+import { BackButton, PrimaryButton, SecondaryButton } from "../components/Buttons";
 import { CalendarField } from "./Merchants";
 import "../styles/add-merchant-employee.css";
 import "../styles/merchant-form-shared.css";
@@ -420,14 +420,12 @@ export function MerchantEmployeeForm({
           <h1>Add Employee</h1>
         </div>
         {!embedded && (
-          <button
-            type="button"
-            className="add-employee-back-button"
+          <BackButton
             disabled={saving}
             onClick={handleBack}
           >
-            <i className="bi bi-arrow-left" aria-hidden="true" /> Back to Employees
-          </button>
+            Back to Employees
+          </BackButton>
         )}
       </div>
 

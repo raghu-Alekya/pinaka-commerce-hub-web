@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { BackButton } from "../components/Buttons";
 import FilterDropdown from "../components/FilterDropdown";
 import Pagination from "../components/Pagination";
 import BentoDetailModal from "../components/BentoDetailModal";
@@ -357,7 +358,7 @@ export default function StoreCustomers({
         {selectedCustomerType && (
           <div className="store-customers-header-actions">
             {selectedCustomerType === "paylater" && <button type="button" className="store-customers-create-btn" disabled={loading || creatingCustomer} onClick={() => { setCreateError(""); setShowCreateForm(true); }}><i className="bi bi-plus-lg" aria-hidden="true" />Create Customer</button>}
-            <button type="button" className="store-customers-back-btn" onClick={() => { setSelectedCustomerType(""); setSearch(""); setCurrentPage(1); }}><i className="bi bi-arrow-left" aria-hidden="true" />All customer types</button>
+            <BackButton onClick={() => { setSelectedCustomerType(""); setSearch(""); setCurrentPage(1); }}>All customer types</BackButton>
           </div>
         )}
 

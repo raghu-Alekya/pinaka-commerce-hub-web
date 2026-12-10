@@ -3,7 +3,7 @@ import { api } from "../api/http";
 import { getStoreCategories, readCategoryPayload } from "../api/categories";
 import { formatCurrency } from "../utils/currency";
 import ListActions from "../components/ListActions";
-import { PrimaryButton, SecondaryButton } from "../components/Buttons";
+import {BackButton, PrimaryButton, SecondaryButton } from "../components/Buttons";
 import FiltersBar from "../components/FiltersBar";
 import Pagination from "../components/Pagination";
 import FilterDropdown from "../components/FilterDropdown";
@@ -240,7 +240,7 @@ function DynamicPricing({ storeId: storeIdProp, store, embedded = false }) {
   if (editorOpen) {
     return <div className={`dynamic-pricing-page${embedded ? " is-embedded" : ""}`}>
       <div className="dynamic-pricing-header is-editor"><div><h1>{editingId ? "Edit dynamic price" : "Create dynamic price"}</h1><p>Configure time based pricing rules for a product or category.</p></div>
-        <SecondaryButton className="dynamic-pricing-back" onClick={startCreate}><i className="bi bi-arrow-left" /> Back to Dynamic Pricing</SecondaryButton></div>
+        <BackButton onClick={startCreate}> Back to Dynamic Pricing</BackButton></div>
       {notice && <div className="dynamic-pricing-popup-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setNotice(""); }}>
         <div className="dynamic-pricing-popup" role="alertdialog" aria-modal="true" aria-labelledby="dynamic-pricing-popup-title" aria-describedby="dynamic-pricing-popup-message" onKeyDown={(event) => { if (event.key === "Escape") setNotice(""); }}>
           <div className="dynamic-pricing-popup-icon"><i className="bi bi-exclamation-circle" aria-hidden="true" /></div>

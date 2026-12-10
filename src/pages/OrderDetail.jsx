@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { BackButton } from "../components/Buttons";
 import { Link, useLocation, useParams, useSearchParams } from "react-router-dom";
 import { ArrowLeft, ShoppingBag, CreditCard, CircleDollarSign, Package, ReceiptText, Award } from "lucide-react";
 import { formatMoney, getOrder, normalizeOrderStatus } from "../api/orders";
@@ -824,9 +825,7 @@ export default function OrderDetail({ embedded = false, orderId: providedOrderId
               {view.status}
             </span>
           )}
-          {embedded && <button type="button" className="order-detail-back-button" onClick={onBack}>
-            <ArrowLeft size={16} /> Back
-          </button>}
+          {embedded && <BackButton onClick={onBack}>Back</BackButton>}
         </div>
       </div>
 

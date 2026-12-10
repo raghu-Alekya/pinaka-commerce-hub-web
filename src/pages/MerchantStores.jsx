@@ -7,7 +7,7 @@ import { activateStore, deactivateStore } from "../api/stores";
 import { endpoints } from "../api/endpoints";
 import DeleteConfirmationDialog from "../components/DeleteConfirmationDialog";
 import Pagination from "../components/Pagination";
-import { PrimaryButton } from "../components/Buttons";
+import { BackButton, PrimaryButton } from "../components/Buttons";
 import FiltersBar from "../components/FiltersBar";
 import ListActions from "../components/ListActions";
 
@@ -304,12 +304,12 @@ export default function MerchantStores({
 
       {!embedded && (
         <div className="breadcrumb-area">
-          <button
+          <BackButton
             className="link-button"
             onClick={() => nav(`/merchants?view=${encodeURIComponent(merchantId || '')}&tab=stores`)}
           >
-            <i className="bi bi-arrow-left" /> Merchants
-          </button>
+            Merchants
+          </BackButton>
 
           <span>/</span>
 
@@ -364,7 +364,6 @@ export default function MerchantStores({
                 <p> Manage the store locations for this merchant. </p>
               </div>
               <PrimaryButton
-                className="btn-new-store"
                 onClick={handleNewStore}
               >
                 <i className="bi bi-plus-lg" />

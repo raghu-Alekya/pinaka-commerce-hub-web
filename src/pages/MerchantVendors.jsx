@@ -6,7 +6,7 @@ import FiltersBar from "../components/FiltersBar";
 import FilterDropdown from "../components/FilterDropdown";
 import ListActions from "../components/ListActions";
 import Pagination from "../components/Pagination";
-import { PrimaryButton, SecondaryButton } from "../components/Buttons";
+import { BackButton, PrimaryButton, SecondaryButton } from "../components/Buttons";
 import "../styles/merchant-vendors.css";
 import Vendors from "./Vendors";
 
@@ -720,7 +720,7 @@ useEffect(() => {
                     <h2>Add New Vendor</h2>
                     <p>Add vendor details for this merchant.</p>
                 </div>
-                <button type="button" className="store-config-back-button" disabled={busy} onClick={close}>← Back to Vendors</button>
+                <BackButton disabled={busy} onClick={close}>Back to Vendors</BackButton>
             </header>
             <div className="mv-create-content"><Vendors formOnly onCreate={createAndAssignVendor} onCancel={close} /></div>
         </section>
@@ -733,7 +733,7 @@ useEffect(() => {
                     <h2 className="mv-existing-title"> Add Existing Vendor</h2>
                     <p>Choose one or more vendors to add to this {entityName}.</p>
                 </div>
-                <button type="button" className="store-config-back-button" disabled={busy} onClick={close}>← Back to Vendors</button>
+                <BackButton disabled={busy} onClick={close}>Back to Vendors</BackButton>
             </header>
 
             <div className="mv-existing-content">

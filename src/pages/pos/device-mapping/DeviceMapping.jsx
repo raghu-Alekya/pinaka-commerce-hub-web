@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { BackButton, PrimaryButton, SecondaryButton } from "../../../components/Buttons";
 import Pagination from "../../../components/Pagination";
 import FiltersBar from "../../../components/FiltersBar";
 import ListActions from "../../../components/ListActions";
@@ -232,7 +233,7 @@ export function DeviceMapping({ onBack }) {
   if (view === "picker") return <section className="merchant-vendors mv-create-page mv-existing-page mv-device-picker">
     <header className="mv-card mv-header">
       <div><h2>Add Existing Device</h2><p>Choose one or more devices to map to this store.</p></div>
-      <button type="button" className="pc-button pos-config-heading-back" onClick={backToMapped}><i className="bi bi-arrow-left" aria-hidden="true" /> Back to Mapped Devices</button>
+      <BackButton onClick={backToMapped}>Back to Mapped Devices</BackButton>
     </header>
     <div className="mv-existing-content">
       {error && <p role="alert" className="mv-error">{error}</p>}
@@ -263,7 +264,7 @@ export function DeviceMapping({ onBack }) {
         pageSize={pageSize} onPageChange={setPage} onPageSizeChange={changePageSize}
         itemLabel="devices" showWhenEmpty pageSizeOptions={[5, 10, 25, 50, 100]} />
     </div>
-    <footer className="mv-existing-footer"><div className="mv-popup-actions"><button type="button" disabled={savingSelection} onClick={backToMapped}>Cancel</button><button type="button" disabled={!selection.length || savingSelection} className="mv-primary" onClick={addSelected}>{savingSelection ? "Saving…" : "Add Selected"}</button></div></footer>
+    <footer className="mv-existing-footer"><div className="mv-popup-actions"><SecondaryButton disabled={savingSelection} onClick={backToMapped}>Cancel</SecondaryButton><PrimaryButton disabled={!selection.length || savingSelection} onClick={addSelected}>{savingSelection ? "Saving…" : "Add Selected"}</PrimaryButton></div></footer>
     <BentoDetailModal
       open={Boolean(viewingDevice)}
       onClose={() => setViewingDevice(null)}
@@ -293,7 +294,7 @@ export function DeviceMapping({ onBack }) {
   </section>;
 
   return <section className="merchant-vendors mv-device-mapped-page">
-    <header className="mv-card mv-header pc-heading"><div className="pc-heading-title"><span className="pc-icon"><i className="bi bi-pc-display" aria-hidden="true" /></span><div><h2>Devices</h2><p>These are the devices mapped to this store.</p></div></div><div className="mv-device-header-actions pc-heading-actions"><button type="button" className="pc-button pos-config-heading-back" onClick={onBack}><i className="bi bi-arrow-left" aria-hidden="true" /> Back</button><button type="button" className="mv-primary" onClick={openPicker}>＋ Add Existing Device</button></div></header>
+    <header className="mv-card mv-header pc-heading"><div className="pc-heading-title"><span className="pc-icon"><i className="bi bi-pc-display" aria-hidden="true" /></span><div><h2>Devices</h2><p>These are the devices mapped to this store.</p></div></div><div className="mv-device-header-actions pc-heading-actions"><BackButton onClick={onBack} /><PrimaryButton className="mv-primary" onClick={openPicker}>＋ Add Existing Device</PrimaryButton></div></header>
     {error && <p role="alert" className="mv-error">{error}</p>}
     <section className="mv-card mv-device-list-card">
       <FiltersBar

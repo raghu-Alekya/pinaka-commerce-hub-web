@@ -6,7 +6,7 @@ import FilterDropdown from "../components/FilterDropdown";
 import Pagination from "../components/Pagination";
 import DeleteConfirmationDialog from "../components/DeleteConfirmationDialog";
 import ListActions from "../components/ListActions";
-import { PrimaryButton, SecondaryButton } from "../components/Buttons";
+import { BackButton, PrimaryButton, SecondaryButton } from "../components/Buttons";
 import { CalendarField } from "./Merchants";
 import { buildDiscountPayload, catalogProductId, catalogProductIds, catalogProductNames, storedProductId, validateDiscountForm } from "./discountForm";
 import { normalizeCatalog, normalizeProduct, productsApi } from "../api/products";
@@ -218,7 +218,8 @@ export default function Discounts({ embedded = false, storeId: storeIdProp, stor
           const response = await api.get(`/api/v1/store/${encodeURIComponent(storeId)}/dynamic-pricing/products?search=${encodeURIComponent(form.product)}`);
           const rows = Array.isArray(response) ? response
             : response?.products ?? response?.data?.products ?? response?.data?.items ?? response?.items ?? [];
-          record = rows.find(item => catalogProductIds(normalizeProduct(item)).includes(String(form.product)));
+          record = rows.find(item => catalogProductIds(normalizeProduct(item)).includes(String(form.product)))
+            ?? (rows.length === 1 ? rows[0] : null);
           if (!record) throw new Error("The selected product could not be found in this store's catalog.");
         }
         const product = normalizeProduct(record);
@@ -560,7 +561,7 @@ export default function Discounts({ embedded = false, storeId: storeIdProp, stor
             <h1>{mode === "edit" ? "Edit discount" : "Create discount"}</h1>
             <p>{orderLevel ? "Order-level discount settings" : `${typeLabel(form.type)} settings`}</p>
           </div>
-          <SecondaryButton className="coupon-form-cancel coupon-editor-back store-config-back-button" onClick={closeEditor}><i className="bi bi-arrow-left" /> Back to Discounts</SecondaryButton>
+          <BackButton onClick={closeEditor}>Back to Discounts</BackButton>
         </div>
         <form className="discount-editor-layout" onSubmit={saveDiscount} autoComplete="off">
           <div className="discount-editor-main">

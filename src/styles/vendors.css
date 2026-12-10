@@ -104,7 +104,7 @@
    ========================================================= */
 
 .vendors-primary-button,
-.vendors-save-button {
+.vendors-save-button:not(.pch-button) {
   border: 0;
   background: #5143bc;
   color: #ffffff;
@@ -127,12 +127,12 @@
 }
 
 .vendors-primary-button:hover,
-.vendors-save-button:hover {
+.vendors-save-button:not(.pch-button):hover {
   background: #5b43d1;
 }
 
 .vendors-primary-button:active,
-.vendors-save-button:active {
+.vendors-save-button:not(.pch-button):active {
   transform: translateY(1px);
 }
 
@@ -326,13 +326,13 @@
   margin-top: 10px;
 }
 
-.vendors-clear-button {
+.vendors-clear-button:not(.pch-button) {
   border: 1px solid #dce8f4;
   background: #ffffff;
   color: #25466f;
 }
 
-.vendors-clear-button:hover {
+.vendors-clear-button:not(.pch-button):hover {
   border-color: #c8d8eb;
   background: #f8fbff;
 }
@@ -1692,7 +1692,7 @@
   font-size: 14px;
 }
 
-.vendors-create-page .vendors-clear-button {
+.vendors-create-page .vendors-clear-button:not(.pch-button) {
   border-color: #5143bc;
   color: #5143bc;
   background: #f5f7fb;

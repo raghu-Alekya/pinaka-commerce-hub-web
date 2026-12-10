@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { BackButton } from "../../../components/Buttons";
 import "../../styles/pos-configuration.css";
 import { CashRegisterIcon, PosSettingsContext, SettingsChangeDialog, snapshotKey } from "./shared";
 import { OpeningBalanceSettings } from "./opening-balance/OpeningBalanceSettings";
@@ -223,14 +224,7 @@ export default function PosConfiguration({ merchantId, storeId, store } = {}) {
 
             <div className="pos-config-detail-header">
 
-                <button
-                    type="button"
-                    className="pos-back-button"
-                    onClick={() => requestLeave(null)}
-                >
-                    <i className="bi bi-arrow-left" />
-                    <span>Back</span>
-                </button>
+                <BackButton className="pos-back-button" onClick={() => requestLeave(null)} />
 
             </div>
 

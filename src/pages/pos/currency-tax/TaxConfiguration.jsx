@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { PrimaryButton, SecondaryButton } from "../../../components/Buttons";
 import FilterDropdown from "../../../components/FilterDropdown";
 import { ApiError } from "../../../api/http";
 import { getCurrencySymbol } from "../../../utils/currency";
@@ -241,7 +242,11 @@ export function TaxConfiguration() {
                 HEADER
             ================================================= */}
 
-            <ConfigHeader />
+            <ConfigHeader
+                icon="gear"
+                title="Currency & Taxes"
+                description="Set your store currency and tax configuration."
+            />
 
 
             {/* =================================================
@@ -627,24 +632,18 @@ export function TaxConfiguration() {
                 ACTIONS
             ================================================= */}
 
-            <div className="currency-tax-actions pos-form-actions">
+            <div className="currency-tax-actions">
 
-                <button
-                    type="button"
-                    className="currency-tax-back-button"
-                    onClick={() => settings.requestLeave(null)}
-                >Cancel</button>
+                <SecondaryButton onClick={() => settings.requestLeave(null)}>Cancel</SecondaryButton>
 
-                <button
-                    type="button"
-                    className="currency-tax-save-button"
+                <PrimaryButton
                     onClick={saveTaxConfiguration}
                     disabled={saving || updatingTaxEnabled || !classesLoaded}
                 >
                     {saving
                         ? "Saving..."
                         : "Save Changes"}
-                </button>
+                </PrimaryButton>
 
             </div>
 

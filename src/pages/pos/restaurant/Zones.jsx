@@ -1,5 +1,6 @@
 import { listStoreZones } from "../../../api/zones";
 import { useEffect, useMemo, useState } from "react";
+import { PrimaryButton } from "../../../components/Buttons";
 import FiltersBar from "../../../components/FiltersBar";
 import ListActions from "../../../components/ListActions";
 import Pagination from "../../../components/Pagination";
@@ -54,9 +55,9 @@ export default function Zones({ merchantId, storeId }) {
           <p>Manage restaurant dining zones.</p>
         </div>
         <div className="page-actions">
-          <button className="add-store-btn btn-primary" type="button" disabled>
+          <PrimaryButton disabled>
             <i className="bi bi-plus-lg" /> Add Zone
-          </button>
+          </PrimaryButton>
         </div>
       </div>
 

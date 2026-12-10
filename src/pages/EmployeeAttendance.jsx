@@ -1,4 +1,5 @@
 import FilterDropdown from "../components/FilterDropdown";
+import { BackButton } from "../components/Buttons";
 import ListActions from "../components/ListActions";
 import Pagination from "../components/Pagination";
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -277,9 +278,7 @@ export function AttendanceDetails({ record, store, onBack }) {
           <p>View attendance information for the selected date.</p>
         </div>
 
-        <button type="button" onClick={onBack}>
-          <i className="bi bi-arrow-left" /> Back to Attendance
-        </button>
+        <BackButton onClick={onBack}>Back to Attendance</BackButton>
       </header>
 
       <section className="ea-details-card">

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { PrimaryButton, SecondaryButton } from "../../../components/Buttons";
 import FilterDropdown from "../../../components/FilterDropdown";
 import ListActions from "../../../components/ListActions";
 import Pagination from "../../../components/Pagination";
@@ -126,8 +127,8 @@ export function RegisterConfiguration({ value, mappings, onSave, onBack }) {
     });
     return <section className="pc-screen">
         <ConfigHeader icon="cash-register" title="Cash Register Settings" description="Configure registers, assigned POS devices and cash limits.">
-            <button type="button" className="pc-button pc-primary" disabled={!!editor}
-                onClick={() => openEditor({ id: newRecordId(), name: "", pos: "", maxCash: "", safeDrop: true, status: "Active" })}>+ Add Register</button>
+            <PrimaryButton disabled={!!editor}
+                onClick={() => openEditor({ id: newRecordId(), name: "", pos: "", maxCash: "", safeDrop: true, status: "Active" })}>+ Add Register</PrimaryButton>
         </ConfigHeader>
         {editor && <form className="pc-editor cash-register-editor" onSubmit={apply} autoComplete="off">
             <div className="cash-register-editor-heading">
@@ -143,7 +144,7 @@ export function RegisterConfiguration({ value, mappings, onSave, onBack }) {
                 <ConfigField label="Status"><FilterDropdown value={editor.status} onChange={(e) => update("status", e.target.value)}><option>Active</option><option>Inactive</option></FilterDropdown></ConfigField>
                 <ConfigSwitch label="Safe Drop Enabled" checked={editor.safeDrop} onChange={(next) => update("safeDrop", next)} />
             </div>
-            <div className="pc-editor-actions cash-register-editor-actions"><button type="button" className="pc-button" onClick={() => { setEditor(null); setError(""); setMessage(""); }}>Cancel</button><button className="pc-button pc-primary" type="submit">{rows.some((row) => row.id === editor.id) ? "Update Register" : "Add Register"}</button></div>
+            <div className="pc-editor-actions cash-register-editor-actions"><SecondaryButton onClick={() => { setEditor(null); setError(""); setMessage(""); }}>Cancel</SecondaryButton><PrimaryButton type="submit">{rows.some((row) => row.id === editor.id) ? "Update Register" : "Add Register"}</PrimaryButton></div>
         </form>}
         {error && <p className="pc-error" role="alert">{error}</p>}
         <div className="pc-table-wrap"><table className="pc-table"><caption className="pc-sr-only">Configured cash registers</caption>

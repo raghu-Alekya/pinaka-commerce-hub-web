@@ -5,7 +5,7 @@ import Pagination from "../components/Pagination";
 import BentoDetailModal from "../components/BentoDetailModal";
 import DeleteConfirmationDialog from "../components/DeleteConfirmationDialog";
 import ListActions from "../components/ListActions";
-import { PrimaryButton, SecondaryButton } from "../components/Buttons";
+import { BackButton, PrimaryButton, SecondaryButton } from "../components/Buttons";
 import { CalendarField } from "./Merchants";
 import { api, pendingStoreRead } from "../api/http";
 import { catalogProductId } from "./discountForm";
@@ -489,7 +489,6 @@ export default function Coupons({
                 <div className="coupons-header-actions">
 
                     <PrimaryButton
-                        className="coupon-create-btn"
                         onClick={openCreate}
                         disabled={!storeId}
                     >
@@ -1029,7 +1028,7 @@ function CouponEditor({ mode, form, setForm, error, busy, products = [], categor
                         <p>Set coupon details and optional restrictions.</p>
                     </div>
                 </div>
-                <SecondaryButton className="coupon-form-cancel coupon-editor-back store-config-back-button" onClick={onClose}><i className="bi bi-arrow-left" /> Back to Coupons</SecondaryButton>
+                <BackButton onClick={onClose}>Back to Coupons</BackButton>
                 </header>
                 <section className="coupon-editor-layout">
                     <nav className="coupon-editor-tabs" role="tablist" aria-label="Coupon settings">

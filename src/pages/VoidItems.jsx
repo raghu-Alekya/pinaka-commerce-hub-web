@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { BackButton } from "../components/Buttons";
 import "../styles/store-shifts.css";
 import "../styles/void-items.css";
 import FiltersBar from "../components/FiltersBar";
@@ -99,7 +100,7 @@ function VoidItems({ store, storeId: storeIdProp }) {
     return <section className="sm-screen pb-4 void-items-detail" aria-label="Void item details">
       <header className="sm-detail-heading">
         <div><h1>Void Item Details</h1><p>Details for the selected voided item.</p></div>
-        <button type="button" className="sm-button-outline" onClick={() => setSelectedItem(null)}><i className="bi bi-arrow-left" aria-hidden="true" /> Back to Void Items</button>
+        <BackButton onClick={() => setSelectedItem(null)}>Back to Void Items</BackButton>
       </header>
       <section className="sm-detail-overview void-items-detail-card">
         <div className="sm-info-block">
