@@ -89,15 +89,57 @@ export function normalizeDevice(device) {
 /**
  * GET /devices
  */
+export async function listDevicesWithSummary() {
+  const pageLimit = 100;
+  const readPage = (page) => {
+    const query = new URLSearchParams({ page: String(page), limit: String(pageLimit), per_page: String(pageLimit) });
+    return readDevice(`${endpoints.devices}?${query}`);
+  };
+  const rowsFor = (response) => {
+    const unwrapped = unwrapDevice(response);
+    return Array.isArray(unwrapped)
+      ? unwrapped
+      : unwrapped?.devices || unwrapped?.items || [];
+  };
+  const firstPage = await readPage(1);
+  const firstRows = rowsFor(firstPage);
+  const responseRoots = [firstPage, firstPage?.data, firstPage?.result, unwrapDevice(firstPage)];
+  const summary = responseRoots.map((root) => root?.summary).find((value) => value && typeof value === "object") || null;
+  const pagination = firstPage?.pagination ?? firstPage?.data?.pagination ?? firstPage?.meta ?? firstPage?.data?.meta ?? {};
+  const totalCount = Number(firstPage?.count ?? firstPage?.total ?? firstPage?.data?.count ?? firstPage?.data?.total ?? 0);
+  const declaredPages = Number(pagination.total_pages ?? pagination.totalPages ?? pagination.pages ?? 0);
+  let pageCount = Number.isFinite(declaredPages) && declaredPages > 0
+    ? declaredPages
+    : totalCount > firstRows.length && firstRows.length > 0
+      ? Math.ceil(totalCount / firstRows.length)
+      : firstRows.length >= pageLimit ? 100 : 1;
+  pageCount = Math.min(pageCount, 100);
+
+  const remainingPages = pageCount > 1
+    ? await Promise.all(Array.from({ length: pageCount - 1 }, (_, index) => readPage(index + 2)))
+    : [];
+  const pages = [firstPage, ...remainingPages];
+  if (totalCount === 0 && !declaredPages && firstRows.length >= pageLimit) {
+    for (let page = pages.length + 1; page <= 100; page += 1) {
+      const response = await readPage(page);
+      const rows = rowsFor(response);
+      if (!rows.length) break;
+      pages.push(response);
+      if (rows.length < pageLimit) break;
+    }
+  }
+
+  const items = pages.flatMap(rowsFor);
+  const devices = [...new Map(items.map((item, index) => {
+    const device = normalizeDevice(item);
+    return [String(device?.id || `device-row-${index}`), device];
+  })).values()].filter(Boolean);
+  return { devices, summary, count: totalCount || devices.length };
+}
+
 export async function listDevices() {
-  const response = await readDevice(endpoints.devices);
-
-  const unwrapped = unwrapDevice(response);
-  const items = Array.isArray(unwrapped)
-    ? unwrapped
-    : unwrapped?.devices || unwrapped?.items || [];
-
-  return items.map(normalizeDevice);
+  const result = await listDevicesWithSummary();
+  return result.devices;
 }
 
 /** GET /devices/available?merchant_id=:merchantId */
@@ -231,6 +273,7 @@ export async function deleteDevice(deviceId) {
 
 export const devicesApi = {
   list: listDevices,
+  listWithSummary: listDevicesWithSummary,
   listByMerchantId: getDevicesByMerchantId,
   listAllByMerchantId: listAllDevicesByMerchantId,
   get: getDevice,

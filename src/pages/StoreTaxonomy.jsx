@@ -240,7 +240,7 @@ export default function StoreTaxonomy({
       childrenByParent.set(key, children);
     });
 
-    setCategories(categoryRows.map((item) => {
+    if (Array.isArray(data.categories)) setCategories(categoryRows.map((item) => {
       const rawParent = item.parentId ?? item.parent_id ?? item.parentCategoryId ?? item.parent_category_id ?? item.parent;
       const parentId = rawParent && typeof rawParent === "object"
         ? (rawParent.id ?? rawParent.wordpressId ?? rawParent.wordpress_id)
@@ -256,7 +256,7 @@ export default function StoreTaxonomy({
       productCount: Number(item.productCount ?? item.product_count ?? item.count ?? 0),
       status: item.status || "Active",
     };}));
-    setTags((Array.isArray(data.tags) ? data.tags : []).map((item) => {
+    if (Array.isArray(data.tags)) setTags(data.tags.map((item) => {
       const payload = readTagPayload(item);
       return ({
       ...item,
@@ -270,14 +270,15 @@ export default function StoreTaxonomy({
   }, []);
 
   const refreshTaxonomies = useCallback(async (signal) => {
-    const [categories, tags] = await Promise.all([
-      getStoreCategories(storeId, { signal }),
-      getStoreTags(storeId, { signal }),
-    ]);
-    const response = { categories, tags };
+    const response = {};
+    if (activeTab === "categories") {
+      response.categories = await getStoreCategories(storeId, { signal });
+    } else if (activeTab === "tags") {
+      response.tags = await getStoreTags(storeId, { signal });
+    }
     applyTaxonomies(response);
     return response;
-  }, [applyTaxonomies, storeId]);
+  }, [activeTab, applyTaxonomies, storeId]);
 
   const refreshAttributes = useCallback(async (signal) => {
     if (!merchantId || !storeId) return;

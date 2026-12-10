@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import FilterDropdown from "../components/FilterDropdown";
 import Pagination from "../components/Pagination";
 import BentoDetailModal from "../components/BentoDetailModal";
-import { apiRequest } from "../api/http";
+import { apiRequest, pendingStoreRead } from "../api/http";
 import { isUuid } from "../api/storeDetails";
 import "../styles/store-customers.css";
 import { isGroceryStore } from "../utils/storeType";
@@ -77,13 +77,14 @@ function normalizeCustomers(rows, customerType) {
 }
 
 async function fetchStoreCustomerType(merchantId, storeId, customerType) {
-  const response = customerType === "loyalty"
-    ? await apiRequest("/connector/api/v1/loyalty/get-all-customers", {
+  const requestKey = `store-customers:${customerType}:${merchantId}:${storeId}`;
+  const response = await pendingStoreRead(requestKey, () => customerType === "loyalty"
+    ? apiRequest("/connector/api/v1/loyalty/get-all-customers", {
         headers: { "x-merchant-id": merchantId, "x-store-id": storeId },
       })
-    : await apiRequest(`/connector/api/v1/stores/${encodeURIComponent(storeId)}/pay-later/customers`, {
+    : apiRequest(`/connector/api/v1/stores/${encodeURIComponent(storeId)}/pay-later/customers`, {
         headers: { "x-merchant-id": merchantId },
-      });
+      }));
   const responseRows = responseCustomers(response);
   const rows = customerType === "loyalty"
     ? responseRows.filter((customer) => customer.customer_type === "loyalty")

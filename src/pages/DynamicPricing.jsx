@@ -133,34 +133,22 @@ function DynamicPricing({ storeId: storeIdProp, store, embedded = false }) {
   const [catalogError, setCatalogError] = useState("");
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
+  const editorOpen = Boolean(form._creating || editingId || form.targetId || form.typeRules.length || form.dateRules.length);
 
   useEffect(() => {
     if (!storeId) return;
     setRules([]);
     let active = true;
-    Promise.all([
-      getStoreCategories(storeId),
-      api.get(pricingPath(storeId)),
-    ]).then(([categories, pricingRecords]) => {
+    api.get(pricingPath(storeId)).then((pricingRecords) => {
       if (!active) return;
-      const nextCatalog = { categories: (Array.isArray(categories) ? categories : []).map((category) => {
-        const payload = readCategoryPayload(category);
-        return {
-          ...category,
-          id: category.id ?? category.slug ?? category.category_name ?? category.name,
-          name: category.name || category.category_name || category.categoryName || payload.category_name || payload.categoryName || payload.name || category.title || "Unnamed category",
-          parentId: category.parentId ?? category.parent_id ?? category.parent_category_id ?? payload.parent_category_id ?? "",
-        };
-      }) };
-      setCatalog(nextCatalog);
-      setRules(pricingRecords.map((record) => fromApi(record, nextCatalog)));
+      setRules(pricingRecords.map((record) => fromApi(record, catalog)));
       setCatalogError("");
     }).catch((error) => { if (active) setCatalogError(error.message || "Unable to load dynamic prices and categories."); });
     return () => { active = false; };
   }, [storeId]);
 
   useEffect(() => {
-    if (!storeId || form.targetType !== "product") return;
+    if (!editorOpen || !storeId || form.targetType !== "product") return;
     let active = true;
     setProductLoading(true);
     const timer = setTimeout(() => {
@@ -170,7 +158,23 @@ function DynamicPricing({ storeId: storeIdProp, store, embedded = false }) {
         .finally(() => { if (active) setProductLoading(false); });
     }, targetSearch ? 250 : 0);
     return () => { active = false; clearTimeout(timer); };
-  }, [storeId, form.targetType, targetSearch]);
+  }, [editorOpen, storeId, form.targetType, targetSearch]);
+
+  useEffect(() => {
+    if (!editorOpen || !storeId || form.targetType !== "category") return;
+    let active = true;
+    getStoreCategories(storeId).then((categories) => {
+      if (!active) return;
+      setCatalog({ categories: (Array.isArray(categories) ? categories : []).map((category) => {
+        const payload = readCategoryPayload(category);
+        return { ...category, id: category.id ?? category.slug ?? category.category_name ?? category.name,
+          name: category.name || category.category_name || category.categoryName || payload.category_name || payload.categoryName || payload.name || category.title || "Unnamed category",
+          parentId: category.parentId ?? category.parent_id ?? category.parent_category_id ?? payload.parent_category_id ?? "" };
+      }) });
+      setCatalogError("");
+    }).catch((error) => { if (active) setCatalogError(error.message || "Unable to load categories."); });
+    return () => { active = false; };
+  }, [editorOpen, storeId, form.targetType]);
 
   const targets = useMemo(() => form.targetType === "product" ? productOptions : flattenCategories(catalog.categories), [catalog, form.targetType, productOptions]);
   const visibleTargets = useMemo(() => form.targetType === "product" ? targets.slice(0, 10) : targets.filter((item) => item.name?.toLowerCase().includes(targetSearch.toLowerCase())).slice(0, 10), [form.targetType, targets, targetSearch]);
@@ -233,7 +237,7 @@ function DynamicPricing({ storeId: storeIdProp, store, embedded = false }) {
   const currency = store?.currency || "USD";
   const currencySymbol = store?.currencySymbol;
 
-  if (form.name || editingId || form.targetId || form.typeRules.length || form.dateRules.length || form._creating) {
+  if (editorOpen) {
     return <div className={`dynamic-pricing-page${embedded ? " is-embedded" : ""}`}>
       <div className="dynamic-pricing-header is-editor"><div><h1>{editingId ? "Edit dynamic price" : "Create dynamic price"}</h1><p>Configure time based pricing rules for a product or category.</p></div>
         <SecondaryButton className="dynamic-pricing-back" onClick={startCreate}><i className="bi bi-arrow-left" /> Back to Dynamic Pricing</SecondaryButton></div>

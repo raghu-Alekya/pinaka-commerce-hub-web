@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import DeleteConfirmationDialog from "../components/DeleteConfirmationDialog";
 import { PrimaryButton, SecondaryButton } from "../components/Buttons";
+import { pendingStoreRead } from "../api/http";
 import { storeMediaApi } from "../api/media";
 import "../styles/media-library.css";
 
@@ -42,7 +43,7 @@ export default function MediaLibrary({ storeId }) {
   const [deleteTarget, setDeleteTarget] = useState(null);
   const [permanentDelete, setPermanentDelete] = useState(false);
 
-  const loadMedia = useCallback(async (signal) => {
+  const loadMedia = useCallback(async (isActive = () => true) => {
     if (!storeId) {
       setLoading(false);
       setItems([]);
@@ -52,21 +53,24 @@ export default function MediaLibrary({ storeId }) {
     setLoading(true);
     setError("");
     try {
-      const response = await storeMediaApi.list(storeId, { page, limit: 24, search, media_type: mediaType, status, signal });
+      const params = { page, limit: 24, search, media_type: mediaType, status };
+      const requestKey = `media-list:${storeId}:${JSON.stringify(params)}`;
+      const response = await pendingStoreRead(requestKey, () => storeMediaApi.list(storeId, params));
+      if (!isActive()) return;
       setItems(rowsFrom(response));
       setTotal(Number(response?.total ?? response?.data?.total ?? 0));
       setSelected(new Set());
     } catch (failure) {
-      if (failure?.name !== "AbortError") setError(failure?.message || "Unable to load the media library.");
+      if (isActive() && failure?.name !== "AbortError") setError(failure?.message || "Unable to load the media library.");
     } finally {
-      if (!signal?.aborted) setLoading(false);
+      if (isActive()) setLoading(false);
     }
   }, [mediaType, page, search, status, storeId]);
 
   useEffect(() => {
-    const controller = new AbortController();
-    loadMedia(controller.signal);
-    return () => controller.abort();
+    let active = true;
+    loadMedia(() => active);
+    return () => { active = false; };
   }, [loadMedia, reload]);
 
   useEffect(() => {

@@ -100,7 +100,7 @@ export default function SafeDrops({ store, storeId: storeIdProp, merchantId }) {
     const controller = new AbortController();
     setLoading(true); setError("");
     listStoreSafeDrops(storeId, { signal: controller.signal })
-      .then(setRecords)
+      .then((items) => { if (!controller.signal.aborted) setRecords(items); })
       .catch((requestError) => {
         if (requestError?.name !== "AbortError") { setError(requestError?.message || "Could not load safe drops."); setRecords([]); }
       })
