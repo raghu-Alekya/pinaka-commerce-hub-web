@@ -138,7 +138,10 @@ function categoryRequestBody(category) {
     slug: values.slug ?? null,
     parent_category_id: values.parent_category_id ?? values.parentCategoryId ?? values.parentId ?? null,
     description: values.description ?? null,
-    tax_class: values.tax_class ?? values.taxClass ?? null,
+    ...(values.tax_class !== undefined || values.taxClass !== undefined ? { tax_class: values.tax_class ?? values.taxClass ?? null } : {}),
+    ...(values.pos_tax_class !== undefined ? { pos_tax_class: values.pos_tax_class } : {}),
+    ...(values.pos_tax_percent !== undefined ? { pos_tax_percent: values.pos_tax_percent } : {}),
+    payload: values.payload && typeof values.payload === "object" ? values.payload : {},
     category_image: imageObject,
     image: imageObject,
   };
