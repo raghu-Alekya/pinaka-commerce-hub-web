@@ -2509,7 +2509,7 @@
 
 .vendors-table {
   width: 100%;
-  min-width: 1665px;
+  min-width: 1705px;
   table-layout: fixed;
 }
 
@@ -2540,7 +2540,7 @@
 
 .vendors-table th:nth-child(6),
 .vendors-table td:nth-child(6) {
-  width: 145px;
+  width: 185px;
 }
 
 .vendors-table th:nth-child(7),

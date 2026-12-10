@@ -166,7 +166,7 @@
     word-break:break-word
 }
 .loyalty-table th:nth-child(1){width:15%}
-.loyalty-table th:nth-child(2){width:14%}
+.loyalty-table th:nth-child(2){width:19%;min-width:180px}
 .loyalty-table th:nth-child(3),
 .loyalty-table th:nth-child(4),
 .loyalty-table th:nth-child(5),
@@ -519,7 +519,8 @@
 .loyalty-table-scroll,.loyalty-transaction-wrap{
     border:1px solid #e1e6ef;
     border-radius:10px;
-    overflow:hidden
+    overflow-x:auto;
+    overflow-y:hidden
 }
 .loyalty-transaction-wrap{
     overflow-x:auto;

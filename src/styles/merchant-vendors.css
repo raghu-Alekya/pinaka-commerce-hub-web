@@ -461,6 +461,15 @@
     width: 20%;
 }
 
+.merchant-vendors .mv-scroll:not(.mv-options) table th:nth-child(5),
+.merchant-vendors .mv-scroll:not(.mv-options) table td:nth-child(5),
+.merchant-vendors .mv-scroll.mv-options table th:nth-child(6),
+.merchant-vendors .mv-scroll.mv-options table td:nth-child(6),
+.merchant-vendors .mv-existing-table-wrap table th:last-child,
+.merchant-vendors .mv-existing-table-wrap table td:last-child {
+    width: 18%;
+}
+
 /* Keep Active / Inactive status badge intact without wrapping or clipping */
 .merchant-vendors table td.mv-status-cell .mv-badge,
 .merchant-vendors table td:nth-last-child(2) .mv-badge {
