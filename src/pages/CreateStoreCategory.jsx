@@ -1,12 +1,15 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { getCategoryImageUrl, readCategoryPayload } from "../api/categories";
 import { uploadStoreImage } from "../api/storeImages";
+import { storeMediaApi } from "../api/media";
 import FilterDropdown from "../components/FilterDropdown";
 import { PrimaryButton, SecondaryButton } from "../components/Buttons";
 import "../styles/create-store-category.css";
 
 const slugify = (value) => value.toLowerCase().trim()
   .replace(/[^\w\s-]/g, "").replace(/[\s_-]+/g, "-").replace(/^-+|-+$/g, "");
+const mediaUrl = (value) => { const url = String(value || "").trim(); return !url || /^(?:https?:)?\/\//i.test(url) || url.startsWith("/") ? url : `/uploads/${url}`; };
+const MEDIA_PAGE_SIZE = 10;
 
 export default function CreateStoreCategory({ categories = [], category, storeId, onClose, onSubmit }) {
   const categoryPayload = readCategoryPayload(category);
@@ -30,6 +33,36 @@ export default function CreateStoreCategory({ categories = [], category, storeId
   const [imagePreview, setImagePreview] = useState(initialImage);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
+  const [imageSourceOpen, setImageSourceOpen] = useState(false);
+  const [mediaPickerOpen, setMediaPickerOpen] = useState(false);
+  const [mediaItems, setMediaItems] = useState([]);
+  const [mediaSearch, setMediaSearch] = useState("");
+  const [mediaPage, setMediaPage] = useState(1);
+  const [mediaTotal, setMediaTotal] = useState(0);
+  const [mediaTotalPages, setMediaTotalPages] = useState(1);
+  const [mediaLoading, setMediaLoading] = useState(false);
+  const [mediaError, setMediaError] = useState("");
+  const imageInputRef = useRef(null);
+
+  useEffect(() => {
+    if (!mediaPickerOpen || !storeId) return undefined;
+    let active = true;
+    const timer = window.setTimeout(async () => {
+      setMediaLoading(true); setMediaError("");
+      try {
+        const response = await storeMediaApi.list(storeId, { page: mediaPage, limit: MEDIA_PAGE_SIZE, search: mediaSearch, media_type: "image", status: "active" });
+        if (!active) return;
+        const rows = response?.items || response?.data?.items || [];
+        setMediaItems(rows.filter((item) => item?.mime_type?.startsWith("image/") || item?.media_type === "image"));
+        const pagination = response?.pagination || response?.data?.pagination || response?.meta || response?.data?.meta || {};
+        const total = Number(response?.total ?? response?.data?.total ?? pagination.total ?? pagination.total_records ?? 0);
+        setMediaTotal(total);
+        setMediaTotalPages(Number(pagination.total_pages ?? pagination.totalPages ?? pagination.pages ?? 0) || Math.max(1, Math.ceil(total / MEDIA_PAGE_SIZE)));
+      } catch (failure) { if (active) setMediaError(failure?.message || "Unable to load store images."); }
+      finally { if (active) setMediaLoading(false); }
+    }, 180);
+    return () => { active = false; window.clearTimeout(timer); };
+  }, [mediaPickerOpen, mediaPage, mediaSearch, storeId]);
 
   const selectedTaxClass = taxClasses.find((item) => String(item.key) === String(taxClassSlug)
     || String(item.slug).toLowerCase() === String(taxClassSlug).toLowerCase());
@@ -90,6 +123,14 @@ export default function CreateStoreCategory({ categories = [], category, storeId
     }
   };
 
+  const chooseMediaImage = (item) => {
+    if (!item?.url) return;
+    const url = mediaUrl(item.url);
+    setImage(null);
+    setUploadedCategoryImage({ id: item.id, name: item.title || item.file_name || "Category image", url, src: url });
+    setImagePreview(url); setMediaPickerOpen(false); setError("");
+  };
+
   const submit = async (event) => {
     event.preventDefault();
     setError("");
@@ -142,7 +183,7 @@ export default function CreateStoreCategory({ categories = [], category, storeId
             <small>Select tax class for POS custom items/products.</small>
           </div>
           <div className="create-category-image">
-            <label className="create-category-image-input"><span>Category image</span><input type="file" accept="image/png,image/jpeg,image/webp" disabled={uploadingImage || saving} onChange={(event) => handleImage(event.target.files?.[0])} /><small>{uploadingImage ? "Uploading image…" : uploadedCategoryImage ? "Image uploaded" : "Upload a PNG, JPG, or WEBP image up to 2 MB."}</small></label>
+            <label className="create-category-image-input"><span>Category image</span><input ref={imageInputRef} type="file" accept="image/png,image/jpeg,image/webp" hidden disabled={uploadingImage || saving} onChange={(event) => handleImage(event.target.files?.[0])} /><button type="button" className="category-image-source-trigger" disabled={uploadingImage || saving} onClick={() => setImageSourceOpen(true)}><span className="category-file-face"><span>Choose File</span><span>{image?.name || (imagePreview ? uploadedCategoryImage?.name || "Selected image" : "No file chosen")}</span></span></button><small>{uploadingImage ? "Uploading image…" : uploadedCategoryImage ? "Image selected" : "Upload a PNG, JPG, or WEBP image up to 2 MB."}</small></label>
             {imagePreview && <div className="create-category-image-preview"><img src={imagePreview} alt="Category preview" /></div>}
           </div>
         </div>
@@ -150,5 +191,7 @@ export default function CreateStoreCategory({ categories = [], category, storeId
         <footer className="create-category-footer"><SecondaryButton onClick={onClose} disabled={saving || uploadingImage}>Cancel</SecondaryButton><PrimaryButton type="submit" disabled={saving || uploadingImage}>{uploadingImage ? "Uploading image…" : saving ? (category ? "Saving…" : "Creating…") : category ? "Save Changes" : "Add Category"}</PrimaryButton></footer>
         </section>
       </form>
+      {imageSourceOpen && <div className="category-image-source-overlay" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setImageSourceOpen(false); }}><section className="category-image-source-dialog" role="dialog" aria-modal="true" aria-labelledby="category-image-source-title"><header><div><h2 id="category-image-source-title">Choose image source</h2><p>Where would you like to choose the category image from?</p></div><button type="button" aria-label="Close" onClick={() => setImageSourceOpen(false)}>×</button></header><div className="category-image-source-options"><button type="button" onClick={() => { setImageSourceOpen(false); imageInputRef.current?.click(); }}><i className="bi bi-laptop" aria-hidden="true"/><span><strong>Local computer</strong><small>Choose an image from your device</small></span><i className="bi bi-chevron-right" aria-hidden="true"/></button><button type="button" onClick={() => { setImageSourceOpen(false); setMediaPage(1); setMediaPickerOpen(true); }}><i className="bi bi-images" aria-hidden="true"/><span><strong>Media library</strong><small>Choose an image already uploaded to this store</small></span><i className="bi bi-chevron-right" aria-hidden="true"/></button></div></section></div>}
+      {mediaPickerOpen && <div className="category-image-source-overlay" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setMediaPickerOpen(false); }}><section className="category-image-library-dialog" role="dialog" aria-modal="true" aria-labelledby="category-image-library-title"><header><div><h2 id="category-image-library-title">Choose an image</h2><p>Select an image already stored in this store’s media library.</p></div><button type="button" aria-label="Close media library" onClick={() => setMediaPickerOpen(false)}>×</button></header><div className="category-image-library-content"><input type="search" aria-label="Search media library" placeholder="Search images" value={mediaSearch} onChange={(event) => { setMediaPage(1); setMediaSearch(event.target.value); }} />{mediaError && <p className="category-media-error" role="alert">{mediaError}</p>}{mediaLoading ? <p className="category-media-empty" role="status">Loading images…</p> : mediaItems.length ? <div className="category-media-grid">{mediaItems.map((item) => <button type="button" key={item.id} onClick={() => chooseMediaImage(item)}><img src={mediaUrl(item.url)} alt={item.alt_text || item.title || item.file_name || ""} loading="lazy"/><span>{item.title || item.file_name || "Untitled image"}</span></button>)}</div> : !mediaError && <p className="category-media-empty">No images found in this store’s media library.</p>}<footer><button type="button" onClick={() => setMediaPage((page) => Math.max(1, page - 1))} disabled={mediaLoading || mediaPage <= 1}>Previous</button><span>Page {mediaPage} of {mediaTotalPages} · {mediaTotal} images</span><button type="button" onClick={() => setMediaPage((page) => Math.min(mediaTotalPages, page + 1))} disabled={mediaLoading || mediaPage >= mediaTotalPages}>Next</button></footer></div></section></div>}
   </main>;
 }
