@@ -1,7 +1,6 @@
 import ShiftSettings from "./restaurant/ShiftSettings";
 import { useEffect, useMemo, useRef, useState } from "react";
 import "../../styles/pos-configuration.css";
-import { ApiError, pendingStoreRead } from "../../api/http";
 import { getCurrencySymbol } from "../../utils/currency";
 import { CashRegisterIcon, PosSettingsContext, SettingsChangeDialog, snapshotKey } from "./shared";
 import { OpeningBalanceSettings } from "./opening-balance/OpeningBalanceSettings";
@@ -11,8 +10,8 @@ import { ServiceChargeSettings } from "./service-charges/ServiceChargeSettings";
 import { DenominationSettings } from "./cash-denominations/DenominationSettings";
 import { PaymentSettings } from "./card-payments/PaymentSettings";
 import { DeviceMapping } from "./device-mapping/DeviceMapping";
-import { RegisterConfiguration, registerRows } from "./cash-registers/RegisterConfiguration";
-import { MappingConfiguration, mappingRows } from "./terminal-mappings/MappingConfiguration";
+import { RegisterConfiguration } from "./cash-registers/RegisterConfiguration";
+import { MappingConfiguration } from "./terminal-mappings/MappingConfiguration";
 import { SafeConfiguration } from "./safe-drop/SafeConfiguration";
 import { PrinterSettings } from "./printer-settings/PrinterSettings";
 import { CustomerDisplayPromotionalImages } from "./customer-display-promotional-images/promotional_images";
@@ -20,8 +19,6 @@ import { LoyaltySettings } from "./loyalty/LoyaltySettings";
 import { FunctionalitySettings } from "./pos/functionality-settings/FunctionalitySettings";
 import EmailSettings from "./email-settings/EmailSettings";
 import { Notifications } from "./notifications/Notifications";
-import { getPosCashRegisters } from "./cash-registers/api";
-import { getPosTerminalMappings } from "./terminal-mappings/api";
 import { PayLaterSettings } from "./pay-later/PayLaterSettings";
 import { isGroceryStore } from "../../utils/storeType";
  
@@ -221,27 +218,6 @@ export default function PosConfiguration({ merchantId, storeId, store, onCurrenc
     const [safeSettings, setSafeSettings] = useState(initialSafeSettings);
     const [selectedConfig, setSelectedConfig] = useState(null);
     const [searchQuery, setSearchQuery] = useState("");
- 
-    useEffect(() => {
-        if (!storeId) return undefined;
-        let active = true;
-        pendingStoreRead(`pos-cash-registers:${storeId}`, () => getPosCashRegisters(storeId))
-            .then((record) => {
-                if (active && record?.registers) setRegisters(registerRows(record.registers));
-            })
-            .catch((error) => {
-                if (error instanceof ApiError && error.status === 404) return;
-            });
-        pendingStoreRead(`pos-terminal-mappings:${storeId}`, () => getPosTerminalMappings(storeId))
-            .then((record) => {
-                if (active && record?.mappings) setMappings(mappingRows(record.mappings));
-            })
-            .catch((error) => {
-                if (error instanceof ApiError && error.status === 404) return;
-            });
-        return () => { active = false; };
-    }, [storeId]);
- 
  
     const [storeCurrency, setStoreCurrency] = useState(store?.currency || "USD");
     useEffect(() => {

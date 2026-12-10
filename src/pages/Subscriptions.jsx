@@ -1388,6 +1388,8 @@ function SubscriptionDetails({ merchant, onBack, onChangePlan, canChangePlan = t
 
             <div className="subscription-information-row"><span>Merchant Name</span><strong>{merchant.merchant}</strong></div>
 
+            <div className="subscription-information-row"><span>Store Type</span><strong>{merchant.storeTypeName || merchant.planDetails?.storeTypeName || merchant.storeTypeCode || merchant.storeTypeId || "—"}</strong></div>
+
             <div className="subscription-information-row"><span>Subscription Reference</span><strong>{merchant.id}</strong></div>
 
             <div className="subscription-information-row">

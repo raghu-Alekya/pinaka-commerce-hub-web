@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import "../../styles/pos-configuration.css";
-import { ApiError } from "../../api/http";
 import { CashRegisterIcon, PosSettingsContext, SettingsChangeDialog, snapshotKey } from "./shared";
 import { OpeningBalanceSettings } from "./opening-balance/OpeningBalanceSettings";
 import { TaxConfiguration } from "./currency-tax/TaxConfiguration";
@@ -8,11 +7,9 @@ import { CashbackSettings } from "./cashback/CashbackSettings";
 import { ServiceChargeSettings } from "./service-charges/ServiceChargeSettings";
 import { DenominationSettings } from "./cash-denominations/DenominationSettings";
 import { PaymentSettings } from "./card-payments/PaymentSettings";
-import { RegisterConfiguration, registerRows } from "./cash-registers/RegisterConfiguration";
-import { MappingConfiguration, mappingRows } from "./terminal-mappings/MappingConfiguration";
+import { RegisterConfiguration } from "./cash-registers/RegisterConfiguration";
+import { MappingConfiguration } from "./terminal-mappings/MappingConfiguration";
 import { SafeConfiguration } from "./safe-drop/SafeConfiguration";
-import { getPosCashRegisters } from "./cash-registers/api";
-import { getPosTerminalMappings } from "./terminal-mappings/api";
 //
 const configurationCards = [
     {
@@ -121,27 +118,6 @@ export default function PosConfiguration({ merchantId, storeId, store } = {}) {
     const [safeSettings, setSafeSettings] = useState(initialSafeSettings);
     const [selectedConfig, setSelectedConfig] = useState(null);
     const [searchQuery, setSearchQuery] = useState("");
-
-    useEffect(() => {
-        if (!storeId) return undefined;
-        let active = true;
-        getPosCashRegisters(storeId)
-            .then((record) => {
-                if (active && record?.registers) setRegisters(registerRows(record.registers));
-            })
-            .catch((error) => {
-                if (error instanceof ApiError && error.status === 404) return;
-            });
-        getPosTerminalMappings(storeId)
-            .then((record) => {
-                if (active && record?.mappings) setMappings(mappingRows(record.mappings));
-            })
-            .catch((error) => {
-                if (error instanceof ApiError && error.status === 404) return;
-            });
-        return () => { active = false; };
-    }, [storeId]);
-
 
     const [storeCurrency, setStoreCurrency] = useState(store?.currency || "USD");
     const savedScreens = useRef({});

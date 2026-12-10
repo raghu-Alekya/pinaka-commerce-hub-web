@@ -21,6 +21,7 @@ import {
 } from "lucide-react";
 
 import FilterDropdown from "../components/FilterDropdown";
+import { PrimaryButton, SecondaryButton } from "../components/Buttons";
 import { CalendarField } from "./Merchants";
 import "../styles/add-merchant-employee.css";
 import "../styles/merchant-form-shared.css";
@@ -765,17 +766,13 @@ export function MerchantEmployeeForm({
         ===================================================== */}
 
           <div className="employee-form-actions">
-            <button
-              type="button"
-              className="cancel-employee-btn"
-              onClick={handleBack}
-            >
+            <SecondaryButton onClick={handleBack}>
               Cancel
-            </button>
+            </SecondaryButton>
 
-            <button type="submit" className="save-employee-btn">
+            <PrimaryButton type="submit">
               Save Employee
-            </button>
+            </PrimaryButton>
           </div>
         </fieldset>
       </form>

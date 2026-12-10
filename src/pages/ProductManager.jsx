@@ -1,10 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { pendingStoreRead } from "../api/http";
 import { productsApi } from "../api/products";
 import { getStoreCategories, readCategoryPayload } from "../api/categories";
 import { getStoreTags, readTagPayload } from "../api/tags";
 import { listProductAttributeTerms, listProductAttributes } from "../api/productAttributes";
 import { uploadStoreImage } from "../api/storeImages";
 import FilterDropdown from "../components/FilterDropdown";
+import { PrimaryButton, SecondaryButton } from "../components/Buttons";
 import { getPosCurrencyTax } from "./pos/pos/currency-tax/api";
 import "../styles/product-manager.css";
 
@@ -65,7 +67,7 @@ function readProductForm(product) {
       options: normalizeAttributeOptions(a.options ?? a.terms ?? a.values),
       variation: true,
     })) : [],
-    variations: Array.isArray(product.variations) ? product.variations.map((v) => ({ ...v, attributes: Array.isArray(v.attributes) ? v.attributes : [], sku: v.sku || "", price: v.price ?? v.regular_price ?? v.regularPrice ?? "", salePrice: v.salePrice ?? v.sale_price ?? "", manageStock: v.manageStock ?? v.manage_stock ?? (v.quantity != null), quantity: v.quantity ?? v.stock_quantity ?? "", stockStatus: v.stockStatus ?? v.stock_status ?? "instock", useParentSku: Boolean(v.useParentSku), useParentTax: v.useParentTax !== false, useParentImage: v.useParentImage ?? !v.image })) : [],
+    variations: Array.isArray(product.variations) ? product.variations.map((v) => ({ ...v, attributes: Array.isArray(v.attributes) ? v.attributes : [], sku: v.sku || "", price: v.price ?? v.regular_price ?? v.regularPrice ?? "", salePrice: v.salePrice ?? v.sale_price ?? "", manageStock: v.manageStock ?? v.manage_stock ?? (v.quantity != null), quantity: v.quantity ?? v.stock_quantity ?? "", stockStatus: v.stockStatus ?? v.stock_status ?? "instock", useParentSku: Boolean(v.useParentSku), useParentTax: v.useParentTax ?? v.use_parent_tax ?? true, taxStatus: v.taxStatus ?? v.tax_status ?? product.taxStatus ?? product.tax_status ?? "taxable", taxClass: v.taxClass ?? v.tax_class ?? product.taxClass ?? product.tax_class ?? "", useParentImage: v.useParentImage ?? !v.image })) : [],
   };
 }
 
@@ -114,21 +116,21 @@ function extractTaxClasses(response) {
   return [];
 }
 
-async function fetchAttributeCatalog(merchantId, storeId, signal) {
+async function fetchAttributeCatalog(merchantId, storeId) {
   if (!merchantId || !storeId) return [];
-  const first = await listProductAttributes(merchantId, storeId, { page: 1, limit: 100, signal });
+  const first = await listProductAttributes(merchantId, storeId, { page: 1, limit: 100 });
   const rows = attributeRows(first);
   const pagination = first?.data?.pagination || first?.pagination || first?.result?.pagination || {};
   const totalPages = Math.max(1, Number(pagination.total_pages ?? pagination.totalPages ?? 1));
   const remaining = await Promise.all(Array.from({ length: Math.min(totalPages - 1, 99) }, (_, index) =>
-    listProductAttributes(merchantId, storeId, { page: index + 2, limit: 100, signal })
+    listProductAttributes(merchantId, storeId, { page: index + 2, limit: 100 })
   ));
   const allRows = [...rows, ...remaining.flatMap(attributeRows)];
   return Promise.all(allRows.map(async (attribute) => {
     const normalized = normalizeAttributeCatalog(attribute);
     if (normalized.terms.length) return normalized;
     try {
-      const response = await listProductAttributeTerms(merchantId, storeId, normalized.id, { page: 1, limit: 100, signal });
+      const response = await listProductAttributeTerms(merchantId, storeId, normalized.id, { page: 1, limit: 100 });
       return { ...normalized, terms: attributeTerms(response) };
     } catch (error) {
       if (error?.name === "AbortError") throw error;
@@ -160,7 +162,7 @@ function makeVariations(attributes, previousVariations = []) {
   });
 }
 
-export default function ProductManager({ merchantId, storeId, products, onSaved, onClose, initialProduct = null, initialAction = "edit", startMode = "form" }) {
+export default function ProductManager({ merchantId, storeId, products, onSaved, onClose, initialProduct = null, initialAction = "edit", startMode = "form", initialCategories, initialTags }) {
   const [mode, setMode] = useState(initialProduct ? "edit" : startMode);
   const [editingProduct, setEditingProduct] = useState(initialProduct);
   const [draft, setDraft] = useState(() => readProductForm(initialProduct));
@@ -170,11 +172,12 @@ export default function ProductManager({ merchantId, storeId, products, onSaved,
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState(initialAction === "delete" ? initialProduct : null);
-  const [categories, setCategories] = useState([]);
-  const [tags, setTags] = useState([]);
+  const [categories, setCategories] = useState(() => Array.isArray(initialCategories) ? initialCategories : []);
+  const [tags, setTags] = useState(() => Array.isArray(initialTags) ? initialTags : []);
   const [availableAttributes, setAvailableAttributes] = useState([]);
   const [taxClasses, setTaxClasses] = useState([]);
   const [taxonomyLoading, setTaxonomyLoading] = useState(true);
+  const [attributesLoading, setAttributesLoading] = useState(false);
   const [taxonomiesError, setTaxonomiesError] = useState("");
   const [categoriesLoadFailed, setCategoriesLoadFailed] = useState(false);
   const [attributeOptionsUnavailable, setAttributeOptionsUnavailable] = useState(false);
@@ -186,17 +189,19 @@ export default function ProductManager({ merchantId, storeId, products, onSaved,
   const [showAllAttributes, setShowAllAttributes] = useState(false);
   const [productImageFile, setProductImageFile] = useState(null);
   const fileInput = useRef(null);
+  const initialTaxonomyOptions = useRef({ categories: initialCategories, tags: initialTags });
+  const loadedAttributeCatalog = useRef("");
 
   useEffect(() => {
     if (!storeId) { setCategories([]); setTags([]); setAvailableAttributes([]); setTaxClasses([]); setTaxonomyLoading(false); return undefined; }
     const controller = new AbortController();
     setTaxonomyLoading(true); setTaxonomiesError(""); setCategoriesLoadFailed(false); setAttributeOptionsUnavailable(false);
+    const options = initialTaxonomyOptions.current;
     Promise.allSettled([
-      getStoreCategories(storeId, { signal: controller.signal }),
-      getStoreTags(storeId, { signal: controller.signal }),
-      fetchAttributeCatalog(merchantId, storeId, controller.signal),
+      Array.isArray(options.categories) ? Promise.resolve(options.categories) : getStoreCategories(storeId),
+      Array.isArray(options.tags) ? Promise.resolve(options.tags) : getStoreTags(storeId),
       getPosCurrencyTax(storeId),
-    ]).then(([categoriesResult, tagsResult, attributesResult, taxResult]) => {
+    ]).then(([categoriesResult, tagsResult, taxResult]) => {
       if (controller.signal.aborted) return;
       if (categoriesResult.status === "fulfilled") {
         setCategories((Array.isArray(categoriesResult.value) ? categoriesResult.value : []).map((item) => {
@@ -215,9 +220,6 @@ export default function ProductManager({ merchantId, storeId, products, onSaved,
           return { ...row, id: row.id ?? row.tag_id ?? row.slug ?? name ?? `tag-${index}`, name: name || "Unnamed tag" };
         }).filter((item) => item.name !== "Unnamed tag"));
       }
-      if (attributesResult.status === "fulfilled") {
-        setAvailableAttributes((Array.isArray(attributesResult.value) ? attributesResult.value : []).map(normalizeAttributeCatalog));
-      } else if (attributesResult.reason?.name !== "AbortError") setAttributeOptionsUnavailable(true);
       const failedOptions = [["Categories", categoriesResult], ["Tags", tagsResult]]
         .filter(([, result]) => result.status === "rejected" && result.reason?.name !== "AbortError")
         .map(([name, result]) => `${name}: ${result.reason?.message || "request failed"}`);
@@ -230,6 +232,28 @@ export default function ProductManager({ merchantId, storeId, products, onSaved,
     }).finally(() => { if (!controller.signal.aborted) setTaxonomyLoading(false); });
     return () => controller.abort();
   }, [merchantId, storeId]);
+
+  useEffect(() => {
+    if (draft.type !== "variable" || !merchantId || !storeId) return undefined;
+    const scope = `${merchantId}:${storeId}`;
+    if (loadedAttributeCatalog.current === scope) return undefined;
+    let active = true;
+    setAttributesLoading(true);
+    setAttributeOptionsUnavailable(false);
+    pendingStoreRead(`product-attribute-options:${scope}`, () => fetchAttributeCatalog(merchantId, storeId))
+      .then((rows) => {
+        if (!active) return;
+        loadedAttributeCatalog.current = scope;
+        setAvailableAttributes((Array.isArray(rows) ? rows : []).map(normalizeAttributeCatalog));
+      })
+      .catch(() => {
+        if (active) setAttributeOptionsUnavailable(true);
+      })
+      .finally(() => {
+        if (active) setAttributesLoading(false);
+      });
+    return () => { active = false; };
+  }, [draft.type, merchantId, storeId]);
 
   useEffect(() => {
     if (draft.type !== "variable") return;
@@ -331,7 +355,7 @@ export default function ProductManager({ merchantId, storeId, products, onSaved,
       variations: draft.type === "variable" ? draft.variations.map((variant) => ({
         ...(variant.id ? { id: variant.id } : {}), name: variant.name || "", slug: generateSlug(`${draft.name}-${(variant.attributes || []).map((attribute) => attribute.option ?? attribute.value ?? "").join("-")}`), sku: variant.useParentSku ? draft.sku.trim() : variant.sku || "", useParentSku: Boolean(variant.useParentSku), regular_price: variant.price ?? "", salePrice: variant.salePrice || "", image: variant.useParentImage ? draft.image : variant.image || null,
         manageStock: Boolean(variant.manageStock), quantity: variant.manageStock && variant.quantity !== "" ? Number(variant.quantity) : null, stockStatus: variant.stockStatus || "instock", attributes: variant.attributes || [],
-        useParentTax: variant.useParentTax !== false, taxStatus: variant.useParentTax === false ? (variant.taxStatus || draft.taxStatus) : draft.taxStatus, taxClass: variant.useParentTax === false ? (variant.taxClass ?? draft.taxClass) : draft.taxClass,
+        useParentTax: variant.useParentTax !== false, tax_status: variant.useParentTax === false ? (variant.taxStatus ?? draft.taxStatus) : draft.taxStatus, tax_class: variant.useParentTax === false ? (variant.taxClass ?? draft.taxClass) : draft.taxClass,
       })) : [],
     };
     if (!editingProduct || categoriesTouched) {
@@ -483,24 +507,24 @@ export default function ProductManager({ merchantId, storeId, products, onSaved,
             <label>Sale price<input type="number" min="0" step="0.01" value={draft.salePrice} onChange={(e) => set("salePrice", e.target.value)} /></label>
           </div><div className="pm-stock-card"><div className="pm-stock-heading"><div><strong>Track inventory</strong></div><button type="button" className={`pm-stock-toggle ${draft.manageStock ? "enabled" : "disabled"}`} aria-pressed={draft.manageStock} onClick={() => set("manageStock", !draft.manageStock)}><i className={`bi ${draft.manageStock ? "bi-toggle-on" : "bi-toggle-off"}`} aria-hidden="true" />{draft.manageStock ? "Enabled" : "Disabled"}</button></div>{draft.manageStock && <div className="pm-stock-fields"><label>Stock quantity<input type="number" min="0" value={draft.quantity} onChange={(e) => set("quantity", e.target.value)} /></label><label>Low stock threshold<input type="number" min="0" value={draft.lowStockAmount} onChange={(e) => set("lowStockAmount", e.target.value)} placeholder="Optional" /></label></div>}<div className="pm-stock-status"><strong>Availability</strong>{[ ["instock", "In stock"], ["outofstock", "Out of stock"], ["onbackorder", "On backorder"] ].map(([value, label]) => <label key={value}><input type="radio" name="product-stock-status" checked={draft.stockStatus === value} onChange={() => set("stockStatus", value)} />{label}</label>)}</div></div></div> : <div className="pm-section"><h3>Attributes and variations</h3><p className="pm-help">Select existing attributes and their values to create variations.</p>
             <label className="pm-attribute-search-wrap"><i className="bi bi-search" aria-hidden="true" /><input className="pm-attribute-search" type="search" aria-label="Search attributes" placeholder="Search existing attributes" value={attributeSearch} onChange={(event) => { setAttributeSearch(event.target.value); setShowAllAttributes(false); }} /></label>
-            <div className="pm-attribute-library">{visibleAttributes.map((attribute) => { const checked = draft.attributes.some((item) => String(item.id) === String(attribute.id)); return <label className="pm-attribute-choice" key={attribute.id}><input type="checkbox" checked={checked} onChange={(event) => set("attributes", event.target.checked ? [...draft.attributes, { id: attribute.id, name: attribute.name, options: [], variation: true }] : draft.attributes.filter((item) => String(item.id) !== String(attribute.id)))} /><span><strong>{attribute.name}</strong><small>{attribute.terms.length} existing options</small></span></label>; })}{!taxonomyLoading && !availableAttributes.length && <p className="pm-help">No existing product attributes are configured for this store.</p>}{filteredAttributes.length === 0 && availableAttributes.length > 0 && <p className="pm-help">No matching attributes.</p>}</div>{!attributeSearch.trim() && filteredAttributes.length > 6 && <button type="button" className="pm-attribute-more" onClick={() => setShowAllAttributes((visible) => !visible)}>{showAllAttributes ? "Show fewer" : `+${filteredAttributes.length - 6} more`}</button>}
+            <div className="pm-attribute-library">{visibleAttributes.map((attribute) => { const checked = draft.attributes.some((item) => String(item.id) === String(attribute.id)); return <label className="pm-attribute-choice" key={attribute.id}><input type="checkbox" checked={checked} onChange={(event) => set("attributes", event.target.checked ? [...draft.attributes, { id: attribute.id, name: attribute.name, options: [], variation: true }] : draft.attributes.filter((item) => String(item.id) !== String(attribute.id)))} /><span><strong>{attribute.name}</strong><small>{attribute.terms.length} existing options</small></span></label>; })}{attributesLoading && <p className="pm-help">Loading product attributes…</p>}{!attributesLoading && !attributeOptionsUnavailable && !availableAttributes.length && <p className="pm-help">No existing product attributes are configured for this store.</p>}{filteredAttributes.length === 0 && availableAttributes.length > 0 && <p className="pm-help">No matching attributes.</p>}</div>{!attributeSearch.trim() && filteredAttributes.length > 6 && <button type="button" className="pm-attribute-more" onClick={() => setShowAllAttributes((visible) => !visible)}>{showAllAttributes ? "Show fewer" : `+${filteredAttributes.length - 6} more`}</button>}
             {draft.attributes.map((attribute, index) => { const catalogAttribute = attribute.id == null ? null : availableAttributes.find((item) => String(item.id) === String(attribute.id)); return <div className="pm-attribute-block" key={attribute.id || attribute.name}><div className="pm-attribute-block-heading"><h4>{attribute.name}</h4><button type="button" className="pm-link danger" onClick={() => set("attributes", draft.attributes.filter((_, i) => i !== index))}>Remove attribute</button></div><div className="pm-attribute-values">{(catalogAttribute?.terms || attribute.options).map((option) => <label className="pm-attribute-value" key={option}><input type="checkbox" checked={attribute.options.includes(option)} onChange={(event) => set("attributes", draft.attributes.map((item, i) => i === index ? { ...item, options: event.target.checked ? [...new Set([...item.options, option])] : item.options.filter((value) => value !== option) } : item))} />{option}</label>)}{!catalogAttribute?.terms?.length && !attribute.options.length && <small>No existing values are available for this attribute.</small>}</div></div>; })}
-            <div className="pm-generate-row"><button type="button" className="pm-primary" onClick={generateVariations} disabled={!draft.attributes.length || draft.attributes.some((attribute) => !attribute.options.length)}>Generate variations</button><span>{draft.variations.length} variation{draft.variations.length === 1 ? "" : "s"}</span></div>
+            <div className="pm-generate-row"><PrimaryButton onClick={generateVariations} disabled={!draft.attributes.length || draft.attributes.some((attribute) => !attribute.options.length)}>Generate variations</PrimaryButton><span>{draft.variations.length} variation{draft.variations.length === 1 ? "" : "s"}</span></div>
             {draft.variations.map((variant, index) => <div className="pm-variation" key={variant.id || variationKey(variant.attributes) || `variation-${index}`}>
               <div className="pm-variation-title"><span>Variation {index + 1}: {variant.attributes?.map((attribute) => `${attribute.name}: ${attribute.option ?? attribute.value ?? ""}`).join(" / ") || variant.name}</span><button type="button" className="pm-link danger" disabled={busy} onClick={() => removeVariation(variant, index)}>Remove</button></div>
-              <div className="pm-variation-parent-choice"><label><input type="checkbox" checked={Boolean(variant.useParentSku)} onChange={(e) => set("variations", draft.variations.map((item, i) => i === index ? { ...item, useParentSku: e.target.checked } : item))} /> Use parent SKU</label><label><input type="checkbox" checked={variant.useParentTax !== false} onChange={(e) => set("variations", draft.variations.map((item, i) => i === index ? { ...item, useParentTax: e.target.checked } : item))} /> Use parent tax settings</label><label><input type="checkbox" checked={variant.useParentImage !== false} onChange={(e) => set("variations", draft.variations.map((item, i) => i === index ? { ...item, useParentImage: e.target.checked } : item))} /> Use parent image</label><label><input type="checkbox" checked={Boolean(variant.manageStock)} onChange={(e) => set("variations", draft.variations.map((item, i) => i === index ? { ...item, manageStock: e.target.checked } : item))} /> Manage stock</label></div>
+              <div className="pm-variation-parent-choice"><label><input type="checkbox" checked={Boolean(variant.useParentSku)} onChange={(e) => set("variations", draft.variations.map((item, i) => i === index ? { ...item, useParentSku: e.target.checked, sku: e.target.checked ? item.sku : item._ownSku ?? "", _ownSku: e.target.checked ? item.sku : item._ownSku } : item))} /> Use parent SKU</label><label><input type="checkbox" checked={variant.useParentTax !== false} onChange={(e) => set("variations", draft.variations.map((item, i) => i === index ? { ...item, useParentTax: e.target.checked } : item))} /> Use parent tax settings</label><label><input type="checkbox" checked={variant.useParentImage !== false} onChange={(e) => set("variations", draft.variations.map((item, i) => i === index ? { ...item, useParentImage: e.target.checked, image: e.target.checked ? item.image : item._ownImage ?? null, _ownImage: e.target.checked ? item.image : item._ownImage } : item))} /> Use parent image</label><label><input type="checkbox" checked={Boolean(variant.manageStock)} onChange={(e) => set("variations", draft.variations.map((item, i) => i === index ? { ...item, manageStock: e.target.checked } : item))} /> Manage stock</label></div>
               {variant.useParentImage === false && <div className="pm-image-picker"><label htmlFor={`variation-image-${index}`}>Variation image</label><input id={`variation-image-${index}`} type="file" accept="image/*" disabled={busy} onChange={(e) => { const file = e.target.files?.[0]; if (!file) return; if (!file.type.startsWith("image/")) { setError("Choose an image file."); return; } if (file.size > 5 * 1024 * 1024) { setError("Image must be 5 MB or smaller."); return; } const preview = URL.createObjectURL(file); set("variations", draft.variations.map((item, i) => i === index ? { ...item, image: preview, _imageFile: file } : item)); setError(""); }} />{(typeof variant.image === "string" ? variant.image : variant.image?.src || variant.image?.url) && <div className="pm-image-preview"><img src={typeof variant.image === "string" ? variant.image : variant.image?.src || variant.image?.url} alt={`Variation ${index + 1} preview`} /><button type="button" className="pm-reset-selection" onClick={() => set("variations", draft.variations.map((item, i) => i === index ? { ...item, image: "", _imageFile: null } : item))}>Remove image</button></div>}</div>}
               <div className="pm-grid"><label>SKU<input value={variant.useParentSku ? draft.sku : variant.sku} disabled={Boolean(variant.useParentSku)} placeholder={variant.useParentSku ? "Using parent SKU" : "Enter a variation SKU"} onChange={(e) => set("variations", draft.variations.map((item, i) => i === index ? { ...item, sku: e.target.value } : item))} /></label><label>Regular price<input type="number" min="0" step="0.01" value={variant.price} onChange={(e) => set("variations", draft.variations.map((item, i) => i === index ? { ...item, price: e.target.value } : item))} /></label><label>Sale price<input type="number" min="0" step="0.01" value={variant.salePrice || ""} onChange={(e) => set("variations", draft.variations.map((item, i) => i === index ? { ...item, salePrice: e.target.value } : item))} /></label>{variant.manageStock && <label>Stock quantity<input type="number" min="0" value={variant.quantity} onChange={(e) => set("variations", draft.variations.map((item, i) => i === index ? { ...item, quantity: e.target.value } : item))} /></label>}<label>Stock status<select value={variant.stockStatus} onChange={(e) => set("variations", draft.variations.map((item, i) => i === index ? { ...item, stockStatus: e.target.value } : item))}><option value="instock">In stock</option><option value="outofstock">Out of stock</option><option value="onbackorder">On backorder</option></select></label>{variant.useParentTax === false && <><label>Tax status<TaxDropdown label={`Tax status for variation ${index + 1}`} value={variant.taxStatus || "taxable"} onChange={(value) => set("variations", draft.variations.map((item, i) => i === index ? { ...item, taxStatus: value } : item))}><option value="taxable">Taxable</option><option value="shipping">Shipping only</option><option value="none">None</option></TaxDropdown></label><label>Tax class<TaxDropdown label={`Tax class for variation ${index + 1}`} value={variant.taxClass ?? draft.taxClass} onChange={(value) => set("variations", draft.variations.map((item, i) => i === index ? { ...item, taxClass: value } : item))} searchable><option value="">Use store default rate</option>{taxClasses.map((item) => <option key={item.id ?? item.name} value={item.name}>{item.name}{item.rate !== undefined ? ` (${item.rate}%)` : ""}</option>)}</TaxDropdown></label></>}</div>
             </div>)}
           </div>}
           {draft.type === "simple" && <div className="pm-section"><h3>Tax</h3><div className="pm-grid"><label>Tax status<TaxDropdown label="Tax status" value={draft.taxStatus} onChange={(value) => set("taxStatus", value)}><option value="taxable">Taxable</option><option value="shipping">Shipping only</option><option value="none">None</option></TaxDropdown></label><label>Tax class<TaxDropdown label="Tax class" value={draft.taxClass} onChange={(value) => set("taxClass", value)} searchable><option value="">Use store default rate</option>{taxClasses.map((item) => <option key={item.id ?? item.name} value={item.name}>{item.name}{item.rate !== undefined ? ` (${item.rate}%)` : ""}</option>)}</TaxDropdown>{!taxonomyLoading && !taxClasses.length && <small>No tax classes are configured for this store.</small>}</label></div></div>}
-          <footer className="pm-footer">{editingProduct && <button type="button" className="pm-danger pm-form-delete" onClick={() => setDeleteTarget(editingProduct)}>Delete product</button>}<button type="button" className="pm-secondary" onClick={close}>Cancel</button><button type="submit" className="pm-primary" disabled={busy}>{busy ? "Saving…" : editingProduct ? "Save changes" : "Create product"}</button></footer>
+          <footer className="pm-footer">{editingProduct && <button type="button" className="pm-danger pm-form-delete" onClick={() => setDeleteTarget(editingProduct)}>Delete product</button>}<SecondaryButton onClick={close}>Cancel</SecondaryButton><PrimaryButton type="submit" disabled={busy}>{busy ? "Saving…" : editingProduct ? "Save changes" : "Create product"}</PrimaryButton></footer>
         </form>}
 
         {mode === "import" && <div className="pm-import"><div className="pm-import-source"><h3>Import products from CSV</h3><p>Choose a CSV file to upload and import products for this store. The server processes the file and reports any import errors.</p>
           <input ref={fileInput} type="file" accept=".csv,text/csv" onChange={importProducts} disabled={busy} />
         </div>
-          <footer className="pm-footer"><button className="pm-secondary" type="button" onClick={exportProducts}>Export current products</button><button className="pm-primary" type="button" onClick={() => fileInput.current?.click()} disabled={busy}>{busy ? "Importing…" : "Choose CSV file"}</button></footer>
+          <footer className="pm-footer"><SecondaryButton onClick={exportProducts}>Export current products</SecondaryButton><PrimaryButton onClick={() => fileInput.current?.click()} disabled={busy}>{busy ? "Importing…" : "Choose CSV file"}</PrimaryButton></footer>
         </div>}
 
       </section>

@@ -1317,3 +1317,55 @@ label span.required,
 .coupon-form-field span .text-red-500 {
   color: #dc2626 !important;
 }
+
+/* Shared primary and secondary buttons */
+.pch-button {
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 40px;
+  min-width: 120px;
+  padding: 0 16px;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.2;
+  text-align: center;
+  cursor: pointer;
+  transition: background-color 140ms ease, border-color 140ms ease, box-shadow 140ms ease;
+}
+
+.pch-button--primary {
+  border-color: #5143bc;
+  background: #5143bc;
+  color: #fff;
+}
+
+.pch-button--primary:hover:not(:disabled) {
+  border-color: #4335a8;
+  background: #4335a8;
+}
+
+.pch-button--secondary {
+  border-color: #5143bc;
+  background: #fff;
+  color: #5143bc;
+}
+
+.pch-button--secondary:hover:not(:disabled) {
+  background: #f7f5ff;
+}
+
+.pch-button:focus-visible {
+  outline: 3px solid rgba(81, 67, 188, 0.24);
+  outline-offset: 2px;
+}
+
+.pch-button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}

@@ -5,8 +5,15 @@ import ListActions from "../../../components/ListActions";
 import Pagination from "../../../components/Pagination";
 import StatusBadge from "../../../components/StatusBadge";
 import { ConfigHeader, usePosSettings } from "../shared";
-import { apiRequest } from "../../../api/http";
+import { apiRequest, pendingStoreRead } from "../../../api/http";
 import "./loyalty-settings.css";
+
+function formatLoyaltyTimestamp(value) {
+  if (!value) return "—";
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "—";
+  return <span className="loyalty-timestamp"><span>{date.toLocaleDateString("en-US", { month: "short", day: "2-digit", year: "numeric" })}</span><small>{date.toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit", hour12: true })}</small></span>;
+}
 
 const DEFAULT_SETTINGS = {
   ratio_dollar: 10,
@@ -81,14 +88,16 @@ export function LoyaltySettings() {
   useEffect(() => {
     if (!merchantId || !storeId) return;
     let active = true;
-    Promise.allSettled([
-      apiRequest("/connector/api/v1/loyalty/get-settings", { headers }),
-      apiRequest("/connector/api/v1/loyalty/get-all-customers", { headers }),
-    ]).then(([settingsResult, customersResult]) => {
+    const load = tab === "settings"
+      ? pendingStoreRead(`loyalty-settings:${merchantId}:${storeId}`, () => apiRequest("/connector/api/v1/loyalty/get-settings", { headers }))
+      : pendingStoreRead(`loyalty-customers:${merchantId}:${storeId}`, () => apiRequest("/connector/api/v1/loyalty/get-all-customers", { headers }));
+    load.then((response) => {
       if (!active) return;
-      const settingsResponse = settingsResult.status === "fulfilled" ? settingsResult.value : null;
-      const customersResponse = customersResult.status === "fulfilled" ? customersResult.value : null;
-      const data = settingsResponse?.data || {};
+      if (tab === "customers") {
+        setCustomers(Array.isArray(response?.data) ? response.data : []);
+        return;
+      }
+      const data = response?.data || {};
       setSettings((current) => ({
         ...current,
         ratio_dollar: data.ratio_dollar ?? current.ratio_dollar,
@@ -109,15 +118,13 @@ export function LoyaltySettings() {
         allow_redemption: Number(data.redeem_point ?? current.redeem_point) > 0 && Number(data.redeem_amt ?? current.redeem_amt) > 0,
         allow_with_coupons: data.conflict_rule === "disable" ? false : data.conflict_rule === "enable" ? true : current.allow_with_coupons,
       }));
-      setCustomers(Array.isArray(customersResponse?.data) ? customersResponse.data : []);
-      if (settingsResult.status === "rejected" && settingsResult.reason?.status !== 403) {
-        setNotice(settingsResult.reason?.message || "Unable to load loyalty settings.");
-      } else if (settingsResult.status === "rejected") {
-        setNotice("Loyalty is disabled. Review the settings and click Save Settings to enable it.");
-      }
+    }).catch((error) => {
+      if (!active || tab !== "settings") return;
+      if (error?.status === 403) setNotice("Loyalty is disabled. Review the settings and click Save Settings to enable it.");
+      else setNotice(error?.message || "Unable to load loyalty settings.");
     });
     return () => { active = false; };
-  }, [merchantId, storeId, headers]);
+  }, [merchantId, storeId, headers, tab]);
 
   const filteredCustomers = useMemo(() => {
     const normalizedQuery = query.trim().toLowerCase();
@@ -345,8 +352,8 @@ function CustomerRow({ customer, onView }) {
     <td>{customer.credited ?? "—"}</td>
     <td>{customer.redeemed ?? "—"}</td>
     <td>{customer.expired ?? "—"}</td>
-    <td><strong>{customer.available ?? "—"}</strong></td>
-    <td>{customer.last_updated || "—"}</td>
+    <td>{customer.available ?? "—"}</td>
+    <td>{formatLoyaltyTimestamp(customer.last_updated)}</td>
     <td><ListActions onView={onView} viewLabel={`View loyalty details for ${customer.name || customer.contact || "customer"}`} /></td>
   </tr>;
 }

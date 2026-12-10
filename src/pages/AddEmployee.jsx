@@ -1,6 +1,7 @@
 import { pendingStoreRead } from "../api/http";
 import { loadLocations } from "../data/locations";
 import { EmployeeToast } from "../components/EmployeeFeedback";
+import { PrimaryButton, SecondaryButton } from "../components/Buttons";
 import React, { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import PhoneInputModule from "react-phone-input-2";
@@ -955,21 +956,13 @@ export default function AddEmployee() {
           <EmployeeToast message={submitError || successMessage} onClose={() => { setSubmitError(""); setSuccessMessage(""); }} />
 
 
-          <button
-            type="button"
-            className="cancel-employee-btn"
-            onClick={handleBack}
-          >
+          <SecondaryButton onClick={handleBack}>
             Cancel
-          </button>
+          </SecondaryButton>
 
-          <button
-            type="submit"
-            className="save-employee-btn"
-            disabled={isSaving}
-          >
+          <PrimaryButton type="submit" disabled={isSaving}>
             {isSaving ? "Saving..." : "Save Employee"}
-          </button>
+          </PrimaryButton>
         </div>
       </form>
     </div>

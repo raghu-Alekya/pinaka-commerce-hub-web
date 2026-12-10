@@ -6,6 +6,7 @@ import ListActions from "../components/ListActions";
 import "../styles/merchant-tenders.css";
 import Pagination from "../components/Pagination";
 import FiltersBar from "../components/FiltersBar";
+import { PrimaryButton, SecondaryButton } from "../components/Buttons";
 import { tendorsApi } from "../api/tendors";
 
 const idOf = (value) =>
@@ -167,41 +168,6 @@ export default function MerchantTenders({
   useEffect(() => {
     let cancelled = false;
 
-    async function loadMasterTenders() {
-      setMasterLoading(true);
-      setMasterError("");
-
-      try {
-        const response = await pendingStoreRead("tendors", () => tendorsApi.getAll());
-
-        if (!cancelled) {
-          setMasterTenders(tendorsFrom(response));
-        }
-      } catch (loadError) {
-        console.error("Failed to load master tenders:", loadError);
-
-        if (!cancelled) {
-          setMasterError(
-            loadError?.message || "Unable to load master tenders.",
-          );
-        }
-      } finally {
-        if (!cancelled) {
-          setMasterLoading(false);
-        }
-      }
-    }
-
-    loadMasterTenders();
-
-    return () => {
-      cancelled = true;
-    };
-  }, []);
-
-  useEffect(() => {
-    let cancelled = false;
-
     async function loadAssignments() {
       setAssignmentsLoading(true);
       setAssignmentError("");
@@ -210,6 +176,8 @@ export default function MerchantTenders({
         const response = await pendingStoreRead(`merchant-tendors:${merchantId}`, () => tendorsApi.getMerchantTendors(merchantId));
 
         if (!cancelled) {
+          const assignedTenders = tendorsFrom(response);
+          if (assignedTenders.length) setMasterTenders((current) => current.length ? current : assignedTenders);
           setIds(assignedIdsFrom(response));
         }
       } catch (loadError) {
@@ -572,12 +540,10 @@ export default function MerchantTenders({
           </div>
           <footer className="mt-existing-footer">
             <div className="mt-existing-actions">
-              <button type="button" disabled={busy} onClick={close}>
+              <SecondaryButton disabled={busy} onClick={close}>
                 Cancel
-              </button>
-              <button
-                type="button"
-                className="mt-primary"
+              </SecondaryButton>
+              <PrimaryButton
                 disabled={busy || !selection.length || masterLoading}
                 onClick={() =>
                   save([
@@ -591,7 +557,7 @@ export default function MerchantTenders({
                 }
               >
                 {busy ? "Saving…" : "Add Selected"}
-              </button>
+              </PrimaryButton>
             </div>
           </footer>
         </section>
@@ -603,14 +569,13 @@ export default function MerchantTenders({
               <p>These are the tenders connected to this merchant.</p>
             </div>
 
-            <button
+            <PrimaryButton
               ref={addButton}
-              className="mt-primary"
               disabled={loading || !!error || masterLoading}
               onClick={openAddTenderModal}
             >
               {masterLoading ? "Loading Tenders…" : "＋ Add Tender"}
-            </button>
+            </PrimaryButton>
           </div>
 
           <FiltersBar
@@ -844,13 +809,12 @@ export default function MerchantTenders({
             <span />
 
             <div>
-              <button disabled={busy} onClick={close}>
+              <SecondaryButton disabled={busy} onClick={close}>
                 {modal?.type === "view" ? "Close" : "Cancel"}
-              </button>
+              </SecondaryButton>
 
               {modal?.type === "select" && (
-                <button
-                  className="mt-primary"
+                <PrimaryButton
                   disabled={busy || !selection.length || masterLoading}
                   onClick={() =>
                     save([
@@ -866,7 +830,7 @@ export default function MerchantTenders({
                   }
                 >
                   {busy ? "Saving…" : "Add Selected"}
-                </button>
+                </PrimaryButton>
               )}
             </div>
           </footer>

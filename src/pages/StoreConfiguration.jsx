@@ -35,7 +35,6 @@ import Reports from "./Reports";
 
 import { api, ApiError, pendingStoreRead } from "../api/http";
 import { endpoints } from "../api/endpoints";
-import { getPosCurrencyTax } from "./pos/currency-tax/api";
 import { getCurrencySymbol } from "../utils/currency";
 import { formatPhoneDisplay } from "../utils/formatPhoneDisplay";
 import { isGroceryStore } from "../utils/storeType";
@@ -228,11 +227,15 @@ function StoreOverviewCardHeading({ title, subtitle }) {
   </div>;
 }
 
+function isMissingDetailValue(value) {
+  return value == null || (typeof value === "string" && ["", "—", "–", "-"].includes(value.trim()));
+}
+
 function SummaryFields({ title, subtitle, items }) {
   return <section className="store-overview-card">
     <StoreOverviewCardHeading title={title} subtitle={subtitle} />
     <dl>{items.map(([label, value]) => <div key={label}>
-      <dt>{label}</dt><dd>{value == null || value === "" ? "—" : value}</dd>
+      <dt>{label}</dt><dd>{isMissingDetailValue(value) ? "Not provided" : value}</dd>
     </div>)}</dl>
   </section>;
 }
@@ -260,7 +263,7 @@ function StoreDetailsSummary({ store, merchant }) {
       <div className="store-overview-table"><table>
         <thead><tr>{["Day", "Status", "Open", "Close", "Shifts"].map(label => <th key={label}>{label}</th>)}</tr></thead>
         <tbody>{Array.isArray(hours) && hours.length ? hours.map((row, index) => <tr key={row.day || index}>
-          <td>{row.day || "—"}</td><td>{row.status || "—"}</td><td>{row.open || "—"}</td><td>{row.close || "—"}</td><td>{row.shifts ?? "—"}</td>
+          <td>{isMissingDetailValue(row.day) ? "Not provided" : row.day}</td><td>{isMissingDetailValue(row.status) ? "Not provided" : row.status}</td><td>{isMissingDetailValue(row.open) ? "Not provided" : row.open}</td><td>{isMissingDetailValue(row.close) ? "Not provided" : row.close}</td><td>{isMissingDetailValue(row.shifts) ? "Not provided" : row.shifts}</td>
         </tr>) : <tr><td colSpan={5}>No operating hours saved.</td></tr>}</tbody>
       </table></div>
     </section>}
@@ -279,7 +282,7 @@ function StoreSubscriptionSummary({ merchantId }) {
       try {
         if (!merchantId) throw new Error("Merchant information is unavailable for this store.");
         const result = await pendingStoreRead(`merchant-active-subscriptions:${merchantId}`, () => getActiveSubscriptions(merchantId));
-        if (active) setSubscription(extractActiveSubscription(result));
+        if (active) setSubscription(extractMerchantSubscription(result, merchantId));
       } catch (err) {
         if (active) setError(err.message || "Unable to load subscription.");
       } finally {
@@ -304,6 +307,25 @@ function StoreSubscriptionSummary({ merchantId }) {
     ["End Date", subscription.renewalDate || subscription.renewal_date || subscription.endDate || subscription.end_date || subscription.expiresAt || subscription.expires_at || subscription.currentPeriodEnd || subscription.current_period_end || subscription.periodEnd || subscription.period_end],
     ["Store Limit", subscription.storeLimit ?? subscription.locationLimit ?? plan.includedStores ?? plan.included_stores],
   ]} />;
+}
+
+function extractMerchantSubscription(response, merchantId) {
+  const list = response?.subscriptions ?? response?.data?.subscriptions ?? response?.data?.data?.subscriptions;
+  if (!Array.isArray(list)) return extractActiveSubscription(response);
+
+  const target = String(merchantId || "").trim().toLowerCase();
+  const matching = list.filter((item) => [
+    item.merchant_uuid,
+    item.merchantUuid,
+    item.merchantId,
+    item.merchant_id,
+    item.merchantCode,
+    item.merchant_code,
+    item.merchant?.id,
+    item.merchant?.uuid,
+  ].some((value) => String(value || "").trim().toLowerCase() === target));
+
+  return matching.find((item) => String(item.status || "").toUpperCase() === "ACTIVE") || matching[0] || null;
 }
 
 function StoreCouponOverview({ merchantId, storeId }) {
@@ -441,10 +463,12 @@ export default function StoreConfiguration() {
         const owner = found.merchantId || found.merchant_id || found.merchant?.id || found.merchant_uuid || merchantId;
         const hasMerchantName = Boolean(found.merchantName || found.merchant?.name);
         const [result, storeTypeDetails] = await Promise.all([
-          owner && !hasMerchantName
+          owner &&
+          !hasMerchantName &&
+          !["users", "employees", "features", "roles"].includes(section)
             ? pendingStoreRead(`merchant:${owner}`, () => getMerchant(owner)).catch(() => null)
             : null,
-          storeTypeId ? getStoreType(storeTypeId).catch(() => null) : null,
+          storeTypeId && !["features", "roles"].includes(section) ? getStoreType(storeTypeId).catch(() => null) : null,
         ]);
         if (storeTypeDetails?.name) {
           found.storeTypeName = storeTypeDetails.name;
@@ -472,19 +496,6 @@ export default function StoreConfiguration() {
       cancelled = true;
     };
   }, [merchantId, storeId, revision]);
-
-  useEffect(() => {
-    if (!store?.uuid) return undefined;
-    let active = true;
-    getPosCurrencyTax(store.uuid)
-      .then((settings) => {
-        if (active && settings?.currency) {
-          updateStoreCurrency(settings.currency, settings.currencySymbol || getCurrencySymbol(settings.currency));
-        }
-      })
-      .catch(() => {});
-    return () => { active = false; };
-  }, [store?.uuid]);
 
   /* =======================================================
      LOAD WORDPRESS CONNECTOR
@@ -946,7 +957,6 @@ export default function StoreConfiguration() {
 
                 <MerchantVendors
                   storeId={store?.uuid || storeId}
-                  store={store}
                   merchantId={merchant?.id || merchant?.merchantId || merchant?.merchant_id || store?.merchantId || store?.merchant_id || store?.merchant?.id || merchantId}
                   currency={store?.currency}
                   currencySymbol={store?.currencySymbol}

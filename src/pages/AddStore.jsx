@@ -33,6 +33,7 @@ import {
 import FilterDropdown from "../components/FilterDropdown";
 import FiltersBar from "../components/FiltersBar";
 import Pagination from "../components/Pagination";
+import { PrimaryButton, SecondaryButton } from "../components/Buttons";
 import StatusBadge from "../components/StatusBadge";
 import { api, ApiError, pendingStoreRead } from "../api/http";
 import { endpoints } from "../api/endpoints";
@@ -740,6 +741,9 @@ export default function AddStore({ embeddedStep = null, readOnly = false, onEdit
   const embeddedAccess = embeddedStep !== null;
 
   const roleResponses = useRef(new Map());
+  const loadedStoreTypeCatalog = useRef("");
+  const requestedFormPlanCatalog = useRef("");
+  const requestedActiveSubscription = useRef("");
   const [merchantStores, setMerchantStores] = useState([]);
   const activeMerchantStoreCount = merchantStores.filter(
     (item) => item.status === "ACTIVE" && !item.isDeleted && !item.is_deleted,
@@ -792,7 +796,11 @@ export default function AddStore({ embeddedStep = null, readOnly = false, onEdit
   const [step, setStep] = useState(embeddedStep ?? 0);
   const needsEmployees = step >= 4;
   const needsRoles = step >= 3;
+  const rolesReadOnly = embeddedStep === 3 && readOnly;
   const needsFeatures = step >= 2;
+  // The embedded Users panel needs employee and role assignment data, but it
+  // does not display the feature catalog or role permission matrix.
+  const needsFeatureEntitlements = needsFeatures && !needsEmployees;
   const [loading, setLoading] = useState(true);
   const [mastersLoading, setMastersLoading] = useState(true);
   const [featuresLoading, setFeaturesLoading] = useState(false);
@@ -1012,7 +1020,8 @@ export default function AddStore({ embeddedStep = null, readOnly = false, onEdit
       plan?.entitlements ??
       subscription?.included_features ??
       subscription?.includedFeatures ??
-      subscription?.entitlements);
+      subscription?.entitlements) ??
+    (embeddedStep !== null && readOnly ? typeFeatures : undefined);
 
   const includedFeatures = useMemo(() => {
     const raw = listFrom(planFeatureList);
@@ -1255,6 +1264,15 @@ export default function AddStore({ embeddedStep = null, readOnly = false, onEdit
     storeTypeRoleIds.size === 0 ||
     roleTemplateKeys(role).some((key) => storeTypeRoleIds.has(key));
   const selectableRoleDefinitions = roleDefinitions.filter(roleAvailableForStoreType);
+  // The store role endpoint can contain templates that are no longer enabled
+  // for this merchant. Only expose roles present in the merchant's selected
+  // role catalog in the employee assignment dropdown.
+  const employeeRoleOptions = needsEmployees
+    ? selectableRoleDefinitions.map((role) => role.id)
+    : roles.filter((roleId) => {
+        const key = String(roleId).trim().toLowerCase();
+        return selectableRoleDefinitions.some((role) => roleTemplateKeys(role).includes(key));
+      });
   const activeEmployees = employees.filter(
     (employee) =>
       String(employee.status || "").toUpperCase() === "ACTIVE" ||
@@ -1312,10 +1330,9 @@ export default function AddStore({ embeddedStep = null, readOnly = false, onEdit
       setMastersLoading(true);
       setLoadError("");
       try {
-        const [result, featuresResult, plansResult] = await Promise.all([
+        const [result, featuresResult] = await Promise.all([
           editing || embeddedStep !== null ? Promise.resolve([]) : pendingStoreRead("store-setup-merchants", () => listMerchants()).catch(() => []),
           editing || embeddedAccess || scopedToMerchant ? Promise.resolve([]) : pendingStoreRead("store-setup-features", () => listFeatures()).catch(() => []),
-          embeddedAccess || scopedToMerchant ? Promise.resolve([]) : pendingStoreRead("store-setup-plans", () => listPlans()).catch(() => []),
         ]);
         if (!cancelled) {
           setMerchants(
@@ -1332,7 +1349,6 @@ export default function AddStore({ embeddedStep = null, readOnly = false, onEdit
                 )
               : [],
           );
-          setMasterPlans(Array.isArray(plansResult) ? plansResult : []);
         }
         if (storeId) {
           const response = existingStore || await pendingStoreRead(`store:${storeId}`, () => api.get(endpoints.store(encodeURIComponent(storeId))));
@@ -1428,11 +1444,29 @@ export default function AddStore({ embeddedStep = null, readOnly = false, onEdit
   }, [routeMerchantId, storeId, reload, scopedToMerchant]);
 
   useEffect(() => {
+    if (step < 1 || embeddedAccess || scopedToMerchant) return;
+    const requestKey = `${merchantId || "global"}:${reload}`;
+    if (requestedFormPlanCatalog.current === requestKey) return;
+    requestedFormPlanCatalog.current = requestKey;
+    let active = true;
+    pendingStoreRead("store-setup-plans", () => listPlans())
+      .then((rows) => {
+        if (active) setMasterPlans(Array.isArray(rows) ? rows : []);
+      })
+      .catch(() => {
+        if (active) setMasterPlans([]);
+      });
+    return () => { active = false; };
+  }, [step, embeddedAccess, scopedToMerchant, merchantId, reload]);
+
+  useEffect(() => {
     let cancelled = false;
     if (embeddedAccess && (loading || merchantLoading || activeStoreTypeId)) {
       setStoreTypesLoading(false);
       return;
     }
+    const catalogKey = `global:${reload}`;
+    if (loadedStoreTypeCatalog.current === catalogKey) return;
     setStoreTypesLoading(true);
 
     async function loadStoreTypes() {
@@ -1457,6 +1491,14 @@ export default function AddStore({ embeddedStep = null, readOnly = false, onEdit
             String(item.status || "ACTIVE").toUpperCase() !== "INACTIVE",
         );
 
+        if (masterTypes.length) {
+          if (!cancelled) {
+            setStoreTypes(masterTypes);
+            loadedStoreTypeCatalog.current = catalogKey;
+          }
+          return;
+        }
+
         if (merchantId) {
           try {
             const merchantRes = await pendingStoreRead(`merchant-store-types:${merchantId}`, () => storeTypesApi.getForMerchant(merchantId));
@@ -1469,18 +1511,19 @@ export default function AddStore({ embeddedStep = null, readOnly = false, onEdit
               (item) =>
                 String(item.status || "ACTIVE").toUpperCase() !== "INACTIVE",
             );
-            if (!cancelled)
-              // The Add Store selector should offer every active store type.
-              // The merchant-scoped endpoint can be narrower (for example,
-              // returning only one assigned type), so use it only if the
-              // global active list is unavailable.
-              setStoreTypes(masterTypes.length ? masterTypes : merchantTypes);
+            if (!cancelled) {
+              setStoreTypes(merchantTypes);
+              loadedStoreTypeCatalog.current = catalogKey;
+            }
             return;
           } catch {
             // Fall back to the master store-type list for platform admins.
           }
         }
-        if (!cancelled) setStoreTypes(masterTypes);
+        if (!cancelled) {
+          setStoreTypes(masterTypes);
+          loadedStoreTypeCatalog.current = catalogKey;
+        }
       } catch (err) {
         if (!cancelled) {
           setStoreTypes([]);
@@ -1533,15 +1576,40 @@ export default function AddStore({ embeddedStep = null, readOnly = false, onEdit
 
     async function loadMerchantContext() {
       try {
-        const [result, storesResult, subscriptionsResult] = await Promise.all([
-          pendingStoreRead(`merchant:${merchantId}`, () => getMerchant(merchantId)).catch(() => ({
-            merchant: merchantContext,
-            subscription: existingStore?.subscription,
-          })),
-          editing || !embeddedAccess
+        // Store Configuration's Employees panel already has the merchant ID
+        // and display name from the loaded store. Avoid fetching the full
+        // merchant record (which includes unrelated profile data) just to
+        // render employee assignments and their role options.
+        const employeePanelMerchant = editing && embeddedStep === 4
+          ? {
+              merchant: {
+                ...(merchantContext || {}),
+                id: merchantContext?.id || merchantId,
+                storeTypeId: store.storeTypeId || existingStore?.storeTypeId || existingStore?.store_type_id,
+                storeTypeName: store.storeTypeName || store.type || existingStore?.storeTypeName || existingStore?.store_type_name,
+              },
+              subscription: existingStore?.subscription,
+            }
+          : null;
+        const embeddedReadOnlyMerchant = editing && embeddedStep !== null && readOnly
+          ? {
+              merchant: {
+                ...(merchantContext || {}),
+                id: merchantContext?.id || merchantId,
+                storeTypeId: store.storeTypeId || existingStore?.storeTypeId || existingStore?.store_type_id,
+                storeTypeName: store.storeTypeName || store.type || existingStore?.storeTypeName || existingStore?.store_type_name,
+              },
+              subscription: existingStore?.subscription,
+            }
+          : null;
+        const [result, storesResult] = await Promise.all([
+          employeePanelMerchant || embeddedReadOnlyMerchant || pendingStoreRead(`merchant:${merchantId}`, () => getMerchant(merchantId)).catch(() => ({
+              merchant: merchantContext,
+              subscription: existingStore?.subscription,
+            })),
+          !editing && !embeddedAccess
             ? pendingStoreRead(`merchant-stores:${merchantId}`, () => api.get(endpoints.merchantStores(encodeURIComponent(merchantId)))).catch(() => null)
             : Promise.resolve(null),
-          editing ? getActiveSubscriptions(merchantId).catch(() => null) : Promise.resolve(null),
         ]);
         if (cancelled) return;
 
@@ -1550,8 +1618,8 @@ export default function AddStore({ embeddedStep = null, readOnly = false, onEdit
           throw new Error("Merchant details were not returned.");
         setMerchantInfo(info);
         if (editing) setMerchants([info.owner]);
-        setActiveSubscriptions(subscriptionsResult);
-        setSubscription(extractActiveSubscription(subscriptionsResult) || info.subscription);
+        setActiveSubscriptions(null);
+        setSubscription(info.subscription);
         const listed = storeListFromResponse(storesResult);
         const response = result?.raw || result || {};
         const fallback =
@@ -1594,15 +1662,44 @@ export default function AddStore({ embeddedStep = null, readOnly = false, onEdit
     return () => {
       cancelled = true;
     };
-  }, [merchantId, editing, reload, embeddedAccess, merchantContext, existingStore]);
+  }, [merchantId, editing, reload, embeddedAccess, merchantContext, existingStore, needsEmployees]);
+
+  useEffect(() => {
+    if (!editing || step < 1 || !merchantId || (embeddedStep !== null && readOnly)) return;
+    const requestKey = `${merchantId}:${reload}`;
+    if (requestedActiveSubscription.current === requestKey) return;
+    requestedActiveSubscription.current = requestKey;
+    let active = true;
+    getActiveSubscriptions(merchantId)
+      .then((result) => {
+        if (!active) return;
+        setActiveSubscriptions(result);
+        setSubscription(extractActiveSubscription(result) || merchantInfo?.subscription || null);
+      })
+      .catch(() => {
+        if (active) setActiveSubscriptions(null);
+      });
+    return () => { active = false; };
+  }, [editing, step, merchantId, reload, embeddedStep, readOnly, merchantInfo?.subscription]);
   useEffect(() => {
     if (!needsRoles || !merchantId) return;
     let active = true;
     pendingStoreRead(`merchant-available-roles:${merchantId}`, () => merchantRoleTemplatesApi.getAvailable(merchantId))
-      .then(response => { if (active) setRoleDefinitions(readMerchantSelectedTemplates(response)); })
+      .then(response => {
+        if (!active) return;
+        const definitions = readMerchantSelectedTemplates(response);
+        setRoleDefinitions(definitions);
+        if (rolesReadOnly) {
+          const assigned = definitions.map((role) => role.id);
+          setSavedRoleKeys([...new Set(definitions.flatMap((role) => roleTemplateKeys(role)))]);
+          setRoles(assigned);
+          setActiveRole((current) => assigned.includes(current) ? current : assigned[0] || "");
+          setRolesLoading(false);
+        }
+      })
       .catch(error => { if (active) setRolesError(error.message); });
     return () => { active = false; };
-  }, [needsRoles, merchantId, reload]);
+  }, [needsRoles, merchantId, reload, rolesReadOnly]);
   useEffect(() => {
     let active = true;
     if (!needsEmployees || !merchantId) {
@@ -1638,22 +1735,35 @@ export default function AddStore({ embeddedStep = null, readOnly = false, onEdit
       return;
     }
     if (!needsRoles) return;
+    if (rolesReadOnly) {
+      setStoreTypeRoleIds(new Set(roleDefinitions.flatMap((row) => roleTemplateKeys(row))));
+      setStoreTypeRolesLoading(false);
+      return;
+    }
+    // The embedded Employees panel gets its enabled role choices from the
+    // merchant's available-role response and does not need the store-type
+    // role-mapping catalog.
+    if (needsEmployees) return;
+    if (scopedToMerchant) {
+      const ids = roleDefinitions
+        .filter((row) => row.selected && String(row.storeTypeId).toLowerCase() === String(activeStoreTypeId).toLowerCase())
+        .filter((row) => row.enabled !== false && row.active !== false && String(row.status || "ACTIVE").toUpperCase() === "ACTIVE")
+        .flatMap((row) => roleTemplateKeys(row));
+      setStoreTypeRoleIds(new Set(ids));
+      setStoreTypeRolesLoading(false);
+      return;
+    }
     const cacheKey = `${activeStoreTypeId}:${reload}`;
     if (lastLoadedStoreTypeRolesRef.current === cacheKey && storeTypeRoleIds !== null) {
       return;
     }
     setStoreTypeRolesLoading(true);
     setRolesError("");
-    pendingStoreRead(`store-type-roles:${activeStoreTypeId}:${scopedToMerchant ? merchantId : "platform"}`, () => scopedToMerchant
-      ? merchantRoleTemplatesApi.getAvailable(merchantId)
-      : roleTemplatesApi.getForStoreType(activeStoreTypeId))
+    pendingStoreRead(`store-type-roles:${activeStoreTypeId}:platform`, () => roleTemplatesApi.getForStoreType(activeStoreTypeId))
       .then((response) => {
         if (cancelled) return;
         lastLoadedStoreTypeRolesRef.current = cacheKey;
-        const rows = scopedToMerchant
-          ? readAvailableRoleTemplates(response).roleTemplates.filter((row) =>
-              row.selected && String(row.storeTypeId).toLowerCase() === String(activeStoreTypeId).toLowerCase())
-          : readRoleTemplatesList(response);
+        const rows = readRoleTemplatesList(response);
         const ids = rows
           .filter((row) => {
             const status = String(
@@ -1682,7 +1792,7 @@ export default function AddStore({ embeddedStep = null, readOnly = false, onEdit
     return () => {
       cancelled = true;
     };
-  }, [activeStoreTypeId, merchantId, reload, needsRoles, scopedToMerchant]);
+  }, [activeStoreTypeId, merchantId, reload, needsRoles, scopedToMerchant, roleDefinitions, rolesReadOnly]);
 
   useEffect(() => {
     if (storeTypeRoleIds === null || storeTypeRolesLoading || !activeStoreTypeId || storeTypeRoleIds.size === 0) return;
@@ -1754,7 +1864,7 @@ export default function AddStore({ embeddedStep = null, readOnly = false, onEdit
 
   useEffect(() => {
     let cancelled = false;
-    if (!needsRoles || !editing || !merchantId || !storeId) {
+    if (!needsRoles || needsEmployees || !editing || !merchantId || !storeId) {
       setSavedRolePermissions([]);
       return;
     }
@@ -1776,6 +1886,10 @@ export default function AddStore({ embeddedStep = null, readOnly = false, onEdit
   useEffect(() => {
     let cancelled = false;
     if (!needsRoles || !editing || !merchantId || !storeId) return;
+    if (rolesReadOnly) {
+      setRolesLoading(false);
+      return;
+    }
     setRolesLoading(true);
     setRolesError("");
     pendingStoreRead(`store-role-templates:${merchantId}:${storeId}`, () => storeRoleTemplatesApi.list(merchantId, storeId))
@@ -1806,7 +1920,37 @@ export default function AddStore({ embeddedStep = null, readOnly = false, onEdit
     return () => {
       cancelled = true;
     };
-  }, [editing, merchantId, storeId, reload, needsRoles, needsEmployees]);
+  }, [editing, merchantId, storeId, reload, needsRoles, needsEmployees, rolesReadOnly]);
+
+  useEffect(() => {
+    if (!rolesReadOnly || !savedRolePermissions.length || !roleDefinitions.length) return;
+    const nextPermissions = {};
+    const nextRows = {};
+    roleDefinitions.forEach((role) => {
+      const keys = new Set(roleTemplateKeys(role));
+      const rows = savedRolePermissions.filter((row) =>
+        keys.has(String(row.role_template_id || row.roleTemplateId || row.role_id || "").trim().toLowerCase()) ||
+        keys.has(String(row.role_name || row.roleName || "").trim().toLowerCase()),
+      );
+      if (!rows.length) return;
+      const matrix = {};
+      const featureRows = new Map();
+      rows.forEach((row) => {
+        const name = String(row.feature_name || row.featureName || "").trim();
+        const action = normalizePermissionAction(row.permission_action || row.permissionAction || "");
+        if (!name || !action) return;
+        matrix[name] ||= Object.fromEntries(STANDARD_ACTIONS.map((permission) => [permission, false]));
+        matrix[name][action] = permissionAllowed(row.allowed);
+        if (!featureRows.has(name)) featureRows.set(name, { name, actions: STANDARD_ACTIONS });
+      });
+      nextPermissions[role.id] = matrix;
+      nextRows[role.id] = [...featureRows.values()];
+      loadedRolePermissions.current.add(role.id);
+    });
+    setPermissions((current) => ({ ...current, ...nextPermissions }));
+    setRoleFeatureRows((current) => ({ ...current, ...nextRows }));
+    setPermissionsLoading(false);
+  }, [rolesReadOnly, savedRolePermissions, roleDefinitions]);
 
   useEffect(() => {
     if (!editing) return;
@@ -1833,7 +1977,7 @@ export default function AddStore({ embeddedStep = null, readOnly = false, onEdit
 
   useEffect(() => {
     let cancelled = false;
-    if (!needsRoles || !activeRole || !roles.includes(activeRole)) return;
+    if (!needsRoles || needsEmployees || !activeRole || !roles.includes(activeRole) || rolesReadOnly) return;
     if (editedPermissionRoles.current.has(activeRole)) return;
     setPermissionsLoading(true);
     const roleScope = JSON.stringify([activeRole, store.storeTypeId, reload]);
@@ -1899,11 +2043,12 @@ export default function AddStore({ embeddedStep = null, readOnly = false, onEdit
     roleDefinitions,
     merchantId,
     scopedToMerchant,
+    rolesReadOnly,
   ]);
 
   useEffect(() => {
     let cancelled = false;
-    if (!needsFeatures) return;
+    if (!needsFeatureEntitlements) return;
     loadedFeatureType.current = "";
     setTypeFeatures([]);
     if (!merchantId || !activeStoreTypeId) {
@@ -1936,11 +2081,11 @@ export default function AddStore({ embeddedStep = null, readOnly = false, onEdit
     return () => {
       cancelled = true;
     };
-  }, [merchantId, activeStoreTypeId, reload, needsFeatures, scopedToMerchant]);
+  }, [merchantId, activeStoreTypeId, reload, needsFeatureEntitlements, scopedToMerchant]);
 
   // Embedded Features only needs the plan catalog when entitlement data is absent.
   useEffect(() => {
-    if (scopedToMerchant || ((!embeddedAccess && !editing) || !needsFeatures || loading || merchantLoading || !merchantInfo)) return;
+    if (scopedToMerchant || (embeddedStep !== null && readOnly) || ((!embeddedAccess && !editing) || !needsFeatureEntitlements || loading || merchantLoading || !merchantInfo)) return;
     const selectedPlanKey = String(
       subscription?.planId || subscription?.plan_id || subscription?.planCode ||
       subscription?.plan_code || subscription?.planName || subscription?.plan_name ||
@@ -1954,7 +2099,7 @@ export default function AddStore({ embeddedStep = null, readOnly = false, onEdit
     pendingStoreRead("store-setup-plans", () => listPlans())
       .then(rows => setMasterPlans(Array.isArray(rows) ? rows : []))
       .catch(error => setLoadError(error.message || "Unable to load plan entitlements."));
-  }, [featuresOnly, needsFeatures, loading, merchantLoading, merchantInfo, subscription, plan, merchant, matchedPlan, masterPlans.length, merchantId, scopedToMerchant]);
+  }, [featuresOnly, needsFeatureEntitlements, loading, merchantLoading, merchantInfo, subscription, plan, merchant, matchedPlan, masterPlans.length, merchantId, scopedToMerchant]);
   const changeMerchant = (id) => {
     if (saveLock.current) return;
     imageGeneration.current += 1;
@@ -3118,13 +3263,9 @@ export default function AddStore({ embeddedStep = null, readOnly = false, onEdit
             title="Operating Schedule"
             subtitle="Configure the opening and closing time for each day."
             action={
-              <button
-                type="button"
-                className="sf-outline"
-                onClick={copyScheduleToAll}
-              >
+              <SecondaryButton onClick={copyScheduleToAll}>
                 <i className="bi bi-copy" /> Copy to All
-              </button>
+              </SecondaryButton>
             }
           >
             <div className="sf-table-wrap sf-hours-table-wrap">
@@ -3395,64 +3536,20 @@ export default function AddStore({ embeddedStep = null, readOnly = false, onEdit
               </tbody>
             </table>
           </div>
-          <div className="pagination-container sf-feature-pagination table-pagination-footer">
-            <span className="pagination-info">
-              Showing <strong>{filteredFeatures.length ? (currentFeaturePage - 1) * featurePageSize + 1 : 0}</strong> to{" "}
-              <strong>{Math.min(currentFeaturePage * featurePageSize, filteredFeatures.length)}</strong> of{" "}
-              <strong>{filteredFeatures.length}</strong> items
-            </span>
-            <div className="pagination-controls pagination-actions">
-              <label className="pagination-page-size">
-                <span>Rows per page:</span>
-                <span className="pagination-select-wrapper">
-                  <FilterDropdown
-                    aria-label="Rows per page"
-                    value={featurePageSize}
-                    onChange={(event) => {
-                      setFeaturePageSize(Number(event.target.value));
-                      setFeaturePage(1);
-                    }}
-                  >
-                    {[5, 10, 25, 50, 100].map((size) => (
-                      <option key={size} value={size}>{size}</option>
-                    ))}
-                  </FilterDropdown>
-                </span>
-              </label>
-              <button
-                type="button"
-                className="pagination-arrow"
-                disabled={currentFeaturePage <= 1}
-                onClick={() => setFeaturePage((page) => Math.max(1, page - 1))}
-              >
-                ‹
-              </button>
-              <div className="pagination-pages">
-                {Array.from(
-                  { length: Math.min(2, featurePageCount) },
-                  (_, index) => Math.max(1, Math.min(currentFeaturePage, featurePageCount - 1)) + index,
-                ).map((page) => (
-                    <button
-                      type="button"
-                      key={page}
-                      className={`pagination-page ${currentFeaturePage === page ? "active" : ""}`}
-                      disabled={!filteredFeatures.length}
-                      onClick={() => setFeaturePage(page)}
-                    >
-                      {page}
-                    </button>
-                ))}
-              </div>
-              <button
-                type="button"
-                className="pagination-arrow"
-                disabled={currentFeaturePage >= featurePageCount}
-                onClick={() => setFeaturePage((page) => Math.min(featurePageCount, page + 1))}
-              >
-                ›
-              </button>
-            </div>
-          </div>
+          <Pagination
+            currentPage={currentFeaturePage}
+            totalPages={featurePageCount}
+            totalItems={filteredFeatures.length}
+            pageSize={featurePageSize}
+            onPageChange={setFeaturePage}
+            onPageSizeChange={(pageSize) => {
+              setFeaturePageSize(pageSize);
+              setFeaturePage(1);
+            }}
+            itemLabel="items"
+            showWhenEmpty
+            className="sf-feature-pagination"
+          />
         </Panel>
       </>
     );
@@ -3818,7 +3915,7 @@ export default function AddStore({ embeddedStep = null, readOnly = false, onEdit
                           }
                         >
                           <option value="">{isAssigned ? "Select role" : "Select employee first"}</option>
-                          {roles.map((roleId) => (
+                          {employeeRoleOptions.map((roleId) => (
                             <option key={roleId} value={roleId}>
                               {roleName(roleId)}
                             </option>
@@ -3918,66 +4015,21 @@ export default function AddStore({ embeddedStep = null, readOnly = false, onEdit
               </tbody>
             </table>
           </div>
-          <div className="pagination-container employee-pagination-container table-pagination-footer">
-            <span className="pagination-info">
-              Showing{" "}
-              {employeeRows.length ? (employeePage - 1) * pageSize + 1 : 0}–
-              {Math.min(employeePage * pageSize, employeeRows.length)} of{" "}
-              {employeeRows.length} employees
-            </span>
-            <div className="pagination-controls pagination-actions">
-              <label className="pagination-page-size">
-                <span>Rows per page:</span>
-                <span className="pagination-select-wrapper">
-                  <FilterDropdown
-                    aria-label="Rows per page"
-                    value={pageSize}
-                    onChange={(event) => {
-                      setEmployeePageSize(Number(event.target.value));
-                      setEmployeePage(1);
-                    }}
-                  >
-                    {[5, 10, 25, 50, 100].map((size) => (
-                      <option key={size} value={size}>{size}</option>
-                    ))}
-                  </FilterDropdown>
-                </span>
-              </label>
-              <button
-                type="button"
-                className="pagination-arrow"
-                disabled={employeePage <= 1}
-                onClick={() => setEmployeePage((page) => Math.max(1, page - 1))}
-              >
-                ‹
-              </button>
-              <div className="pagination-pages">
-                {Array.from({ length: pageCount }, (_, index) => index + 1)
-                  .slice(0, 5)
-                  .map((page) => (
-                    <button
-                      type="button"
-                      key={page}
-                      className={`pagination-page ${employeePage === page ? "active" : ""}`}
-                      disabled={!employeeRows.length}
-                      onClick={() => setEmployeePage(page)}
-                    >
-                      {page}
-                    </button>
-                  ))}
-              </div>
-              <button
-                type="button"
-                className="pagination-arrow"
-                disabled={employeePage >= pageCount}
-                onClick={() =>
-                  setEmployeePage((page) => Math.min(pageCount, page + 1))
-                }
-              >
-                ›
-              </button>
-            </div>
-          </div>
+          <Pagination
+            className="employee-pagination-container"
+            currentPage={currentEmployeePage}
+            totalPages={pageCount}
+            totalItems={employeeRows.length}
+            pageSize={pageSize}
+            onPageChange={setEmployeePage}
+            onPageSizeChange={(size) => {
+              setEmployeePageSize(size);
+              setEmployeePage(1);
+            }}
+            itemLabel="employees"
+            showWhenEmpty
+            pageSizeOptions={[5, 10, 25, 50, 100]}
+          />
         </Panel>
       </>
     );
@@ -4244,7 +4296,7 @@ export default function AddStore({ embeddedStep = null, readOnly = false, onEdit
       {error && <ValidationSummary error={error} summaryRef={errorBannerRef} onDismiss={() => setError("")} />}
       {failure && <div className="alert alert-danger" role="alert">{failure}<button type="button" onClick={() => setReload(v => v + 1)}>Retry</button></div>}
       {pending && <p role="status">Loading store selections…</p>}
-      <form onSubmit={saveSection} autoComplete="off"><fieldset disabled={pending || Boolean(failure) || (readOnly && step < 2)} style={{border:0,padding:0,minWidth:0}}>{screens[step]()} {!readOnly && <div className="sf-footer"><button type="button" className="sf-outline" onClick={onDone}>Cancel</button><button type="submit" className="sf-primary">{saving ? "Saving…" : step === 3 ? "Update Changes" : "Save Changes"}</button></div>}</fieldset></form>
+      <form onSubmit={saveSection} autoComplete="off"><fieldset disabled={pending || Boolean(failure) || (readOnly && step < 2)} style={{border:0,padding:0,minWidth:0}}>{screens[step]()} {!readOnly && <div className="sf-footer"><SecondaryButton onClick={onDone}>Cancel</SecondaryButton><PrimaryButton type="submit">{saving ? "Saving…" : step === 3 ? "Update Changes" : "Save Changes"}</PrimaryButton></div>}</fieldset></form>
     </div>;
   }
 
@@ -4349,9 +4401,7 @@ export default function AddStore({ embeddedStep = null, readOnly = false, onEdit
               <div className="sf-screen">{screens[step]()}</div>
               <div className="sf-footer">
   <div className="sf-footer-right">
-    <button
-      type="button"
-      className="sf-outline"
+    <SecondaryButton
       disabled={saving || subscriptionLoading}
       onClick={() => {
         if (step > 0) {
@@ -4362,12 +4412,11 @@ export default function AddStore({ embeddedStep = null, readOnly = false, onEdit
       }}
     >
       Back
-    </button>
+    </SecondaryButton>
 
     {step < STEPS.length - 1 ? (
-      <button
+      <PrimaryButton
         type="button"
-        className="sf-primary"
         disabled={saving || subscriptionLoading}
         onClick={(event) => {
           event.preventDefault();
@@ -4377,11 +4426,10 @@ export default function AddStore({ embeddedStep = null, readOnly = false, onEdit
         {step === 0 && subscriptionLoading
           ? "Checking Subscription…"
           : "Save & Continue"}
-      </button>
+      </PrimaryButton>
     ) : (
-      <button
+      <PrimaryButton
         type="submit"
-        className="sf-primary"
         disabled={saving || subscriptionLoading}
       >
         {saving
@@ -4389,7 +4437,7 @@ export default function AddStore({ embeddedStep = null, readOnly = false, onEdit
           : editing
             ? "Save Changes"
             : "Create Store"}
-      </button>
+      </PrimaryButton>
     )}
   </div>
 </div>

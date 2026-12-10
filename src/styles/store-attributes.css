@@ -10,8 +10,8 @@
 .configure-attribute-add-form{display:grid;gap:8px;width:100%;max-width:none;color:#183452;font-size:14px;font-weight:500}
 .configure-attribute-add-form>div{display:flex;gap:10px}
 .configure-attribute-add-form input{box-sizing:border-box;flex:1;min-width:0;height:44px;border:1px solid #d2dced;border-radius:8px;padding:0 13px;font:inherit;font-size:14px}
-.configure-attribute-add-form button{border:1px solid #5143bc;border-radius:8px;background:#5143bc;color:#fff;padding:0 16px;font-size:14px;font-weight:500;cursor:pointer}
-.configure-attribute-add-form button:disabled{opacity:.55;cursor:not-allowed}
+.configure-attribute-add-form button:not(.pch-button){border:1px solid #5143bc;border-radius:8px;background:#5143bc;color:#fff;padding:0 16px;font-size:14px;font-weight:500;cursor:pointer}
+.configure-attribute-add-form button:not(.pch-button):disabled{opacity:.55;cursor:not-allowed}
 .configure-attribute-items{margin-top:22px}
 .configure-attribute-items h4{display:flex;align-items:center;gap:9px;margin:0 0 10px;color:#183452;font-size:14px}
 .configure-attribute-items h4 span{padding:2px 8px;border-radius:20px;background:#eef2fa;color:#667792;font-size:12px}

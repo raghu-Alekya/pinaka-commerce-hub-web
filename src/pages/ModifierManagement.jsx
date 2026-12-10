@@ -3,6 +3,7 @@ import FiltersBar from "../components/FiltersBar";
 import FilterDropdown from "../components/FilterDropdown";
 import ListActions from "../components/ListActions";
 import Pagination from "../components/Pagination";
+import { PrimaryButton, SecondaryButton } from "../components/Buttons";
 import { pendingStoreRead } from "../api/http";
 import { normalizeCatalog, productsApi } from "../api/products";
 import { formatCurrency } from "../utils/currency";
@@ -317,8 +318,8 @@ export default function ModifierManagement({ storeId, store }) {
       <div className="products-title-row"><div><h1>{heading}</h1><p>{subtitle}</p></div></div>
       <div className="products-header-actions">
         {pageMode === "list"
-          ? tab === "groups" ? <button type="button" className="modifier-management-create" onClick={beginGroupCreate}><i className="bi bi-plus-lg" /> Add Modifier Group</button>
-            : <button type="button" className="modifier-management-create" onClick={beginModifierCreate} disabled={!groups?.length}><i className="bi bi-plus-lg" /> Add Modifier</button>
+          ? tab === "groups" ? <PrimaryButton onClick={beginGroupCreate}><i className="bi bi-plus-lg" /> Add Modifier Group</PrimaryButton>
+            : <PrimaryButton onClick={beginModifierCreate} disabled={!groups?.length}><i className="bi bi-plus-lg" /> Add Modifier</PrimaryButton>
           : <button type="button" className="modifier-management-back store-config-back-button" onClick={() => goToList(tab)}><i className="bi bi-arrow-left" aria-hidden="true" /> Back to {tab === "groups" ? "Modifier Groups" : "Modifiers"}</button>}
       </div>
     </header>
@@ -355,7 +356,7 @@ export default function ModifierManagement({ storeId, store }) {
           </section>
         </aside>
       </div>
-      <div className="modifier-management-form-actions"><button type="button" className="restaurant-menu-header-cancel" onClick={() => goToList("groups")} disabled={saving}>Cancel</button><button type="button" className="restaurant-menu-header-save" onClick={saveGroup} disabled={saving}>{saving ? "Saving..." : editingGroupId ? "Save Changes" : "Create Modifier Group"}</button></div>
+      <div className="modifier-management-form-actions"><SecondaryButton onClick={() => goToList("groups")} disabled={saving}>Cancel</SecondaryButton><PrimaryButton onClick={saveGroup} disabled={saving}>{saving ? "Saving..." : editingGroupId ? "Save Changes" : "Create Modifier Group"}</PrimaryButton></div>
     </>}
 
     {pageMode === "modifier-form" && <>
@@ -373,7 +374,7 @@ export default function ModifierManagement({ storeId, store }) {
           <div className="modifier-management-product-list">{(groups || []).map((group) => <label key={group.id}><input type="checkbox" checked={modifierDraft.groupIds.includes(group.id)} onChange={(event) => setModifierDraft((current) => ({ ...current, groupIds: event.target.checked ? [...new Set([...current.groupIds, group.id])] : current.groupIds.filter((id) => id !== group.id) }))} /><span>{group.name}<small>{group.kind}</small></span></label>)}</div>
         </section>
       </div>
-      <div className="modifier-management-form-actions"><button type="button" className="restaurant-menu-header-cancel" onClick={() => goToList("modifiers")} disabled={saving}>Cancel</button><button type="button" className="restaurant-menu-header-save" onClick={saveModifier} disabled={saving}>{saving ? "Saving..." : modifierOrigin ? "Save Changes" : "Create Modifier"}</button></div>
+      <div className="modifier-management-form-actions"><SecondaryButton onClick={() => goToList("modifiers")} disabled={saving}>Cancel</SecondaryButton><PrimaryButton onClick={saveModifier} disabled={saving}>{saving ? "Saving..." : modifierOrigin ? "Save Changes" : "Create Modifier"}</PrimaryButton></div>
     </>}
 
     {pageMode === "list" && <>

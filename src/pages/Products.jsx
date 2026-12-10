@@ -6,6 +6,7 @@ import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import Pagination from "../components/Pagination";
 import ListActions from "../components/ListActions";
 import BentoDetailModal from "../components/BentoDetailModal";
+import { PrimaryButton, SecondaryButton } from "../components/Buttons";
 import StatusBadge from "../components/StatusBadge";
 import ProductManager from "./ProductManager";
 import MenuProductPicker from "./MenuProductPicker";
@@ -190,6 +191,7 @@ export default function Products({
     const [products, setProducts] = useState([]);
     const [productCategoryRows, setProductCategoryRows] = useState([]);
     const [productTagRows, setProductTagRows] = useState([]);
+    const [taxonomyOptionsLoaded, setTaxonomyOptionsLoaded] = useState(false);
     const [storeTaxClasses, setStoreTaxClasses] = useState([]);
     const [loading, setLoading] = useState(false);
     const [showProductManager, setShowProductManager] = useState(false);
@@ -821,19 +823,19 @@ export default function Products({
             setLoading(true);
 
             setLoadError("");
-            const [response, categoryRows, tagRows, taxSettings] = await Promise.all([
+            setTaxonomyOptionsLoaded(false);
+            const [response, categoryRows, tagRows] = await Promise.all([
                 pendingStoreRead(`store-products:${storeId}:all:${showMenuManagement}`, () => showMenuManagement
                     ? menusApi.menuCatalog(storeId).catch(() => productsApi.getCatalog(storeId))
                     : productsApi.getCatalog(storeId)),
-                showMenuManagement ? Promise.resolve([]) : getStoreCategories(storeId).catch(() => []),
-                showMenuManagement ? Promise.resolve([]) : getStoreTags(storeId).catch(() => []),
-                showMenuManagement ? Promise.resolve(null) : getPosCurrencyTax(storeId).catch(() => null),
+                showMenuManagement ? Promise.resolve([]) : getStoreCategories(storeId).catch(() => null),
+                showMenuManagement ? Promise.resolve([]) : getStoreTags(storeId).catch(() => null),
             ]);
 
             const catalog = normalizeCatalog(
                 response,
-                showMenuManagement ? response?.categories : categoryRows,
-                showMenuManagement ? response?.tags : tagRows,
+                showMenuManagement ? response?.categories : (Array.isArray(categoryRows) ? categoryRows : undefined),
+                showMenuManagement ? response?.tags : (Array.isArray(tagRows) ? tagRows : []),
             );
 
             let loadedProducts = catalog.products || [];
@@ -850,8 +852,8 @@ export default function Products({
             }
             if (requestId !== catalogRequestId.current) return;
             setProductCategoryRows(catalog.categories || []);
-            setProductTagRows(tagRows || []);
-            setStoreTaxClasses(extractStoreTaxClasses(taxSettings));
+            setProductTagRows(showMenuManagement ? response?.tags || [] : tagRows || []);
+            setTaxonomyOptionsLoaded(showMenuManagement || (Array.isArray(categoryRows) && Array.isArray(tagRows)));
             if (showMenuManagement) setMenuFullCategoryRows(catalog.categories || []);
             setProducts(loadedProducts);
 
@@ -1075,6 +1077,10 @@ export default function Products({
         const selectedProducts = productGroups.map(({ product }) => product).filter((product) => selectedBulkProductIds.has(String(product.id)));
         if (!bulkAction || !selectedProducts.length) return;
         if (bulkAction === "edit") {
+            setBulkBusy(true);
+            const taxSettings = await getPosCurrencyTax(storeId).catch(() => null);
+            setStoreTaxClasses(extractStoreTaxClasses(taxSettings));
+            setBulkBusy(false);
             setBulkEditOpen(true);
             setBulkNotice("");
             return;
@@ -1312,6 +1318,8 @@ export default function Products({
         merchantId={merchantId || store?.merchantId || store?.merchant_id || store?.merchant?.id}
         storeId={storeId}
         products={products}
+        initialCategories={taxonomyOptionsLoaded ? productCategoryRows : undefined}
+        initialTags={taxonomyOptionsLoaded ? productTagRows : undefined}
         startMode={productManagerMode}
         onSaved={loadProducts}
         onClose={() => setShowProductManager(false)}
@@ -1322,6 +1330,8 @@ export default function Products({
         merchantId={merchantId || store?.merchantId || store?.merchant_id || store?.merchant?.id}
         storeId={storeId}
         products={products}
+        initialCategories={taxonomyOptionsLoaded ? productCategoryRows : undefined}
+        initialTags={taxonomyOptionsLoaded ? productTagRows : undefined}
         initialProduct={actionProduct}
         initialAction={productAction}
         onSaved={loadProducts}
@@ -1350,7 +1360,7 @@ export default function Products({
                             <header className="restaurant-menu-items-heading"><div><div><h3>Categories &amp; Items</h3><p>Choose categories and products to include in this menu.</p></div></div><div><button type="button" onClick={() => { const available = menuProductGroups.filter((group) => group.products.length); const assignments = Object.fromEntries(available.map((group) => [String(group.key), group.products.map((product) => String(product.id))])); setMenuCategoryNames(available.map((group) => group.rootCategory)); setMenuFormCategoryIds(available.map((group) => String(group.key))); setMenuFormCategoryProducts(assignments); setMenuFormProductIds([...new Set(Object.values(assignments).flat())]); }}>Select All</button><button type="button" onClick={() => { setMenuCategoryNames([]); setMenuFormCategoryIds([]); setMenuFormCategoryProducts({}); setMenuFormProductIds([]); }}>Clear All</button></div></header>
                             {menuProductGroups.length ? <MenuProductPicker groups={menuProductGroups} selectedCategoryIds={menuFormCategoryIds} categoryProducts={menuFormCategoryProducts} onToggleProduct={setMenuProductGroupSelected} onToggleGroup={(key) => setExpandedMenuGroups((current) => ({ ...current, [key]: !(current[key] ?? false) }))} expandedGroups={expandedMenuGroups} availableModifierGroupsForProduct={availableModifierGroupsForProduct} productPrices={menuProductPrices} modifierPrices={menuModifierPrices} onProductPriceChange={(id, value) => setMenuProductPrices((current) => ({ ...current, [id]: value }))} onModifierPriceChange={(id, value) => setMenuModifierPrices((current) => ({ ...current, [id]: value }))} store={store} /> : <div className="restaurant-menu-create-products-empty" role="alert">{loading ? "Loading catalog products…" : loadError ? `Catalog error: ${loadError}` : `No products returned by /connector/api/v1/stores/${storeId}/catalog. Try reloading the page.`}</div>}
                     </section>
-                    <div className="restaurant-menu-create-footer"><div className="restaurant-menu-create-summary"><strong>Status: {editingSavedMenuId && (savedMenuRecords.find((menu) => String(menu.id) === String(editingSavedMenuId))?.is_published ?? savedMenuRecords.find((menu) => String(menu.id) === String(editingSavedMenuId))?.isPublished) ? "Published" : "Draft"}</strong><span>·</span><strong>{menuProductGroups.filter((group) => group.products.some((product) => menuFormProductIds.includes(String(product.id)))).length} / {menuFormCategories.length} categories</strong><span>·</span><strong>{menuFormProductIds.length} / {menuProductGroups.reduce((count, group) => count + group.products.length, 0)} items</strong><span>·</span><strong>{modifierGroups?.length || 0} modifiers</strong></div><div className="restaurant-menu-create-actions"><button type="button" onClick={closeMenuForm}>Cancel</button>{editingSavedMenuId && savedMenuRecords.find((menu) => String(menu.id) === String(editingSavedMenuId))?.platform !== "ORDEROUT" && <button type="button" onClick={(event) => saveMenuType(event, true)} disabled={savingMenu || !menuTypeName.trim() || !menuTargetChannels.length || menuCategoriesLoading}>{savingMenu ? "Publishing…" : "Publish"}</button>}<button type="submit" disabled={savingMenu || !menuTypeName.trim() || !menuTargetChannels.length || menuCategoriesLoading}>{savingMenu ? "Saving…" : editingSavedMenuId || editingChannelId || editingMenuName ? "Save Changes" : "Create Menu"}</button></div></div>
+                    <div className="restaurant-menu-create-footer"><div className="restaurant-menu-create-summary"><strong>Status: {editingSavedMenuId && (savedMenuRecords.find((menu) => String(menu.id) === String(editingSavedMenuId))?.is_published ?? savedMenuRecords.find((menu) => String(menu.id) === String(editingSavedMenuId))?.isPublished) ? "Published" : "Draft"}</strong><span>·</span><strong>{menuProductGroups.filter((group) => group.products.some((product) => menuFormProductIds.includes(String(product.id)))).length} / {menuFormCategories.length} categories</strong><span>·</span><strong>{menuFormProductIds.length} / {menuProductGroups.reduce((count, group) => count + group.products.length, 0)} items</strong><span>·</span><strong>{modifierGroups?.length || 0} modifiers</strong></div><div className="restaurant-menu-create-actions"><SecondaryButton onClick={closeMenuForm}>Cancel</SecondaryButton>{editingSavedMenuId && savedMenuRecords.find((menu) => String(menu.id) === String(editingSavedMenuId))?.platform !== "ORDEROUT" && <PrimaryButton onClick={(event) => saveMenuType(event, true)} disabled={savingMenu || !menuTypeName.trim() || !menuTargetChannels.length || menuCategoriesLoading}>{savingMenu ? "Publishing…" : "Publish"}</PrimaryButton>}<PrimaryButton type="submit" disabled={savingMenu || !menuTypeName.trim() || !menuTargetChannels.length || menuCategoriesLoading}>{savingMenu ? "Saving…" : editingSavedMenuId || editingChannelId || editingMenuName ? "Save Changes" : "Create Menu"}</PrimaryButton></div></div>
                 </form>
             </div>
         </div>;
@@ -1404,9 +1414,7 @@ export default function Products({
                 </div>
                 <div className="products-header-actions">
                     {showMenuManagement && menuView === "items" && (
-                        <button
-                            type="button"
-                            className="restaurant-menu-create-button"
+                        <PrimaryButton
                             onClick={() => {
                                 setEditingMenuName("");
                                 setEditingChannelId("");
@@ -1423,10 +1431,10 @@ export default function Products({
                         >
                             <i className="bi bi-plus-lg" />
                             Create Menu
-                        </button>
+                        </PrimaryButton>
                     )}
-                    {!showMenuManagement && <button type="button" className="product-manage-btn primary" onClick={() => { setProductManagerMode("form"); setShowProductManager(true); }}><i className="bi bi-plus-lg" /> Add product</button>}
-                    {showMenuManagement && menuView === "modifiers" && <button type="button" className="restaurant-modifier-create primary" onClick={createModifierGroup} disabled={Boolean(editingModifierId)}><i className="bi bi-plus-lg" /> Create Add-on/Modifier</button>}
+                    {!showMenuManagement && <PrimaryButton onClick={() => { setProductManagerMode("form"); setShowProductManager(true); }}><i className="bi bi-plus-lg" /> Add product</PrimaryButton>}
+                    {showMenuManagement && menuView === "modifiers" && <PrimaryButton onClick={createModifierGroup} disabled={Boolean(editingModifierId)}><i className="bi bi-plus-lg" /> Create Add-on/Modifier</PrimaryButton>}
                 </div>
             </div>
 
@@ -1602,7 +1610,7 @@ export default function Products({
                                 onPageSizeChange={(size) => { setModifierPageSize(size); setModifierPage(1); }}
                             />
                         </div>
-                        {editingModifierId && <div className="restaurant-modifier-bottom-actions"><button type="button" className="restaurant-menu-header-cancel" onClick={cancelModifierEdit}>Cancel</button><button type="button" className="restaurant-menu-header-save" onClick={saveModifierEdit}><i className="bi bi-check2" /> Save</button></div>}
+                        {editingModifierId && <div className="restaurant-modifier-bottom-actions"><SecondaryButton onClick={cancelModifierEdit}>Cancel</SecondaryButton><PrimaryButton onClick={saveModifierEdit}><i className="bi bi-check2" /> Save</PrimaryButton></div>}
                         {false && <div className="restaurant-modifier-list">
                             {modifierGroups.map((group) => (
                                 <article className="restaurant-modifier-card" key={group.id}>
@@ -1726,7 +1734,7 @@ export default function Products({
                         <option value="edit">Bulk edit</option>
                         <option value="trash">Move to trash</option>
                     </FilterDropdown>
-                    <button type="button" onClick={applyBulkAction} disabled={!bulkAction || !selectedBulkProductIds.size || bulkBusy}>{bulkBusy ? "Applying…" : "Apply"}</button>
+                    <PrimaryButton onClick={applyBulkAction} disabled={!bulkAction || !selectedBulkProductIds.size || bulkBusy}>{bulkBusy ? "Applying…" : "Apply"}</PrimaryButton>
                 </div>}
                 searchValue={search}
                 onSearchChange={(value) => {
@@ -1859,7 +1867,7 @@ export default function Products({
                                             {[["Tax status", "taxStatus", [["", "No change"], ["taxable", "Taxable"], ["shipping", "Shipping only"], ["none", "None"]]], ["In stock?", "inStock", [["", "No change"], ["yes", "In stock"], ["no", "Out of stock"]]], ["Manage stock?", "manageStock", [["", "No change"], ["yes", "Yes"], ["no", "No"]]]].map(([label, key, options]) => <label key={key}>{label}<select value={bulkEditValues[key]} onChange={(event) => setBulkEditValues((current) => ({ ...current, [key]: event.target.value }))}>{options.map(([value, text], index) => <option key={`${value}-${index}`} value={value}>{text}</option>)}</select></label>)}
                                             <label>Tax class<select value={bulkEditValues.taxClass} onChange={(event) => setBulkEditValues((current) => ({ ...current, taxClass: event.target.value }))}><option value="">No change</option><option value="__default__">Store default</option>{storeTaxClasses.map((taxClass) => <option key={taxClass.id ?? taxClass.name} value={taxClass.name}>{taxClass.name}{taxClass.rate !== undefined ? ` (${taxClass.rate}%)` : ""}</option>)}</select>{!storeTaxClasses.length && <small>No tax classes are configured for this store.</small>}</label>
                                         </section>
-                                        <footer><button type="button" className="products-bulk-cancel" onClick={() => setBulkEditOpen(false)}>Cancel</button><button type="button" onClick={applyBulkEdit} disabled={bulkBusy || !bulkEditHasChanges}>{bulkBusy ? "Updating…" : "Update"}</button></footer>
+                                        <footer><SecondaryButton onClick={() => setBulkEditOpen(false)}>Cancel</SecondaryButton><PrimaryButton onClick={applyBulkEdit} disabled={bulkBusy || !bulkEditHasChanges}>{bulkBusy ? "Updating…" : "Update"}</PrimaryButton></footer>
                                     </div>
                                 </td></tr>}
 
@@ -1981,8 +1989,8 @@ export default function Products({
             </>}
 
             {showMenuManagement && menuView === "items" && menuEditMode && <div className="restaurant-menu-bottom-actions">
-                <button type="button" className="restaurant-menu-header-cancel" onClick={cancelMenuEdit}>Cancel</button>
-                <button type="button" className="restaurant-menu-header-save" onClick={saveMenuEdit}>Save</button>
+                <SecondaryButton onClick={cancelMenuEdit}>Cancel</SecondaryButton>
+                <PrimaryButton onClick={saveMenuEdit}>Save</PrimaryButton>
             </div>}
 
             {/* =================================================

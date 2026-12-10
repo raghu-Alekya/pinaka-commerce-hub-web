@@ -9,18 +9,11 @@ import { createStoreDeviceMapping, deleteStoreDeviceMapping, getStoreDeviceMappi
 import "../../../styles/merchant-vendors.css";
 import { useConfigState, usePosSettings, useSaveAction } from "../shared";
 
-async function combineMappings(rows, devices) {
+function combineMappings(rows, devices) {
   const deviceById = new Map(devices.map((device) => [String(device.id), device]));
-  return Promise.all(rows.map(async (mapping) => {
+  return rows.map((mapping) => {
     const deviceId = mapping.deviceId || mapping.device_id || mapping.device?.id || mapping.device?.device_id;
     let device = deviceById.get(String(deviceId)) || mapping.device || null;
-    if (!device && deviceId) {
-      try {
-        device = await devicesApi.get(deviceId);
-      } catch {
-        // Keep mapping data visible if a device detail request fails.
-      }
-    }
     return {
       ...(device || {}),
       deviceIdentifier: device?.deviceId || device?.device_id || mapping.deviceIdentifier || mapping.device_identifier || mapping.device?.deviceId || "",
@@ -33,7 +26,7 @@ async function combineMappings(rows, devices) {
       serial: device?.serial || mapping.serial || mapping.serial_number || "",
       status: device?.status || mapping.status || "Active",
     };
-  })).then((mappings) => mappings.filter((mapping) => mapping.deviceId != null));
+  }).filter((mapping) => mapping.deviceId != null);
 }
 
 export function DeviceMapping({ onBack }) {
@@ -65,7 +58,7 @@ export function DeviceMapping({ onBack }) {
     setLoading(true);
     setError("");
     Promise.all([
-      devicesApi.listByMerchantId(settings.merchantId).catch((cause) => {
+      devicesApi.listAllByMerchantId(settings.merchantId).catch((cause) => {
         if (active) setError(cause?.message || "Unable to load merchant devices.");
         return [];
       }),
@@ -79,7 +72,7 @@ export function DeviceMapping({ onBack }) {
       const activeDevices = merchantDevices.filter((device) => String(device.status).toLowerCase() !== "inactive");
       setDevices(activeDevices);
       if (!Array.isArray(mappingRows)) return;
-      const hydrated = await combineMappings(mappingRows, merchantDevices);
+      const hydrated = combineMappings(mappingRows, merchantDevices);
       const inactiveMappings = hydrated.filter((mapping) => String(mapping.status || "").toLowerCase() === "inactive");
       // Remove the assignment when an inactive device is encountered. This prevents
       // reactivation from silently restoring its previous store assignment.
@@ -198,7 +191,7 @@ export function DeviceMapping({ onBack }) {
     }
     for (const mapping of removals) await deleteStoreDeviceMapping(mapping.mappingId);
     const savedRows = await getStoreDeviceMappings(settings.storeId);
-    const hydrated = await combineMappings(savedRows, devices);
+    const hydrated = combineMappings(savedRows, devices);
     const hydratedByDevice = new Map(hydrated.map((mapping) => [String(mapping.deviceId), mapping]));
     // Keep the saved UI state aligned with the user's intended set of mappings.
     // The immediate GET can briefly return a deleted mapping while the API catches up.
@@ -214,7 +207,7 @@ export function DeviceMapping({ onBack }) {
     }));
     let refreshedDevices = [];
     try {
-      refreshedDevices = await devicesApi.listByMerchantId(settings.merchantId);
+      refreshedDevices = await devicesApi.listAllByMerchantId(settings.merchantId);
     } catch {
       // A successful removal is enough to make these devices selectable locally.
     }

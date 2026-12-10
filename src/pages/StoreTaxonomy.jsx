@@ -4,6 +4,7 @@ import FiltersBar from "../components/FiltersBar";
 import ListActions from "../components/ListActions";
 import Pagination from "../components/Pagination";
 import BentoDetailModal from "../components/BentoDetailModal";
+import { PrimaryButton } from "../components/Buttons";
 import { pendingStoreRead } from "../api/http";
 import { syncWordpressAttributes } from "../api/storeConnector";
 import { createStoreCategory, updateStoreCategory, deleteStoreCategory, getStoreCategories, getCategoryImageUrl, readCategoryPayload } from "../api/categories";
@@ -239,7 +240,7 @@ export default function StoreTaxonomy({
       childrenByParent.set(key, children);
     });
 
-    setCategories(categoryRows.map((item) => {
+    if (Array.isArray(data.categories)) setCategories(categoryRows.map((item) => {
       const rawParent = item.parentId ?? item.parent_id ?? item.parentCategoryId ?? item.parent_category_id ?? item.parent;
       const parentId = rawParent && typeof rawParent === "object"
         ? (rawParent.id ?? rawParent.wordpressId ?? rawParent.wordpress_id)
@@ -255,7 +256,7 @@ export default function StoreTaxonomy({
       productCount: Number(item.productCount ?? item.product_count ?? item.count ?? 0),
       status: item.status || "Active",
     };}));
-    setTags((Array.isArray(data.tags) ? data.tags : []).map((item) => {
+    if (Array.isArray(data.tags)) setTags(data.tags.map((item) => {
       const payload = readTagPayload(item);
       return ({
       ...item,
@@ -269,14 +270,15 @@ export default function StoreTaxonomy({
   }, []);
 
   const refreshTaxonomies = useCallback(async (signal) => {
-    const [categories, tags] = await Promise.all([
-      getStoreCategories(storeId, { signal }),
-      getStoreTags(storeId, { signal }),
-    ]);
-    const response = { categories, tags };
+    const response = {};
+    if (activeTab === "categories") {
+      response.categories = await getStoreCategories(storeId, { signal });
+    } else if (activeTab === "tags") {
+      response.tags = await getStoreTags(storeId, { signal });
+    }
     applyTaxonomies(response);
     return response;
-  }, [applyTaxonomies, storeId]);
+  }, [activeTab, applyTaxonomies, storeId]);
 
   const refreshAttributes = useCallback(async (signal) => {
     if (!merchantId || !storeId) return;
@@ -1850,15 +1852,15 @@ export default function StoreTaxonomy({
 
         </div>
 
-        {activeTab === "categories" && <button type="button" className="categories-create-btn" onClick={() => { setEditingCategory(null); setCreateCategoryOpen(true); }} disabled={!storeId}>
+        {activeTab === "categories" && <PrimaryButton onClick={() => { setEditingCategory(null); setCreateCategoryOpen(true); }} disabled={!storeId}>
           <i className="bi bi-plus-lg" aria-hidden="true" /> Add Category
-        </button>}
-        {activeTab === "tags" && <button type="button" className="categories-create-btn" onClick={() => { setEditingTag(null); setCreateTagOpen(true); }} disabled={!storeId}>
+        </PrimaryButton>}
+        {activeTab === "tags" && <PrimaryButton onClick={() => { setEditingTag(null); setCreateTagOpen(true); }} disabled={!storeId}>
           <i className="bi bi-plus-lg" aria-hidden="true" /> Add Tag
-        </button>}
-        {activeTab === "attributes" && <button type="button" className="categories-create-btn" onClick={() => { setEditingAttribute(null); setCreateAttributeOpen(true); }} disabled={!storeId}>
+        </PrimaryButton>}
+        {activeTab === "attributes" && <PrimaryButton onClick={() => { setEditingAttribute(null); setCreateAttributeOpen(true); }} disabled={!storeId}>
           <i className="bi bi-plus-lg" aria-hidden="true" /> Add Attribute
-        </button>}
+        </PrimaryButton>}
 
       </div>
 

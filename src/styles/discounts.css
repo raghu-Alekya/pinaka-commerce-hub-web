@@ -6,7 +6,7 @@
   margin-bottom: 18px;
 }
 
-.discounts-page .discount-sync-btn {
+.discounts-page .discount-sync-btn:not(.pch-button) {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -24,8 +24,8 @@
   cursor: pointer;
 }
 
-.discounts-page .discount-sync-btn:hover:not(:disabled) { background: #f8fafc; }
-.discounts-page .discount-sync-btn:disabled { opacity: .65; cursor: not-allowed; }
+.discounts-page .discount-sync-btn:not(.pch-button):hover:not(:disabled) { background: #f8fafc; }
+.discounts-page .discount-sync-btn:not(.pch-button):disabled { opacity: .65; cursor: not-allowed; }
 .discount-sync-spinning { animation: discount-sync-spin .8s linear infinite; }
 @keyframes discount-sync-spin { to { transform: rotate(360deg); } }
 

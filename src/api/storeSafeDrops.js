@@ -1,4 +1,4 @@
-import { api } from './http';
+import { api, pendingStoreRead } from './http';
 import { endpoints } from './endpoints';
 
 const PAGE_LIMIT = 100;
@@ -11,10 +11,10 @@ export async function listStoreSafeDrops(storeId, { signal } = {}) {
   const records = [];
   const seen = new Set();
   for (let page = 1; ; page += 1) {
-    const response = await api.get(
+    const response = await pendingStoreRead(`store-safe-drops:${storeId}:${page}`, () => api.get(
       `${endpoints.storeSafeDrops(storeId)}?page=${page}&limit=${PAGE_LIMIT}`,
-      { signal, headers: { 'x-store-id': storeId } },
-    );
+      { headers: { 'x-store-id': storeId } },
+    ));
     const rows = Array.isArray(response?.data) ? response.data : [];
     const fresh = rows.filter((row) => !seen.has(row.safe_drop_id));
     fresh.forEach((row) => { seen.add(row.safe_drop_id); records.push(row); });

@@ -3,6 +3,7 @@ import { useLocationOptions } from "../data/useLocationOptions";
 import { validatePhoneForCountry } from "../utils/phoneValidation";
 
 import { EmployeeToast, EmployeeDeleteDialog } from "../components/EmployeeFeedback";
+import { PrimaryButton, SecondaryButton } from "../components/Buttons";
 
 import React, { useEffect, useMemo, useState } from "react";
 
@@ -2000,39 +2001,22 @@ export default function EditEmployee({ employee: employeeProp, onBack: onBackPro
 
         <div className="employee-form-actions">
 
-        <button
-
-          type="button"
-
-          className="cancel-employee-btn"
-
+        <SecondaryButton
           onClick={handleBack}
-
           disabled={saving || loadingDetails || detailLoadError}
-
         >
-
           Cancel
-
-        </button>
-
+        </SecondaryButton>
 
 
-        <button
 
+        <PrimaryButton
           type="submit"
-
           form="edit-employee-form"
-
-          className="save-employee-btn"
-
           disabled={saving || loadingDetails || detailLoadError}
-
         >
-
           {saving ? "Updating..." : "Save Changes"}
-
-        </button>
+        </PrimaryButton>
 
         </div>
 
@@ -2042,29 +2026,18 @@ export default function EditEmployee({ employee: employeeProp, onBack: onBackPro
 
         <div className="employee-form-actions">
 
-          <button
-
-            type="button"
-
-            className="cancel-employee-btn"
-
+          <SecondaryButton
             onClick={handleBack}
-
             disabled={saving || loadingDetails || detailLoadError}
-
           >
-
             Cancel
-
-          </button>
-
+          </SecondaryButton>
 
 
-          <button type="submit" form="edit-employee-form" className="save-employee-btn" disabled={saving || loadingDetails || detailLoadError}>
 
+          <PrimaryButton type="submit" form="edit-employee-form" disabled={saving || loadingDetails || detailLoadError}>
             {saving ? "Updating..." : "Update Employee"}
-
-          </button>
+          </PrimaryButton>
 
         </div>
 

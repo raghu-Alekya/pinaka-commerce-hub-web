@@ -132,6 +132,7 @@ function formatVendorTimestamp(value, fallback) {
 export default function VendorPayments({ viewMode, merchantId, storeId, store } = {}) {
   const [selectedView, setView] = useState("vendors");
   const view = viewMode || selectedView;
+  const restaurantStore = isRestaurantStore(store);
 
   const [vendors, setVendors] = useState(initialVendors);
   const [payments, setPayments] = useState(storeId ? [] : initialPayments);
@@ -152,20 +153,20 @@ export default function VendorPayments({ viewMode, merchantId, storeId, store } 
     listStoreVendorPayments(ownerId, storeId, { signal: controller.signal })
       .then(rows => {
         if (controller.signal.aborted) return;
-        const useSamples = isRestaurantStore(store) && !rows.length;
+        const useSamples = restaurantStore && !rows.length;
         setPayments(useSamples ? restaurantVendorHistorySamples : rows);
         setSamplePreview(useSamples);
       })
       .catch(error => {
         if (controller.signal.aborted) return;
-        const useSamples = isRestaurantStore(store);
+        const useSamples = restaurantStore;
         setPayments(useSamples ? restaurantVendorHistorySamples : []);
         setSamplePreview(useSamples);
         setLoadError(error.message || "Unable to load vendor payments.");
       })
       .finally(() => { if (!controller.signal.aborted) setLoading(false); });
     return () => controller.abort();
-  }, [ownerId, storeId, store, view, attempt]);
+  }, [ownerId, storeId, restaurantStore, view, attempt]);
 
   const [search, setSearch] = useState("");
   const [methodFilter, setMethodFilter] = useState("");

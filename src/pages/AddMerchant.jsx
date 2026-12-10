@@ -11,6 +11,7 @@ import { listPlans } from "../api/plans";
 import { useLocationOptions } from "../data/useLocationOptions";
 import { storeTypesApi } from "../api/storeTypes";
 import FilterDropdown from "../components/FilterDropdown";
+import { PrimaryButton, SecondaryButton } from "../components/Buttons";
 import StatusBadge from "../components/StatusBadge";
 import BentoDetailModal from "../components/BentoDetailModal";
 import PhoneInputModule from "react-phone-input-2";
@@ -593,8 +594,8 @@ function MerchantEditor({ merchantId, localMerchants, onSave }) {
           <div className="pch-rule"><span className="pch-muted">Status</span><span><StatusBadge status={saved.subscriptionStatus} /></span></div>
         </section>
         <div className="pch-success-actions">
-          <button className="pch-subscribe-now" type="button" onClick={() => navigate("/dashboard")}>Go to Dashboard</button>
-          <button type="button" onClick={cancel}>Back to Merchants</button>
+          <PrimaryButton onClick={() => navigate("/dashboard")}>Go to Dashboard</PrimaryButton>
+          <SecondaryButton onClick={cancel}>Back to Merchants</SecondaryButton>
         </div>
       </main>
     </div>
@@ -650,7 +651,7 @@ function MerchantEditor({ merchantId, localMerchants, onSave }) {
               <Field label="ZIP / Postal Code *" placeholder="Enter ZIP or postal code" value={merchant.postal} required error={fieldErrors.postal} inputMode="numeric" maxLength={20} onChange={(v) => updateField("postal", v.replace(/\D/g, "").slice(0, 20))} />
             </div></Panel>
             {error && <div className="pch-error" role="alert">{error}</div>}
-            <div className="pch-footerbar"><button type="button" disabled={submitting} onClick={cancel}>Back</button><button className="pch-primary" type="button" disabled={submitting} onClick={continueStep}>Continue</button></div>
+            <div className="pch-footerbar"><SecondaryButton disabled={submitting} onClick={cancel}>Back</SecondaryButton><PrimaryButton type="button" disabled={submitting} onClick={continueStep}>Continue</PrimaryButton></div>
           </section>
           <section hidden={step !== 1} className="pch-plan-step">
             <div className="pch-eyebrow">Step 2 - Plan Selection</div>
@@ -691,8 +692,8 @@ function MerchantEditor({ merchantId, localMerchants, onSave }) {
             </Panel>
             {error && <div className="pch-error" role="alert">{error}</div>}
             <div className="pch-footerbar">
-              <button type="button" disabled={submitting} onClick={() => { setError(""); setStep(0); }}>Back</button>
-              <button className="pch-primary" type="button" disabled={submitting || plansLoading} onClick={continueStep}>Review &amp; Confirm</button>
+              <SecondaryButton disabled={submitting} onClick={() => { setError(""); setStep(0); }}>Back</SecondaryButton>
+              <PrimaryButton type="button" disabled={submitting || plansLoading} onClick={continueStep}>Review &amp; Confirm</PrimaryButton>
             </div>
           </section>
           <section hidden={step !== 2} className="pch-review-step">
@@ -739,8 +740,8 @@ function MerchantEditor({ merchantId, localMerchants, onSave }) {
             </div>
             {error && <div className="pch-error" role="alert">{error}</div>}
             <div className="pch-footerbar">
-              <button type="button" disabled={submitting} onClick={() => { setError(""); setStep(1); }}>Back</button>
-              <button className="pch-primary" type="button" disabled={submitting || !plan} onClick={save}>{submitting ? "Saving…" : editing ? "Save Changes" : "Create Merchant"}</button>
+              <SecondaryButton disabled={submitting} onClick={() => { setError(""); setStep(1); }}>Back</SecondaryButton>
+              <PrimaryButton type="button" disabled={submitting || !plan} onClick={save}>{submitting ? "Saving…" : editing ? "Save Changes" : "Create Merchant"}</PrimaryButton>
             </div>
           </section>
         </main>
