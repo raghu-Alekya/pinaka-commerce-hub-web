@@ -832,11 +832,13 @@ export function CalendarField({ label, value, onChange, min, max, showLabel = tr
     label: new Date(2000, index, 1).toLocaleDateString("en-US", { month: "long" }),
   }));
   const monthWithinBounds = (year, monthIndex) => {
-    const first = `${year}-${String(monthIndex + 1).padStart(2, "0")}-01`;
-    const lastDay = new Date(year, monthIndex + 1, 0).getDate();
-    const last = `${year}-${String(monthIndex + 1).padStart(2, "0")}-${String(lastDay).padStart(2, "0")}`;
+    const firstDate = new Date(year, monthIndex, 1);
+    const first = `${firstDate.getFullYear()}-${String(firstDate.getMonth() + 1).padStart(2, "0")}-01`;
+    const lastDate = new Date(firstDate.getFullYear(), firstDate.getMonth() + 1, 0);
+    const last = `${lastDate.getFullYear()}-${String(lastDate.getMonth() + 1).padStart(2, "0")}-${String(lastDate.getDate()).padStart(2, "0")}`;
     return (!min || last >= min) && (!max || first <= max);
   };
+  const previousMonthDisabled = !monthWithinBounds(month.getFullYear(), month.getMonth() - 1);
   const displayValue = value ? `${value.slice(5, 7)}/${value.slice(8, 10)}/${value.slice(0, 4)}` : "mm/dd/yyyy";
 
   return <div className="merchant-date-field">
@@ -851,7 +853,7 @@ export function CalendarField({ label, value, onChange, min, max, showLabel = tr
             {calendarView === "months" ? month.getFullYear() : month.toLocaleDateString("en-US", { month: "long", year: "numeric" })}
           </button> : <strong>{calendarView === "years" ? "Choose year" : month.toLocaleDateString("en-US", { month: "long", year: "numeric" })}</strong>}
           {calendarView === "days" && <div>
-            <button type="button" aria-label="Previous month" onClick={() => setMonth(current => new Date(current.getFullYear(), current.getMonth() - 1, 1))}><ChevronLeft size={17} /></button>
+            <button type="button" aria-label="Previous month" disabled={previousMonthDisabled} onClick={() => setMonth(current => new Date(current.getFullYear(), current.getMonth() - 1, 1))}><ChevronLeft size={17} /></button>
             <button type="button" aria-label="Next month" onClick={() => setMonth(current => new Date(current.getFullYear(), current.getMonth() + 1, 1))}><ChevronRight size={17} /></button>
           </div>}
         </div>

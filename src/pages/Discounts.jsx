@@ -8,7 +8,8 @@ import DeleteConfirmationDialog from "../components/DeleteConfirmationDialog";
 import ListActions from "../components/ListActions";
 import { PrimaryButton, SecondaryButton } from "../components/Buttons";
 import { CalendarField } from "./Merchants";
-import { buildDiscountPayload, catalogProductId, storedProductId, validateDiscountForm } from "./discountForm";
+import { buildDiscountPayload, catalogProductId, catalogProductNames, storedProductId, validateDiscountForm } from "./discountForm";
+import { normalizeCatalog, productsApi } from "../api/products";
 import { formatCurrency } from "../utils/currency";
 import "../styles/coupons.css";
 import "../styles/discounts.css";
@@ -80,6 +81,10 @@ const inputDate = value => {
   const text = String(value ?? "").slice(0, 10);
   const match = text.match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
   return match ? `${match[3]}-${match[2]}-${match[1]}` : text;
+};
+const todayIso = () => {
+  const now = new Date();
+  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
 };
 const formatSystemDate = (value) => {
   if (!value) return "—";
@@ -185,8 +190,8 @@ export default function Discounts({ embedded = false, storeId: storeIdProp, stor
         .catch(error => { if (active) setCatalogError(error.message || "Unable to load store products."); });
       return () => { active = false; };
     }
-    catalogCache.current[storeId] = pendingStoreRead(`store-products:${storeId}`, () => api.get(`/stores/${encodeURIComponent(storeId)}/catalog`))
-      .then(result => normalizeCatalog(result).products)
+    catalogCache.current[storeId] = pendingStoreRead(`store-products:${storeId}`, () =>
+      productsApi.getCatalog(storeId).then(result => normalizeCatalog(result).products))
       .catch(error => { delete catalogCache.current[storeId]; throw error; });
     catalogCache.current[storeId].then(products => { if (active) setCatalogProducts(products); })
       .catch(error => { if (active) setCatalogError(error.message || "Unable to load store products."); });
@@ -254,8 +259,8 @@ export default function Discounts({ embedded = false, storeId: storeIdProp, stor
         let catalog = [];
         if (!orderLevel) {
           if (!catalogCache.current[storeId]) {
-            catalogCache.current[storeId] = pendingStoreRead(`discount-products:${storeId}`, () => api.get(`/api/v1/store/${encodeURIComponent(storeId)}/dynamic-pricing/products?search=`))
-              .then(result => Array.isArray(result) ? result : [])
+            catalogCache.current[storeId] = pendingStoreRead(`store-products:${storeId}`, () =>
+              productsApi.getCatalog(storeId).then(result => normalizeCatalog(result).products))
               .catch(error => { delete catalogCache.current[storeId]; throw error; });
           }
           try {
@@ -265,12 +270,13 @@ export default function Discounts({ embedded = false, storeId: storeIdProp, stor
           }
         }
         if (!active) return;
-        setCatalogProducts([]);
-        const productNames = new Map();
+        setCatalogProducts(catalog);
+        const productNames = catalogProductNames(catalog);
         const names = value => {
           const values = Array.isArray(value) ? value : String(value ?? "").split(",").map(item => item.trim()).filter(Boolean);
           return values.map(item => {
-            if (item && typeof item === "object") return item.name || item.title || productNames.get(String(item.product_id ?? item.id)) || "Product unavailable";
+            if (item && typeof item === "object") return item.name || item.product_name || item.productName || item.title
+              || productNames.get(String(item.product_id ?? item.productId ?? item.id)) || "Product unavailable";
             return productNames.get(String(item)) || (/^\d+$/.test(String(item)) ? "Product unavailable" : String(item));
           }).join(", ");
         };
@@ -370,7 +376,7 @@ export default function Discounts({ embedded = false, storeId: storeIdProp, stor
   };
 
   const openCreate = () => {
-    setForm({ ...emptyForm("auto"), type: "", ...(orderLevel ? { discount_type: "fixed_cart" } : {}) });
+    setForm({ ...emptyForm("auto"), type: "", date_starts: todayIso(), date_expires: todayIso(), ...(orderLevel ? { discount_type: "fixed_cart" } : {}) });
     setFormError("");
     setMode("create");
   };
@@ -412,7 +418,7 @@ export default function Discounts({ embedded = false, storeId: storeIdProp, stor
     event.preventDefault();
     if (saveLock.current) return;
     setFormError("");
-    const validation = validateDiscountForm(form, { orderLevel });
+    const validation = validateDiscountForm(form, { orderLevel, mode });
     if (!validation.ok) {
       setFormError(validation.message);
       return;
@@ -576,10 +582,10 @@ export default function Discounts({ embedded = false, storeId: storeIdProp, stor
                     <input type="number" min="1" step="1" value={form.qty} onChange={(event) => updateForm("qty", event.target.value)} placeholder="e.g. 3" required />
                   </label>}
                   <div className="coupon-form-field"><span>Start date</span>
-                    <CalendarField label="Start date" value={form.date_starts} max={form.date_expires || undefined} showLabel={false} allowManualEntry openBeside="right" onChange={(value) => updateForm("date_starts", value)} />
+                    <CalendarField label="Start date" value={form.date_starts} min={mode === "create" ? todayIso() : undefined} max={form.date_expires || undefined} showLabel={false} allowManualEntry openBeside="right" onChange={(value) => updateForm("date_starts", value)} />
                   </div>
                   <div className="coupon-form-field"><span>Expiry date</span>
-                    <CalendarField label="Expiry date" value={form.date_expires} min={form.date_starts || undefined} showLabel={false} allowManualEntry openBeside="left" onChange={(value) => updateForm("date_expires", value)} />
+                    <CalendarField label="Expiry date" value={form.date_expires} min={mode === "create" ? (form.date_starts && form.date_starts >= todayIso() ? form.date_starts : todayIso()) : (form.date_starts || undefined)} showLabel={false} allowManualEntry openBeside="left" onChange={(value) => updateForm("date_expires", value)} />
                   </div>
                   <label className="coupon-form-field">Usage limit
                     <input type="number" min="0" step="1" value={form.usage_limit} onChange={(event) => updateForm("usage_limit", event.target.value)} placeholder="Unlimited" />
