@@ -19,6 +19,9 @@
 .media-view-toggle button[aria-pressed="true"] { background: #f0edff; color: #5143bc; }
 .media-toolbar select, .media-search input { height: 36px; border: 1px solid #dfe5ef; border-radius: 6px; background-color: #fff; color: #26364e; font: inherit; font-size: 13px; }
 .media-toolbar select { width: clamp(105px, 13vw, 155px); min-width: 0; flex: 0 1 155px; padding: 0 10px; }
+.media-toolbar-left > .pch-filter-dropdown { width: clamp(105px, 13vw, 155px); max-width: 155px; }
+.media-bulk-button { min-height: 36px; padding: 0 12px; }
+.media-bulk-button[aria-pressed="true"] { border-color: #5143bc; background: #f0edff; }
 .media-toolbar .pch-button { flex: 0 0 auto; }
 .media-toolbar .pch-button[aria-pressed="true"] { border-color: #5143bc; background: #f0edff; }
 .media-search { display: flex; min-width: 0; align-items: center; justify-content: flex-start; flex: 0 0 auto; gap: 8px; margin-left: 8px; color: #70809a; font-size: 12px; white-space: nowrap; }
@@ -47,6 +50,7 @@
 .media-selection-actions { display: flex; min-height: 34px; align-items: center; justify-content: flex-end; gap: 8px; margin: -8px 0 10px; color: #697892; font-size: 12px; }
 .media-pagination { display: flex; align-items: center; justify-content: center; gap: 14px; margin-top: 18px; color: #748198; font-size: 12px; }
 .media-pagination button { min-height: 34px; padding: 0 12px; font-size: 12px; }
+.media-library > .pagination-container { height: 60px; margin: 18px 0 0; }
 .media-items.list { gap: 0; border: 1px solid #e1e6ef; border-radius: 8px; }
 .media-items.list .media-item { display: flex; align-items: center; gap: 14px; padding: 8px 12px; border: 0; border-radius: 0; box-shadow: none; }
 .media-items.list .media-item + .media-item { border-top: 1px solid #edf0f5; }
@@ -72,5 +76,6 @@
   .media-toolbar { gap: 0; }
   .media-toolbar-left { gap: 6px; }
   .media-toolbar select { width: clamp(100px, 12vw, 132px); }
+  .media-toolbar-left > .pch-filter-dropdown { width: clamp(100px, 12vw, 132px); max-width: 132px; }
   .media-search input { width: clamp(120px, 17vw, 180px); }
 }

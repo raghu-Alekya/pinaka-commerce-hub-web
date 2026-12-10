@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import DeleteConfirmationDialog from "../components/DeleteConfirmationDialog";
+import FilterDropdown from "../components/FilterDropdown";
+import Pagination from "../components/Pagination";
 import { PrimaryButton, SecondaryButton } from "../components/Buttons";
 import { pendingStoreRead } from "../api/http";
 import { storeMediaApi } from "../api/media";
@@ -31,6 +33,7 @@ export default function MediaLibrary({ storeId }) {
   const [selectionMode, setSelectionMode] = useState(false);
   const [selected, setSelected] = useState(() => new Set());
   const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(5);
   const [total, setTotal] = useState(0);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
@@ -53,7 +56,7 @@ export default function MediaLibrary({ storeId }) {
     setLoading(true);
     setError("");
     try {
-      const params = { page, limit: 24, search, media_type: mediaType, status };
+      const params = { page, limit: pageSize, search, media_type: mediaType, status };
       const requestKey = `media-list:${storeId}:${JSON.stringify(params)}`;
       const response = await pendingStoreRead(requestKey, () => storeMediaApi.list(storeId, params));
       if (!isActive()) return;
@@ -65,7 +68,7 @@ export default function MediaLibrary({ storeId }) {
     } finally {
       if (isActive()) setLoading(false);
     }
-  }, [mediaType, page, search, status, storeId]);
+  }, [mediaType, page, pageSize, search, status, storeId]);
 
   useEffect(() => {
     let active = true;
@@ -92,7 +95,7 @@ export default function MediaLibrary({ storeId }) {
     const date = new Date(item.created_at || item.createdAt || "");
     return !Number.isNaN(date.getTime()) && `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}` === month;
   }), [items, month]);
-  const totalPages = Math.max(1, Math.ceil(total / 24));
+  const totalPages = Math.max(1, Math.ceil(total / pageSize));
   const toggleItem = (id) => setSelected((current) => {
     const next = new Set(current);
     if (next.has(String(id))) next.delete(String(id)); else next.add(String(id));
@@ -263,10 +266,10 @@ export default function MediaLibrary({ storeId }) {
           <button type="button" aria-label="List view" aria-pressed={layout === "list"} onClick={() => setLayout("list")}><i className="bi bi-list-ul" /></button>
           <button type="button" aria-label="Grid view" aria-pressed={layout === "grid"} onClick={() => setLayout("grid")}><i className="bi bi-grid-3x3-gap" /></button>
         </div>
-        <select aria-label="Filter by type" value={mediaType} onChange={(event) => { setPage(1); setMediaType(event.target.value); }}><option value="">All media items</option><option value="image">Images</option><option value="video">Videos</option><option value="audio">Audio</option><option value="document">Documents</option></select>
-        <select aria-label="Filter by date" value={month} onChange={(event) => setMonth(event.target.value)}><option value="all">All dates</option>{months.map((value) => <option key={value} value={value}>{new Date(`${value}-01T00:00:00`).toLocaleDateString(undefined, { month: "long", year: "numeric" })}</option>)}</select>
-        <select aria-label="Media status" value={status} onChange={(event) => { setPage(1); setStatus(event.target.value); setSelected(new Set()); }}><option value="active">Library</option><option value="trash">Trash</option><option value="all">All statuses</option></select>
-        <SecondaryButton aria-pressed={selectionMode} onClick={() => { setSelectionMode((current) => !current); setSelected(new Set()); }} disabled={!visibleItems.length || busy}>{selectionMode ? "Cancel selection" : "Bulk select"}</SecondaryButton>
+        <FilterDropdown aria-label="Filter by type" value={mediaType} onChange={(event) => { setPage(1); setMediaType(event.target.value); }}><option value="">All media items</option><option value="image">Images</option><option value="video">Videos</option><option value="audio">Audio</option><option value="document">Documents</option></FilterDropdown>
+        <FilterDropdown aria-label="Filter by date" value={month} onChange={(event) => setMonth(event.target.value)}><option value="all">All dates</option>{months.map((value) => <option key={value} value={value}>{new Date(`${value}-01T00:00:00`).toLocaleDateString(undefined, { month: "long", year: "numeric" })}</option>)}</FilterDropdown>
+        <FilterDropdown aria-label="Media status" value={status} onChange={(event) => { setPage(1); setStatus(event.target.value); setSelected(new Set()); }}><option value="active">Library</option><option value="trash">Trash</option><option value="all">All statuses</option></FilterDropdown>
+        <SecondaryButton className="media-bulk-button" aria-pressed={selectionMode} onClick={() => { setSelectionMode((current) => !current); setSelected(new Set()); }} disabled={!visibleItems.length || busy}>{selectionMode ? "Cancel selection" : "Bulk select"}</SecondaryButton>
       </div>
       <label className="media-search"><i className="bi bi-search" aria-hidden="true" /><input type="search" aria-label="Search media" title="Search media" value={query} onChange={(event) => setQuery(event.target.value)} /></label>
     </div>
@@ -294,7 +297,16 @@ export default function MediaLibrary({ storeId }) {
       </article>)}
     </div>}
 
-    {!loading && totalPages > 1 && <nav className="media-pagination" aria-label="Media pages"><button type="button" onClick={() => setPage((current) => Math.max(1, current - 1))} disabled={page <= 1 || busy}>Previous</button><span>Page {page} of {totalPages} · {total} items</span><button type="button" onClick={() => setPage((current) => Math.min(totalPages, current + 1))} disabled={page >= totalPages || busy}>Next</button></nav>}
+    {!loading && <Pagination
+      currentPage={page}
+      totalPages={totalPages}
+      totalItems={total}
+      pageSize={pageSize}
+      onPageChange={setPage}
+      onPageSizeChange={(size) => { setPageSize(size); setPage(1); }}
+      itemLabel="media items"
+      showWhenEmpty
+    />}
 
     <DeleteConfirmationDialog
       isOpen={Boolean(deleteTarget)}

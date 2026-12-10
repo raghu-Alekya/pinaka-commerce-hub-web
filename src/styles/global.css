@@ -81,6 +81,43 @@ table thead th {
   overflow-wrap: anywhere;
   word-break: break-word;
 }
+.pch-overflow-tooltip-content {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+}
+.pch-overflow-tooltip-content > span {
+  min-width: 0;
+  flex: 1 1 auto;
+}
+.pch-overflow-tooltip-copy {
+  display: inline-flex;
+  min-width: 24px;
+  min-height: 24px;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  padding: 2px 4px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: #5143bc;
+  font: inherit;
+  cursor: pointer;
+}
+.pch-overflow-tooltip-copy:hover {
+  background: #f4f1ff;
+}
+.pch-overflow-tooltip-copy i {
+  font-size: 13px;
+  line-height: 1;
+}
+.pch-overflow-tooltip-copied {
+  color: #5143bc;
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1;
+}
 
 .clickable {
     cursor: pointer;

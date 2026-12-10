@@ -270,6 +270,15 @@ export function DeviceMapping({ onBack }) {
       headerIcon="pc-display"
       title="Device Details"
       code={viewingDevice?.code || viewingDevice?.deviceCode || viewingDevice?.device_code || ""}
+      size="compact"
+      containerClassName="device-details-modal"
+      hero={viewingDevice ? {
+        icon: "bi-pc-display",
+        title: viewingDevice.name || "Device",
+        status: viewingDevice.status || "Active",
+        metricLabel: "DEVICE ID",
+        metricValue: String(viewingDevice.deviceId || viewingDevice.device_id || viewingDevice.id || "—"),
+      } : null}
       compactSpacing
       fields={viewingDevice ? [
         { label: "Device ID", value: viewingDevice.deviceId || viewingDevice.device_id || viewingDevice.id },
@@ -298,12 +307,38 @@ export function DeviceMapping({ onBack }) {
         onClear={() => { setMappedSearch(""); setMappedTypeFilter("all"); setMappedStatusFilter("all"); setMappedPage(1); }}
       />
       <div className="mv-scroll"><table><thead><tr><th>Device Code</th><th>Activation Key</th><th>Device ID</th><th>Device Name</th><th>Serial Number</th><th>Device Type</th><th>Actions</th></tr></thead><tbody>
-        {mappedRows.map((device) => <tr key={device.deviceId}><td>{device.code || "—"}</td><td>{device.activationKey || "—"}</td><td>{device.deviceIdentifier || "—"}</td><td><strong>{device.name || "—"}</strong></td><td>{device.serial || "—"}</td><td>{device.type || "—"}</td><td><ListActions onDelete={() => removeMapping(device)} deleteLabel={`Remove ${device.name || "device"} from this store`} deleteDisabled={deletingMappingId === String(device.deviceId)} /></td></tr>)}
+        {mappedRows.map((device) => <tr key={device.deviceId} style={{ cursor: "pointer" }} onClick={(event) => { if (event.target.closest('button, a, input, select, textarea, label, [role="button"], [contenteditable="true"]')) return; setViewingDevice(device); }}><td>{device.code || "—"}</td><td>{device.activationKey || "—"}</td><td>{device.deviceIdentifier || "—"}</td><td><strong>{device.name || "—"}</strong></td><td>{device.serial || "—"}</td><td>{device.type || "—"}</td><td><ListActions onView={() => setViewingDevice(device)} viewLabel={`View ${device.name || "device"} mapping`} onDelete={() => removeMapping(device)} deleteLabel={`Remove ${device.name || "device"} from this store`} deleteDisabled={deletingMappingId === String(device.deviceId)} /></td></tr>)}
         {!mappedRows.length && <tr><td colSpan="7">No mapped devices match. Use Add Existing Device to select from merchant devices.</td></tr>}
       </tbody></table></div>
       <Pagination currentPage={mappedPage} totalPages={mappedPageCount} totalItems={filteredMappings.length}
         pageSize={pageSize} onPageChange={setMappedPage} onPageSizeChange={changePageSize}
         itemLabel="entries" showWhenEmpty pageSizeOptions={[5, 10, 25, 50, 100]} />
     </section>
+    <BentoDetailModal
+      open={Boolean(viewingDevice)}
+      onClose={() => setViewingDevice(null)}
+      headerIcon="pc-display"
+      title="Device Details"
+      code={viewingDevice?.code || viewingDevice?.deviceCode || viewingDevice?.device_code || ""}
+      size="compact"
+      containerClassName="device-details-modal"
+      hero={viewingDevice ? {
+        icon: "bi-pc-display",
+        title: viewingDevice.name || "Device",
+        status: viewingDevice.status || "Active",
+        metricLabel: "DEVICE ID",
+        metricValue: String(viewingDevice.deviceIdentifier || viewingDevice.deviceId || viewingDevice.device_id || viewingDevice.id || "—"),
+      } : null}
+      compactSpacing
+      fields={viewingDevice ? [
+        { label: "Device ID", value: viewingDevice.deviceIdentifier || viewingDevice.deviceId || viewingDevice.device_id || viewingDevice.id },
+        { label: "Device Code", value: viewingDevice.code || viewingDevice.deviceCode || viewingDevice.device_code },
+        { label: "Activation Key", value: viewingDevice.activationKey || viewingDevice.device_active_code || viewingDevice.authorization_code || viewingDevice.activation_code },
+        { label: "Device Name", value: viewingDevice.name },
+        { label: "Device Type", value: viewingDevice.type },
+        { label: "Serial Number", value: viewingDevice.serial || viewingDevice.serial_number },
+        { label: "Status", value: viewingDevice.status || "Active", isStatus: true },
+      ] : []}
+    />
   </section>;
 }

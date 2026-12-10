@@ -102,21 +102,11 @@ const TIME_ZONE_OPTIONS = (() => {
     ...supported,
   ])];
 })();
-const POSTAL_CODE_RULES = {
-  India: /^\d{6}$/,
-  "United States": /^\d{5}(?:-\d{4})?$/,
-  Canada: /^[A-Z]\d[A-Z][ -]?\d[A-Z]\d$/i,
-  Australia: /^\d{4}$/,
-  "United Kingdom": /^[A-Z]{1,2}\d[A-Z\d]?\s*\d[A-Z]{2}$/i,
-};
 function validatePostalCode(value, country) {
   const postalCode = String(value || "").trim();
   if (!postalCode) return "";
-  const countryRule = POSTAL_CODE_RULES[country];
-  const valid = countryRule
-    ? countryRule.test(postalCode)
-    : /^[A-Z0-9](?:[A-Z0-9 -]{0,10}[A-Z0-9])$/i.test(postalCode);
-  return valid ? "" : `Enter a valid postal code for ${country || "this country"}.`;
+  if (!/^\d{1,20}$/.test(postalCode)) return "ZIP / Postal Code must contain digits only and cannot exceed 20 digits.";
+  return "";
 }
 
 function phoneInputValue(value, callingCode) {
@@ -3210,9 +3200,11 @@ export default function AddStore({ embeddedStep = null, readOnly = false, onEdit
                 invalid={invalidStoreFields.has("Zip / Postal Code")}
                 error={getFieldValidationMessage(error, "Zip / Postal Code")}
                 value={store.zip}
-                onChange={(value) => updateStore("zip", value)}
+                onChange={(value) => updateStore("zip", value.replace(/\D/g, "").slice(0, 20))}
                 placeholder="Postal code"
                 autoComplete="postal-code"
+                inputMode="numeric"
+                maxLength={20}
               />
             </div>
           </Panel>

@@ -464,6 +464,7 @@ function MerchantEditor({ merchantId, localMerchants, onSave }) {
     for (const [key, label] of [["business", "Legal Business Name"], ["display", "Business Display Name"], ["firstName", "First Name"], ["lastName", "Last Name"], ["addressLine1", "Address Line 1"], ["city", "City"], ["state", "State / Province"], ["postal", "ZIP Code"], ["country", "Country"]]) {
       if (!String(merchant[key] || "").trim()) errors[key] = `${label} is required.`;
     }
+    if (merchant.postal && !/^\d{1,20}$/.test(merchant.postal)) errors.postal = "ZIP Code must contain digits only and cannot exceed 20 digits.";
     if (!String(merchant.email || "").trim()) errors.email = "Email Address is required.";
     else if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(merchant.email)) errors.email = "Enter a valid email address.";
     if (!editing && !String(merchant.password || "")) errors.password = "Password is required.";
@@ -647,7 +648,7 @@ function MerchantEditor({ merchantId, localMerchants, onSave }) {
               <Field label="City *" placeholder="Enter city" value={merchant.city} required error={fieldErrors.city} onChange={(v) => updateField("city", v)} />
               <Field label="Address Line 1 *" placeholder="Enter street address" value={merchant.addressLine1} required error={fieldErrors.addressLine1} onChange={(v) => updateField("addressLine1", v)} />
               <Field label="Address Line 2" placeholder="Apartment, suite, etc. (optional)" value={merchant.addressLine2} onChange={(v) => updateField("addressLine2", v)} />
-              <Field label="ZIP / Postal Code *" placeholder="Enter ZIP or postal code" value={merchant.postal} required error={fieldErrors.postal} onChange={(v) => updateField("postal", v)} />
+              <Field label="ZIP / Postal Code *" placeholder="Enter ZIP or postal code" value={merchant.postal} required error={fieldErrors.postal} inputMode="numeric" maxLength={20} onChange={(v) => updateField("postal", v.replace(/\D/g, "").slice(0, 20))} />
             </div></Panel>
             {error && <div className="pch-error" role="alert">{error}</div>}
             <div className="pch-footerbar"><SecondaryButton disabled={submitting} onClick={cancel}>Back</SecondaryButton><PrimaryButton type="button" disabled={submitting} onClick={continueStep}>Continue</PrimaryButton></div>
