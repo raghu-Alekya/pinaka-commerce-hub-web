@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
 import { tendorsApi } from "../api/tendors";
+import { BackButton } from "../components/Buttons";
 import "../styles/tenders.css";
 
 const initialTender = {
@@ -98,15 +99,14 @@ export default function TenderDetails() {
   return (
     <section className="tender-details-page">
       <div className="tender-details-top">
-        <button
-          type="button"
+        <BackButton
           className="tender-details-back"
           onClick={() => navigate("/tenders")}
           aria-label="Back to Tenders"
           data-tooltip="Back to Tenders"
         >
-          <i className="bi bi-arrow-left" />
-        </button>
+          Back to Tenders
+        </BackButton>
 
         <div className="tender-details-heading">
           <div className="tender-title-line">

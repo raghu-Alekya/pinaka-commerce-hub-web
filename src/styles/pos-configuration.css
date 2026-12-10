@@ -3448,45 +3448,6 @@
     margin-top: 18px;
 }
 
-.cashback-cancel-button,
-.cashback-save-button {
-    height: 36px;
-
-    padding: 0 15px;
-
-    border-radius: 5px;
-
-    font-family: inherit;
-
-    font-size: 13px !important;
-    font-weight: 500 !important;
-
-    cursor: pointer;
-}
-
-.cashback-cancel-button {
-    border: 1px solid #5143bc;
-
-    background: #ffffff;
-
-    color: #5143bc;
-}
-
-.cashback-cancel-button:hover {
-    background: #f7f5ff;
-}
-
-.cashback-save-button {
-    border: 1px solid #5143bc;
-
-    background: #5143bc;
-
-    color: #ffffff;
-}
-
-.cashback-save-button:hover {
-    background: #4638ad;
-}
 
 
 /* ---------------------------------------------------------
@@ -5121,7 +5082,7 @@
     width: 100%;
     box-sizing: border-box;
 }
-.pos-page-content .pos-form-actions > button {
+.pos-page-content > button {
     flex: 0 0 auto;
     width: auto;
     height: 40px;

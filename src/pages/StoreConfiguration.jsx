@@ -5,6 +5,7 @@ import { NavLink, useLocation, useNavigate, useParams } from "react-router-dom";
 import { getMerchant } from "../api/merchants";
 import { getStoreCoupons } from "../api/storeCoupons";
 import AddStore from "./AddStore";
+import { BackButton } from "../components/Buttons";
 import { getActiveSubscriptions, extractActiveSubscription } from "../api/subscriptions_stores";
 
 import PosConfiguration from "./pos/PosConfiguration";
@@ -657,10 +658,10 @@ export default function StoreConfiguration() {
       <header className="breadcrumb-area store-workspace-topbar">
 
         {section === "attendance" && attendanceDetailRecord ? <>
-          <button className="link-button" onClick={backToStores}><i className="bi bi-arrow-left" />Stores</button>
+          <BackButton className="link-button" onClick={backToStores}>Stores</BackButton>
           <span>/</span><span>Store Details &amp; Configuration</span><span>/</span><span>Employee Attendance</span><span>/</span><strong>View Details</strong>
         </> : <>
-          <button className="link-button" onClick={backToStores}><i className="bi bi-arrow-left" />Stores</button>
+          <BackButton className="link-button" onClick={backToStores}>Stores</BackButton>
         </>}
 
       </header>

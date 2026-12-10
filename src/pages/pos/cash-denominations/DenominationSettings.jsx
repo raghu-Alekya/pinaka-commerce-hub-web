@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { PrimaryButton, SecondaryButton } from "../../../components/Buttons";
 import { ApiError } from "../../../api/http";
 import {
   ConfigBadge, ConfigField, ConfigFooter, ConfigHeader, ConfigSwitch,
@@ -432,14 +433,12 @@ export function DenominationSettings() {
             ================================================= */}
 
             <div className="settings-actions pos-form-actions">
-                <button type="button" className="pc-button" onClick={() => settings.requestLeave(null)}>Cancel</button>
-<button
-                    type="button"
-                    className="pos-primary-button"
+                <SecondaryButton onClick={() => settings.requestLeave(null)}>Cancel</SecondaryButton>
+<PrimaryButton
                     onClick={saveDenominations}
                 >
                     {"Save Changes"}
-                </button>
+                </PrimaryButton>
             </div>
         </div>
     );

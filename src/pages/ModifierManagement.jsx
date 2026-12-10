@@ -3,7 +3,7 @@ import FiltersBar from "../components/FiltersBar";
 import FilterDropdown from "../components/FilterDropdown";
 import ListActions from "../components/ListActions";
 import Pagination from "../components/Pagination";
-import { PrimaryButton, SecondaryButton } from "../components/Buttons";
+import { BackButton, PrimaryButton, SecondaryButton } from "../components/Buttons";
 import { pendingStoreRead } from "../api/http";
 import { normalizeCatalog, productsApi } from "../api/products";
 import { formatCurrency } from "../utils/currency";
@@ -302,7 +302,7 @@ export default function ModifierManagement({ storeId, store }) {
     return <div className="modifier-management-page modifier-management-detail-page">
       <header className="products-header modifier-management-header">
         <div className="products-title-row"><div><h1>{record.name || "Modifier details"}</h1><p>{isGroup ? "Modifier group and assigned menu items." : "Modifier price, availability, and assigned groups."}</p></div></div>
-        <div className="products-header-actions"><span className={`modifier-management-status ${(isGroup ? record.available !== false : record.available) ? "available" : "unavailable"}`}>{(isGroup ? record.available !== false : record.available) ? "Available" : "Unavailable"}</span><button type="button" className="modifier-management-back store-config-back-button" onClick={() => setViewingRecord(null)}><i className="bi bi-arrow-left" aria-hidden="true" /> Back to {isGroup ? "Modifier Groups" : "Modifiers"}</button></div>
+        <div className="products-header-actions"><span className={`modifier-management-status ${(isGroup ? record.available !== false : record.available) ? "available" : "unavailable"}`}>{(isGroup ? record.available !== false : record.available) ? "Available" : "Unavailable"}</span><BackButton onClick={() => setViewingRecord(null)}>Back to {isGroup ? "Modifier Groups" : "Modifiers"}</BackButton></div>
       </header>
       <section className="modifier-management-detail-card"><h2><i className="bi bi-sliders" /> {isGroup ? "Modifier Group" : "Modifier"}</h2>
         <div className="modifier-management-detail-fields">{isGroup ? <><div><span>Group name</span><strong>{record.name || "Untitled group"}</strong></div><div><span>Group type</span><strong>{record.kind || "—"}</strong></div><div><span>Selection</span><strong>{record.selection || "Select multiple"}</strong></div><div><span>Modifiers</span><strong>{record.options?.length || 0}</strong></div></> : <><div><span>Modifier name</span><strong>{record.name}</strong></div><div><span>Price</span><strong>{formatCurrency(record.price, store?.currency, store?.currencySymbol)}</strong></div><div><span>Modifier groups</span><strong>{record.groups.map((group) => group.name).join(", ") || "—"}</strong></div></>}</div>
@@ -320,7 +320,7 @@ export default function ModifierManagement({ storeId, store }) {
         {pageMode === "list"
           ? tab === "groups" ? <PrimaryButton onClick={beginGroupCreate}><i className="bi bi-plus-lg" /> Add Modifier Group</PrimaryButton>
             : <PrimaryButton onClick={beginModifierCreate} disabled={!groups?.length}><i className="bi bi-plus-lg" /> Add Modifier</PrimaryButton>
-          : <button type="button" className="modifier-management-back store-config-back-button" onClick={() => goToList(tab)}><i className="bi bi-arrow-left" aria-hidden="true" /> Back to {tab === "groups" ? "Modifier Groups" : "Modifiers"}</button>}
+          : <BackButton onClick={() => goToList(tab)}>Back to {tab === "groups" ? "Modifier Groups" : "Modifiers"}</BackButton>}
       </div>
     </header>
 

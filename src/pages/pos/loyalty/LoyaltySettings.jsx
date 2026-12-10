@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { Award } from "lucide-react";
+import { BackButton, PrimaryButton, SecondaryButton } from "../../../components/Buttons";
 import FiltersBar from "../../../components/FiltersBar";
 import ListActions from "../../../components/ListActions";
 import Pagination from "../../../components/Pagination";
@@ -199,9 +200,7 @@ export function LoyaltySettings() {
               <div><h2>Loyalty Customer Details</h2><p>Customer point balance and transaction history.</p></div>
             </div>
             <div className="pc-heading-actions">
-              <button type="button" className="pc-button" onClick={() => setSelectedCustomer(null)}>
-                <i className="bi bi-arrow-left" aria-hidden="true" /> Back to Loyalty Points
-              </button>
+              <BackButton onClick={() => setSelectedCustomer(null)}>Back to Loyalty Points</BackButton>
             </div>
           </header>
           <div className="loyalty-summary-grid">
@@ -324,7 +323,7 @@ export function LoyaltySettings() {
               <ToggleField label="Allow Loyalty with Coupons?" name="allow_with_coupons" checked={settings.allow_with_coupons} onChange={updateField} help="Customers can earn loyalty points when coupons are applied." />
             </div>
           </section>
-          <div className="loyalty-form-actions"><button type="button" className="loyalty-cancel" onClick={reset}>Reset</button><button type="submit" className="loyalty-save">Save Settings</button></div>
+          <div className="loyalty-form-actions"><SecondaryButton type="button" onClick={reset}>Reset</SecondaryButton><PrimaryButton type="submit">Save Settings</PrimaryButton></div>
             </form>
           )}
         </>

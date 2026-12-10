@@ -4,7 +4,7 @@ import FiltersBar from "../components/FiltersBar";
 import ListActions from "../components/ListActions";
 import Pagination from "../components/Pagination";
 import BentoDetailModal from "../components/BentoDetailModal";
-import { PrimaryButton } from "../components/Buttons";
+import { BackButton, PrimaryButton } from "../components/Buttons";
 import { pendingStoreRead } from "../api/http";
 import { syncWordpressAttributes } from "../api/storeConnector";
 import { createStoreCategory, updateStoreCategory, deleteStoreCategory, getStoreCategories, getCategoryImageUrl, readCategoryPayload } from "../api/categories";
@@ -949,12 +949,12 @@ export default function StoreTaxonomy({
       : [];
     return (
       <div className={`store-category-view-page${embedded ? " is-embedded" : ""}`}>
-        {!embedded && <header className="store-category-view-topbar"><button type="button" onClick={closeView}><i className="bi bi-arrow-left" /> Categories</button><span>/</span><strong>View Category</strong></header>}
+        {!embedded && <header className="store-category-view-topbar"><BackButton onClick={closeView}>Categories</BackButton><span>/</span><strong>View Category</strong></header>}
         <div className="store-category-view-header">
           <div><h1>{selectedItem.name || "Category"}</h1><p>Category details and organization for this store.</p></div>
           <div className="store-category-view-actions">
             <span className={`store-category-view-status ${String(selectedItem.status || "Active").toLowerCase().replace(/\s+/g, "-")}`}><i className="bi bi-circle-fill" />{selectedItem.status || "Active"}</span>
-            <button type="button" className="store-category-view-back" onClick={closeView}><i className="bi bi-arrow-left" /> Back</button>
+            <BackButton className="store-category-view-back" onClick={closeView} />
           </div>
         </div>
         <div className="store-category-view-sections">

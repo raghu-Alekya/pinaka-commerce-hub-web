@@ -1,6 +1,7 @@
 import { loadStorePosConfiguration } from "../storePosConfiguration";
 import { saveShiftSettings, normalizeShiftTime } from "../../../api/shiftSettings";
 import { useEffect, useRef, useState } from "react";
+import { BackButton, PrimaryButton, SecondaryButton } from "../../../components/Buttons";
 import "../../../styles/restaurant-shift-settings.css";
 
 const blankShift = index => ({ shift_id: index + 1, name: "", start: "", end: "" });
@@ -67,8 +68,8 @@ export default function ShiftSettings({ storeId, onBack }) {
     }
   };
   return <section className="restaurant-shift-settings" aria-label="Shift settings">
-    <header className="pc-heading"><div className="pc-heading-title"><div><h1>Shift Settings</h1><p>Set the number of shifts and their working hours.</p></div></div><div className="pc-heading-actions">{onBack && <button type="button" className="pc-button pos-config-heading-back" onClick={onBack} disabled={saving}><i className="bi bi-arrow-left" aria-hidden="true" />Back</button>}</div></header>
-    <form onSubmit={save}>
+    <header className="pc-heading"><div className="pc-heading-title"><div><h1>Shift Settings</h1><p>Set the number of shifts and their working hours.</p></div></div><div className="pc-heading-actions">{onBack && <BackButton onClick={onBack} disabled={saving} />}</div></header>
+    <form id="restaurant-shift-settings-form" onSubmit={save}>
       <fieldset disabled={saving || loading || loadFailed} style={{ border: 0, padding: 0, margin: 0, minWidth: 0 }}>
       <div className="restaurant-shift-summary">
         <label htmlFor="restaurant-shift-count">Number of Shifts</label>
@@ -89,9 +90,12 @@ export default function ShiftSettings({ storeId, onBack }) {
         </fieldset>)}
       </div>
       </fieldset>
-      <button type="submit" className="restaurant-shift-save" disabled={!storeId || saving || loading || loadFailed}>{loading ? "Loading…" : saving ? "Saving…" : "Save Shifts"}</button>
       {message && <p role="status">{message}</p>}
       {error && <p role="alert">{error}</p>}
     </form>
+    <div className="restaurant-shift-actions">
+      {onBack && <SecondaryButton type="button" onClick={onBack} disabled={saving || loading}>Cancel</SecondaryButton>}
+      <PrimaryButton form="restaurant-shift-settings-form" type="submit" className="restaurant-shift-save" disabled={!storeId || saving || loading || loadFailed}>{loading ? "Loading…" : saving ? "Saving…" : "Save Changes"}</PrimaryButton>
+    </div>
   </section>;
 }

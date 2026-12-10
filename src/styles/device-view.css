@@ -331,6 +331,22 @@
   cursor: pointer;
 }
 
+.device-view-back-link.pch-button {
+  min-width: 0;
+  min-height: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  padding: 0;
+  box-shadow: none;
+  text-align: left;
+}
+
+.device-view-back-link.pch-button:hover:not(:disabled) {
+  border-color: transparent;
+  background: transparent;
+}
+
 .device-view-back-link:focus-visible {
   outline: 3px solid #b9adff;
   outline-offset: 2px;

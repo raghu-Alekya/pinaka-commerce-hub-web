@@ -1,4 +1,5 @@
 import { createContext, useContext, useEffect, useRef, useState } from "react";
+import { BackButton } from "../../../components/Buttons";
 
 export const PosSettingsContext = createContext(null);
 export const snapshotKey = (value) => JSON.stringify(value);
@@ -278,13 +279,14 @@ export function CashRegisterIcon() {
 }
 export function ConfigHeader({ icon, title, description, children }) {
     const settings = usePosSettings();
-    icon = icon || settings.card.icon;
-    title = title || settings.card.title;
-    description = description || settings.card.description;
+    const card = settings?.card || {};
+    icon = icon || card.icon || "gear";
+    title = title || card.title || "POS Settings";
+    description = description || card.description || "Configure point-of-sale settings for this store.";
     return <header className="pc-heading"><div className="pc-heading-title">
         <span className="pc-icon">{icon === "cash-register" ? <CashRegisterIcon /> : icon === "gear" ? <SettingsGearIcon /> : <i className={`bi bi-${icon}`} aria-hidden="true" />}</span>
         <div><h2>{title}</h2><p>{description}</p></div>
-    </div>{children}</header>;
+    </div><div className="pc-heading-actions"><BackButton onClick={() => settings.requestLeave(null)} />{children}</div></header>;
 }
 export function ConfigFooter({ onBack, onSave, disabled, message }) {
     return <footer className="pc-footer pos-form-actions"><p role="status"></p>

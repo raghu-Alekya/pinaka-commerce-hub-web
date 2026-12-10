@@ -22,3 +22,12 @@ export function PrimaryButton(props) {
 export function SecondaryButton(props) {
   return <Button variant="secondary" {...props} />;
 }
+
+export function BackButton({ children = "Back", ...props }) {
+  return (
+    <SecondaryButton {...props} className={`pch-button--back ${props.className || ""}`.trim()}>
+      <i className="bi bi-arrow-left" aria-hidden="true" />
+      <span>{children}</span>
+    </SecondaryButton>
+  );
+}

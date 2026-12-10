@@ -1434,7 +1434,7 @@ export default function Vendors({
       {formOnly ? (
         <SecondaryButton type="button" onClick={onCancel || resetForm} disabled={saving}>Cancel</SecondaryButton>
       ) : (
-        <button type="button" className="vendors-clear-button" onClick={onCancel || resetForm} disabled={saving}>Cancel</button>
+        <SecondaryButton type="button" onClick={onCancel || resetForm} disabled={saving}>Cancel</SecondaryButton>
       )}
 
       {formOnly ? (
@@ -1442,9 +1442,9 @@ export default function Vendors({
           {saving ? <><i className="bi bi-arrow-repeat vendors-loading-icon" />{editingId !== null ? "Saving..." : "Creating..."}</> : (editingId !== null ? "Save Changes" : "Create Vendor")}
         </PrimaryButton>
       ) : (
-        <button type="submit" form="vendor-form" className="vendors-save-button" disabled={saving || viewingId !== null || (editingId !== null && !isEditDirty)}>
+        <PrimaryButton type="submit" form="vendor-form" disabled={saving || viewingId !== null || (editingId !== null && !isEditDirty)}>
           {saving ? <><i className="bi bi-arrow-repeat vendors-loading-icon" />{editingId !== null ? "Saving..." : "Creating..."}</> : (editingId !== null ? "Save Changes" : "Create Vendor")}
-        </button>
+        </PrimaryButton>
       )}
     </div>
   );

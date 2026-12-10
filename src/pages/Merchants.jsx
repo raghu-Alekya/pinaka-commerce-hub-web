@@ -25,7 +25,7 @@ import { listMerchantEmployees, getEmployee, updateEmployee } from "../api/emplo
 import { api, ApiError, pendingStoreRead } from "../api/http";
 import { devicesApi } from "../api/devices";
 import Pagination from "../components/Pagination";
-import { PrimaryButton } from "../components/Buttons";
+import { BackButton, PrimaryButton } from "../components/Buttons";
 import ListActions from "../components/ListActions";
 import { useAuth } from "../auth/AuthContext";
 import FiltersBar from "../components/FiltersBar";
@@ -521,7 +521,8 @@ async function openEmployeeEdit(employee) {
       .merchant-readonly .merchant-view-fields dt{font-weight:500;color:#7c8495;font-size:13px;margin-bottom:5px;}
       .merchant-readonly .merchant-view-fields dd{margin:0;color:#17233e;font-size:15px;overflow-wrap:anywhere;}
       .merchant-readonly .merchant-view-empty{padding:16px 20px;color:#7c8495;margin:0;}
-      .merchant-readonly .merchant-view-back{display:inline-flex;align-items:center;gap:7px;border:0;background:none;color:#5143bc;padding:0;font:inherit;font-weight:600;cursor:pointer;}
+      .merchant-readonly .merchant-view-back.pch-button{display:inline-flex;align-items:center;justify-content:flex-start;gap:7px;min-width:0;min-height:0;border:0;border-radius:0;background:none;color:#5143bc;padding:0;font:inherit;font-weight:600;box-shadow:none;cursor:pointer;}
+      .merchant-readonly .merchant-view-back.pch-button:hover:not(:disabled){border-color:transparent;background:transparent;}
       .merchant-readonly .merchant-view-back:focus-visible{outline:3px solid #b9adff;outline-offset:2px;}
       .merchant-readonly .merchant-view-section details{padding:14px 20px;border-top:1px solid #edf0f4;}
       .merchant-readonly .merchant-view-section summary{cursor:pointer;color:#5143bc;}
@@ -530,17 +531,17 @@ async function openEmployeeEdit(employee) {
     `}</style>
     <header className="merchant-view-topbar">
       {activeTab === "vendors" && vendorFlow ? (
-        <><button type="button" className="merchant-view-back" onClick={() => vendorBackRef.current?.()}><i className="bi bi-arrow-left" /> Vendors</button><span>/</span><strong>{vendorFlow === "create" ? "Add New Vendor" : "Add Existing Vendor"}</strong></>
+        <><BackButton onClick={() => vendorBackRef.current?.()}>Vendors</BackButton><span>/</span><strong>{vendorFlow === "create" ? "Add New Vendor" : "Add Existing Vendor"}</strong></>
       ) : activeTab === "tenders" && tenderFlow ? (
-        <><button type="button" className="merchant-view-back" onClick={() => tenderBackRef.current?.()}><i className="bi bi-arrow-left" /> Tenders</button><span>/</span><strong>Add Existing Tender</strong></>
+        <><BackButton className="merchant-view-back" onClick={() => tenderBackRef.current?.()}>Tenders</BackButton><span>/</span><strong>Add Existing Tender</strong></>
       ) : activeTab === "employees" && addingEmployee ? (
-        <><button type="button" className="merchant-view-back" onClick={() => setAddingEmployee(false)}><i className="bi bi-arrow-left" /> Employees</button><span>/</span><strong>Add Employee</strong></>
+        <><BackButton onClick={() => setAddingEmployee(false)}>Employees</BackButton><span>/</span><strong>Add Employee</strong></>
       ) : activeTab === "employees" && editingEmployee ? (
-        <><button type="button" className="merchant-view-back" onClick={() => setEditingEmployee(null)}><i className="bi bi-arrow-left" /> Employees</button><span>/</span><strong>Edit Employee</strong></>
+        <><BackButton  onClick={() => setEditingEmployee(null)}>Employees</BackButton><span>/</span><strong>Edit Employee</strong></>
       ) : activeTab === "devices" && (addingDevice || editingDevice) ? (
-        <><button type="button" className="merchant-view-back" onClick={() => { setAddingDevice(false); setEditingDevice(null); }}><i className="bi bi-arrow-left" /> Devices</button><span>/</span><strong>{editingDevice ? "Edit Device" : "Add Device"}</strong></>
+        <><BackButton onClick={() => { setAddingDevice(false); setEditingDevice(null); }}>Devices</BackButton><span>/</span><strong>{editingDevice ? "Edit Device" : "Add Device"}</strong></>
       ) : (
-        <button type="button" className="merchant-view-back" onClick={onBack}><i className="bi bi-arrow-left" /> Merchants</button>
+        <BackButton className="merchant-view-back" onClick={onBack}>Merchants</BackButton>
       )}
     </header>
     <div className="merchant-view-layout">
@@ -618,9 +619,7 @@ async function openEmployeeEdit(employee) {
           <h2>Add Employee</h2>
           <p>Enter the basic details of the employee.</p>
         </div>
-        <button type="button" className="store-config-back-button" onClick={() => setAddingEmployee(false)}>
-          <i className="bi bi-arrow-left" /> Back to Employees
-        </button>
+        <BackButton onClick={() => setAddingEmployee(false)}>Back to Employees</BackButton>
       </header>
       <div className="mv-create-content">
       <MerchantEmployeeForm
@@ -676,9 +675,7 @@ async function openEmployeeEdit(employee) {
                 <h2>{editingDevice ? "Edit Device" : "Add New Device"}</h2>
                 <p>{editingDevice ? "Update the device information and settings." : "Enter device information, assignment details and settings."}</p>
               </div>
-              <button type="button" className="store-config-back-button" onClick={() => { setAddingDevice(false); setEditingDevice(null); }}>
-                <i className="bi bi-arrow-left" /> Back to Devices
-              </button>
+              <BackButton onClick={() => { setAddingDevice(false); setEditingDevice(null); }}>Back to Devices</BackButton>
             </header>
             <div className="mv-create-content">
               <AddMerchantDevice

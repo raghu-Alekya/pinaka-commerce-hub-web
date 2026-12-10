@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import ListActions from "../components/ListActions";
-import { PrimaryButton } from "../components/Buttons";
+import { BackButton, PrimaryButton } from "../components/Buttons";
 import StoreTaxonomy from "./StoreTaxonomy";
 import "../styles/store-attributes.css";
 
@@ -90,7 +90,7 @@ function ConfigureAttributeTerms({ attribute, loadingTerms, onClose, onAddItem, 
   };
 
   return <main className="configure-attribute-page">
-    <header className="configure-attribute-header"><div><h2>Configure Terms</h2><p>Manage the available items for {attribute.name}.</p></div><button type="button" className="configure-attribute-back" onClick={onClose}><i className="bi bi-arrow-left" /> Back to Attributes</button></header>
+    <header className="configure-attribute-header"><div><h2>Configure Terms</h2><p>Manage the available items for {attribute.name}.</p></div><BackButton className="configure-attribute-back" onClick={onClose}>Back to Attributes</BackButton></header>
     <section className="configure-attribute-card">
       <form className="configure-attribute-add-form" onSubmit={submit}><label htmlFor="attribute-item-name">Item name</label><div><input id="attribute-item-name" value={itemName} onChange={(event) => setItemName(event.target.value)} placeholder="Enter item name" /><PrimaryButton type="submit" disabled={!itemName.trim() || saving}>{saving ? "Adding…" : "Add item"}</PrimaryButton></div></form>
       {error && <div className="configure-attribute-error" role="alert">{error}</div>}
