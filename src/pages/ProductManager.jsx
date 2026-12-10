@@ -5,6 +5,7 @@ import { getStoreCategories, readCategoryPayload } from "../api/categories";
 import { getStoreTags, readTagPayload } from "../api/tags";
 import { listProductAttributeTerms, listProductAttributes } from "../api/productAttributes";
 import { uploadStoreImage } from "../api/storeImages";
+import { storeMediaApi } from "../api/media";
 import FilterDropdown from "../components/FilterDropdown";
 import { PrimaryButton, SecondaryButton } from "../components/Buttons";
 import { getPosCurrencyTax } from "./pos/pos/currency-tax/api";
@@ -16,6 +17,7 @@ const blankProduct = () => ({
   manageStock: true, lowStockAmount: "", isCombo: "No", discountAutoApply: "no",
   mixMatchDiscountType: "", mixMatchDiscountAmount: "0", metaData: [], tags: [], attributes: [], variations: [], taxStatus: "taxable", taxClass: "",
 });
+const MEDIA_PAGE_SIZE = 10;
 
 function generateSlug(value) {
   return String(value || "")
@@ -25,6 +27,12 @@ function generateSlug(value) {
     .trim()
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-+|-+$/g, "");
+}
+
+function mediaDisplayUrl(value) {
+  const url = String(value || "").trim();
+  if (!url || /^(?:https?:)?\/\//i.test(url) || /^(?:data|blob):/i.test(url) || url.startsWith("/")) return url;
+  return `/uploads/${url.replace(/^\/+/, "")}`;
 }
 
 const valueOf = (product, ...keys) => keys.map((key) => product?.[key]).find((value) => value !== undefined && value !== null) ?? "";
@@ -188,7 +196,17 @@ export default function ProductManager({ merchantId, storeId, products, onSaved,
   const [attributeSearch, setAttributeSearch] = useState("");
   const [showAllAttributes, setShowAllAttributes] = useState(false);
   const [productImageFile, setProductImageFile] = useState(null);
+  const [imageSourceOpen, setImageSourceOpen] = useState(false);
+  const [mediaPickerOpen, setMediaPickerOpen] = useState(false);
+  const [mediaItems, setMediaItems] = useState([]);
+  const [mediaSearch, setMediaSearch] = useState("");
+  const [mediaLoading, setMediaLoading] = useState(false);
+  const [mediaError, setMediaError] = useState("");
+  const [mediaPage, setMediaPage] = useState(1);
+  const [mediaTotal, setMediaTotal] = useState(0);
+  const [mediaTotalPages, setMediaTotalPages] = useState(1);
   const fileInput = useRef(null);
+  const imageInputRef = useRef(null);
   const initialTaxonomyOptions = useRef({ categories: initialCategories, tags: initialTags });
   const loadedAttributeCatalog = useRef("");
 
@@ -312,6 +330,35 @@ export default function ProductManager({ merchantId, storeId, products, onSaved,
   }, [tags, products]);
 
   const set = (key, value) => setDraft((current) => ({ ...current, [key]: value }));
+
+  useEffect(() => {
+    if (!mediaPickerOpen || !storeId) return undefined;
+    let active = true;
+    setMediaLoading(true); setMediaError("");
+    const timer = window.setTimeout(async () => {
+      try {
+        const response = await storeMediaApi.list(storeId, { page: mediaPage, limit: MEDIA_PAGE_SIZE, search: mediaSearch, media_type: "image", status: "active" });
+        if (!active) return;
+        const rows = response?.items || response?.data?.items || [];
+        setMediaItems(rows.filter((item) => item?.mime_type?.startsWith("image/") || item?.media_type === "image"));
+        const pagination = response?.pagination || response?.data?.pagination || response?.meta || response?.data?.meta || {};
+        const total = Number(response?.total ?? response?.data?.total ?? pagination.total ?? pagination.total_records ?? pagination.totalRecords ?? 0);
+        const totalPages = Number(pagination.total_pages ?? pagination.totalPages ?? pagination.pages ?? 0) || Math.max(1, Math.ceil(total / MEDIA_PAGE_SIZE));
+        setMediaTotal(total); setMediaTotalPages(totalPages);
+      } catch (failure) {
+        if (active) setMediaError(failure?.message || "Unable to load store images.");
+      } finally { if (active) setMediaLoading(false); }
+    }, 180);
+    return () => { active = false; window.clearTimeout(timer); };
+  }, [mediaPickerOpen, mediaPage, mediaSearch, storeId]);
+
+  const chooseLibraryImage = (item) => {
+    const url = mediaDisplayUrl(item?.url);
+    if (!url) return;
+    setProductImageFile(null);
+    set("image", { id: item.id, name: item.title || item.file_name || "Product image", url, src: url });
+    setMediaPickerOpen(false); setError("");
+  };
   const close = () => { setError(""); setNotice(""); onClose?.(); };
 
   function generateVariations() {
@@ -498,7 +545,7 @@ export default function ProductManager({ merchantId, storeId, products, onSaved,
                             <div className="pm-category-picker"><label>Categories</label><div className="pm-category-dropdown"><button type="button" className={`pm-tag-trigger${categoryDropdownOpen ? " open" : ""}`} aria-expanded={categoryDropdownOpen} onClick={() => { setCategoryDropdownOpen((open) => !open); setTagDropdownOpen(false); }}><span className={selectedCategoryNames.length ? "pm-selected-values" : "placeholder"}>{selectedCategoryNames.length ? selectedCategoryNames.join(", ") : "Select category"}</span><i className={`bi ${categoryDropdownOpen ? "bi-chevron-up" : "bi-chevron-down"}`} aria-hidden="true" /></button>{categoryDropdownOpen && <div className="pm-tag-menu pm-category-menu"><input aria-label="Search categories" placeholder="Search categories" value={categorySearch} onChange={(e) => setCategorySearch(e.target.value)} autoFocus /><div className="pm-tag-menu-list">{categoryOptions.slice().sort((a, b) => categoryPath(a).localeCompare(categoryPath(b))).filter((item) => categoryPath(item).toLowerCase().includes(categorySearch.toLowerCase())).map((item) => { const id = String(item.id); const checked = selectedCategoryIds.includes(id); return <label key={id} className={`pm-tag-menu-option ${item.parentId ? "pm-category-child" : "pm-category-parent"}`}><input type="checkbox" checked={checked} onChange={(e) => { setCategoriesTouched(true); const ids = e.target.checked ? [...new Set([...selectedCategoryIds, id])] : selectedCategoryIds.filter((value) => value !== id); const names = categoryOptions.filter((option) => ids.includes(String(option.id))).map((option) => option.name); setDraft((current) => ({ ...current, categoryIds: ids, categoryId: ids[0] || "", category: names.join(", ") })); }} />{item.name}</label>; })}{!categoryOptions.length && <small>No categories are configured for this store.</small>}</div><div className="pm-dropdown-footer"><button type="button" className="pm-reset-selection" onClick={() => { setCategoriesTouched(true); setDraft((current) => ({ ...current, categoryIds: [], categoryId: "", category: "" })); setCategorySearch(""); }}>Reset</button><button type="button" className="pm-tag-done" onClick={() => setCategoryDropdownOpen(false)}>Done</button></div></div>}</div>{taxonomyLoading && <small>Loading store categories…</small>}</div>
             <label>Brand<input value={draft.brand} onChange={(e) => set("brand", e.target.value)} /></label>
             <label>Description<input type="text" placeholder="Enter product description" value={draft.description} onChange={(e) => set("description", e.target.value)} /></label>
-            <div className="pm-image-picker"><label htmlFor="product-image-file">Product image</label><input id="product-image-file" type="file" accept="image/*" onChange={(e) => { const file = e.target.files?.[0]; if (!file) return; if (!file.type.startsWith("image/")) { setError("Choose an image file."); return; } if (file.size > 5 * 1024 * 1024) { setError("Image must be 5 MB or smaller."); return; } setProductImageFile(file); set("image", URL.createObjectURL(file)); setError(""); }} />{draft.image && <div className="pm-image-preview"><img src={draft.image} alt="Product preview" /><button type="button" className="pm-reset-selection" onClick={() => { setProductImageFile(null); set("image", ""); }}>Remove image</button></div>}</div>
+            <div className="pm-image-picker"><label>Product image</label><input ref={imageInputRef} id="product-image-file" type="file" accept="image/*" hidden onChange={(e) => { const file = e.target.files?.[0]; if (!file) return; if (!file.type.startsWith("image/")) { setError("Choose an image file."); return; } if (file.size > 5 * 1024 * 1024) { setError("Image must be 5 MB or smaller."); return; } setProductImageFile(file); set("image", URL.createObjectURL(file)); setError(""); }} /><button type="button" className="pm-image-source-trigger" onClick={() => setImageSourceOpen(true)}><span className="pm-file-chooser-face"><span>Choose File</span><span>{productImageFile?.name || (draft.image ? draft.image?.name || "Selected image" : "No file chosen")}</span></span></button>{draft.image && <div className="pm-image-preview"><img src={mediaDisplayUrl(typeof draft.image === "string" ? draft.image : draft.image?.src || draft.image?.url)} alt="Product preview" /><span className="pm-image-preview-name">{productImageFile?.name || draft.image?.name || "Product image selected"}</span><button type="button" className="pm-reset-selection" onClick={() => { setProductImageFile(null); set("image", ""); }}>Remove</button></div>}</div>
             <div className="pm-tag-picker"><label>Tags</label><div className="pm-tag-dropdown"><button type="button" className={`pm-tag-trigger${tagDropdownOpen ? " open" : ""}`} aria-expanded={tagDropdownOpen} onClick={() => { setTagDropdownOpen((open) => !open); setCategoryDropdownOpen(false); }}><span className={selectedTags.length ? "pm-selected-values" : "placeholder"}>{selectedTags.length ? selectedTags.join(", ") : "Select tag"}</span><i className={`bi ${tagDropdownOpen ? "bi-chevron-up" : "bi-chevron-down"}`} aria-hidden="true" /></button>{tagDropdownOpen && <div className="pm-tag-menu"><input aria-label="Search existing tags" placeholder="Search existing tags" value={tagSearch} onChange={(e) => setTagSearch(e.target.value)} autoFocus />{taxonomyLoading ? <small>Loading store tags…</small> : <div className="pm-tag-menu-list">{tagOptions.filter((item) => item.name.toLowerCase().includes(tagSearch.toLowerCase())).map((item) => <label key={item.id} className="pm-tag-menu-option"><input type="checkbox" checked={selectedTags.includes(item.name)} onChange={(e) => { setTagsTouched(true); set("tags", e.target.checked ? [...selectedTags, item.name] : selectedTags.filter((tag) => tag !== item.name)); }} />{item.name}</label>)}{!tagOptions.length && <small>No existing tags are configured for this store.</small>}{tagOptions.length > 0 && !tagOptions.some((item) => item.name.toLowerCase().includes(tagSearch.toLowerCase())) && <small>No matching tags.</small>}</div>}<div className="pm-dropdown-footer"><button type="button" className="pm-reset-selection" onClick={() => { setTagsTouched(true); set("tags", []); setTagSearch(""); }}>Reset</button><button type="button" className="pm-tag-done" onClick={() => setTagDropdownOpen(false)}>Done</button></div></div>}</div></div>
           </div></div>
           {draft.type === "variable" && <div className="pm-section"><h3>Tax</h3><div className="pm-grid"><label>Tax status<TaxDropdown label="Tax status" value={draft.taxStatus} onChange={(value) => set("taxStatus", value)}><option value="taxable">Taxable</option><option value="shipping">Shipping only</option><option value="none">None</option></TaxDropdown></label><label>Tax class<TaxDropdown label="Tax class" value={draft.taxClass} onChange={(value) => set("taxClass", value)} searchable><option value="">Use store default rate</option>{taxClasses.map((item) => <option key={item.id ?? item.name} value={item.name}>{item.name}{item.rate !== undefined ? ` (${item.rate}%)` : ""}</option>)}</TaxDropdown>{!taxonomyLoading && !taxClasses.length && <small>No tax classes are configured for this store.</small>}</label></div></div>}
@@ -528,6 +575,8 @@ export default function ProductManager({ merchantId, storeId, products, onSaved,
         </div>}
 
       </section>
+      {imageSourceOpen && <div className="pm-overlay pm-source-overlay" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setImageSourceOpen(false); }}><section className="pm-modal pm-source-modal" role="dialog" aria-modal="true" aria-labelledby="pm-source-title"><header className="pm-media-heading"><div><h2 id="pm-source-title">Choose image source</h2><p>Where would you like to choose the product image from?</p></div><button type="button" className="pm-media-close" aria-label="Close image source chooser" onClick={() => setImageSourceOpen(false)}>×</button></header><div className="pm-source-options"><button type="button" className="pm-source-option" onClick={() => { setImageSourceOpen(false); imageInputRef.current?.click(); }}><i className="bi bi-laptop" aria-hidden="true"/><span><strong>Local computer</strong><small>Choose an image from your device</small></span><i className="bi bi-chevron-right" aria-hidden="true"/></button><button type="button" className="pm-source-option" onClick={() => { setImageSourceOpen(false); setMediaPage(1); setMediaPickerOpen(true); }}><i className="bi bi-images" aria-hidden="true"/><span><strong>Media library</strong><small>Choose an image already uploaded to this store</small></span><i className="bi bi-chevron-right" aria-hidden="true"/></button></div></section></div>}
+      {mediaPickerOpen && <div className="pm-overlay pm-media-overlay" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setMediaPickerOpen(false); }}><section className="pm-modal pm-media-modal" role="dialog" aria-modal="true" aria-labelledby="pm-media-title"><header className="pm-media-heading"><div><h2 id="pm-media-title">Choose an image</h2><p>Select an image already stored in this store’s media library.</p></div><button type="button" className="pm-media-close" aria-label="Close media picker" onClick={() => setMediaPickerOpen(false)}>×</button></header><div className="pm-media-content"><input type="search" aria-label="Search media library" placeholder="Search images" value={mediaSearch} onChange={(event) => { setMediaPage(1); setMediaSearch(event.target.value); }} />{mediaError && <p className="pm-media-error" role="alert">{mediaError}</p>}{mediaLoading ? <p className="pm-media-empty" role="status">Loading images…</p> : mediaItems.length ? <div className="pm-media-grid">{mediaItems.map((item) => <button type="button" className="pm-media-choice" key={item.id} onClick={() => chooseLibraryImage(item)}><img src={mediaDisplayUrl(item.url)} alt={item.alt_text || item.title || item.file_name || ""} loading="lazy" /><span>{item.title || item.file_name || "Untitled image"}</span></button>)}</div> : !mediaError && <p className="pm-media-empty">No images found in this store’s media library.</p>}<footer className="pm-media-pagination"><button type="button" className="pm-secondary" onClick={() => setMediaPage((page) => Math.max(1, page - 1))} disabled={mediaLoading || mediaPage <= 1}>Previous</button><span>Page {mediaPage} of {mediaTotalPages} · {mediaTotal} images</span><button type="button" className="pm-secondary" onClick={() => setMediaPage((page) => Math.min(mediaTotalPages, page + 1))} disabled={mediaLoading || mediaPage >= mediaTotalPages}>Next</button></footer></div></section></div>}
     </main>
   );
 }
