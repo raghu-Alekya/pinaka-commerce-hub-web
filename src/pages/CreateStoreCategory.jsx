@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { getCategoryImageUrl, readCategoryPayload } from "../api/categories";
 import { uploadStoreImage } from "../api/storeImages";
 import { getPosCurrencyTax } from "./pos/currency-tax/api";

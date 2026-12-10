@@ -8,8 +8,8 @@ import DeleteConfirmationDialog from "../components/DeleteConfirmationDialog";
 import ListActions from "../components/ListActions";
 import { PrimaryButton, SecondaryButton } from "../components/Buttons";
 import { CalendarField } from "./Merchants";
-import { buildDiscountPayload, catalogProductId, catalogProductNames, storedProductId, validateDiscountForm } from "./discountForm";
-import { normalizeCatalog, productsApi } from "../api/products";
+import { buildDiscountPayload, catalogProductId, catalogProductIds, catalogProductNames, storedProductId, validateDiscountForm } from "./discountForm";
+import { normalizeCatalog, normalizeProduct, productsApi } from "../api/products";
 import { formatCurrency } from "../utils/currency";
 import "../styles/coupons.css";
 import "../styles/discounts.css";
@@ -106,8 +106,8 @@ function DiscountProductPicker({ products, storeId, value, onChange, onProductFo
   const ids = String(value || "").split(",").map(id => id.trim()).filter(Boolean);
   const productId = product => catalogProductId(product);
   const productName = product => String(product?.name || "Unnamed product");
-  const selected = products.filter(product => ids.includes(productId(product)));
-  const selectedNames = ids.map(id => productName(selected.find(product => productId(product) === id) || { name: id })).join(", ");
+  const selected = products.filter(product => ids.some(id => catalogProductIds(product).includes(id)));
+  const selectedNames = ids.map(id => productName(selected.find(product => catalogProductIds(product).includes(id)) || { name: id })).join(", ");
   const available = query.trim() ? matches : products;
   useEffect(() => { setMatches([]); setSearchError(""); }, [storeId]);
   useEffect(() => {
@@ -140,9 +140,11 @@ function DiscountProductPicker({ products, storeId, value, onChange, onProductFo
     {open && !disabled && <div className="discount-product-menu">
       {available.filter(product => productId(product)).map(product => {
         const id = productId(product);
-        return <button type="button" key={id} aria-pressed={ids.includes(id)} onClick={() => {
+        const productIds = catalogProductIds(product);
+        const isSelected = ids.some(selectedId => productIds.includes(selectedId));
+        return <button type="button" key={id} aria-pressed={isSelected} onClick={() => {
           onProductFound?.(product);
-          onChange(multiple ? (ids.includes(id) ? ids.filter(item => item !== id) : [...ids, id]).join(",") : id);
+          onChange(multiple ? (isSelected ? ids.filter(item => !productIds.includes(item)) : [...ids, id]).join(",") : id);
           if (!multiple) { setOpen(false); setQuery(""); }
         }}><span>{productName(product)}</span>{ids.includes(id) && <i className="bi bi-check2" aria-hidden="true" />}</button>;
       })}
@@ -197,6 +199,39 @@ export default function Discounts({ embedded = false, storeId: storeIdProp, stor
       .catch(error => { if (active) setCatalogError(error.message || "Unable to load store products."); });
     return () => { active = false; };
   }, [mode, orderLevel, storeId]);
+
+  useEffect(() => {
+    if (mode !== "edit" || !form.product || !storeId || orderLevel) return undefined;
+    let active = true;
+    const loadProduct = async () => {
+      try {
+        const catalog = await catalogCache.current[storeId];
+        if (!active || catalog.some(product => catalogProductIds(product).includes(String(form.product)))) return;
+        let record;
+        try {
+          const response = await productsApi.getProduct(storeId, form.product);
+          record = response?.product ?? response?.data?.product ?? response?.result?.product
+            ?? response?.data ?? response?.result ?? response;
+        } catch {
+          // Discount records may contain a connector UUID that the catalog
+          // detail route does not accept. Search the store catalog by that ID.
+          const response = await api.get(`/api/v1/store/${encodeURIComponent(storeId)}/dynamic-pricing/products?search=${encodeURIComponent(form.product)}`);
+          const rows = Array.isArray(response) ? response
+            : response?.products ?? response?.data?.products ?? response?.data?.items ?? response?.items ?? [];
+          record = rows.find(item => catalogProductIds(normalizeProduct(item)).includes(String(form.product)));
+          if (!record) throw new Error("The selected product could not be found in this store's catalog.");
+        }
+        const product = normalizeProduct(record);
+        if (!product.name && !product.price) throw new Error("The selected product has no name or price.");
+        setCatalogProducts(current => current.some(item => catalogProductIds(item).includes(String(form.product)))
+          ? current : [...current, { ...product, id: String(form.product) }]);
+      } catch (error) {
+        if (active) setCatalogError(error.message || "Unable to load the selected product.");
+      }
+    };
+    loadProduct();
+    return () => { active = false; };
+  }, [form.product, mode, orderLevel, storeId]);
 
   useEffect(() => {
     let active = true;
@@ -489,16 +524,17 @@ export default function Discounts({ embedded = false, storeId: storeIdProp, stor
     }
   };
   const updateForm = (key, value) => setForm((current) => ({ ...current, [key]: value }));
-  const rememberProduct = product => setCatalogProducts(current => current.some(item => catalogProductId(item) === catalogProductId(product)) ? current : [...current, product]);
-  const selectedProduct = catalogProducts.find(product => catalogProductId(product) === String(form.product));
-  const selectedProductPrice = selectedProduct?.price ?? selectedProduct?.payload?.price ?? "";
+  const rememberProduct = product => setCatalogProducts(current => current.some(item =>
+    catalogProductIds(item).some(id => catalogProductIds(product).includes(id))) ? current : [...current, product]);
+  const selectedProduct = catalogProducts.find(product => catalogProductIds(product).includes(String(form.product)));
+  const selectedProductPrice = selectedProduct?.price ?? selectedProduct?.salePrice ?? selectedProduct?.payload?.price ?? selectedProduct?.payload?.sale_price ?? "";
   const selectedDiscountedProducts = form.type === "mix_match"
     ? String(form.discounted_products || "").split(",").filter(Boolean)
       .map(id => catalogProducts.find(product => catalogProductId(product) === id)).filter(Boolean)
     : [];
   const discountPriceProducts = form.type === "mix_match" ? selectedDiscountedProducts : [selectedProduct].filter(Boolean);
   const discountProductPrices = discountPriceProducts.map(product => {
-    const rawPrice = product?.price ?? product?.payload?.price ?? "";
+    const rawPrice = product?.price ?? product?.salePrice ?? product?.payload?.price ?? product?.payload?.sale_price ?? "";
     const price = Number.parseFloat(String(rawPrice).replace(/[^\d.-]/g, ""));
     return { product, rawPrice, price };
   });
@@ -568,7 +604,6 @@ export default function Discounts({ embedded = false, storeId: storeIdProp, stor
                     </label>
                   </>}
                   {form.type === "auto" && <label className="coupon-form-toggle discount-auto-toggle">
-                    <input type="checkbox" checked={Boolean(form.auto_apply)} onChange={(event) => updateForm("auto_apply", event.target.checked)} />
                     <span>Apply automatically when conditions match</span>
                   </label>}
                   </>}

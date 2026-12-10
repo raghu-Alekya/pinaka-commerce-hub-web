@@ -1,12 +1,24 @@
 export function catalogProductId(product) {
-  const candidates = [product?.id, product?.payload?.id, product?.wordpressId, product?.wordpress_id];
+  return catalogProductIds(product)[0] || "";
+}
+
+export function catalogProductIds(product) {
+  const candidates = [product?.id, product?.uuid, product?.product_id, product?.productId, product?.product_uuid, product?.productUuid,
+    product?.store_product_id, product?.storeProductId, product?.external_id, product?.externalId,
+    product?.payload?.id, product?.payload?.product_id, product?.payload?.productId,
+    product?.payload?.uuid, product?.payload?.store_product_id, product?.payload?.storeProductId,
+    product?.wordpressId, product?.wordpress_id];
+  const ids = [];
   for (const candidate of candidates) {
     const value = String(candidate ?? "").trim();
-    if (/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value)) return value;
+    if (/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value)) {
+      if (!ids.includes(value)) ids.push(value);
+      continue;
+    }
     const id = Number(candidate);
-    if (String(candidate ?? "").trim() !== "" && Number.isInteger(id) && id > 0) return String(id);
+    if (value !== "" && Number.isInteger(id) && id > 0 && !ids.includes(String(id))) ids.push(String(id));
   }
-  return "";
+  return ids;
 }
 
 export function storedProductId(discount) {
@@ -23,7 +35,7 @@ export function catalogProductNames(products) {
       product?.payload?.name ?? product?.payload?.product_name ?? product?.payload?.title ?? ""
     ).trim();
     if (!name) continue;
-    const ids = [product?.id, product?.payload?.id, product?.wordpressId, product?.wordpress_id, catalogProductId(product)]
+    const ids = [...catalogProductIds(product), catalogProductId(product)]
       .map(value => String(value ?? "").trim())
       .filter(Boolean);
     ids.forEach(id => names.set(id, name));
