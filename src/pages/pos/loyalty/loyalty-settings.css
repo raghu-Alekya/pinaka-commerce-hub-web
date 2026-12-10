@@ -413,6 +413,52 @@
         .loyalty-ratio{gap:7px}
         .loyalty-ratio input{width:30%}
     }
+
+.loyalty-settings-form .loyalty-form-grid {
+    grid-template-columns:minmax(0,1fr);
+}
+.loyalty-settings-form .loyalty-field {
+    display:grid;
+    grid-template-columns:minmax(180px,260px) minmax(0,1fr);
+    align-items:center;
+    column-gap:16px;
+}
+.loyalty-settings-form .loyalty-field > small {
+    grid-column:2;
+}
+.loyalty-settings-form .loyalty-field > input[type="number"],
+.loyalty-settings-form .loyalty-field > input[name="loyalty_tag"] {
+    width:min(100%,230px);
+}
+.loyalty-settings-form .loyalty-ratio input {
+    width:min(100%,230px);
+}
+.loyalty-settings-form .loyalty-checkbox-control {
+    display:inline-flex;
+    align-items:center;
+    gap:8px;
+    font-weight:400;
+}
+.loyalty-settings-form .loyalty-checkbox-control input {
+    width:18px;
+    height:18px;
+    min-width:18px;
+    accent-color:#5542ce;
+}
+@media(max-width:700px) {
+    .loyalty-settings-form .loyalty-field {
+        grid-template-columns:minmax(0,1fr);
+    }
+    .loyalty-settings-form .loyalty-field > small {
+        grid-column:1;
+    }
+    .loyalty-settings-form .loyalty-ratio {
+        flex-wrap:wrap;
+    }
+    .loyalty-settings-form .loyalty-ratio input {
+        width:min(42%,180px);
+    }
+}
 .loyalty-radio-options{
     display:flex;
     align-items:center;
