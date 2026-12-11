@@ -254,9 +254,24 @@ function DynamicPricing({ storeId: storeIdProp, store, embedded = false }) {
         
           <div className="dynamic-target-row"><label className="dynamic-pricing-field"><span>Dynamic price for <b>*</b></span><FilterDropdown aria-label="Dynamic price for" value={form.targetType} onChange={(e) => { const targetType = e.target.value; setForm((previous) => ({ ...previous, targetType, targetId: "", targetName: "", targetPrice: "", typeRules: previous.typeRules.map((rule) => targetType === "category" ? { ...rule, priceType: "percentage", dynamicPrice: rule.priceType === "fixed" ? "" : rule.dynamicPrice } : rule), dateRules: previous.dateRules.map((rule) => targetType === "category" ? { ...rule, priceType: "percentage", dynamicPrice: rule.priceType === "fixed" ? "" : rule.dynamicPrice } : rule) })); setTargetSearch(""); }}><option value="product">Product</option><option value="category">Category</option></FilterDropdown></label>
           <div className="dynamic-pricing-field"><span>{form.targetType === "product" ? "Select product" : "Select category"} <b>*</b></span>
-            <TargetPicker type={form.targetType} selected={selectedTarget} options={visibleTargets} search={targetSearch} onSearch={setTargetSearch}
+            {form.targetType === "product" ? <FilterDropdown
+              aria-label="Select product"
+              value={form.targetId}
+              placeholder="Select product"
+              searchable
+              searchPlaceholder="Search products..."
+              emptyMessage={productLoading ? "Loading products..." : "No products found."}
+              onSearch={setTargetSearch}
+              onChange={(event) => {
+                const item = targets.find((option) => String(option.id) === event.target.value);
+                if (item) setForm((previous) => ({ ...previous, targetId: String(item.id), targetName: item.name, targetPrice: item.price ?? "" }));
+                setTargetSearch("");
+              }}
+            >
+              {(selectedTarget && !visibleTargets.some((item) => String(item.id) === String(selectedTarget.id)) ? [selectedTarget, ...visibleTargets] : visibleTargets).map((item) => <option key={item.id} value={String(item.id)}>{`${item.name}${item.price !== "" && item.price != null ? ` — ${price(item.price, currency, currencySymbol)}` : ""}`}</option>)}
+            </FilterDropdown> : <TargetPicker type="category" selected={selectedTarget} options={visibleTargets} search={targetSearch} onSearch={setTargetSearch}
               onSelect={(item) => setForm((previous) => ({ ...previous, targetId: String(item.id), targetName: item.name, targetPrice: item.price ?? "" }))}
-              loading={form.targetType === "product" && productLoading} currency={currency} symbol={currencySymbol} />
+              currency={currency} symbol={currencySymbol} />}
             <small>{catalogError || (form.targetType === "product" ? "" : "Search categories. Showing up to 10 results.")}</small>
           </div>
           <label className="dynamic-pricing-field"><span>Pricing schedule <b>*</b></span><FilterDropdown aria-label="Pricing schedule" required value={form.scheduleType} onChange={(e) => selectSchedule(e.target.value)} placeholder="Choose a schedule type"><option value="type">Day wise (day of week)</option><option value="date">Date range based</option></FilterDropdown></label></div>

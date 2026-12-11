@@ -88,7 +88,7 @@ export default function CreateStoreCategory({ categories = [], category, storeId
   const categorySlug = category?.slug || categoryPayload.slug || "";
   const [name, setName] = useState(categoryName);
   const [slug, setSlug] = useState(categorySlug && categorySlug !== "â€”" ? categorySlug : "");
-  const [slugEdited, setSlugEdited] = useState(Boolean(categorySlug && categorySlug !== "â€”"));
+  const [slugEdited, setSlugEdited] = useState(false);
   const initialParentId = category?.parentId ?? category?.parent_category_id ?? categoryPayload.parent_category_id;
   const [parentId, setParentId] = useState(initialParentId ? String(initialParentId) : "");
   const [description, setDescription] = useState(category?.description || categoryPayload.description || "");

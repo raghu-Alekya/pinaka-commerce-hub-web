@@ -1061,11 +1061,10 @@ body:has(.store-workspace-page),
 .fast-key-table td {
   height: 52px;
   padding: 10px 14px;
-
   border-bottom: 1px solid #edf0f5;
-
   font-size: 13px;
   line-height: 18px;
+  font-weight: 500;
   vertical-align: middle;
   overflow-wrap: anywhere;
 }
@@ -4382,7 +4381,7 @@ body:has(.store-workspace-page),
 .store-workspace-page .store-workspace-card .categories-table th,
 .store-workspace-page .store-workspace-card .categories-table td,
 .store-workspace-page .store-workspace-card .fast-key-table th,
-.store-workspace-page .store-workspace-card .fast-key-table td {
+.store-workspace-page .store-workspace-card {
   height: 42px;
   padding: 32px 16px;
 }
@@ -4395,7 +4394,7 @@ body:has(.store-workspace-page),
   letter-spacing: 0;
 }
 .store-workspace-page .store-workspace-card .categories-table td,
-.store-workspace-page .store-workspace-card .fast-key-table td {
+.store-workspace-page .store-workspace-card {
   color: #465573;
   font-size: 13px;
   line-height: 18px;
@@ -4504,8 +4503,8 @@ body:has(.store-workspace-page),
 .fast-key-no-image { display: flex; flex-direction: column; align-items: center; gap: 3px; color: #8994a8; }
 .fast-key-no-image i { font-size: 18px; line-height: 20px; }
 .fast-key-no-image small { font-size: 9px; line-height: 12px; white-space: nowrap; }
-.fast-keys-panel .fast-key-table td > strong { color: #263550; font-size: 13px; font-weight: 600; }
-.fast-key-products { font-size: 12px; line-height: 18px; }
+.fast-keys-panel .fast-key-table td > strong { color: #10264d; font-size: 13px; font-weight: 600; }
+.fast-key-products { font-size: 13px; line-height: 18px; font-weight: 500; color:#10264d; }
 .fast-key-products small { color: #7c8799; font-size: 11px; }
 .fast-key-row { cursor: pointer; }
 .fast-key-row:hover { background: #f8faff; }
@@ -4532,10 +4531,26 @@ body:has(.store-workspace-page),
 .fast-key-detail-modal .bento-hero-card { padding: 8px 12px !important; gap: 8px; }
 .fast-key-detail-modal .bento-hero-icon-box { width: 48px; height: 48px; border-radius: 10px; }
 .fast-key-detail-modal .fast-key-modal-date { white-space: nowrap; }
-.fast-key-employee { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; }
+.fast-key-employee { 
+  display: block; 
+  overflow: hidden; 
+  text-overflow: ellipsis; 
+  white-space: nowrap; 
+  font-size: 13px;
+  font-weight: 500;
+  color:#10264d; 
+}
 .fast-key-timestamp { display: flex; flex-direction: column; gap: 3px; white-space: nowrap; }
-.fast-keys-panel .fast-key-timestamp strong { font-size: 12px; font-weight: 500; color: #10264d; }
-.fast-key-timestamp small { font-size: 11px; color: #7290ba; }
+.fast-keys-panel .fast-key-timestamp strong { 
+  font-size: 12px; 
+  font-weight: 600; 
+  color: #10264d; 
+}
+.fast-key-timestamp small { 
+  font-size: 12px;
+  color: #7290ba;
+  font-weight: 400;
+ }
 .fast-key-actions .edit-button { color: #5367f0 !important; border: 1.5px solid #dce9f5 !important; background: #fcfdff !important; }
 .fast-key-actions .delete-button { color: #d9485f !important; border: 1.5px solid #dce9f5 !important; background: #fcfdff !important; }
 .fast-keys-heading > button { flex-shrink: 0; }

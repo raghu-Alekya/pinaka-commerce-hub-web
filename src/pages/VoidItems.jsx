@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { ClipboardList, Package, ShoppingBag } from "lucide-react";
 import { BackButton } from "../components/Buttons";
 import "../styles/store-shifts.css";
 import "../styles/void-items.css";
@@ -105,15 +106,26 @@ function VoidItems({ store, storeId: storeIdProp }) {
   const pageRows = visibleRows.slice((page - 1) * pageSize, page * pageSize);
 
   if (selectedItem) {
-    const details = [
-      ["Client Order ID", selectedItem.clientOrderId],
-      ["Shift ID / Shift Name", `${selectedItem.shiftId || "—"} / ${selectedItem.shiftName || "—"}`],
-      ["Item ID", selectedItem.itemId],
-      ["Item Name", selectedItem.itemName],
-      ["Item Quantity", selectedItem.quantity],
-      ["Item Total", selectedItem.total],
-      ["Deleted By", selectedItem.deletedBy],
-      ["Date & Time", selectedItem.date],
+    const voidTimestamp = formatVoidTimestamp(selectedItem.date);
+    const displayTimestamp = selectedItem.date
+      ? `${voidTimestamp.date}${voidTimestamp.time ? `, ${voidTimestamp.time}` : ""}`
+      : null;
+    const sections = [
+      { title: "Order", Icon: ShoppingBag, fields: [
+        ["Client Order ID", selectedItem.clientOrderId],
+        ["Shift ID", selectedItem.shiftId],
+        ["Shift Name", selectedItem.shiftName],
+      ] },
+      { title: "Item", Icon: Package, fields: [
+        ["Item ID", selectedItem.itemId],
+        ["Item Name", selectedItem.itemName],
+        ["Item Quantity", selectedItem.quantity],
+        ["Item Total", selectedItem.total],
+      ] },
+      { title: "Void details", Icon: ClipboardList, fields: [
+        ["Deleted By", selectedItem.deletedBy],
+        ["Date & Time", displayTimestamp],
+      ] },
     ];
 
     return <section className="sm-screen pb-4 void-items-detail" aria-label="Void item details">
@@ -121,12 +133,12 @@ function VoidItems({ store, storeId: storeIdProp }) {
         <div><h1>Void Item Details</h1><p>Details for the selected voided item.</p></div>
         <BackButton onClick={() => setSelectedItem(null)}>Back to Void Items</BackButton>
       </header>
-      <section className="sm-detail-overview void-items-detail-card">
-        <div className="sm-info-block">
-          <h2><i className="bi bi-slash-circle" aria-hidden="true" /> Voided Item</h2>
-          <dl>{details.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value ?? "—"}</dd></div>)}</dl>
-        </div>
-      </section>
+      <div className="void-items-detail-sections">
+        {sections.map(({ title, Icon, fields }) => <section className="void-items-detail-card" key={title}>
+          <h2><span><Icon size={21} aria-hidden="true" /></span>{title}</h2>
+          <dl>{fields.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value ?? "—"}</dd></div>)}</dl>
+        </section>)}
+      </div>
     </section>;
   }
 

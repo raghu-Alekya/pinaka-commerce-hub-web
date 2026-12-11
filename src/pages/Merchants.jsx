@@ -531,15 +531,15 @@ async function openEmployeeEdit(employee) {
     `}</style>
     <header className="merchant-view-topbar">
       {activeTab === "vendors" && vendorFlow ? (
-        <><BackButton onClick={() => vendorBackRef.current?.()}>Vendors</BackButton><span>/</span><strong>{vendorFlow === "create" ? "Add New Vendor" : "Add Existing Vendor"}</strong></>
+        <><BackButton className="merchant-view-back" onClick={() => vendorBackRef.current?.()}>Vendors</BackButton><span>/</span><strong>{vendorFlow === "create" ? "Add New Vendor" : "Add Existing Vendor"}</strong></>
       ) : activeTab === "tenders" && tenderFlow ? (
         <><BackButton className="merchant-view-back" onClick={() => tenderBackRef.current?.()}>Tenders</BackButton><span>/</span><strong>Add Existing Tender</strong></>
       ) : activeTab === "employees" && addingEmployee ? (
-        <><BackButton onClick={() => setAddingEmployee(false)}>Employees</BackButton><span>/</span><strong>Add Employee</strong></>
+        <><BackButton className="merchant-view-back" onClick={() => setAddingEmployee(false)}>Employees</BackButton><span>/</span><strong>Add Employee</strong></>
       ) : activeTab === "employees" && editingEmployee ? (
-        <><BackButton  onClick={() => setEditingEmployee(null)}>Employees</BackButton><span>/</span><strong>Edit Employee</strong></>
+        <><BackButton className="merchant-view-back" onClick={() => setEditingEmployee(null)}>Employees</BackButton><span>/</span><strong>Edit Employee</strong></>
       ) : activeTab === "devices" && (addingDevice || editingDevice) ? (
-        <><BackButton onClick={() => { setAddingDevice(false); setEditingDevice(null); }}>Devices</BackButton><span>/</span><strong>{editingDevice ? "Edit Device" : "Add Device"}</strong></>
+        <><BackButton className="merchant-view-back" onClick={() => { setAddingDevice(false); setEditingDevice(null); }}>Devices</BackButton><span>/</span><strong>{editingDevice ? "Edit Device" : "Add Device"}</strong></>
       ) : (
         <BackButton className="merchant-view-back" onClick={onBack}>Merchants</BackButton>
       )}

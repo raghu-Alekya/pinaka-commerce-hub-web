@@ -123,8 +123,13 @@
 .dynamic-pricing-status.active { background: #e9f8ef; color: #087443; }
 .dynamic-pricing-status.inactive { background: #f1f3f6; color: #667085; }
 @media (max-width: 700px) { .dynamic-pricing-toolbar { flex-wrap: wrap; } .dynamic-pricing-toolbar .filter-search { flex-basis: 100%; } }
-
-.dynamic-target-row { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 22px 24px; align-items: start; }
+.dynamic-target-row { 
+   grid-column: 1 / -1; 
+   display: grid; 
+   grid-template-columns: repeat(2, minmax(0, 1fr)); 
+   gap: 13px 12px; 
+   align-items: start;
+}
 .dynamic-target-row > * { min-width: 0; }
 @media (max-width: 700px) { .dynamic-target-row { grid-template-columns: minmax(0, 1fr); gap: 16px; } }
 .dynamic-price-form .dynamic-target-row .pch-filter-dropdown { width: 100%; min-width: 0; }

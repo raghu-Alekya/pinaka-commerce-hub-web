@@ -1352,7 +1352,7 @@ label span.required,
 
 .pch-button--secondary {
   border-color: #5143bc;
-  background: #fff;
+  background: transparent;
   color: #5143bc;
 }
 
