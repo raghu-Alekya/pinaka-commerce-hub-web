@@ -7,8 +7,19 @@ import FiltersBar from "../components/FiltersBar";
 import Pagination from "../components/Pagination";
 import { listVoidItems } from "../api/voidItems";
 
+function eventDateKey(value) {
+  const match = String(value || "").match(/^(\d{4}-\d{2}-\d{2})/);
+  return match?.[1] || "";
+}
+
 function formatVoidTimestamp(value) {
-  const date = new Date(value);
+  const match = String(value || "").match(/^(\d{4})-(\d{2})-(\d{2})[ T](\d{1,2}):(\d{2})(?::(\d{2}))?\s*(AM|PM)?$/i);
+  const hour = match ? (match[7]
+    ? Number(match[4]) % 12 + (match[7].toUpperCase() === "PM" ? 12 : 0)
+    : Number(match[4])) : 0;
+  const date = match
+    ? new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3]), hour, Number(match[5]), Number(match[6] || 0))
+    : new Date(value);
   if (!value || Number.isNaN(date.getTime())) return { date: value || "—", time: "" };
   return {
     date: date.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }),
@@ -35,8 +46,11 @@ function VoidItems({ store, storeId: storeIdProp }) {
     const controller = new AbortController();
     setLoading(true);
     setLoadError("");
-    listVoidItems(storeId, { signal: controller.signal })
-      .then((response) => {
+    const loadRows = async () => {
+      const allRows = [];
+      let nextPage = 1;
+      while (true) {
+        const response = await listVoidItems(storeId, { page: nextPage, perPage: 500, signal: controller.signal });
         const data = Array.isArray(response) ? response
           : Array.isArray(response?.data) ? response.data
             : Array.isArray(response?.data?.data) ? response.data.data
@@ -47,9 +61,13 @@ function VoidItems({ store, storeId: storeIdProp }) {
             !Array.isArray(response?.data?.items)) {
           throw new Error("Void Items API returned an unexpected response format.");
         }
-        setRows(data.map((row) => ({
+        allRows.push(...data);
+        const total = Number(response?.total);
+        if (!data.length || data.length < 500 || (Number.isFinite(total) && allRows.length >= total)) break;
+        nextPage += 1;
+      }
+      if (!controller.signal.aborted) setRows(allRows.map((row) => ({
           ...row,
-          offlineOrderId: row.offlineOrderId ?? row.offline_orderid ?? row.offline_order_id,
           clientOrderId: row.clientOrderId ?? row.client_order_id,
           shiftId: row.shiftId ?? row.shift_id,
           shiftName: row.shiftName ?? row.shift_name,
@@ -59,9 +77,10 @@ function VoidItems({ store, storeId: storeIdProp }) {
           total: row.total ?? row.item_total,
           deletedBy: row.deletedBy ?? row.deleted_by,
           date: row.date ?? row.event_timestamp ?? row.timestamp,
-          dateKey: row.dateKey ?? row.date_key ?? String(row.event_timestamp ?? row.timestamp ?? "").slice(0, 10),
+          dateKey: eventDateKey(row.date ?? row.event_timestamp ?? row.timestamp),
         })));
-      })
+    };
+    loadRows()
       .catch((error) => { if (error?.name !== "AbortError" && !controller.signal.aborted) setLoadError(error?.message || "Unable to load void items."); })
       .finally(() => { if (!controller.signal.aborted) setLoading(false); });
     return () => controller.abort();
@@ -74,7 +93,7 @@ function VoidItems({ store, storeId: storeIdProp }) {
   };
   const visibleRows = useMemo(() => rows.filter((row) => {
     const query = search.trim().toLowerCase();
-    const matchesSearch = !query || `${row.offlineOrderId} ${row.shiftId} ${row.shiftName} ${row.itemId} ${row.itemName} ${row.deletedBy}`.toLowerCase().includes(query);
+    const matchesSearch = !query || `${row.clientOrderId} ${row.itemId} ${row.itemName} ${row.deletedBy}`.toLowerCase().includes(query);
     const matchesDate = dateFilter === "today" ? row.dateKey === todayKey
       : dateFilter === "yesterday" ? row.dateKey === dateOffset(1)
         : dateFilter === "last7" ? row.dateKey >= dateOffset(6) && row.dateKey <= todayKey
@@ -154,8 +173,8 @@ function VoidItems({ store, storeId: storeIdProp }) {
     <div className="sm-records-card void-items-records">
       <div className="sm-table-wrap">
         <table className="sm-table void-items-table">
-          <thead><tr><th>Offline Order ID</th><th>Shift ID / Name</th><th>Item Name</th><th>Item Quantity</th><th>Item Total</th><th>Deleted By</th><th>Date &amp; Time</th></tr></thead>
-          <tbody>{loading ? <tr><td colSpan={7} className="sm-empty">Loading void items…</td></tr> : pageRows.length ? pageRows.map((row) => { const timestamp = formatVoidTimestamp(row.date); return <tr key={row.id} className="void-items-row" tabIndex={0} aria-label={`View void item ${row.itemName || row.itemId}`} onClick={() => setSelectedItem(row)} onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); setSelectedItem(row); } }}><td>{row.offlineOrderId || "—"}</td><td><span className="void-items-truncate" data-tooltip={`Shift ID: ${row.shiftId || "—"} | Shift Name: ${row.shiftName || "—"}`}><span className="void-items-cell-label">Shift ID:</span> {row.shiftId || "—"} · <span className="void-items-cell-label">Shift Name:</span> {row.shiftName || "—"}</span></td><td><span className="void-items-truncate" data-tooltip={`Item ID: ${row.itemId || "—"} | Product Name: ${row.itemName || "—"}`}>{row.itemName || row.itemId || "—"}</span></td><td>{row.quantity ?? "—"}</td><td>{row.total ?? "—"}</td><td>{row.deletedBy || "—"}</td><td data-no-tooltip="true"><span className="void-items-datetime"><strong>{timestamp.date}</strong>{timestamp.time && <small>{timestamp.time}</small>}</span></td></tr>; }) : <tr><td colSpan={7} className="sm-empty">{search || dateFilter !== "any" || deletedByFilter !== "all" || from || to ? "No void items match these filters." : "No void items found for this store."}</td></tr>}</tbody>
+          <thead><tr><th>Client Order ID</th><th>Item Name</th><th>Item Quantity</th><th>Item Total</th><th>Deleted By</th><th>Date &amp; Time</th></tr></thead>
+          <tbody>{loading ? <tr><td colSpan={6} className="sm-empty">Loading void items…</td></tr> : pageRows.length ? pageRows.map((row) => { const timestamp = formatVoidTimestamp(row.date); return <tr key={row.id} className="void-items-row" tabIndex={0} aria-label={`View void item ${row.itemName || row.itemId}`} onClick={() => setSelectedItem(row)} onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); setSelectedItem(row); } }}><td>{row.clientOrderId || "—"}</td><td><span className="void-items-truncate" data-tooltip={`Item ID: ${row.itemId || "—"} | Product Name: ${row.itemName || "—"}`}>{row.itemName || row.itemId || "—"}</span></td><td>{row.quantity ?? "—"}</td><td>{row.total ?? "—"}</td><td>{row.deletedBy || "—"}</td><td data-no-tooltip="true"><span className="void-items-datetime"><strong>{timestamp.date}</strong>{timestamp.time && <small>{timestamp.time}</small>}</span></td></tr>; }) : <tr><td colSpan={6} className="sm-empty">{search || dateFilter !== "any" || deletedByFilter !== "all" || from || to ? "No void items match these filters." : "No void items found for this store."}</td></tr>}</tbody>
         </table>
       </div>
       <div className="sm-pagination-wrapper mt-4 mb-0">

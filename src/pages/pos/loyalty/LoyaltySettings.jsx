@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Award } from "lucide-react";
 import { BackButton, PrimaryButton, SecondaryButton } from "../../../components/Buttons";
 import FiltersBar from "../../../components/FiltersBar";
@@ -18,6 +18,7 @@ function formatLoyaltyTimestamp(value) {
 }
 
 const DEFAULT_SETTINGS = {
+  enabled: false,
   ratio_dollar: 10,
   ratio_point: 1,
   new_customer_points: 100,
@@ -67,6 +68,7 @@ export function LoyaltySettings() {
   const [tab, setTab] = useState("customers");
   const [customers, setCustomers] = useState([]);
   const [settings, setSettings] = useState(DEFAULT_SETTINGS);
+  const savedSettings = useRef(DEFAULT_SETTINGS);
   const [query, setQuery] = useState("");
   const [pointsFilter, setPointsFilter] = useState("");
   const [selectedCustomer, setSelectedCustomer] = useState(null);
@@ -108,8 +110,10 @@ export function LoyaltySettings() {
       const settingsResponse = settingsResult.status === "fulfilled" ? settingsResult.value : null;
       const data = configurationResult.status === "fulfilled" ? configurationResult.value : settingsResponse?.data || {};
       const field = (name, key) => data?.[key] ?? data?.[name];
-      setSettings((current) => ({
+      const current = savedSettings.current;
+      const loaded = {
         ...current,
+        enabled: String(field("enabled", "enable_loyalty_points") ?? "no").toLowerCase() === "yes",
         ratio_dollar: field("ratio_dollar", "pinaka_loyalty_ratio_dollar") ?? current.ratio_dollar,
         ratio_point: field("ratio_point", "pinaka_loyalty_ratio_point") ?? current.ratio_point,
         new_customer_points: field("new_customer_points", "pinaka_new_customer_points") ?? current.new_customer_points,
@@ -126,7 +130,9 @@ export function LoyaltySettings() {
         max_points: field("max_points", "pinaka_loyalty_max_points") ?? current.max_points,
         redeem_perc: field("redeem_perc", "pinaka_loyalty_redeem_perc") ?? current.redeem_perc,
         allow_with_coupons: field("conflict_rule", "pinaka_loyalty_conflict_rule") === "disable" ? false : field("conflict_rule", "pinaka_loyalty_conflict_rule") === "enable" ? true : current.allow_with_coupons,
-      }));
+      };
+      savedSettings.current = loaded;
+      setSettings(loaded);
       if (configurationResult.status === "rejected" && settingsResult.status === "rejected" && settingsResult.reason?.status !== 403) {
         setNotice(settingsResult.reason?.message || "Unable to load loyalty settings.");
       }
@@ -166,9 +172,9 @@ export function LoyaltySettings() {
   };
 
   const reset = () => {
-    setSettings({ ...DEFAULT_SETTINGS });
-    setNotice("");
+    setSettings({ ...savedSettings.current });
     setSaveError("");
+    setNotice("");
   };
 
   const save = async (event) => {
@@ -178,7 +184,7 @@ export function LoyaltySettings() {
     setSaveError("");
     try {
       const payload = {
-          enable_loyalty_points: "yes",
+          enable_loyalty_points: settings.enabled ? "yes" : "no",
           pinaka_loyalty_ratio_dollar: Number(settings.ratio_dollar),
           pinaka_loyalty_ratio_point: Number(settings.ratio_point),
           pinaka_new_customer_points: Number(settings.new_customer_points),
@@ -197,11 +203,13 @@ export function LoyaltySettings() {
       };
       await saveStorePosConfiguration(storeId, "store_loyalty", payload);
       const stored = await loadStorePosConfiguration(storeId, "store_loyalty");
-      if (Number(stored?.pinaka_loyalty_ratio_dollar) !== payload.pinaka_loyalty_ratio_dollar
+      if (String(stored?.enable_loyalty_points ?? "") !== payload.enable_loyalty_points
+        || Number(stored?.pinaka_loyalty_ratio_dollar) !== payload.pinaka_loyalty_ratio_dollar
         || String(stored?.pinaka_loyalty_tag ?? "") !== payload.pinaka_loyalty_tag
         || String(stored?.pinaka_loyalty_mode ?? "") !== payload.pinaka_loyalty_mode) {
         throw new Error("Loyalty settings could not be verified in store_pos_configurations.");
       }
+      savedSettings.current = { ...settings };
       setNotice("Loyalty settings saved.");
     } catch (error) {
       setSaveError(error?.message || "Unable to save loyalty settings.");
@@ -318,6 +326,9 @@ export function LoyaltySettings() {
             </section>
           ) : (
             <form className="loyalty-settings-form" onSubmit={save} autoComplete="off">
+          <section className="loyalty-card">
+            <label className="loyalty-field loyalty-field-wide loyalty-checkbox-field"><span>Enable Loyalty Points</span><span className="loyalty-checkbox-control"><input type="checkbox" name="enabled" checked={settings.enabled} onChange={updateField} /> {settings.enabled ? "Enabled" : "Disabled"}</span></label>
+          </section>
           <section className="loyalty-card">
             <h2 className="loyalty-section-title"><Award size={20} /> Earning Settings</h2>
             <div className="loyalty-form-grid">
