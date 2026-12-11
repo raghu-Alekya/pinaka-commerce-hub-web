@@ -1207,9 +1207,9 @@ function CouponRow({ coupon, currency, currencySymbol, onView, onEdit, onDelete 
 
             <td>
 
-                <strong className="coupon-amount">
+                <span className="coupon-amount">
                     {formatCouponAmount(coupon.amount, currency, currencySymbol)}
-                </strong>
+                </span>
 
             </td>
 
@@ -1221,9 +1221,9 @@ function CouponRow({ coupon, currency, currencySymbol, onView, onEdit, onDelete 
 
                 <div className="coupon-usage">
 
-                    <strong>
+                    <span>
                         {coupon.usedCount || 0}
-                    </strong>
+                    </span>
 
                     <span>/</span>
 

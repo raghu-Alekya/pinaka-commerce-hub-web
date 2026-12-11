@@ -18,8 +18,8 @@
 .sm-breadcrumb strong { color:#17264a; font-weight:650; }
 .sm-breadcrumb b { color:#a8b3c3; font-weight:400; }
 .sm-page-heading, .sm-detail-heading { display:flex; align-items:center; justify-content:space-between; gap:24px; margin:0 0 24px; }
-.sm-page-heading h1, .sm-detail-heading h1 { margin:0; color:#101b3e; font-size:27px; line-height:1.25; font-weight:700; }
-.sm-page-heading p, .sm-detail-heading p { margin:5px 0 0; color:#526b91; font-size:15px; }
+.sm-page-heading h1, .sm-detail-heading h1 { margin:0; color:#17233e; font-size:18px; line-height:1.25; font-weight:600; }
+.sm-page-heading p, .sm-detail-heading p { margin:5px 0 0; color:#71809a; font-size:13px; }
 .sm-store-chip { display:flex; align-items:center; gap:12px; min-width:280px; max-width:420px; padding:10px 14px; border:1px solid #e1e8f3; border-radius:9px; background:#fff; }
 .sm-store-icon { display:grid; width:38px; height:38px; flex:0 0 38px; place-items:center; border-radius:50%; background:#f0f3ff; color:#4b35ec; font-size:18px; }
 .sm-store-chip > span:nth-child(2) { display:grid; min-width:0; gap:2px; }

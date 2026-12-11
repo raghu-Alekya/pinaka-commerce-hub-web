@@ -165,6 +165,12 @@ export function LoyaltySettings() {
     setSaveError("");
   };
 
+  const reset = () => {
+    setSettings({ ...DEFAULT_SETTINGS });
+    setNotice("");
+    setSaveError("");
+  };
+
   const save = async (event) => {
     event.preventDefault();
     if (saving) return;

@@ -255,14 +255,14 @@ export default function Reports({ merchantId: scopedMerchantId, storeId: scopedS
         <div><h2>Sales overview</h2></div>
       </section>
       <div className="reports-metrics-grid reports-sales-controls-grid">
+        <div className="reports-metric-slot reports-type-slot">
+          <ReportTypeSelect value={reportType} onChange={(event) => setReportType(event.target.value)} />
+        </div>
         <div className="reports-metric-slot reports-period-slot">
           <span className="reports-control-label">Period</span>
           <div className="reports-period-tabs" role="group" aria-label="Sales report period">
             {RANGE_OPTIONS.map((option) => <button key={option.value} type="button" className={range === option.value ? "active" : ""} aria-pressed={range === option.value} onClick={() => setRange(option.value)}>{option.label}</button>)}
           </div>
-        </div>
-        <div className="reports-metric-slot reports-type-slot">
-          <ReportTypeSelect value={reportType} onChange={(event) => setReportType(event.target.value)} />
         </div>
       </div>
       {loading ? <div className="reports-loading"><span className="sync-spinner" />Loading sales report…</div> : <div className="reports-chart-grid">
@@ -272,11 +272,15 @@ export default function Reports({ merchantId: scopedMerchantId, storeId: scopedS
     </> : <>
       <section className="reports-toolbar reports-employee-toolbar">
         <div><h2>Employee sales</h2></div>
-        <div className="reports-toolbar-controls">
+      </section>
+      <div className="reports-metrics-grid reports-sales-controls-grid reports-employee-controls-grid">
+        <div className="reports-metric-slot reports-type-slot">
           <ReportTypeSelect value={reportType} onChange={(event) => setReportType(event.target.value)} />
+        </div>
+        <div className="reports-metric-slot reports-date-slot">
           <div className="reports-date-control"><span className="reports-control-label">Date</span><CalendarField label="Date" value={selectedDate} max={localDateKey(new Date())} showLabel={false} onChange={setSelectedDate} /></div>
         </div>
-      </section>
+      </div>
       {loading ? <div className="reports-loading"><span className="sync-spinner" />Loading employee report…</div> : <>
         <div className="reports-chart-grid reports-employee-charts">
           <ReportBarChart title="Sales by employee" labels={employeeLabels} values={employeeSales} salesValues={employeeSales} orderValues={employeeOrders} currency={currency} currencySymbol={currencySymbol} money emptyMessage="No sales data for this period" />

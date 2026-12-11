@@ -544,16 +544,17 @@ export function MerchantEmployeeForm({
                       Date of Birth
                     </label>
 
-                    <div className="input-with-icon">
-                      <input
-                        type="date"
-                        name="dob"
-                        value={formData.dob}
-                        onChange={handleChange}
-                        className={errors.dob ? "field-invalid" : ""}
-                      />
-
-                    </div>
+                    <CalendarField
+                      label="Date of Birth"
+                      value={formData.dob}
+                      max={latestEligibleEmployeeDob()}
+                      showLabel={false}
+                      yearMonthSelect
+                      onChange={(dob) => {
+                        setFormData((current) => ({ ...current, dob }));
+                        setErrors((current) => ({ ...current, dob: "" }));
+                      }}
+                    />
                     {errors.dob && (
                       <span className="field-error">{errors.dob}</span>
                     )}
