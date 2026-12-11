@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
-import { ArrowLeft, User, BriefcaseBusiness, MapPin, Settings } from "lucide-react";
+import DeviceNavigation from "../components/DeviceNavigation";
+import { User, BriefcaseBusiness, MapPin, Settings } from "lucide-react";
 import { getEmployee, getEmployeeImageUrl } from "../api/employees";
 import { formatPhoneDisplay } from "../utils/formatPhoneDisplay";
 import "../styles/employee-view.css";
@@ -72,10 +73,7 @@ export default function EmployeeView() {
 
   return (
     <div className="employee-view-page">
-      <header className="employee-view-topbar">
-        <button type="button" onClick={() => navigate("/employees")}><ArrowLeft size={16} /> Employees</button>
-        <span>/</span><strong>View Employee</strong>
-      </header>
+      <DeviceNavigation title="View Employee" listLabel="Employees" onBack={() => navigate("/employees")} />
       <div className="employee-view-header">
         <div><h1>View Employee</h1><p>View employee information, work details, address, and account settings.</p></div>
       </div>
