@@ -216,8 +216,9 @@ export default function AddDevice({ merchantId: scopedMerchantId = "", merchant:
                 data-autocomplete="off"
                 autoComplete="off"
                 value={formData.serialNumber}
-                onChange={handleChange}
-                placeholder="Enter device serial number"
+                readOnly
+                aria-readonly="true"
+                placeholder="Assigned after device mapping"
               />
             </FormField>
 
