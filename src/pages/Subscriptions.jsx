@@ -2315,6 +2315,17 @@ function SubscriptionCrudForm({
           padding: "24px",
         }}
       >
+        {createPage && (
+          <div className="subscription-create-form-heading">
+            <div className="subscription-create-heading-icon">
+              <i className="bi bi-receipt" aria-hidden="true" />
+            </div>
+            <div>
+              <h2>Subscription Details</h2>
+              <p>Enter the subscription details.</p>
+            </div>
+          </div>
+        )}
         {!createPage && <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: "20px" }}>
           <div className={createPage ? "subscription-create-form-heading" : ""}>
             <h2 id="subscription-crud-title" style={{ margin: 0 }}>
@@ -2469,8 +2480,15 @@ function SubscriptionCrudForm({
   if (createPage) {
     return (
       <section className="subscription-flow-page subscription-details-redesign subscription-create-screen">
-        <PageBack label="Back to Subscriptions" onClick={onCancel} />
-        <div className="subscription-details-heading">
+        <nav className="subscription-create-navigation" aria-label="Subscription navigation">
+          <button type="button" className="subscription-create-back-link" onClick={onCancel}>
+            <i className="bi bi-arrow-left" aria-hidden="true" />
+            Subscriptions List
+          </button>
+          <span aria-hidden="true">/</span>
+          <strong aria-current="page">Add Subscription</strong>
+        </nav>
+        <div className="subscription-create-header">
           <h1>Add Subscription</h1>
           <p className="flow-subtitle">Manage the merchant subscription record and billing details.</p>
         </div>

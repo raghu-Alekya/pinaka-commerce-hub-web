@@ -3,6 +3,7 @@ import { PrimaryButton, SecondaryButton } from "../../../components/Buttons";
 import { ApiError } from "../../../api/http";
 import { devicesApi } from "../../../api/devices";
 import { getStoreDeviceMappings } from "../../../api/storeDeviceMappings";
+import FilterDropdown from "../../../components/FilterDropdown";
 import { ConfigHeader, ConfigSwitch, SettingInput, useConfigState, usePosSettings, useSaveAction } from "../shared";
 import { getPosCardPaymentConfiguration, savePosCardPaymentSettings } from "./api";
 
@@ -292,13 +293,28 @@ export function PaymentSettings() {
               <div className="card-payment-mapping-columns"><span>Card terminal Device ID</span><span>Store device</span><span aria-hidden="true" /></div>
               {payment.deviceMappings.map((mapping, index) => <div className="card-payment-mapping-row" key={`${payment.provider}-${index}`}>
                 <input aria-label={`Card terminal Device ID for mapping ${index + 1}`} value={mapping.cardTerminalDeviceId} onChange={(event) => updateDeviceMapping(payment.provider, index, { cardTerminalDeviceId: event.target.value })} placeholder="Enter terminal device ID" />
-                <select aria-label={`Store device for mapping ${index + 1}`} value={findStoreDeviceForMapping(mapping)?.id || mapping.storeDeviceId} onChange={(event) => {
-                  const selectedDevice = storeDevices.find((device) => device.id === event.target.value);
-                  updateDeviceMapping(payment.provider, index, { storeDeviceId: event.target.value, deviceCode: selectedDevice?.code || "", storeDeviceActivationKey: selectedDevice?.activationKey || "" });
-                }} onFocus={() => { void loadStoreDevices().catch(() => {}); }}><option value="">{storeDevicesLoading ? "Loading store devices…" : "Select a store device"}</option>{storeDevices.map((device) => {
-                  const assignedElsewhere = payment.deviceMappings.some((other, otherIndex) => otherIndex !== index && findStoreDeviceForMapping(other)?.id === device.id);
-                  return <option key={device.id} value={device.id} disabled={assignedElsewhere}>{device.code ? `${device.code} · ` : ""}{device.name}{assignedElsewhere ? " · already assigned" : ""}</option>;
-                })}</select>
+                <FilterDropdown
+                  className="card-payment-store-device-select"
+                  aria-label={`Store device for mapping ${index + 1}`}
+                  value={findStoreDeviceForMapping(mapping)?.id || mapping.storeDeviceId}
+                  placeholder={storeDevicesLoading ? "Loading store devices…" : "Select a store device"}
+                  searchable
+                  onChange={(event) => {
+                    const selectedDevice = storeDevices.find((device) => device.id === event.target.value);
+                    updateDeviceMapping(payment.provider, index, {
+                      storeDeviceId: event.target.value,
+                      deviceCode: selectedDevice?.code || "",
+                      storeDeviceActivationKey: selectedDevice?.activationKey || "",
+                    });
+                  }}
+                  onFocus={() => { void loadStoreDevices().catch(() => {}); }}
+                >
+                  <option value="">Select a store device</option>
+                  {storeDevices.map((device) => {
+                    const assignedElsewhere = payment.deviceMappings.some((other, otherIndex) => otherIndex !== index && findStoreDeviceForMapping(other)?.id === device.id);
+                    return <option key={device.id} value={device.id} disabled={assignedElsewhere}>{device.code ? `${device.code} · ` : ""}{device.name}{assignedElsewhere ? " · already assigned" : ""}</option>;
+                  })}
+                </FilterDropdown>
                 <button type="button" className="card-payment-remove-mapping" onClick={() => removeDeviceMapping(payment.provider, index)} aria-label={`Remove mapping ${index + 1}`}><i className="bi bi-trash3" /></button>
               </div>)}
             </div>}
