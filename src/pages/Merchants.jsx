@@ -21,7 +21,7 @@ import { useNavigate, useSearchParams } from "react-router-dom";
 import { CalendarDays, ChevronLeft, ChevronRight, Download } from "lucide-react";
 import { listMerchants, getMerchant, updateMerchantStatus, deleteMerchant, isSubscriptionExpired } from "../api/merchants";
 import { storeTypesApi } from "../api/storeTypes";
-import { listMerchantEmployees, getEmployee, updateEmployee } from "../api/employees";
+import { listMerchantEmployees, getEmployee, updateEmployeeStatus } from "../api/employees";
 import { api, ApiError, pendingStoreRead } from "../api/http";
 import { devicesApi } from "../api/devices";
 import Pagination from "../components/Pagination";
@@ -1483,15 +1483,7 @@ function MerchantEmployeeList({employees,merchantName,onAdd,onRefresh,onEdit}) {
     deleteLock.current = true;
     setDeleteBusy(true);
     try {
-      const fullName = String(deleteTarget.name || deleteTarget.employeeName || "").trim().split(/\s+/);
-      const firstName = String(deleteTarget.firstName || deleteTarget.first_name || fullName[0] || "").trim();
-      const lastName = String(deleteTarget.lastName || deleteTarget.last_name || fullName.slice(1).join(" ") || "").trim();
-      await updateEmployee(deleteTarget.employeeId || deleteTarget.employee_id || deleteTarget.id, {
-        firstName,
-        lastName,
-        email: String(deleteTarget.email || "").trim(),
-        status: "INACTIVE",
-      });
+      await updateEmployeeStatus(deleteTarget.employeeId || deleteTarget.employee_id || deleteTarget.id, "INACTIVE");
       setDeleteTarget(null);
       await onRefresh?.();
       setNoticeType("inactive");
@@ -1522,7 +1514,7 @@ function MerchantEmployeeList({employees,merchantName,onAdd,onRefresh,onEdit}) {
       return;
     }
     try {
-      await updateEmployee(employeeId, { firstName, lastName, email, status: "ACTIVE" });
+      await updateEmployeeStatus(employeeId, "ACTIVE");
       await onRefresh?.();
       setNoticeType("success");
       setNotice(`${employeeName(employee)} was activated.`);

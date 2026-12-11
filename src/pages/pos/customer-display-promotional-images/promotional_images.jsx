@@ -1,6 +1,7 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { ApiError } from "../../../api/http";
 import { uploadStoreMedia } from "../../../api/media";
+import ImageSourcePicker from "../../../components/ImageSourcePicker";
 import { ConfigFooter, ConfigHeader, ConfigSwitch, useConfigState, usePosSettings, useSaveAction } from "../shared";
 import { posImageUrl } from "../storePosConfiguration";
 import { getPromotionalImages, savePromotionalImages } from "./api";
@@ -16,7 +17,6 @@ export function CustomerDisplayPromotionalImages({ onBack }) {
   const [message, setMessage] = useState("");
   const [url, setUrl] = useState("");
   const [showUrlEntry, setShowUrlEntry] = useState(false);
-  const fileInput = useRef(null);
   settings.session.resets.customerDisplayPromotionalImageRemovals = () => setRemovedImageIds([]);
   const update = (next) => { setDraft(next); setError(""); setMessage(""); };
 
@@ -36,9 +36,7 @@ export function CustomerDisplayPromotionalImages({ onBack }) {
     return () => { active = false; };
   }, [settings.storeId]);
 
-  const selectImages = (event) => {
-    const files = Array.from(event.target.files || []);
-    event.target.value = "";
+  const selectImages = (files) => {
     if (!files.length) return;
     const invalid = files.find((file) => !isImageFile(file) || file.size > 5 * 1024 * 1024);
     if (invalid) { setError("Choose PNG, JPG, WEBP, or GIF images up to 5 MB each."); return; }
@@ -48,6 +46,11 @@ export function CustomerDisplayPromotionalImages({ onBack }) {
       reader.onerror = () => reject(new Error(`Unable to read ${file.name}.`));
       reader.readAsDataURL(file);
     }))).then((images) => update({ ...draft, images: [...draft.images, ...images] })).catch((cause) => setError(cause.message));
+  };
+
+  const selectLibraryImage = (item) => {
+    if (!item?.url) return;
+    update({ ...draft, images: [...draft.images, { image: item.url, imageName: item.title || item.file_name || item.original_name || "Promotional image" }] });
   };
 
   const addByUrl = () => {
@@ -113,8 +116,7 @@ export function CustomerDisplayPromotionalImages({ onBack }) {
         {!draft.images.length && <p className="pc-empty">No promotional images added yet.</p>}
       </div>
       <div className="pc-promo-actions">
-        <input ref={fileInput} className="pc-sr-only" type="file" multiple accept="image/png,image/jpeg,image/webp,image/gif" onChange={selectImages} aria-label="Upload promotional images" />
-        <button type="button" className="pc-button pc-primary" onClick={() => fileInput.current?.click()}><i className="bi bi-upload" aria-hidden="true" /> Upload / Select Images</button>
+        <ImageSourcePicker storeId={settings.storeId} multiple accept="image/png,image/jpeg,image/webp,image/gif" triggerClassName="pc-button pc-primary" ariaLabel="Choose promotional image source" onLocalFiles={selectImages} onMediaSelect={selectLibraryImage}><i className="bi bi-upload" aria-hidden="true" /> Upload / Select Images</ImageSourcePicker>
         {!showUrlEntry && <button type="button" className="pc-button pc-secondary" onClick={() => setShowUrlEntry(true)}>Add Image by URL</button>}
         {showUrlEntry && <div className="pc-promo-url"><input autoFocus type="url" value={url} onChange={(event) => setUrl(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); addByUrl(); } }} aria-label="Image URL" /><button type="button" className="pc-button pc-primary" onClick={addByUrl}>Add</button><button type="button" className="pc-button pc-secondary" onClick={() => { setShowUrlEntry(false); setUrl(""); }}>Cancel</button></div>}
         <button type="button" className="pc-button pc-secondary pc-danger" onClick={() => { setRemovedImageIds((current) => [...new Set([...current, ...draft.images.map((image) => image.id).filter(Boolean)])]); update({ ...draft, images: [] }); }} disabled={!draft.images.length}>Clear All</button>

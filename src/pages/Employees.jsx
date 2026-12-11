@@ -6,7 +6,7 @@ import Pagination from "../components/Pagination";
 import FiltersBar from "../components/FiltersBar";
 import DeleteConfirmationDialog from "../components/DeleteConfirmationDialog";
 import { useNavigate, useLocation } from "react-router-dom";
-import { getEmployeeList, updateEmployee } from "../api/employees";
+import { getEmployeeList, updateEmployeeStatus } from "../api/employees";
 import { formatPhoneDisplay } from "../utils/formatPhoneDisplay";
 
 import {
@@ -286,15 +286,7 @@ async function handleDelete(employee) {
   setDeleteError("");
 
   try {
-    const fullName = String(employee.name || "").trim().split(/\s+/);
-    const firstName = String(employee.firstName || employee.first_name || fullName[0] || "").trim();
-    const lastName = String(employee.lastName || employee.last_name || fullName.slice(1).join(" ") || "").trim();
-    await updateEmployee(employee.employeeId || employee.id, {
-      firstName,
-      lastName,
-      email: String(employee.email || "").trim(),
-      status: "INACTIVE",
-    });
+    await updateEmployeeStatus(employee.employeeId || employee.id, "INACTIVE");
 
     const result = await getEmployeeList();
     setEmployeeRows(result.employees);
@@ -331,7 +323,7 @@ async function handleActivate(employee) {
   setActivatingId(employeeId);
   setDeleteError("");
   try {
-    await updateEmployee(employeeId, { firstName, lastName, email, status: "ACTIVE" });
+    await updateEmployeeStatus(employeeId, "ACTIVE");
     const result = await getEmployeeList();
     setEmployeeRows(result.employees);
     setStatistics(result.statistics);

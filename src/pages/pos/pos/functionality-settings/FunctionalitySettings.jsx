@@ -4,6 +4,7 @@ import { ApiError } from "../../../../api/http";
 import { ConfigHeader, ConfigSwitch, useConfigState, usePosSettings, useSaveAction } from "../../shared";
 import { loadStorePosConfiguration, saveStorePosConfiguration } from "../../storePosConfiguration";
 import { getPosCashback, updatePosCashback } from "../../cashback/api";
+import { getPosSafeDrop, syncPosSafeDropEnabled } from "../../safe-drop/api";
  
 const FEATURE_GROUPS = [
   {
@@ -18,6 +19,7 @@ const FEATURE_GROUPS = [
       ["fullRefunds", "Full Refunds"],
       ["partialRefunds", "Partial Refunds"],
       ["cashback", "Cashback"],
+      ["safeAndSafeDrop", "Safe & Safe Drop"],
     ],
   },
   {
@@ -88,9 +90,20 @@ export function FunctionalitySettings() {
   useEffect(() => {
     if (!settings.storeId) return undefined;
     let active = true;
-    loadStorePosConfiguration(settings.storeId, "functionality_settings")
-      .then((record) => {
-        if (!active || !record) return;
+    Promise.allSettled([
+      loadStorePosConfiguration(settings.storeId, "functionality_settings"),
+      getPosSafeDrop(settings.storeId),
+    ])
+      .then(([functionalityResult, safeResult]) => {
+        if (!active) return;
+        const record = functionalityResult.status === "fulfilled" ? functionalityResult.value || {} : {};
+        const safeRecord = safeResult.status === "fulfilled" ? safeResult.value : null;
+        if (functionalityResult.status === "rejected" && !(functionalityResult.reason instanceof ApiError && functionalityResult.reason.status === 404)) {
+          alert(functionalityResult.reason?.message || "Unable to load functionality settings.");
+        }
+        if (safeResult.status === "rejected" && !(safeResult.reason instanceof ApiError && safeResult.reason.status === 404)) {
+          alert(safeResult.reason?.message || "Unable to load Safe & Safe Drop settings.");
+        }
         const legacyFeatures = Object.fromEntries(
           ["payouts", "merchantDiscounts", "customItems", "coupons", "cashback"]
             .filter((key) => record[key] !== undefined)
@@ -101,14 +114,13 @@ export function FunctionalitySettings() {
             .filter((key) => record.features?.[key] !== undefined)
             .map((key) => [key, record.features[key]]),
         );
-        setFeatures({ ...DEFAULTS, ...legacyFeatures, ...savedFeatures });
+        const safeEnabled = typeof record.features?.safeAndSafeDrop === "boolean"
+          ? record.features.safeAndSafeDrop
+          : (typeof safeRecord?.enabled === "boolean" ? safeRecord.enabled : DEFAULTS.safeAndSafeDrop);
+        setFeatures({ ...DEFAULTS, ...legacyFeatures, ...savedFeatures, safeAndSafeDrop: safeEnabled });
         settings.session.baseline = { ...settings.session.draft };
       })
-      .catch((error) => {
-        if (!(error instanceof ApiError && error.status === 404) && active) {
-          alert(error?.message || "Unable to load functionality settings.");
-        }
-      });
+      .catch((error) => { if (active) alert(error?.message || "Unable to load functionality settings."); });
     return () => { active = false; };
   }, [settings.storeId]);
  
@@ -132,6 +144,7 @@ export function FunctionalitySettings() {
     await saveStorePosConfiguration(settings.storeId, "functionality_settings", {
       features: visibleFeatures,
     });
+    await syncPosSafeDropEnabled(settings.storeId, visibleFeatures.safeAndSafeDrop);
     if (cashbackChanged) {
       try {
         const cashback = await getPosCashback(settings.storeId);
