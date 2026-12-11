@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { ApiError } from "../../../api/http";
 import { getAccessToken } from "../../../auth/tokenStore";
+import ImageSourcePicker from "../../../components/ImageSourcePicker";
 import {
   ConfigField,
   ConfigFooter,
@@ -135,9 +136,7 @@ export function PrinterSettings({ onBack }) {
     return true;
   });
 
-  const selectLogo = (event) => {
-    const file = event.target.files?.[0];
-    event.target.value = "";
+  const selectLogo = (file) => {
     if (!file) return;
     if (!/^image\/(png|jpeg|webp)$/.test(file.type) || file.size > 2 * 1024 * 1024) {
       setError("Choose a PNG, JPG, or WEBP logo up to 2 MB.");
@@ -152,6 +151,14 @@ export function PrinterSettings({ onBack }) {
     };
     reader.onerror = () => setError("Unable to read the selected logo.");
     reader.readAsDataURL(file);
+  };
+
+  const selectLibraryLogo = (item) => {
+    if (!item?.url) return;
+    logoFile.current = null;
+    update("logo", storedPosImagePath(item.url));
+    update("logoName", item.title || item.file_name || item.original_name || "Store logo");
+    setError("");
   };
 
   const downloadLogo = async () => {
@@ -206,7 +213,7 @@ export function PrinterSettings({ onBack }) {
           : <span className="pc-printer-logo-placeholder" aria-hidden="true"><i className="bi bi-image" /></span>}
         <div className="pc-printer-logo-controls">
           <ConfigField label="Logo image">
-            <input type="file" accept="image/png,image/jpeg,image/webp" onChange={selectLogo} />
+            <ImageSourcePicker storeId={settings.storeId} accept="image/png,image/jpeg,image/webp" triggerClassName="pc-button" ariaLabel="Choose receipt logo source" onLocalFiles={(files) => selectLogo(files[0])} onMediaSelect={selectLibraryLogo}>Choose file</ImageSourcePicker>
           </ConfigField>
           {draft.logoName && <small>{draft.logoName}</small>}
           {draft.logo && <div className="pc-printer-logo-actions">

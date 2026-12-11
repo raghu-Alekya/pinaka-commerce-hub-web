@@ -4,6 +4,7 @@ import { validatePhoneForCountry } from "../utils/phoneValidation";
 
 import { EmployeeToast, EmployeeDeleteDialog } from "../components/EmployeeFeedback";
 import { PrimaryButton, SecondaryButton } from "../components/Buttons";
+import ImageSourcePicker from "../components/ImageSourcePicker";
 
 import React, { useEffect, useMemo, useState } from "react";
 
@@ -358,6 +359,10 @@ export default function EditEmployee({ employee: employeeProp, onBack: onBackPro
   const [pendingProfileImageUrl, setPendingProfileImageUrl] = useState("");
 
   const [storeAssignments, setStoreAssignments] = useState(employee.storeAssignments || employee.store_assignments || []);
+  const profilePhotoStoreId = storeAssignments.find((assignment) =>
+    /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(String(assignment?.storeId || assignment?.store_id || assignment?.store || "")),
+  );
+  const profilePhotoStoreIdValue = profilePhotoStoreId?.storeId || profilePhotoStoreId?.store_id || profilePhotoStoreId?.store;
 
   const [uploadingProfileImage, setUploadingProfileImage] = useState(false);
 
@@ -1048,9 +1053,7 @@ export default function EditEmployee({ employee: employeeProp, onBack: onBackPro
 
 
 
-  const handleProfileUpload = async (e) => {
-
-    const file = e.target.files?.[0];
+  const handleProfileUpload = async (file) => {
 
 
 
@@ -1061,8 +1064,6 @@ export default function EditEmployee({ employee: employeeProp, onBack: onBackPro
     if (!employeeId) {
 
       setNotice("Employee ID is missing.");
-
-      e.target.value = "";
 
       return;
 
@@ -1076,8 +1077,6 @@ export default function EditEmployee({ employee: employeeProp, onBack: onBackPro
 
       setNotice("Please select a JPG or PNG image.");
 
-      e.target.value = "";
-
       return;
 
     }
@@ -1087,8 +1086,6 @@ export default function EditEmployee({ employee: employeeProp, onBack: onBackPro
     if (file.size > 2 * 1024 * 1024) {
 
       setNotice("Image size must be less than 2MB.");
-
-      e.target.value = "";
 
       return;
 
@@ -1106,8 +1103,14 @@ export default function EditEmployee({ employee: employeeProp, onBack: onBackPro
 
     setNotice("Photo ready. Save changes to add it to this store’s Media Library.");
 
-    e.target.value = "";
+  };
 
+  const selectLibraryPhoto = (media) => {
+    if (!media?.url) return;
+    setProfileImage(media.url);
+    setProfileImageFile(null);
+    setPendingProfileImageUrl(media.url);
+    setNotice("Photo selected from this store’s Media Library. Save changes to update the profile.");
   };
 
 
@@ -1739,38 +1742,9 @@ export default function EditEmployee({ employee: employeeProp, onBack: onBackPro
 
                 <div>
 
-                  <button
-
-                    type="button"
-
-                    className="upload-photo-btn"
-                    disabled={loadingDetails || uploadingProfileImage || deletingProfileImage}
-
-                    onClick={() =>
-
-                      document.getElementById("employee-photo").click()
-
-                    }
-
-                  >
-
-                    <Upload size={17} />
-                    {profileImage ? "Change Photo" : "Upload Photo"}
-                  </button>
-
-                  <input
-
-                    id="employee-photo"
-
-                    type="file"
-
-                    accept="image/jpeg,image/jpg,image/png"
-
-                    hidden
-
-                    onChange={handleProfileUpload}
-
-                  />
+                  <ImageSourcePicker storeId={profilePhotoStoreIdValue} accept="image/jpeg,image/jpg,image/png" disabled={loadingDetails || uploadingProfileImage || deletingProfileImage} triggerClassName="upload-photo-btn" ariaLabel="Choose employee profile photo source" mediaUnavailableMessage="Assign the employee to a store before choosing a photo from its Media Library." onLocalFiles={(files) => handleProfileUpload(files[0])} onMediaSelect={selectLibraryPhoto}>
+                    <Upload size={17} />{profileImage ? "Change Photo" : "Upload Photo"}
+                  </ImageSourcePicker>
 
 
 

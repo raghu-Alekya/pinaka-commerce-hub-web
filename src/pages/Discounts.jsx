@@ -96,7 +96,7 @@ const formatSystemDate = (value) => {
 const storeDiscountsPath = (storeId, merchantSession) =>
   `/api/v1/stores/${encodeURIComponent(storeId)}/${merchantSession ? "merchant/" : ""}discounts`;
 
-function DiscountProductPicker({ products, storeId, value, onChange, onProductFound, multiple = false, disabled }) {
+function DiscountProductPicker({ products, storeId, value, onChange, onProductFound, multiple = false, clearable = false, disabled }) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [matches, setMatches] = useState([]);
@@ -128,7 +128,7 @@ function DiscountProductPicker({ products, storeId, value, onChange, onProductFo
     document.addEventListener("pointerdown", dismiss);
     return () => document.removeEventListener("pointerdown", dismiss);
   }, []);
-  return <div className="discount-product-picker" ref={root}>
+  return <div className={`discount-product-picker${clearable ? " is-clearable" : ""}`} ref={root}>
     <div className="discount-product-search">
       <i className="bi bi-search" aria-hidden="true" />
       <input aria-label={multiple ? "Search discounted products" : "Search products"} role="combobox" aria-expanded={open} autoComplete="off" disabled={disabled}
@@ -136,6 +136,10 @@ function DiscountProductPicker({ products, storeId, value, onChange, onProductFo
         value={open ? query : selectedNames}
         onFocus={() => { setOpen(true); setQuery(""); }} onChange={event => { setQuery(event.target.value); setOpen(true); }}
         onKeyDown={event => { if (event.key === "Escape") { setOpen(false); setQuery(""); } }} />
+      {clearable && ids.length > 0 && <button type="button" className="discount-product-clear" aria-label="Remove selected discounted product" title="Remove selected product" disabled={disabled}
+        onClick={event => { event.stopPropagation(); onChange(""); setOpen(false); setQuery(""); }}>
+        <i className="bi bi-x-lg" aria-hidden="true" />
+      </button>}
     </div>
     {open && !disabled && <div className="discount-product-menu">
       {available.filter(product => productId(product)).map(product => {
@@ -437,7 +441,9 @@ export default function Discounts({ embedded = false, storeId: storeIdProp, stor
       ...emptyForm(discount.type),
       ...discount,
       product: orderLevel ? "" : storedProductId(discount),
-      discounted_products: (discount.discount_product_ids || []).map(String).join(","),
+      discounted_products: (Array.isArray(discount.discount_product_ids)
+        ? discount.discount_product_ids
+        : String(discount.discount_product_ids || "").split(",").filter(Boolean)).slice(0, 1).map(String).join(","),
       auto_apply: [true, 1, "1", "yes", "true"].includes(discount.pinaka_discount_auto_apply),
     });
     setFormError("");
@@ -611,7 +617,7 @@ export default function Discounts({ embedded = false, storeId: storeIdProp, stor
                   </> : <p className="discount-select-hint">Choose a discount type to show its name and product settings.</p>}
                   {form.type && <>
                   {form.type === "mix_match" && <div className="coupon-form-field discount-full-width"><span className="discount-field-label">Discounted products <span className="discount-required text-red-500">*</span></span>
-                    <DiscountProductPicker products={catalogProducts} storeId={storeId} value={form.discounted_products} onChange={value => updateForm("discounted_products", value)} onProductFound={rememberProduct} multiple disabled={saving} />
+                    <DiscountProductPicker products={catalogProducts} storeId={storeId} value={form.discounted_products} onChange={value => updateForm("discounted_products", value)} onProductFound={rememberProduct} clearable disabled={saving} />
                     <small>These products receive the discount when the trigger product is present.</small>
                   </div>}
                   {form.type === "multipack" && <label className="coupon-form-field"><span className="discount-field-label">Pack quantity <span className="discount-required text-red-500" data-tooltip="Required" aria-label="Required">*</span></span>

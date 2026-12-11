@@ -2,6 +2,7 @@ import { createContext, useContext, useEffect, useRef, useState } from "react";
 import { BackButton, PrimaryButton, SecondaryButton } from "../../components/Buttons";
 import ListActions from "../../components/ListActions";
 import { posImageUrl } from "./storePosConfiguration";
+import ImageSourcePicker from "../../components/ImageSourcePicker";
 
 export const PosSettingsContext = createContext(null);
 export const snapshotKey = (value) => JSON.stringify(value);
@@ -154,9 +155,8 @@ export function DenominationRow({
     onImageLoad,
     onRemove,
 }) {
-    const { currency } = usePosSettings();
-    const handleImageChange = (event) => {
-        const file = event.target.files?.[0];
+    const { currency, storeId } = usePosSettings();
+    const handleImageChange = (file) => {
 
         if (!file) {
             return;
@@ -219,19 +219,27 @@ export function DenominationRow({
                     </div>
 
                     <div className="denomination-upload-content">
-                        <label className="denomination-upload-button">
-                            <i className="bi bi-upload" />
-
-                            {item.image
-                                ? "Change Image"
-                                : "Select Image"}
-
-                            <input
-                                type="file"
-                                accept="image/png,image/jpeg,image/webp"
-                                onChange={handleImageChange}
-                            />
-                        </label>
+                        <ImageSourcePicker
+                            storeId={storeId}
+                            accept="image/png,image/jpeg,image/webp"
+                            triggerClassName="denomination-upload-button"
+                            ariaLabel={`Choose image for denomination ${item.amount || index + 1}`}
+                            onLocalFiles={(files) => handleImageChange(files[0])}
+                            onMediaSelect={(media) => onImageChange(index, {
+                                image: media.url,
+                                imageName: media.title || media.file_name || media.original_name || "Denomination image",
+                                file: null,
+                                mediaSource: {
+                                    url: media.url,
+                                    mime_type: media.mime_type,
+                                    original_name: media.original_name,
+                                    file_name: media.file_name,
+                                    title: media.title,
+                                },
+                            })}
+                        >
+                            <i className="bi bi-upload" />{item.image ? "Change Image" : "Select Image"}
+                        </ImageSourcePicker>
 
                         <span>
                             {item.imageName ||
