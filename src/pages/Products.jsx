@@ -20,6 +20,7 @@ import { getStoreTags, readTagPayload } from "../api/tags";
 import { getPosCurrencyTax } from "./pos/pos/currency-tax/api";
 import { menusApi, modifierGroupsApi, modifiersApi, productCategoryIds } from "../api/storeModifiers";
 import { formatCurrency } from "../utils/currency";
+import sampleInventorySheetUrl from "../assets/files/PCH_Inventory_Sample_Sheet.csv?url";
 import "../styles/products.css";
 import "../styles/employee-view.css";
 
@@ -1413,6 +1414,7 @@ export default function Products({
                     </div>
                 </div>
                 <div className="products-header-actions">
+                    {!showMenuManagement && <a className="pch-button pch-button--secondary" href={sampleInventorySheetUrl} download="PCH_Inventory_Sample_Sheet.csv"><i className="bi bi-download" aria-hidden="true" /> Download sample inventory sheet</a>}
                     {showMenuManagement && menuView === "items" && (
                         <PrimaryButton
                             onClick={() => {
