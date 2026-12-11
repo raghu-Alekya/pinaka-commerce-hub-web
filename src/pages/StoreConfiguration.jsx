@@ -42,13 +42,6 @@ import { isGroceryStore } from "../utils/storeType";
 import { getStoreType } from "../api/storeTypes";
 
 
-import {
-  fetchWordpressConnector,
-  getWordpressConnector,
-  saveWordpressConnector,
-} from "../api/storeConnector";
-
-
 /* =========================================================
    SIDEBAR GROUPS
    ========================================================= */
@@ -76,7 +69,7 @@ const navGroups = [
     label: "Configuration",
     collapsible: true,
     items: [
-      ["overview", "bi-globe", "Website Connection"],
+      ["overview", "bi-globe", "OrderOut Connection"],
       ["pos", "bi-phone", "POS Configuration"],
     ],
   },
@@ -187,7 +180,7 @@ const sectionIntro = {
   attendance: ["Employee Attendance", "Review attendance records and working hours for this store."],
   customers: ["Customers", "Browse customer profiles and activity associated with this store."],
   vendors: ["Vendors", "Manage the vendors that supply this store."],
-  overview: ["Website Connection", "Manage the website URL and authentication details for this store."],
+  overview: ["OrderOut Connection", "Manage the OrderOut connection details for this store."],
   pos: ["POS Configuration", "Configure point of sale settings used by this store."],
   categories: ["Categories", "Organize the product categories available at this store."],
   tags: ["Tags", "Manage the tags used to organize products at this store."],
@@ -380,20 +373,6 @@ export default function StoreConfiguration() {
   const [error, setError] = useState("");
 
   /* =======================================================
-     WORDPRESS CONNECTION STATE
-     ======================================================= */
-
-  const [siteUrl, setSiteUrl] = useState("");
-  const [jwtToken, setJwtToken] = useState("");
-  const [showToken, setShowToken] = useState(false);
-
-  const [saving, setSaving] = useState(false);
-
-  const [message, setMessage] = useState("");
-  const [connected, setConnected] = useState(false);
-  const [jwtConfigured, setJwtConfigured] = useState(false);
-
-  /* =======================================================
      SIDEBAR GROUP STATE
      ======================================================= */
 
@@ -403,9 +382,9 @@ export default function StoreConfiguration() {
   const visibleNavGroups = useMemo(() => {
     return navGroups
       .filter((group) => !group.restaurantOnly || restaurantStore)
-      .map((group) => ({ ...group, items: group.items.filter(([id]) => !(restaurantStore && ["fastkeys", "safedrops"].includes(id)) && !(["menu", "modifiers"].includes(id) && !restaurantStore) && !(id === "tickets" && !groceryStore)) }))
+      .map((group) => ({ ...group, items: group.items.filter(([id]) => !(restaurantStore && ["fastkeys", "safedrops"].includes(id)) && !(["menu", "modifiers"].includes(id) && !restaurantStore) && !(id === "tickets" && !groceryStore) && !(id === "overview" && !showOrderOutOnboarding)) }))
       .filter((group) => group.items.length > 0);
-  }, [groceryStore, restaurantStore]);
+  }, [groceryStore, restaurantStore, showOrderOutOnboarding]);
 
   const activeGroupId = useMemo(() => {
     return (
@@ -432,9 +411,10 @@ export default function StoreConfiguration() {
   useEffect(() => {
     if (restaurantStore && section === "fastkeys") nav(`${basePath}/products`, { replace: true });
     if (restaurantStore && section === "safedrops") nav(`${basePath}/shifts`, { replace: true });
+    if (!loading && store && section === "overview" && !showOrderOutOnboarding) nav(`${basePath}/details`, { replace: true });
     if (!loading && store && !restaurantStore && ["zones", "tables"].includes(section)) nav(`${basePath}/pos`, { replace: true });
     if (!loading && store && section === "tickets" && !groceryStore) nav(`${basePath}/orders`, { replace: true });
-  }, [basePath, groceryStore, loading, nav, restaurantStore, section, store]);
+  }, [basePath, groceryStore, loading, nav, restaurantStore, section, showOrderOutOnboarding, store]);
 
   /* =======================================================
      LOAD STORE
@@ -499,116 +479,6 @@ export default function StoreConfiguration() {
   }, [merchantId, storeId, revision]);
 
   /* =======================================================
-     LOAD WORDPRESS CONNECTOR
-     ======================================================= */
-
-  useEffect(() => {
-    let cancelled = false;
-
-    async function loadConnector() {
-      /*
-       * Load saved connector information from the store record.
-       */
-      try {
-        const saved = await pendingStoreRead(`connector:${storeId}:${merchantId}`, () => fetchWordpressConnector(storeId, merchantId));
-
-        if (saved && !cancelled) {
-          setSiteUrl(saved.siteUrl || "");
-          setJwtToken(saved.jwtToken || "");
-          setConnected(Boolean(saved.connected));
-          setJwtConfigured(Boolean(saved.wordpressJwtConfigured || saved.jwtToken));
-
-          if (saved.lastTestMessage) {
-            setMessage(saved.lastTestMessage);
-          }
-        }
-      } catch (err) {
-        console.warn(
-          "Could not load saved WordPress connector:",
-          err
-        );
-      }
-    }
-
-    if (storeId && section === "overview") {
-      loadConnector();
-    }
-
-    return () => {
-      cancelled = true;
-    };
-  }, [merchantId, storeId, section]);
-
-  /* =======================================================
-     SET WEBSITE URL FROM STORE
-     ======================================================= */
-
-  useEffect(() => {
-    if (!siteUrl && store?.url) {
-      setSiteUrl(store.url);
-    }
-  }, [store, siteUrl]);
-
-  /* =======================================================
-     SAVE WORDPRESS CONNECTION
-     ======================================================= */
-
-  const restoreConnection = () => {
-    const saved = getWordpressConnector(storeId);
-    setSiteUrl(saved?.siteUrl || store?.url || "");
-    setJwtToken(saved?.jwtToken || "");
-    setConnected(Boolean(saved?.connected));
-    setJwtConfigured(Boolean(saved?.wordpressJwtConfigured || saved?.jwtToken));
-    setMessage("");
-    setShowToken(false);
-  };
-
-  const handleSave = async (event) => {
-    event.preventDefault();
-    if (!editingSection || saving) return;
-
-    if (!siteUrl.trim() || !jwtToken.trim()) {
-      setMessage(
-        "Enter the WordPress site URL and JWT token."
-      );
-      return;
-    }
-
-    setSaving(true);
-    setMessage("");
-
-    try {
-      const saved = await saveWordpressConnector(
-        storeId,
-        merchantId,
-        {
-          siteUrl,
-          jwtToken,
-          connected,
-        }
-      );
-
-      setConnected(Boolean(saved?.connected));
-      setJwtConfigured(Boolean(saved?.wordpressJwtConfigured || saved?.jwtToken));
-      setMessage(
-        saved?.lastTestMessage ||
-          (saved?.syncedToApi
-            ? "WordPress JWT saved for this store."
-            : "WordPress JWT saved for this store on this browser.")
-      );
-      setEditingSection(false);
-      setShowToken(false);
-    } catch (err) {
-      setMessage(
-        err?.message ||
-          "Unable to save the WordPress token."
-      );
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  /* =======================================================
      BACK TO STORES
      ======================================================= */
 
@@ -634,7 +504,7 @@ export default function StoreConfiguration() {
 
   const isWebsiteConnection = section === "overview" || location.pathname.endsWith("/overview");
   const headerStatusText = isWebsiteConnection
-    ? "Website Connected"
+    ? "OrderOut Connected"
     : store?.status || "Active";
   const headerStatusClass = isWebsiteConnection
     ? "active"
@@ -829,39 +699,7 @@ export default function StoreConfiguration() {
                 </div>
               ) : section === "overview" ? (
                 <>
-                <div className="store-panel">
-                  <div className="store-panel-heading">
-                    <div><h2>Website Connection</h2><p>{editingSection ? "Update the website URL and JWT token for this store." : "View the saved JWT connection status."}</p></div>
-                    <div className="store-panel-actions">
-                      {!editingSection && <button type="button" className="store-config-btn" onClick={() => {restoreConnection();setEditingSection(true);}}><i className="bi bi-pencil" aria-hidden="true" /> Edit</button>}
-                    </div>
-                  </div>
-                  {!editingSection ? (
-                    <SummaryFields title="Website Connection" items={[
-                      ["Connection Status", <span className={`connection-pill ${connected ? "connected" : "not-connected"}`}>{connected ? "Connected" : "Not connected"}</span>],
-                      ["Website URL", siteUrl],
-                      ["JWT Token", jwtConfigured || jwtToken ? "Configured" : "Not configured"],
-                    ]} />
-                  ) : (
-                    <form className="store-connection-section" onSubmit={handleSave}>
-                      <fieldset disabled={saving} style={{border:0,padding:0,margin:0,minWidth:0}}>
-                        <label className="store-field">WordPress Site URL
-                          <input type="url" placeholder="https://your-store.com" value={siteUrl} onChange={event => setSiteUrl(event.target.value)} required />
-                        </label>
-                        <label className="store-field">WordPress JWT Token
-                          <div className="token-input">
-                            <textarea rows={5} placeholder="Paste the JWT generated by WordPress" value={jwtToken} onChange={event => setJwtToken(event.target.value)} required spellCheck={false} style={{WebkitTextSecurity:showToken ? "none" : "disc"}} />
-                          </div>
-                        </label>
-                        <div className="store-form-actions">
-                          <button type="button" className="sf-outline" onClick={() => {restoreConnection();setEditingSection(false);}}>Cancel</button>
-                          <button type="submit" className="store-config-btn">{saving ? "Saving…" : "Update Changes"}</button>
-                        </div>
-                      </fieldset>
-                    </form>
-                  )}
-                  {message && <div className="store-message info" role="status">{message}</div>}
-                  {showOrderOutOnboarding && (
+                {showOrderOutOnboarding && (
                     <OrderOutStorePublish
                       merchantId={merchant?.id || merchant?.merchantId || merchant?.merchant_id || store?.merchantId || store?.merchant_id || merchantId}
                       storeId={store?.uuid || storeId}
@@ -870,7 +708,6 @@ export default function StoreConfiguration() {
                       merchant={merchant}
                     />
                   )}
-                </div>
                 <StoreCouponOverview merchantId={merchant?.id || merchant?.merchantId || merchant?.merchant_id || store?.merchantId || store?.merchant_id || store?.merchant?.id || merchantId} storeId={store?.uuid || storeId} />
                 </>
 
@@ -1141,13 +978,53 @@ function OrderOutStorePublish({ merchantId, storeId, store = {}, storeResponse =
   const settings = store.orderOutSettings || store.order_out_settings ||
     storeResponse.orderOutSettings || storeResponse.order_out_settings || {};
   const value = (...keys) => keys.map((key) => details[key] ?? settings[key] ?? store[key] ?? storeResponse[key] ?? merchant[key]).find((item) => item != null && item !== "") || "";
-  const [accountId, setAccountId] = useState(value("orderOutAccountId", "order_out_account_id", "accountId", "account_id"));
-  const [restaurantId, setRestaurantId] = useState(value("restaurantId", "restaurant_id", "orderOutRestaurantId", "order_out_restaurant_id"));
+  const storageKey = `orderout-connection:${storeId || "default"}`;
+  const defaults = {
+    apiKey: "",
+    accountId: value("orderOutAccountId", "order_out_account_id", "accountId", "account_id"),
+    accountName: value("orderOutAccountName", "order_out_account_name", "accountName", "account_name") || `(PINAKA) (PINAKA) ${store.name || store.storeName || ""}`.trim(),
+    managerEmail: value("orderOutAccountManagerEmail", "order_out_account_manager_email", "email", "merchantEmail", "merchant_email"),
+    managerFirstName: value("orderOutAccountManagerFirstName", "order_out_account_manager_first_name", "firstName", "first_name"),
+    managerLastName: value("orderOutAccountManagerLastName", "order_out_account_manager_last_name", "lastName", "last_name"),
+    managerPhone: value("orderOutAccountManagerPhone", "order_out_account_manager_phone", "phone", "merchantPhoneNumber", "merchant_phone_number"),
+    storeInfo: value("storeInfo", "store_info") || store.storeCode || store.store_code || store.name || store.storeName || "",
+    restaurantId: value("restaurantId", "restaurant_id", "orderOutRestaurantId", "order_out_restaurant_id"),
+    billingId: value("billingId", "billing_id", "orderOutBillingId", "order_out_billing_id"),
+    pointOfSaleId: storeId || "",
+    pointOfAccountId: value("orderOutAccountId", "order_out_account_id", "accountId", "account_id"),
+    connectedOn: value("connectedOn", "connected_on", "orderOutConnectedOn", "order_out_connected_on"),
+  };
+  const [fields, setFields] = useState(() => {
+    try { return { ...defaults, ...JSON.parse(localStorage.getItem(storageKey) || "{}") }; }
+    catch { return defaults; }
+  });
+  const [savedFields, setSavedFields] = useState(fields);
+  const [editing, setEditing] = useState(false);
   const [publishing, setPublishing] = useState(false);
   const [status, setStatus] = useState(null);
-  const accountName = value("orderOutAccountName", "order_out_account_name", "accountName", "account_name") ||
-    `(PINAKA) (PINAKA) ${store.name || store.storeName || ""}`.trim();
-  const storeLabel = value("storeInfo", "store_info") || store.storeCode || store.store_code || store.name || store.storeName || "";
+
+  function saveLocalChanges(event) {
+    event.preventDefault();
+    try {
+      const browserFields = { ...fields };
+      delete browserFields.apiKey;
+      localStorage.setItem(storageKey, JSON.stringify(browserFields));
+      setSavedFields(fields);
+      setEditing(false);
+      setStatus({ type: "info", text: "Changes saved in this browser." });
+    } catch {
+      setStatus({ type: "error", text: "Unable to save changes in this browser." });
+    }
+  }
+
+  function cancelEdit() {
+    setFields(savedFields);
+    setEditing(false);
+  }
+
+  const field = (label, key, type = "text", placeholder = "") => (
+    <label key={key}><span>{label}</span><input type={type} value={fields[key] ?? ""} placeholder={placeholder} disabled={!editing} onChange={(event) => setFields((current) => ({ ...current, [key]: event.target.value }))} /></label>
+  );
 
   useEffect(() => {
     if (!merchantId || !storeId) return undefined;
@@ -1155,12 +1032,21 @@ function OrderOutStorePublish({ merchantId, storeId, store = {}, storeResponse =
     api.get(`/connector/api/v1/orderout/merchants/${encodeURIComponent(merchantId)}/stores/${encodeURIComponent(storeId)}`)
       .then((mapping) => {
         if (!active || !mapping) return;
-        if (mapping.orderout_account_id) setAccountId(String(mapping.orderout_account_id));
-        if (mapping.orderout_restaurant_id) setRestaurantId(String(mapping.orderout_restaurant_id));
+        let hasBrowserEdits = false;
+        try { hasBrowserEdits = Boolean(localStorage.getItem(storageKey)); } catch { /* continue with connector values */ }
+        if (!hasBrowserEdits) {
+          const applyMapping = (current) => ({
+            ...current,
+            ...(mapping.orderout_account_id ? { accountId: String(mapping.orderout_account_id), pointOfAccountId: String(mapping.orderout_account_id) } : {}),
+            ...(mapping.orderout_restaurant_id ? { restaurantId: String(mapping.orderout_restaurant_id) } : {}),
+          });
+          setFields(applyMapping);
+          setSavedFields(applyMapping);
+        }
       })
       .catch(() => {});
     return () => { active = false; };
-  }, [merchantId, storeId]);
+  }, [merchantId, storageKey, storeId]);
 
   async function publishStore() {
     if (!merchantId || !storeId) {
@@ -1172,8 +1058,18 @@ function OrderOutStorePublish({ merchantId, storeId, store = {}, storeResponse =
     try {
       const account = await api.post(`/connector/api/v1/orderout/merchants/${encodeURIComponent(merchantId)}/account`);
       const restaurant = await api.post(`/connector/api/v1/orderout/merchants/${encodeURIComponent(merchantId)}/stores/${encodeURIComponent(storeId)}/restaurant`);
-      if (account?.orderout_account_id) setAccountId(String(account.orderout_account_id));
-      if (restaurant?.orderout_restaurant_id) setRestaurantId(String(restaurant.orderout_restaurant_id));
+      const updatedFields = {
+        ...fields,
+        ...(account?.orderout_account_id ? { accountId: String(account.orderout_account_id), pointOfAccountId: String(account.orderout_account_id) } : {}),
+        ...(restaurant?.orderout_restaurant_id ? { restaurantId: String(restaurant.orderout_restaurant_id) } : {}),
+      };
+      setFields(updatedFields);
+      setSavedFields(updatedFields);
+      try {
+        const browserFields = { ...updatedFields };
+        delete browserFields.apiKey;
+        localStorage.setItem(storageKey, JSON.stringify(browserFields));
+      } catch { /* display current connector values */ }
       setStatus({
         type: "success",
         text: restaurant?.already_mapped
@@ -1187,36 +1083,40 @@ function OrderOutStorePublish({ merchantId, storeId, store = {}, storeResponse =
     }
   }
 
-  return <>
+  return <form className="orderout-connection-form" onSubmit={saveLocalChanges}>
+    <header className="orderout-connection-heading">
+      <h2>OrderOut Connection</h2>
+      {editing ? <div className="orderout-connection-actions"><button type="button" className="sf-outline" onClick={cancelEdit}>Cancel</button><button type="submit" className="store-config-btn">Save Changes</button></div> : <button type="button" className="store-config-btn" onClick={() => { setStatus(null); setEditing(true); }}><i className="bi bi-pencil" aria-hidden="true" /> Edit</button>}
+    </header>
     <section className="orderout-business-panel" aria-labelledby="orderout-business-title">
       <h2 id="orderout-business-title">Pinaka User Business Information</h2>
-      <form className="orderout-business-form" onSubmit={(event) => event.preventDefault()}>
-        <label><span>OrderOut API KEY</span><input type="password" value="" placeholder="Configured on the server" readOnly /></label>
-        <label><span>OrderOut Account Id</span><input type="text" value={accountId} readOnly /></label>
+      <div className="orderout-business-form">
+        {field("OrderOut API KEY", "apiKey", "password", "Configured on the server")}
+        {field("OrderOut Account Id", "accountId")}
         <div className="orderout-business-note"><span>-</span><p>Publish uses the saved merchant and store. The account and restaurant ids appear here after OrderOut accepts the store.</p></div>
-        <label><span>OrderOut Account Name</span><input type="text" value={accountName} readOnly /></label>
-        <label><span>OrderOut Account Manager Email</span><input type="email" value={value("orderOutAccountManagerEmail", "order_out_account_manager_email", "email", "merchantEmail", "merchant_email")} readOnly /></label>
-        <label><span>OrderOut Account Manager First Name</span><input type="text" value={value("orderOutAccountManagerFirstName", "order_out_account_manager_first_name", "firstName", "first_name")} readOnly /></label>
-        <label><span>OrderOut Account Manager Last Name</span><input type="text" value={value("orderOutAccountManagerLastName", "order_out_account_manager_last_name", "lastName", "last_name")} readOnly /></label>
-        <label><span>OrderOut Account Manager Phone</span><input type="tel" value={value("orderOutAccountManagerPhone", "order_out_account_manager_phone", "phone", "merchantPhoneNumber", "merchant_phone_number")} readOnly /></label>
-        <label><span>Store Info</span><input type="text" value={storeLabel} readOnly /></label>
+        {field("OrderOut Account Name", "accountName")}
+        {field("OrderOut Account Manager Email", "managerEmail", "email")}
+        {field("OrderOut Account Manager First Name", "managerFirstName")}
+        {field("OrderOut Account Manager Last Name", "managerLastName")}
+        {field("OrderOut Account Manager Phone", "managerPhone", "tel")}
+        {field("Store Info", "storeInfo")}
         <div className="orderout-settings-actions">
           <button type="button" className="store-config-btn" onClick={publishStore} disabled={publishing || !merchantId || !storeId}>
-            {publishing ? "Publishing…" : restaurantId ? "Update store in OrderOut" : "Publish store to OrderOut"}
+            {publishing ? "Publishing…" : fields.restaurantId ? "Update store in OrderOut" : "Publish store to OrderOut"}
           </button>
         </div>
         {status && <div className={`store-message orderout-publish-status ${status.type}`} role="status">{status.text}</div>}
-      </form>
+      </div>
     </section>
     <section className="orderout-settings-panel" aria-labelledby="orderout-settings-title">
       <h2 id="orderout-settings-title">OrderOut Settings</h2>
-      <form className="orderout-settings-form" onSubmit={(event) => event.preventDefault()}>
-        <label><span>OrderOut Restaurant ID</span><input type="text" value={restaurantId} readOnly /></label>
-        <label><span>Billing ID</span><input type="text" value={value("billingId", "billing_id", "orderOutBillingId", "order_out_billing_id")} readOnly /></label>
-        <label><span>Point Of Sale ID</span><input type="text" value={storeId || ""} readOnly /></label>
-        <label><span>Point Of Account ID</span><input type="text" value={accountId} readOnly /></label>
-        <label><span>OrderOut Connected On</span><input type="text" value={value("connectedOn", "connected_on", "orderOutConnectedOn", "order_out_connected_on")} readOnly /></label>
-      </form>
+      <div className="orderout-settings-form">
+        {field("OrderOut Restaurant ID", "restaurantId")}
+        {field("Billing ID", "billingId")}
+        {field("Point Of Sale ID", "pointOfSaleId")}
+        {field("Point Of Account ID", "pointOfAccountId")}
+        {field("OrderOut Connected On", "connectedOn")}
+      </div>
     </section>
-  </>;
+  </form>;
 }

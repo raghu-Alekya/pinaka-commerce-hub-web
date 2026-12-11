@@ -334,6 +334,44 @@ body:has(.store-workspace-page),
   border-top: 1px solid #e4e9f2;
 }
 
+.orderout-connection-form {
+  box-sizing: border-box;
+  padding: 20px;
+}
+
+.orderout-connection-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 0;
+  margin-bottom: 20px;
+}
+
+.orderout-connection-heading h2 {
+  margin: 0;
+  color: #17233e;
+  font-size: 20px;
+  font-weight: 600;
+}
+
+.orderout-connection-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.orderout-connection-form .orderout-business-panel {
+  margin-top: 16px;
+}
+
+.orderout-connection-form input:disabled {
+  background: #f8f9fc;
+  color: #263650;
+  cursor: default;
+  opacity: 1;
+}
+
 .orderout-business-panel h2,
 .orderout-settings-panel h2 {
   margin: 0 0 22px;

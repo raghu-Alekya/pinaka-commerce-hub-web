@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { PrimaryButton, SecondaryButton } from "../../../components/Buttons";
 import { ApiError } from "../../../api/http";
+import { devicesApi } from "../../../api/devices";
 import { getStoreDeviceMappings } from "../../../api/storeDeviceMappings";
 import { ConfigHeader, ConfigSwitch, SettingInput, useConfigState, usePosSettings, useSaveAction } from "../shared";
 import { getPosCardPaymentConfiguration, savePosCardPaymentSettings } from "./api";
@@ -76,6 +77,9 @@ export function PaymentSettings() {
         const normalized = normalizePayments(records);
         editedProviders.current.clear();
         setPayments(normalized);
+        if (normalized.some((payment) => payment.provider === "Payroc" && payment.deviceMappings.length)) {
+          void loadStoreDevices().catch(() => {});
+        }
         setOpenProvider(
           normalized.find((payment) => payment.isDefault)?.provider
             || normalized.find((payment) => payment.enabled)?.provider
@@ -107,23 +111,31 @@ export function PaymentSettings() {
     if (storeDevicesRequest.current?.storeId === storeId) return storeDevicesRequest.current.promise;
 
     setStoreDevicesLoading(true);
-    const promise = getStoreDeviceMappings(storeId)
-      .then((mappings) => {
+    const promise = Promise.all([
+      getStoreDeviceMappings(storeId),
+      settings.merchantId ? devicesApi.listByMerchantId(settings.merchantId).catch(() => []) : Promise.resolve([]),
+    ])
+      .then(async ([mappings, merchantDevices]) => {
         if (storeDevicesCache.current.storeId !== storeId) return [];
+        const devicesById = new Map(merchantDevices.map((device) => [String(device.id), device]));
         const previouslyHydrated = Array.isArray(settings.session.draft.deviceMappings) ? settings.session.draft.deviceMappings : [];
-        const hydrated = mappings.map((mapping) => {
-          const device = mapping.device || mapping;
-          const id = mapping.deviceId || mapping.device_id || device.id || device.device_id || device.deviceId;
-          const prior = previouslyHydrated.find((item) => String(item.deviceId || item.device_id || item.storeDeviceId || "") === String(id || "")) || {};
-          const firstValue = (...values) => values.find((value) => value !== undefined && value !== null && String(value).trim() !== "") || "";
+        const firstValue = (...values) => values.find((value) => value !== undefined && value !== null && String(value).trim() !== "") || "";
+        const hydrated = (await Promise.all(mappings.map(async (mapping) => {
+          const id = mapping.deviceId || mapping.device_id || mapping.storeDeviceId || mapping.store_device_id || mapping.device?.id || mapping.device?.device_id || mapping.device?.deviceId;
+          const prior = previouslyHydrated.find((item) => String(item.deviceId || item.device_id || item.storeDeviceId || item.store_device_id || "") === String(id || "")) || {};
+          let device = devicesById.get(String(id || "")) || mapping.device || prior;
+          const hasDetails = device && (device.code || device.deviceCode || device.device_code || device.activationKey || device.activation_key || device.device_active_code || device.authorization_code);
+          if (!hasDetails && id) {
+            try { device = { ...device, ...(await devicesApi.get(id)) }; } catch { /* Use details in the store mapping when available. */ }
+          }
           return {
             id: String(id || ""),
-            name: firstValue(device.name, device.deviceName, device.device_name, mapping.name, mapping.device_name, prior.name, prior.device_name, prior.storeDeviceName, "Device"),
-            identifier: firstValue(device.deviceIdentifier, device.device_identifier, device.terminalId, device.terminal_id, device.deviceId, device.device_id, mapping.deviceIdentifier, mapping.device_identifier, mapping.terminalId, mapping.terminal_id, prior.deviceIdentifier, prior.device_identifier),
-            code: firstValue(device.code, device.deviceCode, device.device_code, mapping.code, mapping.deviceCode, mapping.device_code, prior.code, prior.deviceCode, prior.device_code),
-            activationKey: firstValue(device.activationKey, device.activation_key, device.device_active_code, device.authorization_code, device.activation_code, mapping.activationKey, mapping.activation_key, mapping.device_active_code, mapping.authorization_code, prior.activationKey, prior.activation_key, prior.storeDeviceActivationKey, prior.device_active_code, prior.authorization_code),
+            name: firstValue(device?.name, device?.deviceName, device?.device_name, mapping.name, mapping.device_name, prior.name, prior.device_name, prior.storeDeviceName, "Device"),
+            identifier: firstValue(device?.deviceIdentifier, device?.device_identifier, device?.terminalId, device?.terminal_id, device?.deviceId, device?.device_id, mapping.deviceIdentifier, mapping.device_identifier, mapping.terminalId, mapping.terminal_id, prior.deviceIdentifier, prior.device_identifier),
+            code: firstValue(device?.code, device?.deviceCode, device?.device_code, mapping.code, mapping.deviceCode, mapping.device_code, prior.code, prior.deviceCode, prior.device_code),
+            activationKey: firstValue(device?.activationKey, device?.activation_key, device?.device_active_code, device?.authorization_code, device?.activation_code, mapping.activationKey, mapping.activation_key, mapping.device_active_code, mapping.authorization_code, prior.activationKey, prior.activation_key, prior.storeDeviceActivationKey, prior.device_active_code, prior.authorization_code),
           };
-        }).filter((device) => device.id);
+        }))).filter((device) => device.id);
         storeDevicesCache.current = { storeId, items: hydrated, loaded: true };
         setStoreDevices(hydrated);
         return hydrated;
@@ -152,8 +164,9 @@ export function PaymentSettings() {
     ? { ...item, deviceMappings: item.deviceMappings.map((mapping, mappingIndex) => mappingIndex === index ? { ...mapping, ...changes } : mapping) }
     : item));
   };
+  const normalizeDeviceCode = (code) => String(code || "").trim().replace(/^DVC-/i, "DVC_");
   const findStoreDeviceForMapping = (mapping) => storeDevices.find((device) => device.id === String(mapping.storeDeviceId || ""))
-    || storeDevices.find((device) => mapping.deviceCode && device.code === mapping.deviceCode);
+    || storeDevices.find((device) => mapping.deviceCode && normalizeDeviceCode(device.code) === normalizeDeviceCode(mapping.deviceCode));
   const addDeviceMapping = (provider) => {
     void loadStoreDevices().catch(() => {});
     updateProvider(provider, { deviceMappings: [...(payments.find((item) => item.provider === provider)?.deviceMappings || []), { storeDeviceId: "", cardTerminalDeviceId: "", deviceCode: "" }] });
