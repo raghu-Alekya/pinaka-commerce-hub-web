@@ -1,4 +1,4 @@
-import { api } from "./http";
+import { api, pendingStoreRead } from "./http";
 import { listStoreEmployees } from "./employees";
 import { getDevice, listAllDevicesByMerchantId } from "./devices";
 
@@ -34,7 +34,7 @@ export async function listStoreShifts(merchantId, storeId, { signal, onEmployees
   if (!storeId) throw new Error("Store is required to load shifts.");
   const base = (import.meta.env.VITE_POS_API_BASE_URL || "/connector/api/v1/pos").replace(/\/+$/, "");
   const url = new URL(`${base}/stores/${encodeURIComponent(storeId)}/shifts`, window.location.origin);
-  const response = await api.get(url.toString(), { signal });
+  const response = await pendingStoreRead(`store-shifts:${storeId}`, () => api.get(url.toString()));
   if (response?.success === false) throw new Error(response.message || "Unable to load shifts.");
   const shifts = response?.shifts ?? response?.data?.shifts;
   if (!Array.isArray(shifts)) throw new Error("The shifts API returned an invalid response.");

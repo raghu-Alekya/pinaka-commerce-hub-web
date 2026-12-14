@@ -1,5 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import DeleteConfirmationDialog from "../components/DeleteConfirmationDialog";
+import FilterDropdown from "../components/FilterDropdown";
+import { SearchBar } from "../components/FiltersBar";
+import Pagination from "../components/Pagination";
+import { PrimaryButton, SecondaryButton } from "../components/Buttons";
+import { pendingStoreRead } from "../api/http";
 import { storeMediaApi } from "../api/media";
 import "../styles/media-library.css";
 
@@ -29,6 +34,7 @@ export default function MediaLibrary({ storeId }) {
   const [selectionMode, setSelectionMode] = useState(false);
   const [selected, setSelected] = useState(() => new Set());
   const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(5);
   const [total, setTotal] = useState(0);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
@@ -41,7 +47,7 @@ export default function MediaLibrary({ storeId }) {
   const [deleteTarget, setDeleteTarget] = useState(null);
   const [permanentDelete, setPermanentDelete] = useState(false);
 
-  const loadMedia = useCallback(async (signal) => {
+  const loadMedia = useCallback(async (isActive = () => true) => {
     if (!storeId) {
       setLoading(false);
       setItems([]);
@@ -51,21 +57,24 @@ export default function MediaLibrary({ storeId }) {
     setLoading(true);
     setError("");
     try {
-      const response = await storeMediaApi.list(storeId, { page, limit: 24, search, media_type: mediaType, status, signal });
+      const params = { page, limit: pageSize, search, media_type: mediaType, status };
+      const requestKey = `media-list:${storeId}:${JSON.stringify(params)}`;
+      const response = await pendingStoreRead(requestKey, () => storeMediaApi.list(storeId, params));
+      if (!isActive()) return;
       setItems(rowsFrom(response));
       setTotal(Number(response?.total ?? response?.data?.total ?? 0));
       setSelected(new Set());
     } catch (failure) {
-      if (failure?.name !== "AbortError") setError(failure?.message || "Unable to load the media library.");
+      if (isActive() && failure?.name !== "AbortError") setError(failure?.message || "Unable to load the media library.");
     } finally {
-      if (!signal?.aborted) setLoading(false);
+      if (isActive()) setLoading(false);
     }
-  }, [mediaType, page, search, status, storeId]);
+  }, [mediaType, page, pageSize, search, status, storeId]);
 
   useEffect(() => {
-    const controller = new AbortController();
-    loadMedia(controller.signal);
-    return () => controller.abort();
+    let active = true;
+    loadMedia(() => active);
+    return () => { active = false; };
   }, [loadMedia, reload]);
 
   useEffect(() => {
@@ -87,7 +96,7 @@ export default function MediaLibrary({ storeId }) {
     const date = new Date(item.created_at || item.createdAt || "");
     return !Number.isNaN(date.getTime()) && `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}` === month;
   }), [items, month]);
-  const totalPages = Math.max(1, Math.ceil(total / 24));
+  const totalPages = Math.max(1, Math.ceil(total / pageSize));
   const toggleItem = (id) => setSelected((current) => {
     const next = new Set(current);
     if (next.has(String(id))) next.delete(String(id)); else next.add(String(id));
@@ -242,9 +251,31 @@ export default function MediaLibrary({ storeId }) {
   return <section className="media-library" aria-label="Store media library">
     <header className="media-library-heading">
       <div><h2>Media Library</h2><p>Browse and manage files connected to this store.</p></div>
-      <button type="button" className="media-upload-button" onClick={() => inputRef.current?.click()} disabled={busy}>
+      <div className="media-header-actions">
+        {selected.size > 0 && <>
+          <span className="media-selected-count" aria-live="polite">{selected.size} selected</span>
+          <button type="button" className="media-header-trash-button" aria-label={status === "trash" ? "Delete selected media permanently" : "Move selected media to trash"} title={status === "trash" ? "Delete permanently" : "Move to trash"} onClick={() => {
+            if (status === "trash") {
+              setPermanentDelete(true);
+              setDeleteTarget({ id: [...selected], title: `${selected.size} selected items` });
+            } else if (selected.size === 1) {
+              const item = visibleItems.find((media) => String(media.id) === [...selected][0]);
+              if (item) {
+                setPermanentDelete(false);
+                setDeleteTarget(item);
+              }
+            } else {
+              bulkAction("trash");
+            }
+          }} disabled={busy}>
+            <i className="bi bi-trash3" aria-hidden="true" />
+          </button>
+        </>}
+        <SecondaryButton aria-pressed={selectionMode} onClick={() => { setSelectionMode((current) => !current); setSelected(new Set()); }} disabled={!visibleItems.length || busy}>{selectionMode ? "Cancel selection" : "Bulk select"}</SecondaryButton>
+        <PrimaryButton onClick={() => inputRef.current?.click()} disabled={busy}>
         <i className={`bi ${busy ? "bi-arrow-repeat" : "bi-upload"}`} aria-hidden="true" /> {uploading ? "Uploading…" : busy ? "Working…" : "Add Media File"}
-      </button>
+        </PrimaryButton>
+      </div>
       <input ref={inputRef} type="file" accept="image/*,video/*,audio/*,.pdf,.doc,.docx,.txt" multiple hidden onChange={(event) => uploadFiles(Array.from(event.target.files || []))} />
     </header>
 
@@ -253,21 +284,18 @@ export default function MediaLibrary({ storeId }) {
     {notice && <div className="media-library-success" role="status">{notice}</div>}
 
     <div className="media-toolbar">
-      <div className="media-toolbar-left">
+        <SearchBar className="media-search" value={query} onChange={setQuery} placeholder="Search media..." ariaLabel="Search media" inputType="search" />
+        <FilterDropdown aria-label="Filter by type" value={mediaType} onChange={(event) => { setPage(1); setMediaType(event.target.value); }}><option value="">All media items</option><option value="image">Images</option><option value="video">Videos</option><option value="audio">Audio</option><option value="document">Documents</option></FilterDropdown>
+        <FilterDropdown aria-label="Filter by date" value={month} onChange={(event) => setMonth(event.target.value)}><option value="all">All dates</option>{months.map((value) => <option key={value} value={value}>{new Date(`${value}-01T00:00:00`).toLocaleDateString(undefined, { month: "long", year: "numeric" })}</option>)}</FilterDropdown>
+        <FilterDropdown aria-label="Media status" value={status} onChange={(event) => { setPage(1); setStatus(event.target.value); setSelected(new Set()); }}><option value="active">Library</option><option value="trash">Trash</option><option value="all">All statuses</option></FilterDropdown>
         <div className="media-view-toggle" aria-label="Media layout">
           <button type="button" aria-label="List view" aria-pressed={layout === "list"} onClick={() => setLayout("list")}><i className="bi bi-list-ul" /></button>
           <button type="button" aria-label="Grid view" aria-pressed={layout === "grid"} onClick={() => setLayout("grid")}><i className="bi bi-grid-3x3-gap" /></button>
         </div>
-        <select aria-label="Filter by type" value={mediaType} onChange={(event) => { setPage(1); setMediaType(event.target.value); }}><option value="">All media items</option><option value="image">Images</option><option value="video">Videos</option><option value="audio">Audio</option><option value="document">Documents</option></select>
-        <select aria-label="Filter by date" value={month} onChange={(event) => setMonth(event.target.value)}><option value="all">All dates</option>{months.map((value) => <option key={value} value={value}>{new Date(`${value}-01T00:00:00`).toLocaleDateString(undefined, { month: "long", year: "numeric" })}</option>)}</select>
-        <select aria-label="Media status" value={status} onChange={(event) => { setPage(1); setStatus(event.target.value); setSelected(new Set()); }}><option value="active">Library</option><option value="trash">Trash</option><option value="all">All statuses</option></select>
-        <button type="button" className="media-bulk-button" aria-pressed={selectionMode} onClick={() => { setSelectionMode((current) => !current); setSelected(new Set()); }} disabled={!visibleItems.length || busy}>{selectionMode ? "Cancel selection" : "Bulk select"}</button>
-      </div>
-      <label className="media-search"><i className="bi bi-search" aria-hidden="true" /><input type="search" aria-label="Search media" title="Search media" value={query} onChange={(event) => setQuery(event.target.value)} /></label>
+
     </div>
     {selectionMode && selected.size > 0 && <div className="media-selection-actions">
-      <span aria-live="polite">{selected.size} selected</span>
-      {status === "trash" ? <><button type="button" onClick={() => bulkAction("restore")} disabled={busy}>Restore</button><button type="button" className="danger" onClick={() => { setPermanentDelete(true); setDeleteTarget({ id: [...selected], title: `${selected.size} selected items` }); }} disabled={busy}>Delete permanently</button></> : <button type="button" onClick={() => bulkAction("trash")} disabled={busy}>Move to trash</button>}
+      {status === "trash" && <button type="button" onClick={() => bulkAction("restore")} disabled={busy}>Restore selected</button>}
     </div>}
 
     {loading ? <div className="media-library-empty" role="status">Loading media…</div> : visibleItems.length === 0 ? (
@@ -283,13 +311,21 @@ export default function MediaLibrary({ storeId }) {
         <div className="media-item-actions">
           <button type="button" onPointerDown={(event) => event.stopPropagation()} onClick={(event) => copyMediaLink(event, item)} disabled={busy || !item.url}>{copiedId === String(item.id) ? "Copied!" : <><i className="bi bi-link-45deg" aria-hidden="true" /> Copy link</>}</button>
           <button type="button" className="icon-only" aria-label={`Download ${mediaLabel(item)}`} title="Download" onPointerDown={(event) => event.stopPropagation()} onClick={(event) => downloadMedia(event, item)} disabled={busy || !item.url}><i className="bi bi-download" aria-hidden="true" /></button>
-          {selected.has(String(item.id)) && status !== "trash" && !item.deleted_at && <button type="button" className="danger" onPointerDown={(event) => event.stopPropagation()} onClick={() => { setPermanentDelete(false); setDeleteTarget(item); }} disabled={busy}>Move to trash</button>}
           {(status === "trash" || item.deleted_at) && <><button type="button" onClick={() => restore(item)} disabled={busy}>Restore</button><button type="button" className="danger" onClick={() => { setPermanentDelete(true); setDeleteTarget(item); }} disabled={busy}>Delete permanently</button></>}
         </div>
       </article>)}
     </div>}
 
-    {!loading && totalPages > 1 && <nav className="media-pagination" aria-label="Media pages"><button type="button" onClick={() => setPage((current) => Math.max(1, current - 1))} disabled={page <= 1 || busy}>Previous</button><span>Page {page} of {totalPages} · {total} items</span><button type="button" onClick={() => setPage((current) => Math.min(totalPages, current + 1))} disabled={page >= totalPages || busy}>Next</button></nav>}
+    {!loading && <Pagination
+      currentPage={page}
+      totalPages={totalPages}
+      totalItems={total}
+      pageSize={pageSize}
+      onPageChange={setPage}
+      onPageSizeChange={(size) => { setPageSize(size); setPage(1); }}
+      itemLabel="media items"
+      showWhenEmpty
+    />}
 
     <DeleteConfirmationDialog
       isOpen={Boolean(deleteTarget)}

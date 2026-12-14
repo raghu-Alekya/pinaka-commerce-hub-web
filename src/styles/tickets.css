@@ -141,7 +141,7 @@ button.tickets-metric-card:hover, button.tickets-metric-card.active { border-col
 .tickets-paylater-customers-table { min-width: 920px; }
 .tickets-paylater-customers-table th:nth-child(1), .tickets-paylater-customers-table td:nth-child(1) { width: 6%; }
 .tickets-paylater-customers-table th:nth-child(2), .tickets-paylater-customers-table td:nth-child(2) { width: 19%; }
-.tickets-paylater-customers-table th:nth-child(3), .tickets-paylater-customers-table td:nth-child(3) { width: 18%; }
+.tickets-paylater-customers-table th:nth-child(3), .tickets-paylater-customers-table td:nth-child(3) { width: 20%; min-width: 180px; white-space: nowrap; }
 .tickets-paylater-customers-table th:nth-child(4), .tickets-paylater-customers-table td:nth-child(4) { width: 24%; }
 .tickets-paylater-customers-table th:nth-child(5), .tickets-paylater-customers-table td:nth-child(5) { width: 14%; }
 .tickets-paylater-customers-table th:nth-child(6), .tickets-paylater-customers-table td:nth-child(6) { width: 19%; }

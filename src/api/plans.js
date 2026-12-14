@@ -219,17 +219,22 @@ const extractPlans = (response) => {
     return response;
   }
 
-  // API returned planGroups (e.g. GET /plans/merchant-form or GET /connector/api/v1/plans/merchant-form)
+  // API returned grouped plans (camelCase or snake_case response fields).
   const planGroups =
     response?.planGroups ||
+    response?.plan_groups ||
     response?.data?.planGroups ||
-    response?.result?.planGroups;
+    response?.data?.plan_groups ||
+    response?.result?.planGroups ||
+    response?.result?.plan_groups ||
+    response?.data?.data?.planGroups ||
+    response?.data?.data?.plan_groups;
 
   if (Array.isArray(planGroups)) {
     const list = [];
     planGroups.forEach((group) => {
       const groupStoreType =
-        group.storeType || group.store_type || group.storeTypeId || "";
+        group.storeType || group.store_type || group.storeTypeId || group.store_type_id || "";
       const groupPlans = Array.isArray(group.plans)
         ? group.plans
         : Array.isArray(group.items)
@@ -244,6 +249,7 @@ const extractPlans = (response) => {
             plan.storeTypeId ||
             plan.store_type_id ||
             group.storeTypeId ||
+            group.store_type_id ||
             (typeof groupStoreType === "object" ? groupStoreType?.id : groupStoreType) ||
             "",
         });

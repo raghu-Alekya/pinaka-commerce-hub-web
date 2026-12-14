@@ -1,7 +1,8 @@
 import { api } from "../../api/http";
 import { endpoints } from "../../api/endpoints";
 import { uploadStoreMedia } from "../../api/media";
-import { getStoredUser } from "../../auth/tokenStore";
+import { getAccessToken, getStoredUser } from "../../auth/tokenStore";
+import { API_BASE_URL } from "../../config/env";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -118,12 +119,76 @@ export function posImageUrl(value, { sameOrigin = false } = {}) {
   return `${origin}${encoded}`;
 }
 
+export function normalizeStorePosImageFile(file) {
+  if (!file) throw new Error("Choose an image file.");
+  const mimeType = String(file.type || "").toLowerCase();
+  const extension = String(file.name || "").split(".").pop().toLowerCase();
+  const resolvedType = ["image/png", "image/jpeg", "image/webp"].includes(mimeType)
+    ? mimeType
+    : ({ png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", webp: "image/webp" })[extension];
+  if (!resolvedType) throw new Error("Select a PNG, JPG, or WEBP image.");
+  return mimeType === resolvedType ? file : new File([file], file.name || `image.${extension}`, { type: resolvedType });
+}
+
 export async function uploadStorePosImage(storeId, file, merchantId) {
-  void merchantId;
+  file = normalizeStorePosImageFile(file);
   const media = await uploadStoreMedia(storeId, file, { caption: "POS configuration image" });
-  const path = storedPosImagePath(media.url);
-  if (!path) throw new Error("The icon was not stored in the store media library.");
-  return { path, url: media.url, imageName: media.file_name || media.original_name || file.name, id: media.id };
+  const stored = await uploadStorePosConfigurationImage(storeId, file, merchantId);
+  return { ...stored, url: media.url, imageName: media.original_name || media.file_name || stored.imageName || file.name, id: media.id };
+}
+
+async function uploadStorePosConfigurationImage(storeId, file, merchantId) {
+  const body = new FormData();
+  body.append("image", file, file.name);
+  const response = await api.post(endpoints.storePosConfigurationImage(storeId), body, {
+    headers: {
+      ...(merchantId ? { "x-merchant-id": String(merchantId) } : {}),
+      ...(storeId ? { "x-store-id": String(storeId) } : {}),
+    },
+  });
+  let payload = response;
+  for (let depth = 0; depth < 4 && payload && typeof payload === "object"; depth += 1) {
+    const nested = payload.data || payload.result || payload.image || payload.file;
+    if (!nested || typeof nested !== "object") break;
+    payload = nested;
+  }
+  const responsePath = payload?.path || payload?.imagePath || payload?.image_path || payload?.filePath || payload?.file_path ||
+    payload?.url || payload?.imageUrl || payload?.image_url;
+  const path = storedPosImagePath(responsePath);
+  if (!path) throw new Error("The icon was not stored in the store images folder.");
+  return { path, url: payload?.url || payload?.imageUrl || payload?.image_url || path, imageName: payload?.imageName || payload?.image_name || file.name };
+}
+
+export async function copyStoreMediaToPosImages(storeId, media, merchantId) {
+  const mediaUrl = posImageUrl(media?.url);
+  if (!mediaUrl) throw new Error("The selected Media Library image has no file URL.");
+  const target = new URL(mediaUrl, window.location.href);
+  const trustedOrigins = new Set([window.location.origin]);
+  for (const apiOrigin of [API_BASE_URL, import.meta.env.VITE_API_ORIGIN].filter(Boolean)) {
+    try { trustedOrigins.add(new URL(apiOrigin, window.location.href).origin); } catch { /* Ignore an invalid API origin. */ }
+  }
+  const headers = {};
+  const token = getAccessToken();
+  if (token && trustedOrigins.has(target.origin)) headers.Authorization = `Bearer ${token}`;
+  const response = await fetch(target.href, { credentials: trustedOrigins.has(target.origin) ? "include" : "omit", headers });
+  if (!response.ok) throw new Error(`Unable to read the selected Media Library image (${response.status}).`);
+  const blob = await response.blob();
+  const suggestedName = media.original_name || media.file_name || media.title || "denomination-image";
+  let mimeType = String(media.mime_type || blob.type || "").toLowerCase();
+  if (!["image/png", "image/jpeg", "image/webp"].includes(mimeType)) {
+    const pathName = new URL(mediaUrl, window.location.href).pathname;
+    const fileNameWithExtension = [media.original_name, media.file_name, media.title, pathName]
+      .find((name) => /\.(png|jpe?g|webp)(?:$|[?#])/i.test(String(name || ""))) || "";
+    const extension = fileNameWithExtension.split(".").pop().toLowerCase();
+    mimeType = ({ png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", webp: "image/webp" })[extension] || "";
+  }
+  if (!["image/png", "image/jpeg", "image/webp"].includes(mimeType)) {
+    throw new Error("Select a PNG, JPG, or WEBP image from the Media Library.");
+  }
+  const extension = mimeType === "image/png" ? ".png" : mimeType === "image/webp" ? ".webp" : ".jpg";
+  const fileName = /\.(png|jpe?g|webp)$/i.test(suggestedName) ? suggestedName : `${suggestedName}${extension}`;
+  const file = normalizeStorePosImageFile(new File([blob], fileName, { type: mimeType }));
+  return uploadStorePosConfigurationImage(storeId, file, merchantId);
 }
 
 export function saveStorePosConfiguration(storeId, configurationName, configurationValue) {

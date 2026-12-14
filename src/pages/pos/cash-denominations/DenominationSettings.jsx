@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { PrimaryButton, SecondaryButton } from "../../../components/Buttons";
 import { ApiError } from "../../../api/http";
 import {
   ConfigBadge, ConfigField, ConfigFooter, ConfigHeader, ConfigSwitch,
@@ -10,7 +11,7 @@ import {
     createPosCashDenominations,
     updatePosCashDenominations,
 } from "./api";
-import { isStoredPosImage, storedPosImagePath, uploadStorePosImage } from "../storePosConfiguration";
+import { copyStoreMediaToPosImages, isStoredPosImage, normalizeStorePosImageFile, storedPosImagePath, uploadStorePosImage } from "../storePosConfiguration";
 
 function displayImage(item) {
     const candidates = [item?.image, item?.imageUrl, item?.image_url, item?.imageData, item?.image_data];
@@ -210,10 +211,12 @@ export function DenominationSettings() {
             let image = storedPosImagePath(item.image);
             let imageName = item.imageName || "denomination";
             if (item.file) {
-                if (!["image/png", "image/jpeg", "image/webp"].includes(item.file.type)) {
-                    throw new Error("Please select a PNG, JPG, or WEBP image for every denomination.");
-                }
-                const uploaded = await uploadStorePosImage(settings.storeId, item.file);
+                const normalizedFile = normalizeStorePosImageFile(item.file);
+                const uploaded = await uploadStorePosImage(settings.storeId, normalizedFile, settings.merchantId);
+                image = storedPosImagePath(uploaded.path);
+                imageName = uploaded.imageName || imageName;
+            } else if (item.mediaSource) {
+                const uploaded = await copyStoreMediaToPosImages(settings.storeId, item.mediaSource, settings.merchantId);
                 image = storedPosImagePath(uploaded.path);
                 imageName = uploaded.imageName || imageName;
             }
@@ -432,14 +435,12 @@ export function DenominationSettings() {
             ================================================= */}
 
             <div className="settings-actions pos-form-actions">
-                <button type="button" className="pc-button" onClick={() => settings.requestLeave(null)}>Cancel</button>
-<button
-                    type="button"
-                    className="pos-primary-button"
+                <SecondaryButton onClick={() => settings.requestLeave(null)}>Cancel</SecondaryButton>
+<PrimaryButton
                     onClick={saveDenominations}
                 >
                     {"Save Changes"}
-                </button>
+                </PrimaryButton>
             </div>
         </div>
     );

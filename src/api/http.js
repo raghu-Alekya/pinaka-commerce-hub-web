@@ -112,6 +112,7 @@ export async function apiRequest(
     body,
     headers,
     signal,
+    cache,
     token: tokenOverride,
     skipAuthRefresh = false,
   } = {}
@@ -142,6 +143,7 @@ export async function apiRequest(
     method,
     credentials: "include",
     signal,
+    ...(cache ? { cache } : {}),
     headers: {
       Accept: "application/json",
       "X-PCH-Web-Console": "1",
@@ -177,6 +179,7 @@ export async function apiRequest(
         body,
         headers,
         signal,
+        cache,
         skipAuthRefresh: true,
       });
     } catch {
@@ -204,8 +207,29 @@ export async function apiRequest(
   return data;
 }
 
+const pendingGetRequests = new Map();
+
 export const api = {
-  get: (path, options) => apiRequest(path, { ...options, method: "GET" }),
+  get: (path, options = {}) => {
+    if (options.signal) return apiRequest(path, { ...options, method: "GET" });
+
+    const requestKey = JSON.stringify([
+      buildUrl(path),
+      options.token ?? getAccessToken(),
+      options.headers || {},
+      options.cache || "",
+    ]);
+    const pending = pendingGetRequests.get(requestKey);
+    if (pending) return pending;
+
+    const request = apiRequest(path, { ...options, method: "GET" });
+    pendingGetRequests.set(requestKey, request);
+    request.then(
+      () => { if (pendingGetRequests.get(requestKey) === request) pendingGetRequests.delete(requestKey); },
+      () => { if (pendingGetRequests.get(requestKey) === request) pendingGetRequests.delete(requestKey); },
+    );
+    return request;
+  },
   post: (path, body, options) =>
     apiRequest(path, { ...options, method: "POST", body }),
   put: (path, body, options) =>

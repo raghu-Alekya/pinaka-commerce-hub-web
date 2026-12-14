@@ -3,6 +3,7 @@ import { api } from "../api/http";
 import { getStoreCategories, readCategoryPayload } from "../api/categories";
 import { formatCurrency } from "../utils/currency";
 import ListActions from "../components/ListActions";
+import {BackButton, PrimaryButton, SecondaryButton } from "../components/Buttons";
 import FiltersBar from "../components/FiltersBar";
 import Pagination from "../components/Pagination";
 import FilterDropdown from "../components/FilterDropdown";
@@ -132,34 +133,22 @@ function DynamicPricing({ storeId: storeIdProp, store, embedded = false }) {
   const [catalogError, setCatalogError] = useState("");
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
+  const editorOpen = Boolean(form._creating || editingId || form.targetId || form.typeRules.length || form.dateRules.length);
 
   useEffect(() => {
     if (!storeId) return;
     setRules([]);
     let active = true;
-    Promise.all([
-      getStoreCategories(storeId),
-      api.get(pricingPath(storeId)),
-    ]).then(([categories, pricingRecords]) => {
+    api.get(pricingPath(storeId)).then((pricingRecords) => {
       if (!active) return;
-      const nextCatalog = { categories: (Array.isArray(categories) ? categories : []).map((category) => {
-        const payload = readCategoryPayload(category);
-        return {
-          ...category,
-          id: category.id ?? category.slug ?? category.category_name ?? category.name,
-          name: category.name || category.category_name || category.categoryName || payload.category_name || payload.categoryName || payload.name || category.title || "Unnamed category",
-          parentId: category.parentId ?? category.parent_id ?? category.parent_category_id ?? payload.parent_category_id ?? "",
-        };
-      }) };
-      setCatalog(nextCatalog);
-      setRules(pricingRecords.map((record) => fromApi(record, nextCatalog)));
+      setRules(pricingRecords.map((record) => fromApi(record, catalog)));
       setCatalogError("");
     }).catch((error) => { if (active) setCatalogError(error.message || "Unable to load dynamic prices and categories."); });
     return () => { active = false; };
   }, [storeId]);
 
   useEffect(() => {
-    if (!storeId || form.targetType !== "product") return;
+    if (!editorOpen || !storeId || form.targetType !== "product") return;
     let active = true;
     setProductLoading(true);
     const timer = setTimeout(() => {
@@ -169,7 +158,23 @@ function DynamicPricing({ storeId: storeIdProp, store, embedded = false }) {
         .finally(() => { if (active) setProductLoading(false); });
     }, targetSearch ? 250 : 0);
     return () => { active = false; clearTimeout(timer); };
-  }, [storeId, form.targetType, targetSearch]);
+  }, [editorOpen, storeId, form.targetType, targetSearch]);
+
+  useEffect(() => {
+    if (!editorOpen || !storeId || form.targetType !== "category") return;
+    let active = true;
+    getStoreCategories(storeId).then((categories) => {
+      if (!active) return;
+      setCatalog({ categories: (Array.isArray(categories) ? categories : []).map((category) => {
+        const payload = readCategoryPayload(category);
+        return { ...category, id: category.id ?? category.slug ?? category.category_name ?? category.name,
+          name: category.name || category.category_name || category.categoryName || payload.category_name || payload.categoryName || payload.name || category.title || "Unnamed category",
+          parentId: category.parentId ?? category.parent_id ?? category.parent_category_id ?? payload.parent_category_id ?? "" };
+      }) });
+      setCatalogError("");
+    }).catch((error) => { if (active) setCatalogError(error.message || "Unable to load categories."); });
+    return () => { active = false; };
+  }, [editorOpen, storeId, form.targetType]);
 
   const targets = useMemo(() => form.targetType === "product" ? productOptions : flattenCategories(catalog.categories), [catalog, form.targetType, productOptions]);
   const visibleTargets = useMemo(() => form.targetType === "product" ? targets.slice(0, 10) : targets.filter((item) => item.name?.toLowerCase().includes(targetSearch.toLowerCase())).slice(0, 10), [form.targetType, targets, targetSearch]);
@@ -232,10 +237,10 @@ function DynamicPricing({ storeId: storeIdProp, store, embedded = false }) {
   const currency = store?.currency || "USD";
   const currencySymbol = store?.currencySymbol;
 
-  if (form.name || editingId || form.targetId || form.typeRules.length || form.dateRules.length || form._creating) {
+  if (editorOpen) {
     return <div className={`dynamic-pricing-page${embedded ? " is-embedded" : ""}`}>
       <div className="dynamic-pricing-header is-editor"><div><h1>{editingId ? "Edit dynamic price" : "Create dynamic price"}</h1><p>Configure time based pricing rules for a product or category.</p></div>
-        <button className="dynamic-pricing-back" type="button" onClick={startCreate}><i className="bi bi-arrow-left" /> Back to Dynamic Pricing</button></div>
+        <BackButton onClick={startCreate}> Back to Dynamic Pricing</BackButton></div>
       {notice && <div className="dynamic-pricing-popup-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setNotice(""); }}>
         <div className="dynamic-pricing-popup" role="alertdialog" aria-modal="true" aria-labelledby="dynamic-pricing-popup-title" aria-describedby="dynamic-pricing-popup-message" onKeyDown={(event) => { if (event.key === "Escape") setNotice(""); }}>
           <div className="dynamic-pricing-popup-icon"><i className="bi bi-exclamation-circle" aria-hidden="true" /></div>
@@ -249,9 +254,24 @@ function DynamicPricing({ storeId: storeIdProp, store, embedded = false }) {
         
           <div className="dynamic-target-row"><label className="dynamic-pricing-field"><span>Dynamic price for <b>*</b></span><FilterDropdown aria-label="Dynamic price for" value={form.targetType} onChange={(e) => { const targetType = e.target.value; setForm((previous) => ({ ...previous, targetType, targetId: "", targetName: "", targetPrice: "", typeRules: previous.typeRules.map((rule) => targetType === "category" ? { ...rule, priceType: "percentage", dynamicPrice: rule.priceType === "fixed" ? "" : rule.dynamicPrice } : rule), dateRules: previous.dateRules.map((rule) => targetType === "category" ? { ...rule, priceType: "percentage", dynamicPrice: rule.priceType === "fixed" ? "" : rule.dynamicPrice } : rule) })); setTargetSearch(""); }}><option value="product">Product</option><option value="category">Category</option></FilterDropdown></label>
           <div className="dynamic-pricing-field"><span>{form.targetType === "product" ? "Select product" : "Select category"} <b>*</b></span>
-            <TargetPicker type={form.targetType} selected={selectedTarget} options={visibleTargets} search={targetSearch} onSearch={setTargetSearch}
+            {form.targetType === "product" ? <FilterDropdown
+              aria-label="Select product"
+              value={form.targetId}
+              placeholder="Select product"
+              searchable
+              searchPlaceholder="Search products..."
+              emptyMessage={productLoading ? "Loading products..." : "No products found."}
+              onSearch={setTargetSearch}
+              onChange={(event) => {
+                const item = targets.find((option) => String(option.id) === event.target.value);
+                if (item) setForm((previous) => ({ ...previous, targetId: String(item.id), targetName: item.name, targetPrice: item.price ?? "" }));
+                setTargetSearch("");
+              }}
+            >
+              {(selectedTarget && !visibleTargets.some((item) => String(item.id) === String(selectedTarget.id)) ? [selectedTarget, ...visibleTargets] : visibleTargets).map((item) => <option key={item.id} value={String(item.id)}>{`${item.name}${item.price !== "" && item.price != null ? ` — ${price(item.price, currency, currencySymbol)}` : ""}`}</option>)}
+            </FilterDropdown> : <TargetPicker type="category" selected={selectedTarget} options={visibleTargets} search={targetSearch} onSearch={setTargetSearch}
               onSelect={(item) => setForm((previous) => ({ ...previous, targetId: String(item.id), targetName: item.name, targetPrice: item.price ?? "" }))}
-              loading={form.targetType === "product" && productLoading} currency={currency} symbol={currencySymbol} />
+              currency={currency} symbol={currencySymbol} />}
             <small>{catalogError || (form.targetType === "product" ? "" : "Search categories. Showing up to 10 results.")}</small>
           </div>
           <label className="dynamic-pricing-field"><span>Pricing schedule <b>*</b></span><FilterDropdown aria-label="Pricing schedule" required value={form.scheduleType} onChange={(e) => selectSchedule(e.target.value)} placeholder="Choose a schedule type"><option value="type">Day wise (day of week)</option><option value="date">Date range based</option></FilterDropdown></label></div>
@@ -259,13 +279,13 @@ function DynamicPricing({ storeId: storeIdProp, store, embedded = false }) {
         {form.scheduleType === "type" && <RuleSection rows={form.typeRules} kind="typeRules" onChange={updateRule} onAdd={() => update("typeRules", [...form.typeRules, { ...newTypeRule(), priceType: form.targetType === "category" ? "percentage" : "fixed" }])} onRemove={(index) => update("typeRules", form.typeRules.filter((_, rowIndex) => index !== rowIndex))} currency={currency} symbol={currencySymbol} existingPrice={form.targetType === "product" ? selectedTarget?.price : undefined} targetType={form.targetType} />}
         {form.scheduleType === "date" && <RuleSection rows={form.dateRules} kind="dateRules" onChange={updateRule} onAdd={() => update("dateRules", [...form.dateRules, { ...newDateRule(), priceType: form.targetType === "category" ? "percentage" : "fixed" }])} onRemove={(index) => update("dateRules", form.dateRules.filter((_, rowIndex) => index !== rowIndex))} currency={currency} symbol={currencySymbol} existingPrice={form.targetType === "product" ? selectedTarget?.price : undefined} targetType={form.targetType} />}
       </section>
-      <div className="dynamic-pricing-form-actions"><button type="button" className="dynamic-pricing-cancel" onClick={startCreate}>Cancel</button><button className="dynamic-pricing-save" type="submit" disabled={!selectedTarget || busy}>{busy ? "Saving..." : "Save dynamic price"}</button></div>
+      <div className="dynamic-pricing-form-actions"><SecondaryButton className="dynamic-pricing-cancel" onClick={startCreate}>Cancel</SecondaryButton><PrimaryButton className="dynamic-pricing-save" type="submit" disabled={!selectedTarget || busy}>{busy ? "Saving..." : "Save dynamic price"}</PrimaryButton></div>
       </form>
     </div>;
   }
 
   return <div className={`dynamic-pricing-page${embedded ? " is-embedded" : ""}`}>
-    <div className="dynamic-pricing-header"><div><h1>Dynamic Pricing</h1><p>Create and manage time based prices for products and categories in this store.</p></div><button type="button" className="dynamic-pricing-create" onClick={() => update("_creating", true)}><i className="bi bi-plus-lg" />Create dynamic price</button></div>
+    <div className="dynamic-pricing-header"><div><h1>Dynamic Pricing</h1><p>Create and manage time based prices for products and categories in this store.</p></div><PrimaryButton className="dynamic-pricing-create" onClick={() => update("_creating", true)}><i className="bi bi-plus-lg" />Create dynamic price</PrimaryButton></div>
     {(notice || catalogError) && <div className={`dynamic-pricing-notice${catalogError ? " error" : ""}`} role={catalogError ? "alert" : "status"}><i className="bi bi-info-circle" />{notice || catalogError}</div>}
     <div className="dynamic-pricing-card dynamic-pricing-list-card"><FiltersBar
       className="dynamic-pricing-toolbar"
@@ -307,7 +327,7 @@ function RuleSection({ rows, kind, onChange, onAdd, onRemove, currency, symbol, 
         {targetType === "product" && <label className="dynamic-pricing-field"><span>Changed amount</span><input value={changedRuleAmount(existingPrice, row, currency, symbol)} disabled readOnly /></label>}
       </div>
       <label className="dynamic-pricing-toggle dynamic-status-toggle"><input type="checkbox" checked={row.enabled} onChange={(e) => onChange(kind, index, "enabled", e.target.checked)} /><span>{row.enabled ? "Active" : "Inactive"}</span></label>
-    </div>)}<button className="dynamic-add-rule" type="button" onClick={onAdd}><i className="bi bi-plus-lg" /> Add another rule</button></div>;
+    </div>)}<SecondaryButton className="dynamic-add-rule" onClick={onAdd}><i className="bi bi-plus-lg" /> Add another rule</SecondaryButton></div>;
 }
 
 function TargetPicker({ type, selected, options, search, onSearch, onSelect, loading, currency, symbol }) {

@@ -41,6 +41,8 @@ export default function Devices() {
   const [rowsPerPage, setRowsPerPage] = useState(5);
  
   const [devices, setDevices] = useState([]);
+
+  const [deviceSummary, setDeviceSummary] = useState(null);
  
   const [loading, setLoading] = useState(true);
  
@@ -76,9 +78,10 @@ export default function Devices() {
  
     try {
  
-      const data = await devicesApi.list();
- 
-      setDevices(Array.isArray(data) ? data : []);
+      const result = await devicesApi.listWithSummary();
+
+      setDevices(Array.isArray(result?.devices) ? result.devices : []);
+      setDeviceSummary(result?.summary || null);
  
     } catch (error) {
  
@@ -91,6 +94,7 @@ export default function Devices() {
       );
  
       setDevices([]);
+      setDeviceSummary(null);
  
     } finally {
  
@@ -197,26 +201,10 @@ export default function Devices() {
   };
  
   /* ========================================================= STATS ========================================================= */ const totalDevices =
- 
-    devices.length;
- 
-  const onlineDevices = devices.filter(
- 
-    (device) => ["Active", "Online"].includes(device.status),
- 
-  ).length;
- 
-  const offlineDevices = devices.filter(
- 
-    (device) => device.status === "Offline",
- 
-  ).length;
- 
-  const inactiveDevices = devices.filter(
- 
-    (device) => device.status === "Inactive",
- 
-  ).length;
+    Number(deviceSummary?.total_devices ?? devices.length);
+  const onlineDevices = Number(deviceSummary?.online_devices ?? devices.filter((device) => device.status === "Online").length);
+  const offlineDevices = Number(deviceSummary?.offline_devices ?? devices.filter((device) => device.status === "Offline").length);
+  const inactiveDevices = Number(deviceSummary?.inactive_devices ?? devices.filter((device) => device.status === "Inactive").length);
  
   /* ========================================================= DEACTIVATE DEVICE ========================================================= */ const handleDeactivateDevice =
  

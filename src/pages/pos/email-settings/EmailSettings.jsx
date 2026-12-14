@@ -1,5 +1,6 @@
 import { Fragment, useEffect, useRef, useState } from "react";
 import { ApiError } from "../../../api/http";
+import { BackButton, PrimaryButton, SecondaryButton } from "../../../components/Buttons";
 import { useAuth } from "../../../auth/AuthContext";
 import { ConfigHeader, usePosSettings } from "../shared";
 import { getEmailSettings, saveEmailSettings, sendTestEmail } from "./api";
@@ -279,7 +280,7 @@ export default function EmailSettings() {
     const renderPreviewValue = (value = "") => renderStoreName(value).replace(/\{order_number\}/g, "12345");
     const editorContent = editing ? (
             <div className="email-settings email-settings-editor">
-                <header className="pc-heading email-editor-header"><div className="pc-heading-title"><span className="pc-icon"><i className="bi bi-envelope" aria-hidden="true" /></span><div><h2>{editing.name}</h2><p>{editing.id === "new-order" ? "Receive an email notification every time a new order is placed" : "Receive an email notification when a new user registers"}</p></div></div></header>
+                <header className="pc-heading email-editor-header"><div className="pc-heading-title"><span className="pc-icon"><i className="bi bi-envelope" aria-hidden="true" /></span><div><h2>{editing.name}</h2><p>{editing.id === "new-order" ? "Receive an email notification every time a new order is placed" : "Receive an email notification when a new user registers"}</p></div></div><div className="pc-heading-actions"><BackButton onClick={() => { setEditingId(null); setDraft(null); setNotice(""); setError(""); }}>Back to Email Settings</BackButton></div></header>
                 {error && <p className="email-editor-notice error" role="alert">{error}</p>}
                 <section className="email-editor-card">
                     <fieldset className="email-editor-fieldset" disabled={saving || sendingTest}>
@@ -306,7 +307,7 @@ export default function EmailSettings() {
                                 <button type="button" className={device === "desktop" ? "active" : ""} aria-label="Desktop preview" onClick={() => setDevice("desktop")}><i className="bi bi-laptop" /></button>
                                 <button type="button" className={device === "mobile" ? "active" : ""} aria-label="Mobile preview" onClick={() => setDevice("mobile")}><i className="bi bi-phone" /></button>
                             </div>
-                            <button type="button" className="email-orange-button" disabled={sendingTest || saving} onClick={testEmail}>{sendingTest ? "Sending…" : "Send a test email"}</button>
+                            <SecondaryButton className="email-orange-button" disabled={sendingTest || saving} onClick={testEmail}>{sendingTest ? "Sending…" : "Send a test email"}</SecondaryButton>
                         </div>
                         <article className={`email-preview-message ${device}`}>
                             <h4>{renderPreviewValue(editing.subject)}</h4>
@@ -332,7 +333,7 @@ export default function EmailSettings() {
                     </div>
                 </section>
                 {notice && <p className="email-editor-notice" role="status">{notice}</p>}
-                <div className="email-editor-footer"><button type="button" className="email-save-button" disabled={saving || sendingTest || loading} onClick={saveChanges}>{saving ? "Saving…" : "Save changes"}</button></div>
+                <div className="email-editor-footer"><PrimaryButton className="email-save-button" disabled={saving || sendingTest || loading} onClick={saveChanges}>{saving ? "Saving…" : "Save changes"}</PrimaryButton></div>
             </div>
         ) : null;
 

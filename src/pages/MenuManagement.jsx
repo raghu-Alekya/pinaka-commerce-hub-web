@@ -5,6 +5,7 @@ import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import Pagination from "../components/Pagination";
 import ListActions from "../components/ListActions";
 import BentoDetailModal from "../components/BentoDetailModal";
+import { BackButton, PrimaryButton, SecondaryButton } from "../components/Buttons";
 import StatusBadge from "../components/StatusBadge";
 import ProductManager from "./ProductManager";
 import MenuProductPicker from "./MenuProductPicker";
@@ -1261,7 +1262,7 @@ export default function MenuManagement({
             <div className="restaurant-menu-create-card">
                 <header className="restaurant-menu-create-heading">
                     <div className="restaurant-menu-create-title"><div><h1>{editingChannelId ? `Edit ${restaurantMenuChannels.find((channel) => channel.id === editingChannelId)?.label || "Menu"} Menu` : editingSavedMenuId || editingMenuName ? "Edit Menu" : "Create Menu"}</h1><p>Configure details, select categories and items.</p></div></div>
-                    <button type="button" className="restaurant-menu-back-button" onClick={closeMenuForm}><i className="bi bi-arrow-left" /> Back to Menus</button>
+                    <BackButton onClick={closeMenuForm}>Back to Menus</BackButton>
                 </header>
                 <form onSubmit={saveMenuType}>
                     {menuFormError && <p className="restaurant-menu-form-error" role="alert">{menuFormError}</p>}
@@ -1276,7 +1277,7 @@ export default function MenuManagement({
                             <header className="restaurant-menu-items-heading"><div><div><h3>Categories &amp; Items</h3><p>Choose categories and products to include in this menu.</p></div></div><div><button type="button" onClick={() => { const available = menuProductGroups.filter((group) => group.products.length); const assignments = Object.fromEntries(available.flatMap((group) => group.categoryIds.map((categoryId) => [String(categoryId), group.products.filter((product) => (group.productCategoryIds[String(product.id)] || []).includes(String(categoryId))).map((product) => String(product.id))]))); setMenuCategoryNames([...new Set(available.map((group) => group.rootCategory))]); setMenuFormCategoryIds(available.flatMap((group) => group.categoryIds.map(String))); setMenuFormCategoryProducts(assignments); setMenuFormProductIds([...new Set(Object.values(assignments).flat())]); }}>Select All</button><button type="button" className="restaurant-menu-clear-all" onClick={() => { setMenuCategoryNames([]); setMenuFormCategoryIds([]); setMenuFormCategoryProducts({}); setMenuFormProductIds([]); }}>Clear All</button></div></header>
                             {menuProductGroups.length ? <MenuProductPicker groups={menuProductGroups} selectedCategoryIds={menuFormCategoryIds} categoryProducts={menuFormCategoryProducts} onToggleProduct={setMenuProductGroupSelected} onToggleGroup={(key) => setExpandedMenuGroups((current) => ({ ...current, [key]: !(current[key] ?? false) }))} expandedGroups={expandedMenuGroups} availableModifierGroupsForProduct={availableModifierGroupsForProduct} productPrices={menuProductPrices} modifierPrices={menuModifierPrices} onProductPriceChange={(id, value) => setMenuProductPrices((current) => ({ ...current, [id]: value }))} onModifierPriceChange={(id, value) => setMenuModifierPrices((current) => ({ ...current, [id]: value }))} store={store} /> : <div className="restaurant-menu-create-products-empty" role="alert">{loading ? "Loading catalog products..." : loadError ? `Catalog error: ${loadError}` : `No products returned by /connector/api/v1/stores/${storeId}/catalog. Try reloading the page.`}</div>}
                     </section>
-                    <div className="restaurant-menu-create-footer"><div className="restaurant-menu-create-summary"><strong>Status: {editingSavedMenuId && (savedMenuRecords.find((menu) => String(menu.id) === String(editingSavedMenuId))?.is_published ?? savedMenuRecords.find((menu) => String(menu.id) === String(editingSavedMenuId))?.isPublished) ? "Published" : "Draft"}</strong><span aria-hidden="true">{"\u00b7"}</span><strong>{selectedMenuCategoryCount} / {menuFormCategories.length} categories</strong><span aria-hidden="true">{"\u00b7"}</span><strong>{selectedMenuProductIds.length} / {totalMenuProductCount} items</strong><span aria-hidden="true">{"\u00b7"}</span><strong>{modifierGroups?.length || 0} modifiers</strong></div><div className="restaurant-menu-create-actions"><button type="button" onClick={closeMenuForm}>Cancel</button>{editingSavedMenuId && savedMenuRecords.find((menu) => String(menu.id) === String(editingSavedMenuId))?.platform !== "ORDEROUT" && <button type="button" onClick={(event) => saveMenuType(event, true)} disabled={savingMenu || !menuTypeName.trim() || !menuTargetChannels.length || menuCategoriesLoading}>{savingMenu ? "Publishing..." : "Publish"}</button>}<button type="submit" disabled={savingMenu || !menuTypeName.trim() || !menuTargetChannels.length || menuCategoriesLoading}>{savingMenu ? "Saving..." : editingSavedMenuId || editingChannelId || editingMenuName ? "Save Changes" : "Create Menu"}</button></div></div>
+                    <div className="restaurant-menu-create-footer"><div className="restaurant-menu-create-summary"><strong>Status: {editingSavedMenuId && (savedMenuRecords.find((menu) => String(menu.id) === String(editingSavedMenuId))?.is_published ?? savedMenuRecords.find((menu) => String(menu.id) === String(editingSavedMenuId))?.isPublished) ? "Published" : "Draft"}</strong><span aria-hidden="true">{"\u00b7"}</span><strong>{selectedMenuCategoryCount} / {menuFormCategories.length} categories</strong><span aria-hidden="true">{"\u00b7"}</span><strong>{selectedMenuProductIds.length} / {totalMenuProductCount} items</strong><span aria-hidden="true">{"\u00b7"}</span><strong>{modifierGroups?.length || 0} modifiers</strong></div><div className="restaurant-menu-create-actions"><SecondaryButton onClick={closeMenuForm}>Cancel</SecondaryButton>{editingSavedMenuId && savedMenuRecords.find((menu) => String(menu.id) === String(editingSavedMenuId))?.platform !== "ORDEROUT" && <PrimaryButton onClick={(event) => saveMenuType(event, true)} disabled={savingMenu || !menuTypeName.trim() || !menuTargetChannels.length || menuCategoriesLoading}>{savingMenu ? "Publishing..." : "Publish"}</PrimaryButton>}<PrimaryButton type="submit" disabled={savingMenu || !menuTypeName.trim() || !menuTargetChannels.length || menuCategoriesLoading}>{savingMenu ? "Saving..." : editingSavedMenuId || editingChannelId || editingMenuName ? "Save Changes" : "Create Menu"}</PrimaryButton></div></div>
                 </form>
             </div>
         </div>;
@@ -1305,7 +1306,7 @@ export default function MenuManagement({
         const status = isOrderOut ? metaData.orderout_upload_error ? "Upload failed" : (menu.is_published ?? menu.isPublished) ? "Published" : metaData.orderout_menu_id ? "Uploaded draft" : "Upload pending" : (menu.is_published ?? menu.isPublished) ? "Published" : "Draft";
         const updatedAt = menu.updated_at || menu.updatedAt;
         return <div className="products-page employee-view-page order-detail-page restaurant-menu-view-page">
-            <header className="employee-view-header order-detail-heading-row restaurant-menu-view-heading"><div><h1>{menuName}</h1><p>Menu details and included products.</p></div><div className="restaurant-menu-view-heading-actions"><span className={"restaurant-menu-list-status " + (status === "Published" ? "published" : "draft")}>{status}</span><button type="button" className="restaurant-menu-back-button" onClick={() => setViewingSavedMenu(null)}><i className="bi bi-arrow-left" /> Back</button></div></header>
+            <header className="employee-view-header order-detail-heading-row restaurant-menu-view-heading"><div><h1>{menuName}</h1><p>Menu details and included products.</p></div><div className="restaurant-menu-view-heading-actions"><span className={"restaurant-menu-list-status " + (status === "Published" ? "published" : "draft")}>{status}</span><BackButton onClick={() => setViewingSavedMenu(null)} /></div></header>
             <section className="employee-view-card order-detail-block restaurant-menu-view-card"><div className="employee-view-card-header"><span><i className="bi bi-journal-text" /></span><h2>Menu</h2></div><dl className="employee-view-grid"><div className="employee-view-field"><dt>Menu name</dt><dd>{menuName}</dd></div><div className="employee-view-field"><dt>Status</dt><dd>{status}</dd></div><div className="employee-view-field"><dt>Categories</dt><dd>{categories.length || (selection.category_ids || []).length}</dd></div><div className="employee-view-field"><dt>Show menu on</dt><dd>{destination}</dd></div><div className="employee-view-field"><dt>Last updated</dt><dd>{updatedAt ? new Date(updatedAt).toLocaleString() : "Not provided"}</dd></div><div className="employee-view-field"><dt>Description</dt><dd>{menu.menu_description || menu.menuDescription || "Not provided"}</dd></div></dl></section>
             <section className="restaurant-menu-view-card"><h2><i className="bi bi-box-seam" /> Products</h2><div className="restaurant-menu-view-table-wrap"><table className="restaurant-menu-view-table"><thead><tr><th>Product</th><th>Categories</th><th>Original price</th><th>Changed price</th></tr></thead><tbody>{itemRows.map(({ item, category, catalogProduct }) => { const id = String(item.id ?? item.product_id ?? item.productId ?? ""); const product = catalogProduct || productGroups.flatMap(({ product: entry, variants }) => [entry, ...variants]).find((entry) => String(entry.id) === id); const originalPrice = Number(product?.price ?? item.original_price ?? item.originalPrice ?? item.price) || 0; const changedPrice = Number(item.changed_price ?? item.changedPrice ?? item.menu_price ?? menuItemEdits["menu:" + menuName]?.[id]?.price ?? item.price ?? originalPrice) || 0; const currency = product?.currency || store?.currency; const currencySymbol = product?.currency_symbol || product?.currencySymbol || store?.currencySymbol; return <tr key={id}><td>{item.name || item.title || product?.name || "Product " + id}</td><td>{category}</td><td>{formatCurrency(originalPrice, currency, currencySymbol)}</td><td>{formatCurrency(changedPrice, currency, currencySymbol)}</td></tr>; })}{!itemRows.length && <tr><td colSpan="4" className="restaurant-menu-view-empty">No products in this menu.</td></tr>}</tbody></table></div></section>
             <div className="restaurant-menu-view-footer"><button type="button" className="restaurant-menu-header-save" onClick={() => { setViewingSavedMenu(null); beginEditSavedMenu(menu); }}>Edit Menu</button></div>
@@ -1331,17 +1332,15 @@ export default function MenuManagement({
                 </div>
                 <div className="products-header-actions">
                     {showMenuManagement && menuView === "items" && (
-                        <button
-                            type="button"
-                            className="restaurant-menu-create-button"
+                        <PrimaryButton
                             onClick={beginCreateSavedMenu}
                         >
                             <i className="bi bi-plus-lg" />
                             Create Menu
-                        </button>
+                        </PrimaryButton>
                     )}
-                    {!showMenuManagement && <button type="button" className="product-manage-btn primary" onClick={() => { setProductManagerMode("form"); setShowProductManager(true); }}><i className="bi bi-plus-lg" /> Add product</button>}
-                    {showMenuManagement && menuView === "modifiers" && <button type="button" className="restaurant-modifier-create primary" onClick={createModifierGroup} disabled={Boolean(editingModifierId)}><i className="bi bi-plus-lg" /> Create Add-on/Modifier</button>}
+                    {!showMenuManagement && <PrimaryButton onClick={() => { setProductManagerMode("form"); setShowProductManager(true); }}><i className="bi bi-plus-lg" /> Add product</PrimaryButton>}
+                    {showMenuManagement && menuView === "modifiers" && <PrimaryButton onClick={createModifierGroup} disabled={Boolean(editingModifierId)}><i className="bi bi-plus-lg" /> Create Add-on/Modifier</PrimaryButton>}
                 </div>
             </div>
 
@@ -1517,7 +1516,7 @@ export default function MenuManagement({
                                 onPageSizeChange={(size) => { setModifierPageSize(size); setModifierPage(1); }}
                             />
                         </div>
-                        {editingModifierId && <div className="restaurant-modifier-bottom-actions"><button type="button" className="restaurant-menu-header-cancel" onClick={cancelModifierEdit}>Cancel</button><button type="button" className="restaurant-menu-header-save" onClick={saveModifierEdit}><i className="bi bi-check2" /> Save</button></div>}
+                        {editingModifierId && <div className="restaurant-modifier-bottom-actions"><SecondaryButton onClick={cancelModifierEdit}>Cancel</SecondaryButton><PrimaryButton onClick={saveModifierEdit}><i className="bi bi-check2" /> Save</PrimaryButton></div>}
                         {false && <div className="restaurant-modifier-list">
                             {modifierGroups.map((group) => (
                                 <article className="restaurant-modifier-card" key={group.id}>
@@ -1882,8 +1881,8 @@ export default function MenuManagement({
             </>}
 
             {showMenuManagement && menuView === "items" && menuEditMode && <div className="restaurant-menu-bottom-actions">
-                <button type="button" className="restaurant-menu-header-cancel" onClick={cancelMenuEdit}>Cancel</button>
-                <button type="button" className="restaurant-menu-header-save" onClick={saveMenuEdit}>Save</button>
+                <SecondaryButton onClick={cancelMenuEdit}>Cancel</SecondaryButton>
+                <PrimaryButton onClick={saveMenuEdit}>Save</PrimaryButton>
             </div>}
 
             {/* =================================================

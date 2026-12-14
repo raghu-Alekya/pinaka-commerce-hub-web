@@ -44,16 +44,6 @@
     margin-bottom: 18px;
 }
 
-.merchant-vendors .mv-preview-note {
-  margin: 0 16px 12px;
-  padding: 9px 12px;
-  border: 1px solid #e6e1ff;
-  border-radius: 6px;
-  background: #f8f6ff;
-  color: #5546b5;
-  font-size: 11px;
-}
-
 /* =========================================================
    HEADINGS
 ========================================================= */
@@ -226,7 +216,7 @@
 }
 
 
-.merchant-vendors button:disabled {
+.merchant-vendors button:not(.pch-button):disabled {
     opacity: 0.5;
     cursor: not-allowed;
 }
@@ -471,6 +461,15 @@
     width: 20%;
 }
 
+.merchant-vendors .mv-scroll:not(.mv-options) table th:nth-child(5),
+.merchant-vendors .mv-scroll:not(.mv-options) table td:nth-child(5),
+.merchant-vendors .mv-scroll.mv-options table th:nth-child(6),
+.merchant-vendors .mv-scroll.mv-options table td:nth-child(6),
+.merchant-vendors .mv-existing-table-wrap table th:last-child,
+.merchant-vendors .mv-existing-table-wrap table td:last-child {
+    width: 18%;
+}
+
 /* Keep Active / Inactive status badge intact without wrapping or clipping */
 .merchant-vendors table td.mv-status-cell .mv-badge,
 .merchant-vendors table td:nth-last-child(2) .mv-badge {
@@ -548,6 +547,32 @@
 
 .merchant-vendors tbody tr:hover td {
     background: #fbfbfe;
+}
+.mv-device-mapped-page tbody tr,
+.mv-device-picker tbody tr {
+    cursor: pointer;
+    transition: background-color 0.12s ease;
+}
+.mv-device-mapped-page tbody tr:hover td,
+.mv-device-picker tbody tr:hover td {
+    background: #fbfcff;
+}
+
+.bento-modal-container.size-compact.device-details-modal {
+    display: flex;
+    flex-direction: column;
+    max-height: 90vh !important;
+    min-height: 0;
+    overflow: hidden !important;
+}
+.bento-modal-container.size-compact.device-details-modal .bento-modal-header {
+    min-height: 0;
+    flex-shrink: 0;
+}
+.bento-modal-container.size-compact.device-details-modal .bento-modal-body {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto !important;
 }
 
 /* =========================================================
@@ -1225,7 +1250,7 @@
     outline-offset: 2px;
 }
 
-.merchant-vendors .mv-existing-footer .mv-popup-actions > button:not(.mv-primary) {
+.merchant-vendors .mv-existing-footer .mv-popup-actions > button:not(.mv-primary):not(.pch-button) {
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -1242,12 +1267,12 @@
     cursor: pointer;
 }
 
-.merchant-vendors .mv-existing-footer .mv-popup-actions > button:not(.mv-primary):hover:not(:disabled) {
+.merchant-vendors .mv-existing-footer .mv-popup-actions > button:not(.mv-primary):not(.pch-button):hover:not(:disabled) {
     border-color: #c8d8eb;
     background: #f8fbff;
 }
 
-.merchant-vendors .mv-existing-footer .mv-popup-actions > .mv-primary {
+.merchant-vendors .mv-existing-footer .mv-popup-actions > .mv-primary:not(.pch-button) {
     min-width: 144px;
     padding: 0 16px;
     border-radius: 7px;
@@ -1345,18 +1370,18 @@
    color: #75819a; 
    font-size: 14px; 
 }
-.merchant-vendors.mv-existing-page > .mv-existing-content { 
+/* .merchant-vendors.mv-existing-page > .mv-existing-content { 
    margin: 0; 
    border-radius: 9px;
    padding: 10px 10px; 
    background: #f6f8fc; 
-}
-.mv-existing-selection-card { 
+} */
+/* .mv-existing-selection-card { 
     padding: 24px; 
     border: 1px solid #e8ecf3; 
     border-radius: 12px; 
     background: #fff; 
-}
+} */
 .merchant-vendors.mv-existing-page > .mv-existing-footer { 
     justify-content: flex-end; 
     padding: 0px 20px 0px; 
@@ -1512,7 +1537,7 @@
     transition: background-color 0.12s ease; 
 }
 .mv-existing-table-wrap tbody tr:hover { 
-    background: #f8f7ff; 
+    background: #fbfcff; 
 }
 .mv-existing-table-wrap tbody tr.mv-row-selected { 
     background: #f0edff; 
@@ -1637,6 +1662,34 @@
 .mv-device-mapped-page .mv-device-list-card .mv-scroll th,
 .mv-device-mapped-page .mv-device-list-card .mv-scroll td { padding: 8px 10px; }
 .mv-device-mapped-page .mv-device-list-card .mv-scroll th { white-space: nowrap; }
+.mv-device-mapped-page .mv-device-list-card .mv-scroll table {
+  background: #f1f3fd;
+}
+.mv-device-mapped-page .mv-device-list-card .mv-scroll th,
+.mv-device-mapped-page .mv-device-list-card .mv-scroll td {
+  background: #f1f3fd;
+}
+.mv-device-mapped-page .mv-device-list-card .mv-scroll tbody td {
+  background: #ffffff;
+}
+.mv-device-mapped-page .mv-device-list-card .mv-scroll tbody tr:hover td {
+  background: #fbfcff;
+}
+.mv-device-mapped-page .mv-device-list-card .mv-scroll th:nth-child(7),
+.mv-device-mapped-page .mv-device-list-card .mv-scroll td:nth-child(7) {
+  width: 120px !important;
+  min-width: 120px !important;
+  max-width: 120px !important;
+  padding-right: 24px !important;
+  padding-left: 10px !important;
+  text-align: left !important;
+  white-space: nowrap !important;
+  overflow: visible !important;
+  text-overflow: clip !important;
+}
+.mv-device-mapped-page .mv-device-list-card .mv-scroll th:nth-child(7) {
+  background: #f1f3fd !important;
+}
 .mv-device-mapped-page .mv-device-save-note {
   margin: 16px 0 0;
   padding-top: 16px;

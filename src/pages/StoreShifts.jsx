@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { listStoreShifts, normalizeShift, getShiftById } from "../api/storeShifts";
 import { listStoreSafeDrops } from "../api/storeSafeDrops";
 import FilterDropdown from "../components/FilterDropdown";
+import { BackButton } from "../components/Buttons";
 import Pagination from "../components/Pagination";
 import ListActions from "../components/ListActions";
 import StatusBadge from "../components/StatusBadge";
@@ -211,15 +212,14 @@ if (selectedShift) {
         >
           Retry
         </button>
-        <button
-          type="button"
+        <BackButton
           onClick={() => {
             setSelectedShift(null);
             setShiftDetails(null);
           }}
         >
           Back to Shift Management
-        </button>
+        </BackButton>
       </section>
     );
   }
@@ -299,7 +299,7 @@ function ShiftDetails({ shift, store, onBack }) {
   ];
   const difference = shift.cashDifference ?? (shift.actualClosing == null || shift.expectedClosing == null ? null : shift.actualClosing - shift.expectedClosing);
   return <section className="sm-screen sm-detail-screen" aria-label="Shift details">
-    <header className="sm-detail-heading"><div><h1>Shift Details</h1><p>View complete information for the selected shift.</p></div><button type="button" className="sm-button-outline store-config-back-button" onClick={onBack}><i className="bi bi-arrow-left" /> Back to Shift Management</button></header>
+    <header className="sm-detail-heading"><div><h1>Shift Details</h1><p>View complete information for the selected shift.</p></div><BackButton onClick={onBack}>Back to Shift Management</BackButton></header>
     <section className="sm-detail-overview">
       <div className="sm-info-block"><h2><i className="bi bi-clock" /> Shift Information</h2><dl><div><dt>Shift ID</dt><dd>{shift.id}</dd></div><div><dt>Title</dt><dd>{shift.title || "—"}</dd></div><div><dt>Shift Date</dt><dd>{dateLabel(shift.date)} {shift.date && `(${new Date(`${shift.date}T12:00:00`).toLocaleDateString("en-GB", { weekday: "long" })})`}</dd></div><div><dt>Status</dt><dd><span className={`sm-status ${shift.status.toLowerCase()}`}>{shift.status}</span></dd></div><div><dt>Duration</dt><dd>{shift.duration}</dd></div><div><dt>Store</dt><dd>{store?.name || store?.storeName || "—"}</dd></div></dl></div>
       <div className="sm-info-block"><h2><i className="bi bi-person-circle" /> Opened By</h2><dl><div><dt>Employee</dt><dd>{shift.openedBy || "—"}{shift.openedCode ? ` (${shift.openedCode})` : ""}</dd></div><div><dt>Device</dt><dd>{shift.openDevice || "—"}</dd></div><div><dt>Open Time</dt><dd>{timeLabel(shift.openTime)}</dd></div><div><dt>Opening Balance</dt><dd>{money(shift.openingBalance)}</dd></div></dl></div>

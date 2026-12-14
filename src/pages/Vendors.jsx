@@ -4,6 +4,7 @@ import "react-phone-input-2/lib/style.css";
 import Pagination from "../components/Pagination";
 import FiltersBar from "../components/FiltersBar";
 import FilterDropdown from "../components/FilterDropdown";
+import { PrimaryButton, SecondaryButton } from "../components/Buttons";
 import { Download } from "lucide-react";
 import DeleteConfirmationDialog from "../components/DeleteConfirmationDialog";
 import ListActions from "../components/ListActions";
@@ -461,6 +462,9 @@ export default function Vendors({
       name,
       value,
     } = event.target;
+    const nextValue = name === "zipCode"
+      ? value.replace(/\D/g, "").slice(0, 20)
+      : value;
     setValidationErrors((current) => {
       const next = { ...current };
       delete next[name];
@@ -471,7 +475,7 @@ export default function Vendors({
     setForm((current) => {
       const updated = {
         ...current,
-        [name]: value,
+        [name]: nextValue,
       };
       if (name === "country") updated.state = "";
 
@@ -608,6 +612,7 @@ export default function Vendors({
     for (const field of ["name", "vendorType", "phone", "email", "category", "addressLine1", "city", "state", "zipCode", "country"]) {
       if (!String(form[field] || "").trim()) nextValidationErrors[field] = true;
     }
+    if (form.zipCode && !/^\d{1,20}$/.test(form.zipCode)) nextValidationErrors.zipCode = "digits";
     if (form.vendorType === "Organizer" && !form.contactPerson.trim()) nextValidationErrors.contactPerson = true;
     const phoneError = validatePhoneForCountry(form.phone, form.country, selectedPhoneCountry?.phoneCode);
     if (phoneError) nextValidationErrors.phone = phoneError;
@@ -1374,11 +1379,13 @@ export default function Vendors({
               onChange={handleChange}
               placeholder="Enter ZIP code"
               autoComplete="off"
+              inputMode="numeric"
+              maxLength={20}
               required
               disabled={saving || viewingId !== null}
               aria-invalid={Boolean(validationErrors.zipCode)}
             />
-            {validationErrors.zipCode && <small className="vendors-field-error">ZIP Code is required.</small>}
+            {validationErrors.zipCode && <small className="vendors-field-error">{validationErrors.zipCode === "digits" ? "ZIP Code must contain digits only and cannot exceed 20 digits." : "ZIP Code is required."}</small>}
 
           </label>
 
@@ -1424,34 +1431,21 @@ export default function Vendors({
 
   const standaloneFormActions = (
     <div className="vendors-form-actions">
-      <button
-        type="button"
-        className="vendors-clear-button"
-        onClick={onCancel || resetForm}
-        disabled={saving}
-      >
-        Cancel
-      </button>
+      {formOnly ? (
+        <SecondaryButton type="button" onClick={onCancel || resetForm} disabled={saving}>Cancel</SecondaryButton>
+      ) : (
+        <SecondaryButton type="button" onClick={onCancel || resetForm} disabled={saving}>Cancel</SecondaryButton>
+      )}
 
-      <button
-        type="submit"
-        form="vendor-form"
-        className="vendors-save-button"
-        disabled={
-          saving ||
-          viewingId !== null ||
-          (editingId !== null && !isEditDirty)
-        }
-      >
-        {saving ? (
-          <>
-            <i className="bi bi-arrow-repeat vendors-loading-icon" />
-            {editingId !== null ? "Saving..." : "Creating..."}
-          </>
-        ) : (
-          <>{editingId !== null ? "Save Changes" : "Create Vendor"}</>
-        )}
-      </button>
+      {formOnly ? (
+        <PrimaryButton type="submit" form="vendor-form" disabled={saving || viewingId !== null || (editingId !== null && !isEditDirty)}>
+          {saving ? <><i className="bi bi-arrow-repeat vendors-loading-icon" />{editingId !== null ? "Saving..." : "Creating..."}</> : (editingId !== null ? "Save Changes" : "Create Vendor")}
+        </PrimaryButton>
+      ) : (
+        <PrimaryButton type="submit" form="vendor-form" disabled={saving || viewingId !== null || (editingId !== null && !isEditDirty)}>
+          {saving ? <><i className="bi bi-arrow-repeat vendors-loading-icon" />{editingId !== null ? "Saving..." : "Creating..."}</> : (editingId !== null ? "Save Changes" : "Create Vendor")}
+        </PrimaryButton>
+      )}
     </div>
   );
 

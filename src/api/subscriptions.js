@@ -58,7 +58,7 @@ export function mapSubscriptionToRow(item, index = 0) {
   if (!item) return null;
   const m = item.merchant || {};
   const plan = item.plan || {};
-  const storeType = item.storeType || item.store_type || m.storeType || {};
+  const storeType = item.storeType || item.store_type || m.storeType || plan.storeType || plan.store_type || plan.applicableStoreType || {};
 
   const merchantName =
     (typeof item.merchant === "string" ? item.merchant : null) ||
@@ -119,6 +119,8 @@ export function mapSubscriptionToRow(item, index = 0) {
     item.storeTypeId ||
     item.store_type_id ||
     m.storeTypeId ||
+    plan.storeTypeId ||
+    plan.store_type_id ||
     "";
   const storeTypeCode =
     (typeof storeType === "object" && storeType
@@ -126,6 +128,8 @@ export function mapSubscriptionToRow(item, index = 0) {
       : "") ||
     item.storeTypeCode ||
     item.store_type_code ||
+    plan.storeTypeCode ||
+    plan.store_type_code ||
     "";
 
   const storesCount =
@@ -188,7 +192,7 @@ export function mapSubscriptionToRow(item, index = 0) {
     storeTypeName:
       (typeof storeType === "object" && storeType
         ? storeType.name || storeType.storeTypeName
-        : "") || item.storeTypeName || "",
+        : "") || item.storeTypeName || item.store_type_name || m.storeTypeName || plan.storeTypeName || plan.store_type_name || "",
     stores: Number(storesCount) ?? 1,
     devices: Number(devicesCount) ?? 1,
     employees: Number(employeesCount) ?? 0,

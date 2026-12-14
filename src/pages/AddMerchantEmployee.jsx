@@ -21,6 +21,7 @@ import {
 } from "lucide-react";
 
 import FilterDropdown from "../components/FilterDropdown";
+import { BackButton, PrimaryButton, SecondaryButton } from "../components/Buttons";
 import { CalendarField } from "./Merchants";
 import "../styles/add-merchant-employee.css";
 import "../styles/merchant-form-shared.css";
@@ -186,7 +187,9 @@ export function MerchantEmployeeForm({
         return "";
 
       case "pinCode":
-        return trimmed ? "" : "Postal Code is required.";
+        if (!trimmed) return "Postal Code is required.";
+        if (!/^\d{1,20}$/.test(trimmed)) return "Postal Code must contain digits only and cannot exceed 20 digits.";
+        return "";
 
       case "country":
         if (!trimmed) return "Country is required.";
@@ -283,6 +286,8 @@ export function MerchantEmployeeForm({
     const nextValue =
       name === "employeeLoginPin"
         ? value.replace(/\D/g, "").slice(0, 6)
+        : name === "pinCode"
+          ? value.replace(/\D/g, "").slice(0, 20)
         : type === "checkbox"
           ? checked
           : value;
@@ -415,14 +420,12 @@ export function MerchantEmployeeForm({
           <h1>Add Employee</h1>
         </div>
         {!embedded && (
-          <button
-            type="button"
-            className="add-employee-back-button"
+          <BackButton
             disabled={saving}
             onClick={handleBack}
           >
-            <i className="bi bi-arrow-left" aria-hidden="true" /> Back to Employees
-          </button>
+            Back to Employees
+          </BackButton>
         )}
       </div>
 
@@ -541,16 +544,17 @@ export function MerchantEmployeeForm({
                       Date of Birth
                     </label>
 
-                    <div className="input-with-icon">
-                      <input
-                        type="date"
-                        name="dob"
-                        value={formData.dob}
-                        onChange={handleChange}
-                        className={errors.dob ? "field-invalid" : ""}
-                      />
-
-                    </div>
+                    <CalendarField
+                      label="Date of Birth"
+                      value={formData.dob}
+                      max={latestEligibleEmployeeDob()}
+                      showLabel={false}
+                      yearMonthSelect
+                      onChange={(dob) => {
+                        setFormData((current) => ({ ...current, dob }));
+                        setErrors((current) => ({ ...current, dob: "" }));
+                      }}
+                    />
                     {errors.dob && (
                       <span className="field-error">{errors.dob}</span>
                     )}
@@ -611,7 +615,8 @@ export function MerchantEmployeeForm({
                   error={errors.address2}
                 />
                 <FormField label="Postal Code" required name="pinCode" placeholder="Enter postal code"
-                  value={formData.pinCode} onChange={handleChange} error={errors.pinCode} />
+                  value={formData.pinCode} onChange={handleChange} error={errors.pinCode}
+                  inputMode="numeric" maxLength={20} />
               </div>
             </section>
             </div>
@@ -760,17 +765,13 @@ export function MerchantEmployeeForm({
         ===================================================== */}
 
           <div className="employee-form-actions">
-            <button
-              type="button"
-              className="cancel-employee-btn"
-              onClick={handleBack}
-            >
+            <SecondaryButton onClick={handleBack}>
               Cancel
-            </button>
+            </SecondaryButton>
 
-            <button type="submit" className="save-employee-btn">
+            <PrimaryButton type="submit">
               Save Employee
-            </button>
+            </PrimaryButton>
           </div>
         </fieldset>
       </form>

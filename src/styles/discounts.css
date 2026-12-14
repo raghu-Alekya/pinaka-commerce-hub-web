@@ -6,7 +6,7 @@
   margin-bottom: 18px;
 }
 
-.discounts-page .discount-sync-btn {
+.discounts-page .discount-sync-btn:not(.pch-button) {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -24,8 +24,8 @@
   cursor: pointer;
 }
 
-.discounts-page .discount-sync-btn:hover:not(:disabled) { background: #f8fafc; }
-.discounts-page .discount-sync-btn:disabled { opacity: .65; cursor: not-allowed; }
+.discounts-page .discount-sync-btn:not(.pch-button):hover:not(:disabled) { background: #f8fafc; }
+.discounts-page .discount-sync-btn:not(.pch-button):disabled { opacity: .65; cursor: not-allowed; }
 .discount-sync-spinning { animation: discount-sync-spin .8s linear infinite; }
 @keyframes discount-sync-spin { to { transform: rotate(360deg); } }
 
@@ -253,7 +253,7 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   min-height: 0;
-  overflow: hidden;
+  overflow: visible;
   border: 1px solid #e0e4ec;
   border-radius: 11px;
   background: #fff;
@@ -323,6 +323,10 @@
 
 .discount-editor-body .coupon-form-field {
   position: relative;
+}
+
+.discount-editor-body .coupon-form-field:focus-within {
+  z-index: 40;
 }
 
 .discount-editor-body .coupon-form-field input[type="checkbox"] {
@@ -432,6 +436,10 @@
 .discount-product-search { position: relative; }
 .discount-product-search > i { position: absolute; left: 13px; top: 50%; transform: translateY(-50%); color: #98a2b3; pointer-events: none; }
 .discounts-page .discount-product-search input { width: 100%; padding-left: 38px; text-overflow: ellipsis; }
+.discount-product-picker.is-clearable .discount-product-search input { padding-right: 40px; }
+.discount-product-clear { position: absolute; top: 50%; right: 10px; display: grid; place-items: center; width: 26px; height: 26px; transform: translateY(-50%); border: 0; border-radius: 5px; background: transparent; color: #667085; cursor: pointer; }
+.discount-product-clear:hover:not(:disabled) { background: #f2f4f7; color: #344054; }
+.discount-product-clear:disabled { cursor: not-allowed; opacity: .55; }
 .discount-product-menu { position: absolute; top: calc(100% + 5px); left: 0; right: 0; z-index: 20; max-height: 220px; overflow-y: auto; border: 1px solid #d9e2ef; border-radius: 8px; background: white; box-shadow: 0 8px 24px #18223018; padding: 5px; }
 .discount-product-menu button { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; border: 0; border-radius: 5px; background: transparent; padding: 10px; text-align: left; color: #344054; font-size: 13px; cursor: pointer; }
 .discount-product-menu button:hover, .discount-product-menu button[aria-pressed="true"] { background: #f4f1ff; color: #6941c6; }

@@ -4,6 +4,7 @@ import { api, pendingStoreRead } from "../api/http";
 import FiltersBar from "../components/FiltersBar";
 import Pagination from "../components/Pagination";
 import BentoDetailModal from "../components/BentoDetailModal";
+import ListActions from "../components/ListActions";
 
 function formatTimestamp(value) {
   if (!value || value === "—") return "—";
@@ -28,8 +29,6 @@ export default function FastKeys() {
   const [loadError, setLoadError] = useState("");
   const [attempt, setAttempt] = useState(0);
   const [search, setSearch] = useState("");
-  const [tab, setTab] = useState("all");
-  const [statusFilter, setStatusFilter] = useState("");
   const [currentPage, setCurrentPage] = useState(1);
   const [itemsPerPage, setItemsPerPage] = useState(5);
 
@@ -54,7 +53,6 @@ export default function FastKeys() {
           employeeId: item.email || "—",
           updatedAt: item.updated_at || item.updatedAt || "",
           date: item.created_at || item.createdAt || "—",
-          status: item.status || "—",
           index: Number(item.fastkey_index) || 0,
         })).sort((a, b) => a.index - b.index));
       }).catch(error => { if (active) setLoadError(error.message || "Unable to load fast keys."); })
@@ -63,13 +61,12 @@ export default function FastKeys() {
   }, [storeId, attempt]);
 
   const filtered = useMemo(() => items.filter(item => {
-    const matchesTab = tab === "all" || item.status === "Published";
     const searchText = `${item.title} ${item.employeeId} ${item.products.join(" ")}`.toLowerCase();
-    return matchesTab && searchText.includes(search.toLowerCase()) && (!statusFilter || String(item.status || "").toLowerCase() === statusFilter.toLowerCase());
-  }), [items, search, tab, statusFilter]);
+    return searchText.includes(search.toLowerCase());
+  }), [items, search]);
   const totalPages = Math.max(1, Math.ceil(filtered.length / itemsPerPage));
   const pageItems = filtered.slice((currentPage - 1) * itemsPerPage, currentPage * itemsPerPage);
-  useEffect(() => { setCurrentPage(1); }, [search, tab, statusFilter]);
+  useEffect(() => { setCurrentPage(1); }, [search]);
   useEffect(() => { setCurrentPage(page => Math.min(page, totalPages)); }, [totalPages]);
 
   const isImageUrl = value => typeof value === "string" && (value.startsWith("blob:") || value.startsWith("data:image/") || value.startsWith("http://") || value.startsWith("https://"));
@@ -87,13 +84,13 @@ export default function FastKeys() {
         onSearchChange={value => { setSearch(value); setCurrentPage(1); }}
         searchPlaceholder="Search fast keys..."
         searchAriaLabel="Search fast keys"
-        filters={[{ key: "status", label: "Filter fast keys by status", value: statusFilter, onChange: value => { setStatusFilter(value); setCurrentPage(1); }, options: [{ label: "All Statuses", value: "" }, ...[...new Set(items.map(item => String(item.status || "")).filter(status => status && status !== "—"))].map(status => ({ label: status, value: status }))] }]}
-        onClear={() => { setSearch(""); setStatusFilter(""); setCurrentPage(1); }}
+        filters={[]}
+        onClear={() => { setSearch(""); setCurrentPage(1); }}
         clearLabel="Reset"
       />
       <div className="fast-key-table-wrap">
         <table className="fast-key-table">
-          <thead><tr><th>Image</th><th>Title</th><th>Products</th><th>Created By</th><th>Created At</th><th>Updated At</th></tr></thead>
+          <thead><tr><th>Image</th><th>Title</th><th>Products</th><th>Created By</th><th>Created At</th><th>Updated At</th><th>Actions</th></tr></thead>
           <tbody>
             {pageItems.length ? pageItems.map(item => (
               <tr
@@ -110,11 +107,12 @@ export default function FastKeys() {
               >
                 <td><div className="fast-key-image">{isImageUrl(item.image) && !failedImages[item.id] && !/no-image/i.test(item.image) ? <img src={item.image} alt={item.title} onError={() => setFailedImages(current => ({ ...current, [item.id]: true }))} /> : <span className="fast-key-no-image"><i className="bi bi-image" /><small>No image</small></span>}</div></td>
                 <td><strong>{item.title}</strong></td>
-                <td><div className="fast-key-products"><small>{item.products.length} products</small>{item.products.length ? <div className="fast-key-product-chips"><span className="fast-key-product-chip">{item.products[0]}</span>{item.products.length > 1 && <button type="button" className="fast-key-more" aria-label={`View ${item.products.length - 1} more products`} onClick={event => { event.stopPropagation(); setSelectedItem(item); }}>+{item.products.length - 1}</button>}</div> : <span>—</span>}</div></td>
+                <td><div className="fast-key-products">{item.products.length} {item.products.length === 1 ? "product" : "products"}</div></td>
                 <td><span className="fast-key-employee">{item.employeeId}</span></td>
                 <td>{formatTimestamp(item.date)}</td><td>{formatTimestamp(item.updatedAt)}</td>
+                <td><ListActions onView={() => setSelectedItem(item)} viewLabel={`View ${item.title}`} /></td>
               </tr>
-            )) : <tr><td className="fast-key-table-empty-cell" colSpan="6">{loading ? "Loading fast keys..." : loadError ? "Fast keys could not be loaded." : "No fast keys found."}</td></tr>}
+            )) : <tr><td className="fast-key-table-empty-cell" colSpan="7">{loading ? "Loading fast keys..." : loadError ? "Fast keys could not be loaded." : "No fast keys found."}</td></tr>}
           </tbody>
         </table>
       </div>
@@ -129,7 +127,6 @@ export default function FastKeys() {
           icon: "bi-key",
           title: selectedItem.title,
           subtitle: <>{selectedItem.employeeId} · <span className="fast-key-modal-date">{formatTimestampInline(selectedItem.date)}</span></>,
-          status: selectedItem.status,
           metricLabel: "PRODUCTS",
           metricValue: String(selectedItem.products.length),
         } : null}

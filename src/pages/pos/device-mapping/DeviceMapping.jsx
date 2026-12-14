@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { BackButton, PrimaryButton, SecondaryButton } from "../../../components/Buttons";
 import Pagination from "../../../components/Pagination";
 import FiltersBar from "../../../components/FiltersBar";
 import ListActions from "../../../components/ListActions";
@@ -9,18 +10,11 @@ import { createStoreDeviceMapping, deleteStoreDeviceMapping, getStoreDeviceMappi
 import "../../../styles/merchant-vendors.css";
 import { useConfigState, usePosSettings, useSaveAction } from "../shared";
 
-async function combineMappings(rows, devices) {
+function combineMappings(rows, devices) {
   const deviceById = new Map(devices.map((device) => [String(device.id), device]));
-  return Promise.all(rows.map(async (mapping) => {
+  return rows.map((mapping) => {
     const deviceId = mapping.deviceId || mapping.device_id || mapping.device?.id || mapping.device?.device_id;
     let device = deviceById.get(String(deviceId)) || mapping.device || null;
-    if (!device && deviceId) {
-      try {
-        device = await devicesApi.get(deviceId);
-      } catch {
-        // Keep mapping data visible if a device detail request fails.
-      }
-    }
     return {
       ...(device || {}),
       deviceIdentifier: device?.deviceId || device?.device_id || mapping.deviceIdentifier || mapping.device_identifier || mapping.device?.deviceId || "",
@@ -33,7 +27,7 @@ async function combineMappings(rows, devices) {
       serial: device?.serial || mapping.serial || mapping.serial_number || "",
       status: device?.status || mapping.status || "Active",
     };
-  })).then((mappings) => mappings.filter((mapping) => mapping.deviceId != null));
+  }).filter((mapping) => mapping.deviceId != null);
 }
 
 export function DeviceMapping({ onBack }) {
@@ -65,7 +59,7 @@ export function DeviceMapping({ onBack }) {
     setLoading(true);
     setError("");
     Promise.all([
-      devicesApi.listByMerchantId(settings.merchantId).catch((cause) => {
+      devicesApi.listAllByMerchantId(settings.merchantId).catch((cause) => {
         if (active) setError(cause?.message || "Unable to load merchant devices.");
         return [];
       }),
@@ -79,7 +73,7 @@ export function DeviceMapping({ onBack }) {
       const activeDevices = merchantDevices.filter((device) => String(device.status).toLowerCase() !== "inactive");
       setDevices(activeDevices);
       if (!Array.isArray(mappingRows)) return;
-      const hydrated = await combineMappings(mappingRows, merchantDevices);
+      const hydrated = combineMappings(mappingRows, merchantDevices);
       const inactiveMappings = hydrated.filter((mapping) => String(mapping.status || "").toLowerCase() === "inactive");
       // Remove the assignment when an inactive device is encountered. This prevents
       // reactivation from silently restoring its previous store assignment.
@@ -198,7 +192,7 @@ export function DeviceMapping({ onBack }) {
     }
     for (const mapping of removals) await deleteStoreDeviceMapping(mapping.mappingId);
     const savedRows = await getStoreDeviceMappings(settings.storeId);
-    const hydrated = await combineMappings(savedRows, devices);
+    const hydrated = combineMappings(savedRows, devices);
     const hydratedByDevice = new Map(hydrated.map((mapping) => [String(mapping.deviceId), mapping]));
     // Keep the saved UI state aligned with the user's intended set of mappings.
     // The immediate GET can briefly return a deleted mapping while the API catches up.
@@ -214,7 +208,7 @@ export function DeviceMapping({ onBack }) {
     }));
     let refreshedDevices = [];
     try {
-      refreshedDevices = await devicesApi.listByMerchantId(settings.merchantId);
+      refreshedDevices = await devicesApi.listAllByMerchantId(settings.merchantId);
     } catch {
       // A successful removal is enough to make these devices selectable locally.
     }
@@ -239,7 +233,7 @@ export function DeviceMapping({ onBack }) {
   if (view === "picker") return <section className="merchant-vendors mv-create-page mv-existing-page mv-device-picker">
     <header className="mv-card mv-header">
       <div><h2>Add Existing Device</h2><p>Choose one or more devices to map to this store.</p></div>
-      <button type="button" className="pc-button pos-config-heading-back" onClick={backToMapped}><i className="bi bi-arrow-left" aria-hidden="true" /> Back to Mapped Devices</button>
+      <BackButton onClick={backToMapped}>Back to Mapped Devices</BackButton>
     </header>
     <div className="mv-existing-content">
       {error && <p role="alert" className="mv-error">{error}</p>}
@@ -270,13 +264,22 @@ export function DeviceMapping({ onBack }) {
         pageSize={pageSize} onPageChange={setPage} onPageSizeChange={changePageSize}
         itemLabel="devices" showWhenEmpty pageSizeOptions={[5, 10, 25, 50, 100]} />
     </div>
-    <footer className="mv-existing-footer"><div className="mv-popup-actions"><button type="button" disabled={savingSelection} onClick={backToMapped}>Cancel</button><button type="button" disabled={!selection.length || savingSelection} className="mv-primary" onClick={addSelected}>{savingSelection ? "Saving…" : "Add Selected"}</button></div></footer>
+    <footer className="mv-existing-footer"><div className="mv-popup-actions"><SecondaryButton disabled={savingSelection} onClick={backToMapped}>Cancel</SecondaryButton><PrimaryButton disabled={!selection.length || savingSelection} onClick={addSelected}>{savingSelection ? "Saving…" : "Add Selected"}</PrimaryButton></div></footer>
     <BentoDetailModal
       open={Boolean(viewingDevice)}
       onClose={() => setViewingDevice(null)}
       headerIcon="pc-display"
       title="Device Details"
       code={viewingDevice?.code || viewingDevice?.deviceCode || viewingDevice?.device_code || ""}
+      size="compact"
+      containerClassName="device-details-modal"
+      hero={viewingDevice ? {
+        icon: "bi-pc-display",
+        title: viewingDevice.name || "Device",
+        status: viewingDevice.status || "Active",
+        metricLabel: "DEVICE ID",
+        metricValue: String(viewingDevice.deviceId || viewingDevice.device_id || viewingDevice.id || "—"),
+      } : null}
       compactSpacing
       fields={viewingDevice ? [
         { label: "Device ID", value: viewingDevice.deviceId || viewingDevice.device_id || viewingDevice.id },
@@ -291,7 +294,7 @@ export function DeviceMapping({ onBack }) {
   </section>;
 
   return <section className="merchant-vendors mv-device-mapped-page">
-    <header className="mv-card mv-header pc-heading"><div className="pc-heading-title"><span className="pc-icon"><i className="bi bi-pc-display" aria-hidden="true" /></span><div><h2>Devices</h2><p>These are the devices mapped to this store.</p></div></div><div className="mv-device-header-actions pc-heading-actions"><button type="button" className="pc-button pos-config-heading-back" onClick={onBack}><i className="bi bi-arrow-left" aria-hidden="true" /> Back</button><button type="button" className="mv-primary" onClick={openPicker}>＋ Add Existing Device</button></div></header>
+    <header className="mv-card mv-header pc-heading"><div className="pc-heading-title"><span className="pc-icon"><i className="bi bi-pc-display" aria-hidden="true" /></span><div><h2>Devices</h2><p>These are the devices mapped to this store.</p></div></div><div className="mv-device-header-actions pc-heading-actions"><BackButton onClick={onBack} /><PrimaryButton className="mv-primary" onClick={openPicker}>＋ Add Existing Device</PrimaryButton></div></header>
     {error && <p role="alert" className="mv-error">{error}</p>}
     <section className="mv-card mv-device-list-card">
       <FiltersBar
@@ -305,12 +308,38 @@ export function DeviceMapping({ onBack }) {
         onClear={() => { setMappedSearch(""); setMappedTypeFilter("all"); setMappedStatusFilter("all"); setMappedPage(1); }}
       />
       <div className="mv-scroll"><table><thead><tr><th>Device Code</th><th>Activation Key</th><th>Device ID</th><th>Device Name</th><th>Serial Number</th><th>Device Type</th><th>Actions</th></tr></thead><tbody>
-        {mappedRows.map((device) => <tr key={device.deviceId}><td>{device.code || "—"}</td><td>{device.activationKey || "—"}</td><td>{device.deviceIdentifier || "—"}</td><td><strong>{device.name || "—"}</strong></td><td>{device.serial || "—"}</td><td>{device.type || "—"}</td><td><ListActions onDelete={() => removeMapping(device)} deleteLabel={`Remove ${device.name || "device"} from this store`} deleteDisabled={deletingMappingId === String(device.deviceId)} /></td></tr>)}
+        {mappedRows.map((device) => <tr key={device.deviceId} style={{ cursor: "pointer" }} onClick={(event) => { if (event.target.closest('button, a, input, select, textarea, label, [role="button"], [contenteditable="true"]')) return; setViewingDevice(device); }}><td>{device.code || "—"}</td><td>{device.activationKey || "—"}</td><td>{device.deviceIdentifier || "—"}</td><td><strong>{device.name || "—"}</strong></td><td>{device.serial || "—"}</td><td>{device.type || "—"}</td><td><ListActions onView={() => setViewingDevice(device)} viewLabel={`View ${device.name || "device"} mapping`} onDelete={() => removeMapping(device)} deleteLabel={`Remove ${device.name || "device"} from this store`} deleteDisabled={deletingMappingId === String(device.deviceId)} /></td></tr>)}
         {!mappedRows.length && <tr><td colSpan="7">No mapped devices match. Use Add Existing Device to select from merchant devices.</td></tr>}
       </tbody></table></div>
       <Pagination currentPage={mappedPage} totalPages={mappedPageCount} totalItems={filteredMappings.length}
         pageSize={pageSize} onPageChange={setMappedPage} onPageSizeChange={changePageSize}
         itemLabel="entries" showWhenEmpty pageSizeOptions={[5, 10, 25, 50, 100]} />
     </section>
+    <BentoDetailModal
+      open={Boolean(viewingDevice)}
+      onClose={() => setViewingDevice(null)}
+      headerIcon="pc-display"
+      title="Device Details"
+      code={viewingDevice?.code || viewingDevice?.deviceCode || viewingDevice?.device_code || ""}
+      size="compact"
+      containerClassName="device-details-modal"
+      hero={viewingDevice ? {
+        icon: "bi-pc-display",
+        title: viewingDevice.name || "Device",
+        status: viewingDevice.status || "Active",
+        metricLabel: "DEVICE ID",
+        metricValue: String(viewingDevice.deviceIdentifier || viewingDevice.deviceId || viewingDevice.device_id || viewingDevice.id || "—"),
+      } : null}
+      compactSpacing
+      fields={viewingDevice ? [
+        { label: "Device ID", value: viewingDevice.deviceIdentifier || viewingDevice.deviceId || viewingDevice.device_id || viewingDevice.id },
+        { label: "Device Code", value: viewingDevice.code || viewingDevice.deviceCode || viewingDevice.device_code },
+        { label: "Activation Key", value: viewingDevice.activationKey || viewingDevice.device_active_code || viewingDevice.authorization_code || viewingDevice.activation_code },
+        { label: "Device Name", value: viewingDevice.name },
+        { label: "Device Type", value: viewingDevice.type },
+        { label: "Serial Number", value: viewingDevice.serial || viewingDevice.serial_number },
+        { label: "Status", value: viewingDevice.status || "Active", isStatus: true },
+      ] : []}
+    />
   </section>;
 }

@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
-import { Link, useLocation, useParams, useSearchParams } from "react-router-dom";
-import { ArrowLeft, ShoppingBag, CreditCard, CircleDollarSign, Package, ReceiptText, Award } from "lucide-react";
+import { BackButton } from "../components/Buttons";
+import DeviceNavigation from "../components/DeviceNavigation";
+import { useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
+import { ShoppingBag, CreditCard, CircleDollarSign, Package, ReceiptText, Award } from "lucide-react";
 import { formatMoney, getOrder, normalizeOrderStatus } from "../api/orders";
 import { listStorePosPayments } from "../api/storePosPayments";
 import { getCurrencySymbol } from "../utils/currency";
@@ -556,6 +558,7 @@ async function getTotalOrderByKeys(orderKeys, storeId) {
 export default function OrderDetail({ embedded = false, orderId: providedOrderId, storeId: providedStoreId, merchantId, orderNumber: providedOrderNumber, currency: providedCurrency, currencySymbol: providedCurrencySymbol, restaurantOrder = false, orderSummary, previewOrder = false, onBack }) {
   const { orderId: routeOrderId } = useParams();
   const location = useLocation();
+  const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const orderId = providedOrderId || routeOrderId;
   const storeId = providedStoreId || searchParams.get("store") || "";
@@ -808,10 +811,7 @@ export default function OrderDetail({ embedded = false, orderId: providedOrderId
 
   return (
     <div className="employee-view-page order-detail-page">
-      {!embedded && <header className="employee-view-topbar">
-        <Link to={backTo}><ArrowLeft size={16} /> Orders</Link>
-        <span>/</span><strong>View Order</strong>
-      </header>}
+      {!embedded && <DeviceNavigation title="View Order" listLabel="Orders" onBack={() => navigate(backTo)} />}
       <div className="employee-view-header order-detail-heading-row">
         <div>
           <h1>{view ? `Order ${view.number}` : "Order"}</h1>
@@ -824,9 +824,7 @@ export default function OrderDetail({ embedded = false, orderId: providedOrderId
               {view.status}
             </span>
           )}
-          {embedded && <button type="button" className="order-detail-back-button" onClick={onBack}>
-            <ArrowLeft size={16} /> Back
-          </button>}
+          {embedded && <BackButton onClick={onBack}>Back</BackButton>}
         </div>
       </div>
 

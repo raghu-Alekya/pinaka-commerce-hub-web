@@ -85,6 +85,10 @@ export function toPchProductPayload(values = {}) {
             regular_price: variation.regular_price ?? variation.regularPrice ?? variation.price ?? null,
             sale_price: variation.sale_price ?? variation.salePrice ?? null,
             status: variation.status ?? "active",
+            useParentSku: variation.useParentSku ?? variation.use_parent_sku ?? false,
+            tax_status: variation.tax_status ?? variation.taxStatus ?? null,
+            tax_class: variation.tax_class ?? variation.taxClass ?? null,
+            useParentTax: variation.useParentTax ?? variation.use_parent_tax ?? true,
             manage_stock: variation.manage_stock ?? variation.manageStock ?? null,
             stock_quantity: variation.stock_quantity ?? variation.stockQuantity ?? variation.quantity ?? null,
             stock_status: variation.stock_status ?? variation.stockStatus ?? null,
@@ -92,7 +96,7 @@ export function toPchProductPayload(values = {}) {
             weight: variation.weight ?? null,
             dimensions: variation.dimensions ?? null,
             image: variation.image ? (typeof variation.image === "string" ? { src: variation.image, name: null, alt: null } : variation.image) : null,
-            useParentImage: variation.useParentImage ?? null,
+            useParentImage: variation.useParentImage ?? variation.use_parent_image ?? false,
             attributes: variation.attributes ?? null,
             meta_data: variation.meta_data ?? variation.metaData ?? null,
         }));
@@ -179,7 +183,7 @@ export const productsApi = {
 
     getProduct: (storeId, productId, token) => {
         if (!storeId || !productId) throw new Error("Store and product IDs are required to load a product.");
-        return api.get(`${storeProductsPath(storeId)}/${encodeURIComponent(productId)}`, { token });
+        return api.get(`${storeProductsReadPath(storeId)}/${encodeURIComponent(productId)}`, { token });
     },
 
     createProduct: (storeId, payload) => {
@@ -258,12 +262,15 @@ export function normalizeProduct(
     categories = [],
     tagRows = [],
 ) {
-    const rawPayload =
-        product?.payload &&
-        typeof product.payload ===
-            "object"
-            ? product.payload
-            : {};
+    let rawPayload = product?.payload && typeof product.payload === "object" ? product.payload : {};
+    if (typeof product?.payload === "string") {
+        try {
+            const parsed = JSON.parse(product.payload);
+            if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) rawPayload = parsed;
+        } catch {
+            rawPayload = {};
+        }
+    }
     const rawCategories = product?.categories ?? rawPayload?.categories ?? [];
     const categoryReferences = Array.isArray(rawCategories) ? rawCategories : [];
     const category = categories.find((item) =>
@@ -428,8 +435,35 @@ export function normalizeProduct(
         is_veg: (product?.is_veg ?? rawPayload?.is_veg) === true,
         id:
             product?.id ??
+            product?.uuid ??
+            product?.product_id ??
+            product?.productId ??
+            product?.product_uuid ??
+            product?.productUuid ??
+            product?.store_product_id ??
+            product?.storeProductId ??
+            product?.external_id ??
+            product?.externalId ??
             rawPayload?.id ??
+            rawPayload?.uuid ??
+            rawPayload?.product_id ??
+            rawPayload?.productId ??
+            rawPayload?.product_uuid ??
+            rawPayload?.productUuid ??
+            rawPayload?.store_product_id ??
+            rawPayload?.storeProductId ??
+            rawPayload?.external_id ??
+            rawPayload?.externalId ??
             "",
+
+        // Keep alternate catalog identifiers available to consumers that
+        // receive WooCommerce IDs in discount records.
+        productId: product?.productId ?? product?.product_id ?? rawPayload?.productId ?? rawPayload?.product_id ?? "",
+        product_id: product?.product_id ?? product?.productId ?? rawPayload?.product_id ?? rawPayload?.productId ?? "",
+        productUuid: product?.productUuid ?? product?.product_uuid ?? rawPayload?.productUuid ?? rawPayload?.product_uuid ?? product?.uuid ?? rawPayload?.uuid ?? "",
+        product_uuid: product?.product_uuid ?? product?.productUuid ?? rawPayload?.product_uuid ?? rawPayload?.productUuid ?? product?.uuid ?? rawPayload?.uuid ?? "",
+        wordpressId: product?.wordpressId ?? product?.wordpress_id ?? rawPayload?.wordpressId ?? rawPayload?.wordpress_id ?? "",
+        wordpress_id: product?.wordpress_id ?? product?.wordpressId ?? rawPayload?.wordpress_id ?? rawPayload?.wordpressId ?? "",
 
         merchantId:
             product?.merchantId ??

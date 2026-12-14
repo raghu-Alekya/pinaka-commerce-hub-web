@@ -1,9 +1,9 @@
 import FilterDropdown from "../components/FilterDropdown";
 import Pagination from "../components/Pagination";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import BentoDetailModal from "../components/BentoDetailModal";
+import { pendingStoreRead } from "../api/http";
 import { listStorePosPayments } from "../api/storePosPayments";
-import { listStoreEmployees } from "../api/employees";
 import { isUuid } from "../api/storeDetails";
 import { formatCurrency } from "../utils/currency";
 import "../styles/store-payment-records.css";
@@ -38,9 +38,8 @@ export default function StorePaymentRecords({ store, storeId: storeIdProp, merch
     store?.storeId,
     store?.storeID,
   ].find(isUuid);
-  const [payments, setPayments] = useState([]);
+  const [paymentRows, setPaymentRows] = useState([]);
   const [samplePreview, setSamplePreview] = useState(false);
-  const [employeeNames, setEmployeeNames] = useState({});
   const [loading, setLoading] = useState(Boolean(storeId));
   const [error, setError] = useState("");
   const [search, setSearch] = useState("");
@@ -51,71 +50,57 @@ export default function StorePaymentRecords({ store, storeId: storeIdProp, merch
   const [rowsPerPage, setRowsPerPage] = useState(5);
   const [currentPage, setCurrentPage] = useState(1);
   const restaurantStore = isRestaurantStore(store);
- 
+  const restaurantStoreRef = useRef(restaurantStore);
+  const paymentResponseCache = useRef(new Map());
+
   useEffect(() => {
-    let cancelled = false;
-    if (!merchantId || !storeId) {
-      setEmployeeNames({});
-      return undefined;
-    }
- 
-    listStoreEmployees(merchantId, storeId)
-      .then((response) => {
-        if (cancelled) return;
-        const names = {};
-        const employees = findEmployeeRows(response);
-        for (const employee of Array.isArray(employees) ? employees : []) {
-          const person = employee.employee || employee.user || employee;
-          const name = person.name || person.fullName || person.full_name || person.displayName || person.display_name ||
-            [person.firstName ?? person.first_name, person.lastName ?? person.last_name].filter(Boolean).join(" ");
-          if (!name) continue;
-          for (const id of [person.id, person.employeeId, person.employeeCode, person.userId, person.user_id, person.uuid,
-            employee.id, employee.employeeId, employee.employeeCode, employee.userId, employee.user_id, employee.uuid]) {
-            for (const key of employeeIdKeys(id)) names[key] = name;
-          }
-        }
-        setEmployeeNames(names);
-      })
-      .catch(() => {
-        if (!cancelled) setEmployeeNames({});
-      });
- 
-    return () => { cancelled = true; };
-  }, [merchantId, storeId]);
+    restaurantStoreRef.current = restaurantStore;
+  }, [restaurantStore]);
+
+  const payments = useMemo(() => paymentRows.map(mapPaymentRecord), [paymentRows]);
  
   useEffect(() => {
     if (!storeId) {
-      setPayments([]);
+      setPaymentRows([]);
       setSamplePreview(restaurantStore);
       setLoading(false);
       setError("This store’s database ID is unavailable, so payment records cannot be loaded.");
-      if (restaurantStore) setPayments(restaurantPaymentSamples().map((row) => mapPaymentRecord(row, {})));
+      if (restaurantStore) setPaymentRows(restaurantPaymentSamples());
       return undefined;
     }
  
-    const controller = new AbortController();
+    let active = true;
     setLoading(true);
     setError("");
-    listStorePosPayments(storeId, { signal: controller.signal })
+    const cachedResponse = paymentResponseCache.current.get(storeId);
+    const paymentRequest = cachedResponse
+      ? Promise.resolve(cachedResponse)
+      : pendingStoreRead(`store-payment-records:${storeId}`, () => listStorePosPayments(storeId))
+          .then((response) => {
+            paymentResponseCache.current.set(storeId, response);
+            return response;
+          });
+    paymentRequest
       .then((response) => {
+        if (!active) return;
         const rows = Array.isArray(response?.payments) ? response.payments : [];
-        const usePreview = restaurantStore && rows.length === 0;
-        setPayments((usePreview ? restaurantPaymentSamples() : rows).map((row) => mapPaymentRecord(row, employeeNames)));
+        const usePreview = restaurantStoreRef.current && rows.length === 0;
+        setPaymentRows(usePreview ? restaurantPaymentSamples() : rows);
         setSamplePreview(usePreview);
       })
       .catch((requestError) => {
-        if (requestError?.name !== "AbortError") {
+        if (active && requestError?.name !== "AbortError") {
           setError(requestError?.message || "Could not load payment records.");
-          setPayments(restaurantStore ? restaurantPaymentSamples().map((row) => mapPaymentRecord(row, employeeNames)) : []);
-          setSamplePreview(restaurantStore);
+          setPaymentRows(restaurantStoreRef.current ? restaurantPaymentSamples() : []);
+          setSamplePreview(restaurantStoreRef.current);
         }
       })
       .finally(() => {
-        if (!controller.signal.aborted) setLoading(false);
+        if (active) setLoading(false);
       });
  
-    return () => controller.abort();
-  }, [storeId, employeeNames, restaurantStore]);
+    return () => { active = false; };
+  }, [storeId]);
  
   const filteredPayments = useMemo(() => {
     const query = search.trim().toLowerCase();
@@ -404,7 +389,7 @@ function uniquePaymentValues(payments, key) {
   return [...values.values()].sort((a, b) => a.localeCompare(b));
 }
  
-function mapPaymentRecord(payment, employeeNames = {}) {
+function mapPaymentRecord(payment) {
   const order = payment.order && typeof payment.order === "object" ? payment.order : {};
   const orderId = payment.order_number || payment.orderNumber || payment.order_id || payment.orderId ||
     order.order_number || order.orderNumber || order.number || order.id || "—";
@@ -427,7 +412,7 @@ function mapPaymentRecord(payment, employeeNames = {}) {
       payment.transactionNumber || payment.transaction_number || payment.txnId || payment.txn_id ||
       payment.transactionReference || payment.transaction_reference || payment.paymentReference || payment.payment_reference ||
       payment.reference || payment.transaction?.id || payment.provider_transaction?.id || payment.localId || payment.local_id || "—",
-    paymentAcceptedBy: acceptedByName(payment, employeeNames),
+    paymentAcceptedBy: acceptedByName(payment),
     status: payment.status || "—",
     dateTime: payment.payment_at,
     date: formatPaymentDate(payment.payment_at),
@@ -438,7 +423,7 @@ function mapPaymentRecord(payment, employeeNames = {}) {
   };
 }
 
-function acceptedByName(payment, employeeNames) {
+function acceptedByName(payment) {
   const acceptedBy = payment.accepted_by ?? payment.acceptedBy;
   const candidates = [
     payment.user?.name, payment.user?.full_name, payment.user?.fullName,
@@ -448,11 +433,6 @@ function acceptedByName(payment, employeeNames) {
   ];
   const directName = candidates.find((value) => typeof value === "string" && value.trim());
   if (directName) return directName.trim();
-  const ids = [payment.user_id, payment.userId, payment.employee_id, payment.employeeId,
-    payment.accepted_by_id, payment.acceptedById, typeof acceptedBy === "object" ? acceptedBy.id || acceptedBy.employee_id || acceptedBy.employeeId : acceptedBy,
-    payment.user?.id, payment.employee?.id];
-  const resolvedName = ids.map((id) => findEmployeeName(employeeNames, id)).find(Boolean);
-  if (resolvedName) return resolvedName;
   // Some API versions return the accepted employee's display name directly in
   // `accepted_by`; only show it as a name when it is not an ID-like value.
   if (typeof acceptedBy === "string" && acceptedBy.trim() && !/^[\d-]+$/.test(acceptedBy.trim()) && !/^[\da-f]{8}-[\da-f-]{27,}$/i.test(acceptedBy.trim())) {
@@ -461,29 +441,6 @@ function acceptedByName(payment, employeeNames) {
   return "—";
 }
 
-function findEmployeeRows(value, depth = 0) {
-  if (Array.isArray(value)) return value;
-  if (!value || typeof value !== "object" || depth > 5) return [];
-  for (const key of ["employees", "items", "results", "records", "data"]) {
-    const rows = findEmployeeRows(value[key], depth + 1);
-    if (rows.length) return rows;
-  }
-  return [];
-}
- 
-function employeeIdKeys(value) {
-  if (value === undefined || value === null || value === "") return [];
-  const exact = String(value).trim();
-  const keys = [exact, exact.toLowerCase()];
-  const codeNumber = exact.match(/(?:^|\D)(\d+)$/)?.[1];
-  if (codeNumber) keys.push(String(Number(codeNumber)));
-  return [...new Set(keys)];
-}
- 
-function findEmployeeName(names, value) {
-  return employeeIdKeys(value).map((key) => names[key]).find(Boolean);
-}
- 
 function formatPaymentDate(value) {
   if (!value) return "—";
   const date = new Date(value);

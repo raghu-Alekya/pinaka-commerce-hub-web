@@ -1,10 +1,24 @@
 export function catalogProductId(product) {
-  const candidates = [product?.wordpressId, product?.wordpress_id, product?.payload?.id, product?.id];
+  return catalogProductIds(product)[0] || "";
+}
+
+export function catalogProductIds(product) {
+  const candidates = [product?.id, product?.uuid, product?.product_id, product?.productId, product?.product_uuid, product?.productUuid,
+    product?.store_product_id, product?.storeProductId, product?.external_id, product?.externalId,
+    product?.payload?.id, product?.payload?.product_id, product?.payload?.productId,
+    product?.payload?.uuid, product?.payload?.store_product_id, product?.payload?.storeProductId,
+    product?.wordpressId, product?.wordpress_id];
+  const ids = [];
   for (const candidate of candidates) {
+    const value = String(candidate ?? "").trim();
+    if (/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value)) {
+      if (!ids.includes(value)) ids.push(value);
+      continue;
+    }
     const id = Number(candidate);
-    if (String(candidate ?? "").trim() !== "" && Number.isInteger(id) && id > 0) return String(id);
+    if (value !== "" && Number.isInteger(id) && id > 0 && !ids.includes(String(id))) ids.push(String(id));
   }
-  return "";
+  return ids;
 }
 
 export function storedProductId(discount) {
@@ -13,7 +27,23 @@ export function storedProductId(discount) {
   });
 }
 
-export function validateDiscountForm(form, { orderLevel = false } = {}) {
+export function catalogProductNames(products) {
+  const names = new Map();
+  for (const product of Array.isArray(products) ? products : []) {
+    const name = String(
+      product?.name ?? product?.product_name ?? product?.productName ?? product?.title ??
+      product?.payload?.name ?? product?.payload?.product_name ?? product?.payload?.title ?? ""
+    ).trim();
+    if (!name) continue;
+    const ids = [...catalogProductIds(product), catalogProductId(product)]
+      .map(value => String(value ?? "").trim())
+      .filter(Boolean);
+    ids.forEach(id => names.set(id, name));
+  }
+  return names;
+}
+
+export function validateDiscountForm(form, { orderLevel = false, mode = "" } = {}) {
   if (!form?.type) return { tab: "details", message: "Select a discount type." };
   if (orderLevel && form.type !== "auto") return { tab: "details", message: "Restaurant discounts apply to the entire order; select Auto Discount." };
   if (!String(form.code || "").trim() || !form.discount_type || form.amount === "" || form.amount == null) {
@@ -28,8 +58,8 @@ export function validateDiscountForm(form, { orderLevel = false } = {}) {
         : "Enter a valid discount amount greater than 0.",
     };
   }
-  const productId = Number(form.product);
-  if (!orderLevel && (!Number.isInteger(productId) || productId <= 0)) {
+  const productId = String(form.product || "").trim();
+  if (!orderLevel && !isUuid(productId)) {
     return {
       tab: "rules",
       message: form.type === "mix_match" ? "Choose a main trigger product." : "Select a product.",
@@ -52,6 +82,15 @@ export function validateDiscountForm(form, { orderLevel = false } = {}) {
   if (form.min_qty !== "" && form.max_qty !== "" && Number(form.min_qty) > Number(form.max_qty)) {
     return { tab: "limits", message: "Maximum quantity must be greater than or equal to minimum quantity." };
   }
+  if (mode === "create") {
+    const today = localIsoDate();
+    if (form.date_starts && form.date_starts < today) {
+      return { tab: "limits", message: "Start date must be today or later." };
+    }
+    if (form.date_expires && form.date_expires < today) {
+      return { tab: "limits", message: "Expiry date must be today or later." };
+    }
+  }
   if (form.date_starts && form.date_expires && form.date_starts > form.date_expires) {
     return { tab: "limits", message: "Expiry date must be on or after the start date." };
   }
@@ -59,7 +98,7 @@ export function validateDiscountForm(form, { orderLevel = false } = {}) {
 }
 
 export function buildDiscountPayload(form, { orderLevel = false } = {}) {
-  const productId = Number(form.product);
+  const productId = String(form.product || "").trim();
   const discountedIds = productIdList(form.discounted_products);
   const payload = {
     type: form.type,
@@ -84,6 +123,14 @@ export function buildDiscountPayload(form, { orderLevel = false } = {}) {
 function productIdList(value) {
   return String(value || "")
     .split(",")
-    .map(item => Number(item.trim()))
-    .filter(id => Number.isInteger(id) && id > 0);
+    .map(item => item.trim())
+    .filter(isUuid);
+}
+
+function isUuid(value) {
+  return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value);
+}
+
+function localIsoDate(date = new Date()) {
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
 }

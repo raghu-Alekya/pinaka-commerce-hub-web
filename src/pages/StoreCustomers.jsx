@@ -1,7 +1,9 @@
 import { useEffect, useMemo, useState } from "react";
+import { BackButton } from "../components/Buttons";
+import FilterDropdown from "../components/FilterDropdown";
 import Pagination from "../components/Pagination";
 import BentoDetailModal from "../components/BentoDetailModal";
-import { apiRequest } from "../api/http";
+import { apiRequest, pendingStoreRead } from "../api/http";
 import { isUuid } from "../api/storeDetails";
 import "../styles/store-customers.css";
 import { isGroceryStore } from "../utils/storeType";
@@ -15,9 +17,17 @@ function formatCustomerDate(value) {
   if (Number.isNaN(date.getTime())) return "—";
   return date.toLocaleDateString("en-US", {
     month: "short",
-    day: "numeric",
+    day: "2-digit",
     year: "numeric",
   });
+}
+
+function formatCustomerTimestamp(value) {
+  const formattedDate = formatCustomerDate(value);
+  if (formattedDate === "â€”") return formattedDate;
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return formattedDate;
+  return <span className="store-customer-timestamp"><span>{formattedDate}</span><small>{date.toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit", hour12: true })}</small></span>;
 }
 
 function responseCustomers(response) {
@@ -68,13 +78,14 @@ function normalizeCustomers(rows, customerType) {
 }
 
 async function fetchStoreCustomerType(merchantId, storeId, customerType) {
-  const response = customerType === "loyalty"
-    ? await apiRequest("/connector/api/v1/loyalty/get-all-customers", {
+  const requestKey = `store-customers:${customerType}:${merchantId}:${storeId}`;
+  const response = await pendingStoreRead(requestKey, () => customerType === "loyalty"
+    ? apiRequest("/connector/api/v1/loyalty/get-all-customers", {
         headers: { "x-merchant-id": merchantId, "x-store-id": storeId },
       })
-    : await apiRequest(`/connector/api/v1/stores/${encodeURIComponent(storeId)}/pay-later/customers`, {
+    : apiRequest(`/connector/api/v1/stores/${encodeURIComponent(storeId)}/pay-later/customers`, {
         headers: { "x-merchant-id": merchantId },
-      });
+      }));
   const responseRows = responseCustomers(response);
   const rows = customerType === "loyalty"
     ? responseRows.filter((customer) => customer.customer_type === "loyalty")
@@ -105,6 +116,7 @@ export default function StoreCustomers({
   // =========================================================
 
   const [search, setSearch] = useState("");
+  const [pointsFilter, setPointsFilter] = useState("");
   const [selectedCustomerType, setSelectedCustomerType] = useState("");
   const [selectedCustomer, setSelectedCustomer] = useState(null);
   const [showCreateForm, setShowCreateForm] = useState(false);
@@ -170,6 +182,7 @@ export default function StoreCustomers({
     if (customerType === "paylater" && !allowPayLater) return;
     setSelectedCustomerType(customerType);
     setSearch("");
+    setPointsFilter("");
     setCurrentPage(1);
     loadCustomerType(customerType);
     if (customerType === "loyalty" && allowPayLater) loadCustomerType("paylater");
@@ -207,10 +220,14 @@ export default function StoreCustomers({
       const matchesSearch =
         !search ||
         searchText.includes(search.toLowerCase());
+      const matchesPoints = selectedCustomerType !== "loyalty" || !pointsFilter
+        || (pointsFilter === "available" && Number(customer.available) > 0)
+        || (pointsFilter === "redeemed" && Number(customer.redeemed) > 0)
+        || (pointsFilter === "expired" && Number(customer.expired) > 0);
 
-      return matchesSearch;
+      return matchesSearch && matchesPoints;
     });
-  }, [customers, search, selectedCustomerType]);
+  }, [customers, search, selectedCustomerType, pointsFilter]);
 
   // =========================================================
   // PAGINATION
@@ -243,7 +260,7 @@ export default function StoreCustomers({
 
   useEffect(() => {
     setCurrentPage(1);
-  }, [search]);
+  }, [search, pointsFilter]);
 
   // =========================================================
   // KEEP PAGE VALID
@@ -279,6 +296,7 @@ export default function StoreCustomers({
 
   const clearFilters = () => {
     setSearch("");
+    setPointsFilter("");
     setCurrentPage(1);
   };
 
@@ -340,7 +358,7 @@ export default function StoreCustomers({
         {selectedCustomerType && (
           <div className="store-customers-header-actions">
             {selectedCustomerType === "paylater" && <button type="button" className="store-customers-create-btn" disabled={loading || creatingCustomer} onClick={() => { setCreateError(""); setShowCreateForm(true); }}><i className="bi bi-plus-lg" aria-hidden="true" />Create Customer</button>}
-            <button type="button" className="store-customers-back-btn" onClick={() => { setSelectedCustomerType(""); setSearch(""); setCurrentPage(1); }}><i className="bi bi-arrow-left" aria-hidden="true" />All customer types</button>
+            <BackButton onClick={() => { setSelectedCustomerType(""); setSearch(""); setCurrentPage(1); }}>All customer types</BackButton>
           </div>
         )}
 
@@ -397,6 +415,14 @@ export default function StoreCustomers({
               onChange={(event) => setSearch(event.target.value)}
             />
           </div>
+          {selectedCustomerType === "loyalty" && <div className="store-customer-points-filter">
+              <FilterDropdown aria-label="Filter loyalty customers by points" value={pointsFilter} onChange={(event) => setPointsFilter(event.target.value)}>
+                <option value="">All customers</option>
+                <option value="available">Available points</option>
+                <option value="redeemed">Redeemed points</option>
+                <option value="expired">Expired points</option>
+              </FilterDropdown>
+          </div>}
           <button
             type="button"
             className="store-customers-clear-btn"
@@ -593,7 +619,7 @@ function CustomerRow({ customer, onView, hasLoyalty = false, hasPayLater = false
         <td>{customer.redeemed ?? "—"}</td>
         <td>{customer.expired ?? "—"}</td>
         <td><strong className="store-customer-spent">{customer.available ?? "—"}</strong></td>
-        <td><span className="store-customer-date">{formatCustomerDate(customer.last_updated)}</span></td>
+        <td>{formatCustomerTimestamp(customer.last_updated)}</td>
       </>}
     </tr>
   );

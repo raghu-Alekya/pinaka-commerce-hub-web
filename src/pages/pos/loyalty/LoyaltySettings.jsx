@@ -1,14 +1,24 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Award } from "lucide-react";
+import { BackButton, PrimaryButton, SecondaryButton } from "../../../components/Buttons";
 import FiltersBar from "../../../components/FiltersBar";
 import ListActions from "../../../components/ListActions";
 import Pagination from "../../../components/Pagination";
 import StatusBadge from "../../../components/StatusBadge";
 import { ConfigHeader, usePosSettings } from "../shared";
-import { apiRequest } from "../../../api/http";
+import { apiRequest, pendingStoreRead } from "../../../api/http";
+import { loadStorePosConfiguration, saveStorePosConfiguration } from "../storePosConfiguration";
 import "./loyalty-settings.css";
 
+function formatLoyaltyTimestamp(value) {
+  if (!value) return "—";
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "—";
+  return <span className="loyalty-timestamp"><span>{date.toLocaleDateString("en-US", { month: "short", day: "2-digit", year: "numeric" })}</span><small>{date.toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit", hour12: true })}</small></span>;
+}
+
 const DEFAULT_SETTINGS = {
+  enabled: false,
   ratio_dollar: 10,
   ratio_point: 1,
   new_customer_points: 100,
@@ -58,6 +68,7 @@ export function LoyaltySettings() {
   const [tab, setTab] = useState("customers");
   const [customers, setCustomers] = useState([]);
   const [settings, setSettings] = useState(DEFAULT_SETTINGS);
+  const savedSettings = useRef(DEFAULT_SETTINGS);
   const [query, setQuery] = useState("");
   const [pointsFilter, setPointsFilter] = useState("");
   const [selectedCustomer, setSelectedCustomer] = useState(null);
@@ -66,6 +77,8 @@ export function LoyaltySettings() {
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(5);
   const [notice, setNotice] = useState("");
+  const [saveError, setSaveError] = useState("");
+  const [saving, setSaving] = useState(false);
 
   useEffect(() => {
     if (!notice) return undefined;
@@ -79,45 +92,53 @@ export function LoyaltySettings() {
   }), [merchantId, storeId]);
 
   useEffect(() => {
-    if (!merchantId || !storeId) return;
+    if (!storeId) return;
     let active = true;
+    if (tab === "customers") {
+      if (merchantId) {
+        pendingStoreRead(`loyalty-customers:${merchantId}:${storeId}`, () => apiRequest("/connector/api/v1/loyalty/get-all-customers", { headers }))
+          .then((response) => { if (active) setCustomers(Array.isArray(response?.data) ? response.data : []); })
+          .catch((error) => { if (active) setNotice(error?.message || "Unable to load loyalty customers."); });
+      }
+      return () => { active = false; };
+    }
     Promise.allSettled([
-      apiRequest("/connector/api/v1/loyalty/get-settings", { headers }),
-      apiRequest("/connector/api/v1/loyalty/get-all-customers", { headers }),
-    ]).then(([settingsResult, customersResult]) => {
+      pendingStoreRead(`store-loyalty:${storeId}`, () => loadStorePosConfiguration(storeId, "store_loyalty")),
+      merchantId ? pendingStoreRead(`loyalty-settings:${merchantId}:${storeId}`, () => apiRequest("/connector/api/v1/loyalty/get-settings", { headers })) : Promise.reject(new Error("Merchant ID unavailable")),
+    ]).then(([configurationResult, settingsResult]) => {
       if (!active) return;
       const settingsResponse = settingsResult.status === "fulfilled" ? settingsResult.value : null;
-      const customersResponse = customersResult.status === "fulfilled" ? customersResult.value : null;
-      const data = settingsResponse?.data || {};
-      setSettings((current) => ({
+      const data = configurationResult.status === "fulfilled" ? configurationResult.value : settingsResponse?.data || {};
+      const field = (name, key) => data?.[key] ?? data?.[name];
+      const current = savedSettings.current;
+      const loaded = {
         ...current,
-        ratio_dollar: data.ratio_dollar ?? current.ratio_dollar,
-        ratio_point: data.ratio_point ?? current.ratio_point,
-        new_customer_points: data.new_customer_points ?? current.new_customer_points,
-        default_points: data.default_points ?? current.default_points,
-        loyalty_tag: data.loyalty_tag ?? current.loyalty_tag,
-        expiry_days: data.expiry_days ?? current.expiry_days,
-        allow_expiry: data.expiry_days > 0,
-        calculation_mode: data.mode ?? current.calculation_mode,
-        min_spend: data.min_spend ?? current.min_spend,
-        max_spend: data.max_spend ?? current.max_spend,
-        redeem_point: data.redeem_point ?? current.redeem_point,
-        redeem_amt: data.redeem_amt ?? current.redeem_amt,
-        min_points: data.min_points ?? current.min_points,
-        max_points: data.max_points ?? current.max_points,
-        redeem_perc: data.redeem_perc ?? current.redeem_perc,
-        allow_redemption: Number(data.redeem_point ?? current.redeem_point) > 0 && Number(data.redeem_amt ?? current.redeem_amt) > 0,
-        allow_with_coupons: data.conflict_rule === "disable" ? false : data.conflict_rule === "enable" ? true : current.allow_with_coupons,
-      }));
-      setCustomers(Array.isArray(customersResponse?.data) ? customersResponse.data : []);
-      if (settingsResult.status === "rejected" && settingsResult.reason?.status !== 403) {
+        enabled: String(field("enabled", "enable_loyalty_points") ?? "no").toLowerCase() === "yes",
+        ratio_dollar: field("ratio_dollar", "pinaka_loyalty_ratio_dollar") ?? current.ratio_dollar,
+        ratio_point: field("ratio_point", "pinaka_loyalty_ratio_point") ?? current.ratio_point,
+        new_customer_points: field("new_customer_points", "pinaka_new_customer_points") ?? current.new_customer_points,
+        default_points: field("default_points", "pinaka_loyalty_default_points") ?? current.default_points,
+        loyalty_tag: field("loyalty_tag", "pinaka_loyalty_tag") ?? current.loyalty_tag,
+        expiry_days: field("expiry_days", "pinaka_loyalty_expiry_days") ?? current.expiry_days,
+        allow_expiry: Number(field("expiry_days", "pinaka_loyalty_expiry_days") ?? current.expiry_days) > 0,
+        calculation_mode: field("mode", "pinaka_loyalty_mode") ?? current.calculation_mode,
+        min_spend: field("min_spend", "pinaka_loyalty_min_spend") ?? current.min_spend,
+        max_spend: field("max_spend", "pinaka_loyalty_max_spend") ?? current.max_spend,
+        redeem_point: field("redeem_point", "pinaka_loyalty_redeem_point") ?? current.redeem_point,
+        redeem_amt: field("redeem_amt", "pinaka_loyalty_redeem_amt") ?? current.redeem_amt,
+        min_points: field("min_points", "pinaka_loyalty_min_points") ?? current.min_points,
+        max_points: field("max_points", "pinaka_loyalty_max_points") ?? current.max_points,
+        redeem_perc: field("redeem_perc", "pinaka_loyalty_redeem_perc") ?? current.redeem_perc,
+        allow_with_coupons: field("conflict_rule", "pinaka_loyalty_conflict_rule") === "disable" ? false : field("conflict_rule", "pinaka_loyalty_conflict_rule") === "enable" ? true : current.allow_with_coupons,
+      };
+      savedSettings.current = loaded;
+      setSettings(loaded);
+      if (configurationResult.status === "rejected" && settingsResult.status === "rejected" && settingsResult.reason?.status !== 403) {
         setNotice(settingsResult.reason?.message || "Unable to load loyalty settings.");
-      } else if (settingsResult.status === "rejected") {
-        setNotice("Loyalty is disabled. Review the settings and click Save Settings to enable it.");
       }
     });
     return () => { active = false; };
-  }, [merchantId, storeId, headers]);
+  }, [merchantId, storeId, headers, tab]);
 
   const filteredCustomers = useMemo(() => {
     const normalizedQuery = query.trim().toLowerCase();
@@ -143,43 +164,58 @@ export function LoyaltySettings() {
 
   const updateField = (event) => {
     const { name, value, type, checked } = event.target;
-    setSettings((current) => ({ ...current, [name]: type === "checkbox" ? checked : value }));
+    setSettings((current) => ({ ...current, [name]: type === "checkbox" ? checked : value,
+      ...(name === "expiry_days" ? { allow_expiry: Number(value) > 0 } : {}),
+    }));
+    setNotice("");
+    setSaveError("");
+  };
+
+  const reset = () => {
+    setSettings({ ...savedSettings.current });
+    setSaveError("");
     setNotice("");
   };
 
   const save = async (event) => {
     event.preventDefault();
-    await apiRequest("/connector/api/v1/loyalty/update-settings", {
-      method: "POST",
-      headers,
-      body: {
-        enable_loyalty_points: "yes",
-        pinaka_loyalty_ratio_dollar: Number(settings.ratio_dollar),
-        pinaka_loyalty_ratio_point: Number(settings.ratio_point),
-        pinaka_new_customer_points: Number(settings.new_customer_points),
-        pinaka_loyalty_default_points: Number(settings.default_points),
-        pinaka_loyalty_tag: settings.loyalty_tag,
-        pinaka_loyalty_expiry_days: settings.allow_expiry ? Number(settings.expiry_days) : 0,
-        pinaka_loyalty_mode: settings.calculation_mode,
-        pinaka_loyalty_min_spend: Number(settings.min_spend),
-        pinaka_loyalty_max_spend: Number(settings.max_spend),
-        // Keep the configured ratio even when redemption is disabled. The
-        // toggle controls eligibility; it must not erase the administrator's
-        // redemption settings on save.
-        pinaka_loyalty_redeem_point: Number(settings.redeem_point),
-        pinaka_loyalty_redeem_amt: Number(settings.redeem_amt),
-        pinaka_loyalty_min_points: Number(settings.min_points),
-        pinaka_loyalty_max_points: Number(settings.max_points),
-        pinaka_loyalty_redeem_perc: Number(settings.redeem_perc),
-        pinaka_loyalty_conflict_rule: settings.allow_with_coupons ? "enable" : "disable",
-      },
-    });
-    setNotice("Loyalty settings saved.");
-  };
-
-  const reset = () => {
-    setSettings(DEFAULT_SETTINGS);
-    setNotice("Settings restored to the sample values.");
+    if (saving) return;
+    setSaving(true);
+    setSaveError("");
+    try {
+      const payload = {
+          enable_loyalty_points: settings.enabled ? "yes" : "no",
+          pinaka_loyalty_ratio_dollar: Number(settings.ratio_dollar),
+          pinaka_loyalty_ratio_point: Number(settings.ratio_point),
+          pinaka_new_customer_points: Number(settings.new_customer_points),
+          pinaka_loyalty_default_points: Number(settings.default_points),
+          pinaka_loyalty_tag: settings.loyalty_tag,
+          pinaka_loyalty_expiry_days: settings.allow_expiry ? Number(settings.expiry_days) : 0,
+          pinaka_loyalty_mode: settings.calculation_mode,
+          pinaka_loyalty_min_spend: Number(settings.min_spend),
+          pinaka_loyalty_max_spend: Number(settings.max_spend),
+          pinaka_loyalty_redeem_point: Number(settings.redeem_point),
+          pinaka_loyalty_redeem_amt: Number(settings.redeem_amt),
+          pinaka_loyalty_min_points: Number(settings.min_points),
+          pinaka_loyalty_max_points: Number(settings.max_points),
+          pinaka_loyalty_redeem_perc: Number(settings.redeem_perc),
+          pinaka_loyalty_conflict_rule: settings.allow_with_coupons ? "enable" : "disable",
+      };
+      await saveStorePosConfiguration(storeId, "store_loyalty", payload);
+      const stored = await loadStorePosConfiguration(storeId, "store_loyalty");
+      if (String(stored?.enable_loyalty_points ?? "") !== payload.enable_loyalty_points
+        || Number(stored?.pinaka_loyalty_ratio_dollar) !== payload.pinaka_loyalty_ratio_dollar
+        || String(stored?.pinaka_loyalty_tag ?? "") !== payload.pinaka_loyalty_tag
+        || String(stored?.pinaka_loyalty_mode ?? "") !== payload.pinaka_loyalty_mode) {
+        throw new Error("Loyalty settings could not be verified in store_pos_configurations.");
+      }
+      savedSettings.current = { ...settings };
+      setNotice("Loyalty settings saved.");
+    } catch (error) {
+      setSaveError(error?.message || "Unable to save loyalty settings.");
+    } finally {
+      setSaving(false);
+    }
   };
 
   return (
@@ -192,9 +228,7 @@ export function LoyaltySettings() {
               <div><h2>Loyalty Customer Details</h2><p>Customer point balance and transaction history.</p></div>
             </div>
             <div className="pc-heading-actions">
-              <button type="button" className="pc-button" onClick={() => setSelectedCustomer(null)}>
-                <i className="bi bi-arrow-left" aria-hidden="true" /> Back to Loyalty Points
-              </button>
+              <BackButton onClick={() => setSelectedCustomer(null)}>Back to Loyalty Points</BackButton>
             </div>
           </header>
           <div className="loyalty-summary-grid">
@@ -261,6 +295,7 @@ export function LoyaltySettings() {
             <button type="button" role="tab" aria-selected={tab === "settings"} className={tab === "settings" ? "active" : ""} onClick={() => setTab("settings")}>Loyalty Settings</button>
           </div>
           {notice && <div className="loyalty-success" role="status">{notice}</div>}
+          {saveError && <div className="loyalty-alert" role="alert">{saveError}</div>}
           {tab === "customers" ? (
             <section className="loyalty-card">
               <FiltersBar
@@ -292,32 +327,29 @@ export function LoyaltySettings() {
           ) : (
             <form className="loyalty-settings-form" onSubmit={save} autoComplete="off">
           <section className="loyalty-card">
-            <h2 className="loyalty-section-title"><Award size={20} /> Loyalty Program Settings</h2>
+            <label className="loyalty-field loyalty-field-wide loyalty-checkbox-field"><span>Enable Loyalty Points</span><span className="loyalty-checkbox-control"><input type="checkbox" name="enabled" checked={settings.enabled} onChange={updateField} /> {settings.enabled ? "Enabled" : "Disabled"}</span></label>
+          </section>
+          <section className="loyalty-card">
+            <h2 className="loyalty-section-title"><Award size={20} /> Earning Settings</h2>
             <div className="loyalty-form-grid">
               <div className="loyalty-field loyalty-field-wide"><label>Earning Ratio <b>*</b></label><div className="loyalty-ratio"><span>{currencySymbol}</span><input type="number" min="0" step="1" name="ratio_dollar" value={settings.ratio_dollar} onChange={updateField} required /><span>=</span><input type="number" min="0" step="1" name="ratio_point" value={settings.ratio_point} onChange={updateField} required /><span>point(s)</span></div><small>Example: spend {currencySymbol}{settings.ratio_dollar} to earn {settings.ratio_point} point(s).</small></div>
               <NumberField label="New Customer Reward Points" name="new_customer_points" value={settings.new_customer_points} onChange={updateField} help="Points awarded to newly registered customers." />
-              <NumberField label="Default Loyalty Points" name="default_points" value={settings.default_points} onChange={updateField} help="Default points configured for the loyalty program." />
-              <NumberField label="Points Expiry (Days)" name="expiry_days" value={settings.expiry_days} onChange={updateField} help="Number of days before points expire." disabled={!settings.allow_expiry} />
-              <ToggleField label="Allow Points Expiry" name="allow_expiry" checked={settings.allow_expiry} onChange={updateField} help="Enable expiry for loyalty points." />
-              <div className="loyalty-field"><label>Points Calculation Mode <b>*</b></label><div className="loyalty-radio-options"><label><input type="radio" name="calculation_mode" value="order" checked={settings.calculation_mode === "order"} onChange={updateField} /> Order Level</label><label><input type="radio" name="calculation_mode" value="item" checked={settings.calculation_mode === "item"} onChange={updateField} /> Item Level</label></div><small>Choose how loyalty points are calculated.</small></div>
-              <label className="loyalty-field"><span>Loyalty Tag Name</span><input name="loyalty_tag" value={settings.loyalty_tag} onChange={updateField} /><small>Tag used to identify loyalty point products.</small></label>
+              <NumberField label="Points Expiry (Days)" name="expiry_days" value={settings.expiry_days} onChange={updateField} help="Number of days before points expire." />
               <NumberField label={`Minimum Amount to Earn (${currencySymbol})`} name="min_spend" value={settings.min_spend} onChange={updateField} help="Minimum spend required to earn points." />
               <NumberField label={`Maximum Amount to Earn (${currencySymbol})`} name="max_spend" value={settings.max_spend} onChange={updateField} help="Spends above this amount will not earn extra points." />
+              <div className="loyalty-field"><label>Points Calculation Mode <b>*</b></label><div className="loyalty-radio-options"><label><input type="radio" name="calculation_mode" value="order" checked={settings.calculation_mode === "order"} onChange={updateField} /> Order Level</label><label><input type="radio" name="calculation_mode" value="item" checked={settings.calculation_mode === "item"} onChange={updateField} /> Item Level</label></div><small>Choose how loyalty points are calculated.</small></div>
+              <label className="loyalty-field"><span>Loyalty Tag Name <b>*</b></span><input name="loyalty_tag" value={settings.loyalty_tag} onChange={updateField} required /><small>Tag used to identify loyalty point products.</small></label>
             </div>
           </section>
 
           <section className="loyalty-card">
-            <h2 className="loyalty-section-title"><i className="bi bi-gift" /> Redemption Settings</h2>
+            <h2 className="loyalty-section-title"><i className="bi bi-gift" /> Redeem Settings</h2>
             <div className="loyalty-form-grid">
-              <div className="loyalty-field loyalty-field-wide"><label>Redemption Ratio <b>*</b></label><div className="loyalty-ratio"><input type="number" min="0" step="1" name="redeem_point" value={settings.redeem_point} onChange={updateField} required /><span>point(s) =</span><span>{currencySymbol}</span><input type="number" min="0" step="1" name="redeem_amt" value={settings.redeem_amt} onChange={updateField} required /></div><small>Example: {settings.redeem_point} points = {currencySymbol}{settings.redeem_amt}.</small></div>
-              <ToggleField label="Allow Redemption" name="allow_redemption" checked={settings.allow_redemption} onChange={updateField} help="Enable customers to redeem points." />
-              <NumberField label="Minimum Redemption Points" name="min_points" value={settings.min_points} onChange={updateField} help="Minimum points required for redemption." disabled={!settings.allow_redemption} />
-              <NumberField label="Maximum Redemption per Order" name="max_points" value={settings.max_points} onChange={updateField} help="Maximum points that can be redeemed in one order." disabled={!settings.allow_redemption} />
-              <NumberField label="Maximum Redemption (% of order)" name="redeem_perc" value={settings.redeem_perc} onChange={updateField} help="Cap the share of order value paid with points." disabled={!settings.allow_redemption} />
-              <ToggleField label="Allow Loyalty with Coupons?" name="allow_with_coupons" checked={settings.allow_with_coupons} onChange={updateField} help="Customers can earn loyalty points when coupons are applied." />
+              <div className="loyalty-field loyalty-field-wide"><label>Redeem Ratio <b>*</b></label><div className="loyalty-ratio"><input type="number" min="0" step="1" name="redeem_point" value={settings.redeem_point} onChange={updateField} required /><span>point(s) =</span><span>{currencySymbol}</span><input type="number" min="0" step="1" name="redeem_amt" value={settings.redeem_amt} onChange={updateField} required /></div><small>Example: {settings.redeem_point} points = {currencySymbol}{settings.redeem_amt}.</small></div>
+              <label className="loyalty-field loyalty-field-wide loyalty-checkbox-field"><span>Allow Loyalty with Coupons?</span><span className="loyalty-checkbox-control"><input type="checkbox" name="allow_with_coupons" checked={settings.allow_with_coupons} onChange={updateField} /> Enable</span><small>If enabled, customers can still earn loyalty points when coupons or discounts are used.</small></label>
             </div>
           </section>
-          <div className="loyalty-form-actions"><button type="button" className="loyalty-cancel" onClick={reset}>Reset</button><button type="submit" className="loyalty-save">Save Settings</button></div>
+          <div className="loyalty-form-actions"><SecondaryButton type="button" onClick={reset}>Reset</SecondaryButton><PrimaryButton type="submit">Save Settings</PrimaryButton></div>
             </form>
           )}
         </>
@@ -328,10 +360,6 @@ export function LoyaltySettings() {
 
 function NumberField({ label, name, value, onChange, help, disabled = false }) {
   return <label className={`loyalty-field${disabled ? " is-disabled" : ""}`}><span>{label} <b>*</b></span><input type="number" min="0" step="1" name={name} value={value} onChange={onChange} required disabled={disabled} /><small>{help}</small></label>;
-}
-
-function ToggleField({ label, name, checked, onChange, help }) {
-  return <label className="loyalty-toggle-field"><span className="loyalty-toggle-copy"><strong>{label}</strong><small>{help}</small></span><span className="loyalty-switch"><input type="checkbox" name={name} checked={checked} onChange={onChange} /><span /></span></label>;
 }
 
 function DetailField({ label, value }) {
@@ -345,8 +373,8 @@ function CustomerRow({ customer, onView }) {
     <td>{customer.credited ?? "—"}</td>
     <td>{customer.redeemed ?? "—"}</td>
     <td>{customer.expired ?? "—"}</td>
-    <td><strong>{customer.available ?? "—"}</strong></td>
-    <td>{customer.last_updated || "—"}</td>
+    <td>{customer.available ?? "—"}</td>
+    <td>{formatLoyaltyTimestamp(customer.last_updated)}</td>
     <td><ListActions onView={onView} viewLabel={`View loyalty details for ${customer.name || customer.contact || "customer"}`} /></td>
   </tr>;
 }

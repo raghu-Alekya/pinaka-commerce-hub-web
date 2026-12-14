@@ -1,6 +1,7 @@
 import { pendingStoreRead } from "../api/http";
 import { loadLocations } from "../data/locations";
 import { EmployeeToast } from "../components/EmployeeFeedback";
+import { BackButton, PrimaryButton, SecondaryButton } from "../components/Buttons";
 import React, { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import PhoneInputModule from "react-phone-input-2";
@@ -23,6 +24,7 @@ import {
 import "../styles/add-employee.css";
 import FilterDropdown from "../components/FilterDropdown";
 import { CalendarField } from "./Merchants";
+import ImageSourcePicker from "../components/ImageSourcePicker";
 import { createEmployee } from "../api/employees";
 import { uploadStoreMedia } from "../api/media";
 import { listMerchants } from "../api/merchants";
@@ -110,6 +112,7 @@ export default function AddEmployee() {
   // Profile image preview
   const [profileImage, setProfileImage] = useState(null);
   const [profileImageFile, setProfileImageFile] = useState(null);
+  const [profileImageUrl, setProfileImageUrl] = useState("");
 
   const [formData, setFormData] = useState({
     employeeCode: "",
@@ -259,7 +262,9 @@ export default function AddEmployee() {
         return "";
 
       case "pinCode":
-        return trimmed ? "" : "Postal Code is required.";
+        if (!trimmed) return "Postal Code is required.";
+        if (!/^\d{1,20}$/.test(trimmed)) return "Postal Code must contain digits only and cannot exceed 20 digits.";
+        return "";
 
       case "country":
         if (!trimmed) return "Country is required.";
@@ -422,6 +427,8 @@ export default function AddEmployee() {
     const nextValue =
       name === "employeeLoginPin"
         ? value.replace(/\D/g, "").slice(0, 6)
+        : name === "pinCode"
+          ? value.replace(/\D/g, "").slice(0, 20)
         : type === "checkbox"
           ? checked
           : value;
@@ -451,8 +458,7 @@ export default function AddEmployee() {
      PROFILE IMAGE UPLOAD
   ========================================================= */
 
-  const handleProfileUpload = (e) => {
-    const file = e.target.files?.[0];
+  const handleProfileUpload = (file) => {
 
     if (!file) {
       return;
@@ -461,18 +467,17 @@ export default function AddEmployee() {
     // Check image type
     if (!file.type.startsWith("image/")) {
       setSubmitError("Please select a JPG or PNG image.");
-      e.target.value = "";
       return;
     }
 
     // Maximum 2MB
     if (file.size > 2 * 1024 * 1024) {
       setSubmitError("Image size must be less than 2MB.");
-      e.target.value = "";
       return;
     }
 
     setProfileImageFile(file);
+    setProfileImageUrl("");
     // Create preview URL
     const reader = new FileReader();
     reader.onload = () => setProfileImage(reader.result);
@@ -522,6 +527,8 @@ export default function AddEmployee() {
         if (!validStoreAssignment) throw new Error("Assign the employee to a store before saving a profile photo to Media.");
         const media = await uploadStoreMedia(validStoreAssignment.store, profileImageFile, { caption: "Employee profile photo" });
         await createEmployee({ ...formData, profileImageUrl: media.url }, storeAssignments);
+      } else if (profileImageUrl) {
+        await createEmployee({ ...formData, profileImageUrl }, storeAssignments);
       } else {
         await createEmployee(formData, storeAssignments);
       }
@@ -535,6 +542,18 @@ export default function AddEmployee() {
       setIsSaving(false);
     }
   };
+
+  const selectLibraryPhoto = (media) => {
+    if (!media?.url) return;
+    setProfileImage(media.url);
+    setProfileImageFile(null);
+    setProfileImageUrl(media.url);
+    setSubmitError("");
+  };
+
+  const profilePhotoStoreId = storeAssignments.find((assignment) =>
+    /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(String(assignment.store || "")),
+  )?.store;
 
   /* =========================================================
      BACK
@@ -553,9 +572,7 @@ export default function AddEmployee() {
       ===================================================== */}
 
       <header className="sf-topbar add-employee-topbar">
-        <button type="button" className="sf-back-link" onClick={handleBack}>
-          <i className="bi bi-arrow-left" aria-hidden="true" /> Employees
-        </button>
+        <BackButton className="sf-back-link" onClick={handleBack}>Employees</BackButton>
         <span>/</span>
         <strong>Add Employee</strong>
         <span className="sf-topbar-spacer" />
@@ -746,6 +763,7 @@ export default function AddEmployee() {
                 <FormField
                   label="Postal Code" required name="pinCode" placeholder="Enter postal code"
                   value={formData.pinCode} onChange={handleChange} error={errors.pinCode}
+                  inputMode="numeric" maxLength={20}
                 />
               </div>
             </section>
@@ -786,25 +804,9 @@ export default function AddEmployee() {
                 {/* UPLOAD */}
 
                 <div>
-                  <button
-                    type="button"
-                    className="upload-photo-btn"
-                    onClick={() =>
-                      document.getElementById("employee-photo").click()
-                    }
-                  >
-                    <Upload size={17} />
-
-                    {profileImage ? "Change Photo" : "Upload Photo"}
-                  </button>
-
-                  <input
-                    id="employee-photo"
-                    type="file"
-                    accept="image/jpeg,image/jpg,image/png"
-                    hidden
-                    onChange={handleProfileUpload}
-                  />
+                  <ImageSourcePicker storeId={profilePhotoStoreId} accept="image/jpeg,image/jpg,image/png" triggerClassName="upload-photo-btn" ariaLabel="Choose employee profile photo source" mediaUnavailableMessage="Assign the employee to a store before choosing a photo from its Media Library." onLocalFiles={(files) => handleProfileUpload(files[0])} onMediaSelect={selectLibraryPhoto}>
+                    <Upload size={17} />{profileImage ? "Change Photo" : "Upload Photo"}
+                  </ImageSourcePicker>
 
                   <div className="upload-help">JPG, PNG (Max 2MB)</div>
                 </div>
@@ -950,21 +952,13 @@ export default function AddEmployee() {
           <EmployeeToast message={submitError || successMessage} onClose={() => { setSubmitError(""); setSuccessMessage(""); }} />
 
 
-          <button
-            type="button"
-            className="cancel-employee-btn"
-            onClick={handleBack}
-          >
+          <SecondaryButton onClick={handleBack}>
             Cancel
-          </button>
+          </SecondaryButton>
 
-          <button
-            type="submit"
-            className="save-employee-btn"
-            disabled={isSaving}
-          >
+          <PrimaryButton type="submit" disabled={isSaving}>
             {isSaving ? "Saving..." : "Save Employee"}
-          </button>
+          </PrimaryButton>
         </div>
       </form>
     </div>

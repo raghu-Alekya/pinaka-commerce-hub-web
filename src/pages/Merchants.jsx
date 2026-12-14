@@ -21,12 +21,11 @@ import { useNavigate, useSearchParams } from "react-router-dom";
 import { CalendarDays, ChevronLeft, ChevronRight, Download } from "lucide-react";
 import { listMerchants, getMerchant, updateMerchantStatus, deleteMerchant, isSubscriptionExpired } from "../api/merchants";
 import { storeTypesApi } from "../api/storeTypes";
-import { listMerchantEmployees, getEmployee, updateEmployee } from "../api/employees";
+import { listMerchantEmployees, getEmployee, updateEmployeeStatus } from "../api/employees";
 import { api, ApiError, pendingStoreRead } from "../api/http";
 import { devicesApi } from "../api/devices";
-import { storeListFromResponse, normalizeStore } from "../api/stores";
-import { getStoreDeviceMappings } from "../api/storeDeviceMappings";
 import Pagination from "../components/Pagination";
+import { BackButton, PrimaryButton } from "../components/Buttons";
 import ListActions from "../components/ListActions";
 import { useAuth } from "../auth/AuthContext";
 import FiltersBar from "../components/FiltersBar";
@@ -39,9 +38,9 @@ import { formatPhoneDisplay } from "../utils/formatPhoneDisplay";
 import { countryNameFor, loadLocations } from "../data/locations";
 
 function readValue(value) {
-  if (value === null || value === undefined || value === '') return '—';
-  if (typeof value === 'boolean') return value ? 'Yes' : 'No';
-  return typeof value === 'object' ? (value.name || value.label || '—') : String(value);
+  if (value === null || value === undefined || (typeof value === "string" && ["", "—", "–", "-"].includes(value.trim()))) return "Not provided";
+  if (typeof value === "boolean") return value ? "Yes" : "No";
+  return typeof value === "object" ? (value.name || value.label || "Not provided") : String(value);
 }
 function ViewSection({ title, subtitle, children, actions }) {
   const heading = subtitle
@@ -92,8 +91,6 @@ function MerchantReadOnly({ merchantId, merchant, onBack, onSaveEmployee, onSave
   const [deviceDeleteError, setDeviceDeleteError] = useState("");
   const [createdDevices,setCreatedDevices]=useState([]);
   const [apiDevices, setApiDevices] = useState([]);
-  const [apiStores, setApiStores] = useState([]);
-  const [apiStoreMappings, setApiStoreMappings] = useState([]);
   const [devicesLoading, setDevicesLoading] = useState(false);
   const [devicesError, setDevicesError] = useState('');
   const [vendorFlow, setVendorFlow] = useState(null);
@@ -187,8 +184,6 @@ function MerchantReadOnly({ merchantId, merchant, onBack, onSaveEmployee, onSave
   const [error, setError] = useState('');
   const [attempt, setAttempt] = useState(0);
   const [apiEmployees, setApiEmployees] = useState(null);
-  const [registeredDeviceCount, setRegisteredDeviceCount] = useState(null);
-  const [registeredEmployeeCount, setRegisteredEmployeeCount] = useState(null);
   const [employeesLoading, setEmployeesLoading] = useState(false);
   const [employeesError, setEmployeesError] = useState('');
   const [allSubscriptions, setAllSubscriptions] = useState([]);
@@ -196,12 +191,15 @@ function MerchantReadOnly({ merchantId, merchant, onBack, onSaveEmployee, onSave
   const [masterStoreTypes, setMasterStoreTypes] = useState([]);
 
   useEffect(() => {
+    if (activeTab !== 'subscription') return undefined;
     let active = true;
-    storeTypesApi.getAll().then(response => {
-      if (active) setMasterStoreTypes(response.storeTypes || []);
-    }).catch(() => {});
+    pendingStoreRead('merchant-detail-store-types', () => storeTypesApi.getAll())
+      .then(response => {
+        if (active) setMasterStoreTypes(response.storeTypes || []);
+      })
+      .catch(() => {});
     return () => { active = false; };
-  }, []);
+  }, [activeTab]);
 
   useEffect(() => {
     if (draft) { setLoading(false); setError(''); return; }
@@ -274,34 +272,6 @@ async function openEmployeeEdit(employee) {
     });
     return () => { active = false; };
   }, [apiMerchantId, activeTab]);
-  useEffect(() => {
-    let active = true;
-    if (activeTab !== 'devices' || !apiMerchantId) return;
-    pendingStoreRead(`merchant-stores:${apiMerchantId}`, () => api.get(`/merchants/${encodeURIComponent(apiMerchantId)}/stores`)).then(response => {
-      const rows = storeListFromResponse(response).map(normalizeStore);
-      if (!active) return;
-      const merchantRows = (Array.isArray(rows) ? rows : []).filter(store => {
-        const owner = store.merchantId || store.merchant_id;
-        return owner != null && String(owner) === String(apiMerchantId);
-      });
-      setApiStores(merchantRows);
-      return Promise.all(merchantRows.map(async store => {
-        const storeId = store.id || store.uuid || store.storeUUID || store.storeUuid || store.store_uuid || store.storeId || store.store_id;
-        if (!storeId) return [];
-        try {
-          const mappings = await pendingStoreRead(`store-mappings:${storeId}`, () => getStoreDeviceMappings(storeId));
-          return mappings.map(mapping => ({ ...mapping, mappedStoreId: storeId }));
-        } catch {
-          return [];
-        }
-      })).then(groups => {
-        if (active) setApiStoreMappings(groups.flat());
-      });
-    }).catch(() => {
-      if (active) { setApiStores([]); setApiStoreMappings([]); }
-    });
-    return () => { active = false; };
-  }, [apiMerchantId, activeTab]);
   const saved = draft || raw._onboarding;
   const summary = { ...(result?.merchant || {}), ...(merchant || {}) };
   const contact = saved?.merchant || raw;
@@ -323,19 +293,6 @@ async function openEmployeeEdit(employee) {
     });
     return () => { active = false; };
   }, [activeTab, loading, result, needsSubscriptionFallback, needsPlanFallback]);
-  useEffect(() => {
-    if (activeTab !== 'subscription' || loading || !apiMerchantId) return;
-    let active = true;
-    Promise.all([
-      pendingStoreRead(`devices:${apiMerchantId}`, () => devicesApi.listAllByMerchantId(apiMerchantId)).catch(() => null),
-      pendingStoreRead(`employees:${apiMerchantId}`, () => listMerchantEmployees(apiMerchantId)).catch(() => null),
-    ]).then(([deviceRows, employeeRows]) => {
-      if (!active) return;
-      if (Array.isArray(deviceRows)) setRegisteredDeviceCount(deviceRows.length);
-      if (Array.isArray(employeeRows)) setRegisteredEmployeeCount(employeeRows.length);
-    });
-    return () => { active = false; };
-  }, [activeTab, loading, apiMerchantId]);
   const subStoreType = subscription.storeType || subscription.store_type || subPlan.storeType || subPlan.store_type || raw.storeType || {};
 
   const subMatch = useMemo(() => {
@@ -538,19 +495,11 @@ async function openEmployeeEdit(employee) {
   const addressLine2 = contact.addressLine2 || contact.address_line2 || raw.addressLine2 || raw.address_line2 || address.addressLine2 || address.address_line2;
   const fullAddress = [addressLine1, addressLine2].filter(Boolean).join(', ');
   const displayMerchantCode = raw.merchant_code || raw.merchantId || summary.merchantId || contact.code || raw.code || raw.merchantCode || summary.id || merchantId;
-  const merchantStores = [...stores, ...apiStores.filter(store => {
-    const owner = store.merchantId || store.merchant_id;
-    return owner == null || String(owner) === String(apiMerchantId);
-  })];
+  const merchantStores = stores;
   const storeName = device => {
     const storeValue = device.storeName || device.store_name || (typeof device.store === 'object' ? device.store.name || device.store.storeName : device.store);
     if (storeValue && !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(String(storeValue))) return String(storeValue);
-    const deviceId = device.id || device.uuid || device.deviceUuid || device.device_uuid;
-    const matchingMapping = apiStoreMappings.find(mapping => {
-      const mappedDeviceId = mapping.deviceId || mapping.device_id || mapping.device?.id || mapping.device?.device_id;
-      return deviceId != null && mappedDeviceId != null && String(mappedDeviceId).toLowerCase() === String(deviceId).toLowerCase();
-    });
-    const deviceStoreId = device.storeId || device.store_id || (typeof device.store === 'object' ? device.store.id || device.store.storeId || device.store.store_id : device.store) || matchingMapping?.mappedStoreId;
+    const deviceStoreId = device.storeId || device.store_id || (typeof device.store === 'object' ? device.store.id || device.store.storeId || device.store.store_id : device.store);
     const matchedStore = merchantStores.find(store =>
       [store.id, store._id, store.uuid, store.storeUUID, store.storeUuid, store.store_uuid,
         store.storeId, store.store_id, store.code, store.storeCode, store.store_code]
@@ -572,7 +521,8 @@ async function openEmployeeEdit(employee) {
       .merchant-readonly .merchant-view-fields dt{font-weight:500;color:#7c8495;font-size:13px;margin-bottom:5px;}
       .merchant-readonly .merchant-view-fields dd{margin:0;color:#17233e;font-size:15px;overflow-wrap:anywhere;}
       .merchant-readonly .merchant-view-empty{padding:16px 20px;color:#7c8495;margin:0;}
-      .merchant-readonly .merchant-view-back{display:inline-flex;align-items:center;gap:7px;border:0;background:none;color:#5143bc;padding:0;font:inherit;font-weight:600;cursor:pointer;}
+      .merchant-readonly .merchant-view-back.pch-button{display:inline-flex;align-items:center;justify-content:flex-start;gap:7px;min-width:0;min-height:0;border:0;border-radius:0;background:none;color:#5143bc;padding:0;font:inherit;font-weight:600;box-shadow:none;cursor:pointer;}
+      .merchant-readonly .merchant-view-back.pch-button:hover:not(:disabled){border-color:transparent;background:transparent;}
       .merchant-readonly .merchant-view-back:focus-visible{outline:3px solid #b9adff;outline-offset:2px;}
       .merchant-readonly .merchant-view-section details{padding:14px 20px;border-top:1px solid #edf0f4;}
       .merchant-readonly .merchant-view-section summary{cursor:pointer;color:#5143bc;}
@@ -581,17 +531,17 @@ async function openEmployeeEdit(employee) {
     `}</style>
     <header className="merchant-view-topbar">
       {activeTab === "vendors" && vendorFlow ? (
-        <><button type="button" className="merchant-view-back" onClick={() => vendorBackRef.current?.()}><i className="bi bi-arrow-left" /> Vendors</button><span>/</span><strong>{vendorFlow === "create" ? "Add New Vendor" : "Add Existing Vendor"}</strong></>
+        <><BackButton className="merchant-view-back" onClick={() => vendorBackRef.current?.()}>Vendors</BackButton><span>/</span><strong>{vendorFlow === "create" ? "Add New Vendor" : "Add Existing Vendor"}</strong></>
       ) : activeTab === "tenders" && tenderFlow ? (
-        <><button type="button" className="merchant-view-back" onClick={() => tenderBackRef.current?.()}><i className="bi bi-arrow-left" /> Tenders</button><span>/</span><strong>Add Existing Tender</strong></>
+        <><BackButton className="merchant-view-back" onClick={() => tenderBackRef.current?.()}>Tenders</BackButton><span>/</span><strong>Add Existing Tender</strong></>
       ) : activeTab === "employees" && addingEmployee ? (
-        <><button type="button" className="merchant-view-back" onClick={() => setAddingEmployee(false)}><i className="bi bi-arrow-left" /> Employees</button><span>/</span><strong>Add Employee</strong></>
+        <><BackButton className="merchant-view-back" onClick={() => setAddingEmployee(false)}>Employees</BackButton><span>/</span><strong>Add Employee</strong></>
       ) : activeTab === "employees" && editingEmployee ? (
-        <><button type="button" className="merchant-view-back" onClick={() => setEditingEmployee(null)}><i className="bi bi-arrow-left" /> Employees</button><span>/</span><strong>Edit Employee</strong></>
+        <><BackButton className="merchant-view-back" onClick={() => setEditingEmployee(null)}>Employees</BackButton><span>/</span><strong>Edit Employee</strong></>
       ) : activeTab === "devices" && (addingDevice || editingDevice) ? (
-        <><button type="button" className="merchant-view-back" onClick={() => { setAddingDevice(false); setEditingDevice(null); }}><i className="bi bi-arrow-left" /> Devices</button><span>/</span><strong>{editingDevice ? "Edit Device" : "Add Device"}</strong></>
+        <><BackButton className="merchant-view-back" onClick={() => { setAddingDevice(false); setEditingDevice(null); }}>Devices</BackButton><span>/</span><strong>{editingDevice ? "Edit Device" : "Add Device"}</strong></>
       ) : (
-        <button type="button" className="merchant-view-back" onClick={onBack}><i className="bi bi-arrow-left" /> Merchants</button>
+        <BackButton className="merchant-view-back" onClick={onBack}>Merchants</BackButton>
       )}
     </header>
     <div className="merchant-view-layout">
@@ -628,9 +578,9 @@ async function openEmployeeEdit(employee) {
           ['End Date', displayRenewalDate],
           ['Registered Stores', stores.length > 0 ? stores.length : (subMatch?.stores ?? summary.stores ?? raw.storeCount ?? (Array.isArray(raw.stores) ? raw.stores.length : 0))],
           ['Store Allowance', displayStoreAllowance],
-          ['Registered Devices', devices.length > 0 ? devices.length : (registeredDeviceCount ?? subMatch?.devices ?? raw.deviceCount ?? (Array.isArray(raw.devices) ? raw.devices.length : 0))],
+          ['Registered Devices', devices.length > 0 ? devices.length : (subMatch?.devices ?? raw.deviceCount ?? response.deviceCount ?? summary.deviceCount ?? (Array.isArray(raw.devices) ? raw.devices.length : 0))],
           ['Device Allowance', displayDeviceAllowance],
-          ['Registered Employees', employees.length > 0 ? employees.length : (registeredEmployeeCount ?? subMatch?.employees ?? (Array.isArray(employeeRecords) ? employees.length : saved?.employeeCount ?? raw.employeeCount ?? summary.employeeCount ?? 0))],
+          ['Registered Employees', employees.length > 0 ? employees.length : (subMatch?.employees ?? saved?.employeeCount ?? raw.employeeCount ?? response.employeeCount ?? summary.employeeCount ?? (Array.isArray(employeeRecords) ? employeeRecords.length : 0))],
           ['Employee Allowance', displayEmployeeAllowance],
         ]} /></ViewSection>
       </div>
@@ -669,9 +619,7 @@ async function openEmployeeEdit(employee) {
           <h2>Add Employee</h2>
           <p>Enter the basic details of the employee.</p>
         </div>
-        <button type="button" className="store-config-back-button" onClick={() => setAddingEmployee(false)}>
-          <i className="bi bi-arrow-left" /> Back to Employees
-        </button>
+        <BackButton onClick={() => setAddingEmployee(false)}>Back to Employees</BackButton>
       </header>
       <div className="mv-create-content">
       <MerchantEmployeeForm
@@ -727,9 +675,7 @@ async function openEmployeeEdit(employee) {
                 <h2>{editingDevice ? "Edit Device" : "Add New Device"}</h2>
                 <p>{editingDevice ? "Update the device information and settings." : "Enter device information, assignment details and settings."}</p>
               </div>
-              <button type="button" className="store-config-back-button" onClick={() => { setAddingDevice(false); setEditingDevice(null); }}>
-                <i className="bi bi-arrow-left" /> Back to Devices
-              </button>
+              <BackButton onClick={() => { setAddingDevice(false); setEditingDevice(null); }}>Back to Devices</BackButton>
             </header>
             <div className="mv-create-content">
               <AddMerchantDevice
@@ -859,6 +805,8 @@ function dateRangeMatch(merchant, value, from = '', to = '', now = new Date()) {
 export function CalendarField({ label, value, onChange, min, max, showLabel = true, yearMonthSelect = false }) {
   const selectedDate = value ? new Date(`${value}T00:00:00`) : null;
   const [open, setOpen] = useState(false);
+  const [openAbove, setOpenAbove] = useState(false);
+  const pickerRef = useRef(null);
   const [month, setMonth] = useState(() => selectedDate || new Date());
   const [calendarView, setCalendarView] = useState("days");
   const firstDay = new Date(month.getFullYear(), month.getMonth(), 1).getDay();
@@ -883,26 +831,28 @@ export function CalendarField({ label, value, onChange, min, max, showLabel = tr
     label: new Date(2000, index, 1).toLocaleDateString("en-US", { month: "long" }),
   }));
   const monthWithinBounds = (year, monthIndex) => {
-    const first = `${year}-${String(monthIndex + 1).padStart(2, "0")}-01`;
-    const lastDay = new Date(year, monthIndex + 1, 0).getDate();
-    const last = `${year}-${String(monthIndex + 1).padStart(2, "0")}-${String(lastDay).padStart(2, "0")}`;
+    const firstDate = new Date(year, monthIndex, 1);
+    const first = `${firstDate.getFullYear()}-${String(firstDate.getMonth() + 1).padStart(2, "0")}-01`;
+    const lastDate = new Date(firstDate.getFullYear(), firstDate.getMonth() + 1, 0);
+    const last = `${lastDate.getFullYear()}-${String(lastDate.getMonth() + 1).padStart(2, "0")}-${String(lastDate.getDate()).padStart(2, "0")}`;
     return (!min || last >= min) && (!max || first <= max);
   };
+  const previousMonthDisabled = !monthWithinBounds(month.getFullYear(), month.getMonth() - 1);
   const displayValue = value ? `${value.slice(5, 7)}/${value.slice(8, 10)}/${value.slice(0, 4)}` : "mm/dd/yyyy";
 
   return <div className="merchant-date-field">
     {showLabel && <span>{label}</span>}
-    <div className="merchant-date-picker">
-      <button type="button" className={`merchant-date-trigger${value ? " has-value" : ""}`} aria-label={`${label}: ${displayValue}`} aria-expanded={open} onClick={() => { if (!open && selectedDate) setMonth(selectedDate); setCalendarView("days"); setOpen(current => !current); }}>
+    <div className="merchant-date-picker" ref={pickerRef}>
+      <button type="button" className={`merchant-date-trigger${value ? " has-value" : ""}`} aria-label={`${label}: ${displayValue}`} aria-expanded={open} onClick={() => { if (!open) { if (selectedDate) setMonth(selectedDate); const rect = pickerRef.current?.getBoundingClientRect(); setOpenAbove(Boolean(rect && window.innerHeight - rect.bottom < 370 && rect.top > window.innerHeight - rect.bottom)); } setCalendarView("days"); setOpen(current => !current); }}>
         <span>{displayValue}</span><CalendarDays size={16} aria-hidden="true" />
       </button>
-      {open && <div className="merchant-calendar-popover" role="dialog" aria-label={`${label} calendar`}>
+      {open && <div className={`merchant-calendar-popover${openAbove ? " open-above" : ""}`} role="dialog" aria-label={`${label} calendar`}>
         <div className="merchant-calendar-heading">
           {yearMonthSelect && calendarView !== "years" ? <button type="button" className="merchant-calendar-title" aria-label="Choose year" onClick={() => setCalendarView("years")}>
             {calendarView === "months" ? month.getFullYear() : month.toLocaleDateString("en-US", { month: "long", year: "numeric" })}
           </button> : <strong>{calendarView === "years" ? "Choose year" : month.toLocaleDateString("en-US", { month: "long", year: "numeric" })}</strong>}
           {calendarView === "days" && <div>
-            <button type="button" aria-label="Previous month" onClick={() => setMonth(current => new Date(current.getFullYear(), current.getMonth() - 1, 1))}><ChevronLeft size={17} /></button>
+            <button type="button" aria-label="Previous month" disabled={previousMonthDisabled} onClick={() => setMonth(current => new Date(current.getFullYear(), current.getMonth() - 1, 1))}><ChevronLeft size={17} /></button>
             <button type="button" aria-label="Next month" onClick={() => setMonth(current => new Date(current.getFullYear(), current.getMonth() + 1, 1))}><ChevronRight size={17} /></button>
           </div>}
         </div>
@@ -1499,6 +1449,24 @@ const [statusFilter, setStatusFilter] = useState("");
   );
 }
 
+function employeePhoneDisplay(employee) {
+  const firstPhone = (...values) => values
+    .map((value) => String(value ?? "").trim())
+    .find((phone) => phone && !["—", "-", "n/a", "null", "undefined"].includes(phone.toLowerCase())) || "";
+  const internationalPhone = firstPhone(employee.contactNo, employee.contact_no);
+  const phone = internationalPhone || firstPhone(
+    employee.phone,
+    employee.phoneNumber,
+    employee.phone_number,
+    employee.contactNumber,
+  );
+  const formattedPhone = internationalPhone && !/^(?:\+|00)/.test(internationalPhone)
+    ? `+${internationalPhone.replace(/\D/g, "")}`
+    : phone;
+  const country = employee.country || employee.address?.country || employee.businessAddress?.country;
+  return formatPhoneDisplay(formattedPhone, country) || "—";
+}
+
 function MerchantEmployeeList({employees,merchantName,onAdd,onRefresh,onEdit}) {
   const [deleteTarget, setDeleteTarget] = useState(null);
   const [deleteBusy, setDeleteBusy] = useState(false);
@@ -1515,15 +1483,7 @@ function MerchantEmployeeList({employees,merchantName,onAdd,onRefresh,onEdit}) {
     deleteLock.current = true;
     setDeleteBusy(true);
     try {
-      const fullName = String(deleteTarget.name || deleteTarget.employeeName || "").trim().split(/\s+/);
-      const firstName = String(deleteTarget.firstName || deleteTarget.first_name || fullName[0] || "").trim();
-      const lastName = String(deleteTarget.lastName || deleteTarget.last_name || fullName.slice(1).join(" ") || "").trim();
-      await updateEmployee(deleteTarget.employeeId || deleteTarget.employee_id || deleteTarget.id, {
-        firstName,
-        lastName,
-        email: String(deleteTarget.email || "").trim(),
-        status: "INACTIVE",
-      });
+      await updateEmployeeStatus(deleteTarget.employeeId || deleteTarget.employee_id || deleteTarget.id, "INACTIVE");
       setDeleteTarget(null);
       await onRefresh?.();
       setNoticeType("inactive");
@@ -1554,7 +1514,7 @@ function MerchantEmployeeList({employees,merchantName,onAdd,onRefresh,onEdit}) {
       return;
     }
     try {
-      await updateEmployee(employeeId, { firstName, lastName, email, status: "ACTIVE" });
+      await updateEmployeeStatus(employeeId, "ACTIVE");
       await onRefresh?.();
       setNoticeType("success");
       setNotice(`${employeeName(employee)} was activated.`);
@@ -1620,10 +1580,10 @@ function MerchantEmployeeList({employees,merchantName,onAdd,onRefresh,onEdit}) {
     <p>These are the employees connected to this merchant.</p>
   </div>
 
-  <button type="button" className="mel-primary" onClick={onAdd}>
+  <PrimaryButton className="mel-primary" onClick={onAdd}>
     <i className="bi bi-plus-lg" aria-hidden="true" />
     Add Employee
-  </button>
+  </PrimaryButton>
 </div>
 
 <FiltersBar
@@ -1668,7 +1628,7 @@ function MerchantEmployeeList({employees,merchantName,onAdd,onRefresh,onEdit}) {
 
         <td>{e.email || '—'}</td>
 
-        <td>{e.phone || e.phoneNumber || '—'}</td>
+        <td>{employeePhoneDisplay(e)}</td>
 
         <td>{e.loginPin || e.login_pin || e.employeeLoginPin || (e.pinSet ? 'Set' : '—')}</td>
 
@@ -1884,9 +1844,9 @@ return (
       <p>These are the devices connected to this merchant.</p>
     </div>
 
-    <button className="mdl-primary" onClick={onAdd}>
+    <PrimaryButton className="mdl-primary" onClick={onAdd}>
       ＋ Add Device
-    </button>
+    </PrimaryButton>
   </header>
 
   {error && (

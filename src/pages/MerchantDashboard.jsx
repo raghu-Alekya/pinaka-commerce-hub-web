@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
+import { ChevronRight } from "lucide-react";
+import FilterDropdown from "../components/FilterDropdown";
 import { getMerchant, listMerchants } from "../api/merchants";
 import { listMerchantDashboardStores, getMerchantDashboardOverview } from "../api/merchantDashboard";
 import { listStoreShifts } from "../api/storeShifts";
@@ -199,7 +201,6 @@ export default function MerchantDashboard() {
   useEffect(() => {
     let active = true;
     setStores([]);
-    setStoreId("");
     if (!merchantId) return () => { active = false; };
     listMerchantDashboardStores().then((rows) => {
       if (!active) return;
@@ -397,10 +398,10 @@ export default function MerchantDashboard() {
         <p>Track store performance, orders, and the shift currently in progress.</p>
       </div>
       {((merchantId && storeId) || isDemo) && <div className="merchant-dashboard-controls">
-        {storeOptions.length > 0 && <label className="merchant-dashboard-store-picker"><span>Store</span><select value={storeId} onChange={(event) => setStoreId(event.target.value)}>
+        {storeOptions.length > 0 && <label className="merchant-dashboard-store-picker"><span>Store</span><FilterDropdown aria-label="Store" value={storeId} onChange={(event) => setStoreId(event.target.value)}>
           <option value="all">All stores</option>
           {storeOptions.map((store) => <option key={store.value} value={store.value}>{store.label}</option>)}
-        </select></label>}
+        </FilterDropdown></label>}
         <div className="merchant-dashboard-range" role="group" aria-label="Sales date range">
           {rangeOptions.map((option) => <button type="button" key={option.value} className={range === option.value ? "active" : ""} onClick={() => setRange(option.value)}>{option.label}</button>)}
         </div>
@@ -431,7 +432,7 @@ export default function MerchantDashboard() {
         <article className="merchant-dashboard-card merchant-information-card">
           <div className="merchant-dashboard-card-heading">
             <div className="merchant-information-title"><span><i className="bi bi-shield-check" /></span><div><h2>Roles &amp; Permissions</h2><p>{storeId === "all" ? "Roles enabled for this merchant" : `Roles enabled for ${stores.find((store) => store.value === storeId)?.label || "this store"}`}</p></div></div>
-            {merchantId && storeId !== "all" && <Link className="merchant-view-roles-link" to={`${storeConfigurationPath}/roles`}>View roles & permissions <i className="bi bi-arrow-up-right" /></Link>}
+            {merchantId && storeId !== "all" && <Link className="merchant-view-roles-link" to={`${storeConfigurationPath}/roles`}>View roles & permissions <ChevronRight className="merchant-dashboard-chevron" size={16} strokeWidth={2} aria-hidden="true" /></Link>}
           </div>
           {displayedRoles.length
             ? <div className="merchant-selected-roles">{displayedRoles.map((role) => <span key={role}><i className="bi bi-check-circle-fill" />{role}</span>)}</div>
@@ -441,7 +442,7 @@ export default function MerchantDashboard() {
 
       <section className="merchant-dashboard-grid">
         <article className="merchant-dashboard-card merchant-recent-orders">
-          <div className="merchant-dashboard-card-heading"><div className="merchant-information-title"><span><i className="bi bi-receipt" /></span><div><h2>Recent orders</h2><p>{storeId === "all" ? "Latest orders across all stores" : "Latest activity for this store"}</p></div></div><Link to={ordersHref}>View all orders <i className="bi bi-arrow-up-right" /></Link></div>
+          <div className="merchant-dashboard-card-heading"><div className="merchant-information-title"><span><i className="bi bi-receipt" /></span><div><h2>Recent orders</h2><p>{storeId === "all" ? "Latest orders across all stores" : "Latest activity for this store"}</p></div></div><Link to={ordersHref}>View all orders <ChevronRight className="merchant-dashboard-chevron" size={16} strokeWidth={2} aria-hidden="true" /></Link></div>
           <div className="merchant-recent-table-wrap"><table><thead><tr><th>Order</th>{storeId === "all" && <th>Store</th>}<th>Customer</th><th>Total</th><th>Status</th><th>Time</th></tr></thead><tbody>
             {visibleOrders.map((order) => <tr key={order.id || order.wooOrderId}>
               <td><strong>#{order.wooOrderId || order.id}</strong></td>{storeId === "all" && <td>{order.dashboardStoreName || "—"}</td>}
@@ -453,7 +454,7 @@ export default function MerchantDashboard() {
         </article>
 
         <article className="merchant-dashboard-card merchant-running-shift">
-          <div className="merchant-dashboard-card-heading"><div className="merchant-information-title"><span><i className="bi bi-clock-history" /></span><div><h2>{storeId === "all" ? "Store running shift" : "Running shift"}</h2><p>{storeId === "all" ? "Current shift for the selected store" : "Current cash drawer and staff"}</p></div></div>{storeId !== "all" && <Link to={shiftsHref}>Manage shifts <i className="bi bi-arrow-up-right" /></Link>}</div>
+          <div className="merchant-dashboard-card-heading"><div className="merchant-information-title"><span><i className="bi bi-clock-history" /></span><div><h2>{storeId === "all" ? "Store running shift" : "Running shift"}</h2><p>{storeId === "all" ? "Current shift for the selected store" : "Current cash drawer and staff"}</p></div></div>{storeId !== "all" && <Link to={shiftsHref}>Manage shifts <ChevronRight className="merchant-dashboard-chevron" size={16} strokeWidth={2} aria-hidden="true" /></Link>}</div>
           {storeId === "all" && stores.length > 0 && <label className="merchant-mini-store-picker"><span>View shifts for</span><select value={shiftStore?.value || ""} onChange={(event) => setShiftStoreId(event.target.value)}>{stores.map((store) => <option key={store.value} value={store.value}>{store.label}</option>)}</select></label>}
           {activeShift || isDemo ? <>
             <div className="merchant-shift-status"><span className="merchant-live-dot" /> Shift open <span>{isDemo ? "SHIFT-104" : activeShift.id}</span></div>
@@ -487,15 +488,15 @@ export default function MerchantDashboard() {
         </article>
       </section>
 
-      {storeId !== "all" && <section className="merchant-dashboard-card merchant-quick-actions">
+      <section className="merchant-dashboard-card merchant-quick-actions">
         <div className="merchant-dashboard-card-heading"><div className="merchant-information-title"><span><i className="bi bi-lightning-charge" /></span><div><h2>Quick links</h2><p>Common actions for this store</p></div></div></div>
         <div className="merchant-quick-links">
-          <Link to={employeesHref}><i className="bi bi-person-badge" /><span><strong>Employees</strong><small>Manage store employees</small></span><i className="bi bi-arrow-up-right" /></Link>
-          <Link to={customersHref}><i className="bi bi-people" /><span><strong>Customers</strong><small>View customer records</small></span><i className="bi bi-arrow-up-right" /></Link>
-          <Link to={couponsHref}><i className="bi bi-ticket-perforated" /><span><strong>Coupons</strong><small>Manage coupons</small></span><i className="bi bi-arrow-up-right" /></Link>
-          <Link to={discountsHref}><i className="bi bi-percent" /><span><strong>Discounts</strong><small>Manage store discounts</small></span><i className="bi bi-arrow-up-right" /></Link>
+          <Link to={employeesHref}><i className="bi bi-person-badge" /><span><strong>Employees</strong><small>Manage store employees</small></span><ChevronRight className="merchant-dashboard-chevron" size={16} strokeWidth={2} aria-hidden="true" /></Link>
+          <Link to={customersHref}><i className="bi bi-people" /><span><strong>Customers</strong><small>View customer records</small></span><ChevronRight className="merchant-dashboard-chevron" size={16} strokeWidth={2} aria-hidden="true" /></Link>
+          <Link to={couponsHref}><i className="bi bi-ticket-perforated" /><span><strong>Coupons</strong><small>Manage coupons</small></span><ChevronRight className="merchant-dashboard-chevron" size={16} strokeWidth={2} aria-hidden="true" /></Link>
+          <Link to={discountsHref}><i className="bi bi-percent" /><span><strong>Discounts</strong><small>Manage store discounts</small></span><ChevronRight className="merchant-dashboard-chevron" size={16} strokeWidth={2} aria-hidden="true" /></Link>
         </div>
-      </section>}
+      </section>
 
     </>}
   </div>;

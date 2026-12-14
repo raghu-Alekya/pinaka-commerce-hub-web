@@ -569,7 +569,7 @@
    BUTTONS
 ========================================================= */
 
-#pch-new button {
+#pch-new :where(button:not(.pch-button)) {
     min-height: 40px;
     width: 120px;
     padding: 0 12px;
@@ -1976,16 +1976,7 @@
   font-size:12px; 
 }
 #pch-new .pch-success-actions { display:flex; gap:16px; justify-content:center; }
-#pch-new .pch-success-actions > button {
-   flex:1; 
-   min-height:42px; 
-   border:1px solid #5143bc; 
-   color:#5143bc; 
-   background:white; 
-   border-radius:6px; 
-   font-weight:600; 
-  }
-#pch-new .pch-success-actions > button.pch-subscribe-now { color:white; background:#5143bc; }
+#pch-new .pch-success-actions > .pch-button { flex: 1; }
 #pch-new .pch-success-secondary { display:flex; justify-content:center; gap:20px; margin:20px 0; }
 @media(max-width:700px) {
   #pch-new .pch-subscribe-grid { grid-template-columns:1fr; }

@@ -3,6 +3,8 @@ import { useLocationOptions } from "../data/useLocationOptions";
 import { validatePhoneForCountry } from "../utils/phoneValidation";
 
 import { EmployeeToast, EmployeeDeleteDialog } from "../components/EmployeeFeedback";
+import { PrimaryButton, SecondaryButton } from "../components/Buttons";
+import ImageSourcePicker from "../components/ImageSourcePicker";
 
 import React, { useEffect, useMemo, useState } from "react";
 
@@ -357,6 +359,10 @@ export default function EditEmployee({ employee: employeeProp, onBack: onBackPro
   const [pendingProfileImageUrl, setPendingProfileImageUrl] = useState("");
 
   const [storeAssignments, setStoreAssignments] = useState(employee.storeAssignments || employee.store_assignments || []);
+  const profilePhotoStoreId = storeAssignments.find((assignment) =>
+    /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(String(assignment?.storeId || assignment?.store_id || assignment?.store || "")),
+  );
+  const profilePhotoStoreIdValue = profilePhotoStoreId?.storeId || profilePhotoStoreId?.store_id || profilePhotoStoreId?.store;
 
   const [uploadingProfileImage, setUploadingProfileImage] = useState(false);
 
@@ -769,7 +775,9 @@ export default function EditEmployee({ employee: employeeProp, onBack: onBackPro
 
       case "pinCode":
 
-        return trimmed ? "" : "Postal Code is required.";
+        if (!trimmed) return "Postal Code is required.";
+        if (!/^\d{1,20}$/.test(trimmed)) return "Postal Code must contain digits only and cannot exceed 20 digits.";
+        return "";
 
 
 
@@ -919,6 +927,10 @@ export default function EditEmployee({ employee: employeeProp, onBack: onBackPro
 
         ? value.replace(/\D/g, "").slice(0, 6)
 
+        : name === "pinCode"
+
+          ? value.replace(/\D/g, "").slice(0, 20)
+
         : type === "checkbox"
 
           ? checked
@@ -1041,9 +1053,7 @@ export default function EditEmployee({ employee: employeeProp, onBack: onBackPro
 
 
 
-  const handleProfileUpload = async (e) => {
-
-    const file = e.target.files?.[0];
+  const handleProfileUpload = async (file) => {
 
 
 
@@ -1054,8 +1064,6 @@ export default function EditEmployee({ employee: employeeProp, onBack: onBackPro
     if (!employeeId) {
 
       setNotice("Employee ID is missing.");
-
-      e.target.value = "";
 
       return;
 
@@ -1069,8 +1077,6 @@ export default function EditEmployee({ employee: employeeProp, onBack: onBackPro
 
       setNotice("Please select a JPG or PNG image.");
 
-      e.target.value = "";
-
       return;
 
     }
@@ -1080,8 +1086,6 @@ export default function EditEmployee({ employee: employeeProp, onBack: onBackPro
     if (file.size > 2 * 1024 * 1024) {
 
       setNotice("Image size must be less than 2MB.");
-
-      e.target.value = "";
 
       return;
 
@@ -1099,8 +1103,14 @@ export default function EditEmployee({ employee: employeeProp, onBack: onBackPro
 
     setNotice("Photo ready. Save changes to add it to this store’s Media Library.");
 
-    e.target.value = "";
+  };
 
+  const selectLibraryPhoto = (media) => {
+    if (!media?.url) return;
+    setProfileImage(media.url);
+    setProfileImageFile(null);
+    setPendingProfileImageUrl(media.url);
+    setNotice("Photo selected from this store’s Media Library. Save changes to update the profile.");
   };
 
 
@@ -1673,7 +1683,8 @@ export default function EditEmployee({ employee: employeeProp, onBack: onBackPro
 
                 <FormField label="Postal Code" required name="pinCode" placeholder="Enter postal code"
 
-                  value={formData.pinCode} onChange={handleChange} error={errors.pinCode} />
+                  value={formData.pinCode} onChange={handleChange} error={errors.pinCode}
+                  inputMode="numeric" maxLength={20} />
 
               </div>
 
@@ -1731,38 +1742,9 @@ export default function EditEmployee({ employee: employeeProp, onBack: onBackPro
 
                 <div>
 
-                  <button
-
-                    type="button"
-
-                    className="upload-photo-btn"
-                    disabled={loadingDetails || uploadingProfileImage || deletingProfileImage}
-
-                    onClick={() =>
-
-                      document.getElementById("employee-photo").click()
-
-                    }
-
-                  >
-
-                    <Upload size={17} />
-                    {profileImage ? "Change Photo" : "Upload Photo"}
-                  </button>
-
-                  <input
-
-                    id="employee-photo"
-
-                    type="file"
-
-                    accept="image/jpeg,image/jpg,image/png"
-
-                    hidden
-
-                    onChange={handleProfileUpload}
-
-                  />
+                  <ImageSourcePicker storeId={profilePhotoStoreIdValue} accept="image/jpeg,image/jpg,image/png" disabled={loadingDetails || uploadingProfileImage || deletingProfileImage} triggerClassName="upload-photo-btn" ariaLabel="Choose employee profile photo source" mediaUnavailableMessage="Assign the employee to a store before choosing a photo from its Media Library." onLocalFiles={(files) => handleProfileUpload(files[0])} onMediaSelect={selectLibraryPhoto}>
+                    <Upload size={17} />{profileImage ? "Change Photo" : "Upload Photo"}
+                  </ImageSourcePicker>
 
 
 
@@ -1993,39 +1975,22 @@ export default function EditEmployee({ employee: employeeProp, onBack: onBackPro
 
         <div className="employee-form-actions">
 
-        <button
-
-          type="button"
-
-          className="cancel-employee-btn"
-
+        <SecondaryButton
           onClick={handleBack}
-
           disabled={saving || loadingDetails || detailLoadError}
-
         >
-
           Cancel
-
-        </button>
-
+        </SecondaryButton>
 
 
-        <button
 
+        <PrimaryButton
           type="submit"
-
           form="edit-employee-form"
-
-          className="save-employee-btn"
-
           disabled={saving || loadingDetails || detailLoadError}
-
         >
-
           {saving ? "Updating..." : "Save Changes"}
-
-        </button>
+        </PrimaryButton>
 
         </div>
 
@@ -2035,29 +2000,18 @@ export default function EditEmployee({ employee: employeeProp, onBack: onBackPro
 
         <div className="employee-form-actions">
 
-          <button
-
-            type="button"
-
-            className="cancel-employee-btn"
-
+          <SecondaryButton
             onClick={handleBack}
-
             disabled={saving || loadingDetails || detailLoadError}
-
           >
-
             Cancel
-
-          </button>
-
+          </SecondaryButton>
 
 
-          <button type="submit" form="edit-employee-form" className="save-employee-btn" disabled={saving || loadingDetails || detailLoadError}>
 
+          <PrimaryButton type="submit" form="edit-employee-form" disabled={saving || loadingDetails || detailLoadError}>
             {saving ? "Updating..." : "Update Employee"}
-
-          </button>
+          </PrimaryButton>
 
         </div>
 

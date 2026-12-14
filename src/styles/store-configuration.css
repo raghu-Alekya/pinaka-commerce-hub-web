@@ -334,6 +334,44 @@ body:has(.store-workspace-page),
   border-top: 1px solid #e4e9f2;
 }
 
+.orderout-connection-form {
+  box-sizing: border-box;
+  padding: 20px;
+}
+
+.orderout-connection-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 0;
+  margin-bottom: 20px;
+}
+
+.orderout-connection-heading h2 {
+  margin: 0;
+  color: #17233e;
+  font-size: 20px;
+  font-weight: 600;
+}
+
+.orderout-connection-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.orderout-connection-form .orderout-business-panel {
+  margin-top: 16px;
+}
+
+.orderout-connection-form input:disabled {
+  background: #f8f9fc;
+  color: #263650;
+  cursor: default;
+  opacity: 1;
+}
+
 .orderout-business-panel h2,
 .orderout-settings-panel h2 {
   margin: 0 0 22px;
@@ -1023,11 +1061,10 @@ body:has(.store-workspace-page),
 .fast-key-table td {
   height: 52px;
   padding: 10px 14px;
-
   border-bottom: 1px solid #edf0f5;
-
   font-size: 13px;
   line-height: 18px;
+  font-weight: 500;
   vertical-align: middle;
   overflow-wrap: anywhere;
 }
@@ -2409,7 +2446,7 @@ body:has(.store-workspace-page),
 }
 .store-workspace-page .store-config-btn:hover:not(:disabled),
 .store-workspace-page .sf-primary:hover:not(:disabled) { background: var(--store-accent-hover); border-color: var(--store-accent-hover); }
-.store-workspace-page .sf-outline { background: #fff; color: var(--store-text); border-color: #cbd5e1; }
+.store-workspace-page .sf-outline { background: #fff; color:#5143bc; border-color: #5143bc; }
 .store-workspace-page .sf-outline:hover:not(:disabled) { background: #f8fafc; border-color: #94a3b8; }
 .store-workspace-page :is(button, a, input, select):focus-visible { outline: 1px solid #c4bdf2; outline-offset: 2px; }
 .store-workspace-page .store-section-editor.sf-root {
@@ -2531,6 +2568,7 @@ body:has(.store-workspace-page),
 } */
 .store-section-editor .sf-table th { height: 44px; padding: 0 14px; font-size: 12px; font-weight: 600; line-height: 18px; color: #58677e; background: #f1f3fd; }
 .store-section-editor .sf-table td { height: 52px; padding: 10px 14px; font-size: 14px; line-height: 18px; color: #929db0 !important; }
+.store-section-editor:not(.store-section-readonly) .sf-employees-table td { color: #34425c !important; }
 .store-section-editor .sf-feature-table td:nth-child(3) { color: var(--store-muted); }
 .store-section-editor .sf-table input[type=checkbox],
 .store-section-editor .sf-template input[type=checkbox] { width: 18px; height: 18px; accent-color: var(--store-accent); flex-shrink: 0; }
@@ -2546,7 +2584,7 @@ body:has(.store-workspace-page),
 .store-section-editor .sf-role-list > button { min-height: 46px; padding: 10px; }
 .store-section-editor .sf-role-list > button span { font-size: 14px; }
 .store-section-editor .sf-role-list > button small,
-.store-section-editor .sf-pin-set { font-size: 12px; font-weight: 400; color: #2b3646; }
+.store-section-editor .sf-pin-set { font-size: 13px; font-weight: 600; color: #2b3646; }
 .store-section-editor .sf-pagination { padding: 16px 20px; font-size: 13px; color: var(--store-muted); flex-wrap: wrap; }
 .store-section-editor .sf-pagination button { min-width: 34px; height: 34px; font-size: 13px; border-radius: 7px; }
 .store-section-editor .sf-pagination-page-size { display: flex; align-items: center; gap: 8px; margin-right: 8px; white-space: nowrap; }
@@ -3063,13 +3101,13 @@ body:has(.store-workspace-page),
   .detail-filter-bar > .shift-back-btn,
   .ea-export,
   .store-config-btn,
-  .products-header-actions button,
-  .coupons-header-actions button,
+  .products-header-actions button:not(.pch-button),
+  .coupons-header-actions button:not(.pch-button),
   .store-payment-records-header button,
   .shifts-page-header button,
   .fast-keys-heading button,
   .vendor-title-row button,
-  .store-categories-header button,
+  .store-categories-header button:not(.pch-button),
   .ea-header-actions button,
   .pos-config-page-header button,
   .store-panel-heading button
@@ -3334,13 +3372,13 @@ body:has(.store-workspace-page),
   .shift-add-btn,
   .ea-export,
   .store-config-btn,
-  .products-header-actions button,
-  .coupons-header-actions button,
+  .products-header-actions button:not(.pch-button),
+  .coupons-header-actions button:not(.pch-button),
   .store-payment-records-header button,
   .shifts-page-header button,
   .fast-keys-heading button,
   .vendor-title-row button,
-  .store-categories-header button,
+  .store-categories-header button:not(.pch-button),
   .ea-header-actions button,
   .pos-config-page-header button,
   .store-panel-heading button
@@ -3374,13 +3412,13 @@ body:has(.store-workspace-page),
   .detail-filter-bar > .shift-back-btn,
   .ea-export,
   .store-config-btn,
-  .products-header-actions button,
-  .coupons-header-actions button,
+  .products-header-actions button:not(.pch-button),
+  .coupons-header-actions button:not(.pch-button),
   .store-payment-records-header button,
   .shifts-page-header button,
   .fast-keys-heading button,
   .vendor-title-row button,
-  .store-categories-header button,
+  .store-categories-header button:not(.pch-button),
   .ea-header-actions button,
   .pos-config-page-header button,
   .store-panel-heading button
@@ -3424,13 +3462,13 @@ body:has(.store-workspace-page),
   .detail-filter-bar > .shift-back-btn,
   .ea-export,
   .store-config-btn,
-  .products-header-actions button,
-  .coupons-header-actions button,
+  .products-header-actions button:not(.pch-button),
+  .coupons-header-actions button:not(.pch-button),
   .store-payment-records-header button,
   .shifts-page-header button,
   .fast-keys-heading button,
   .vendor-title-row button,
-  .store-categories-header button,
+  .store-categories-header button:not(.pch-button),
   .ea-header-actions button,
   .pos-config-page-header button,
   .store-panel-heading button
@@ -3945,8 +3983,9 @@ body:has(.store-workspace-page),
 .store-workspace-page .store-workspace-card .store-customers-table td {
   height: 42px;
   padding: 8px 12px;
-  color: #465573;
+  color: #102d59;
   font-size: 13px;
+  font-weight: 600;
 }
 .store-workspace-page .store-workspace-card .store-customers-card > .pagination-container {
   width: 100%;
@@ -4342,7 +4381,7 @@ body:has(.store-workspace-page),
 .store-workspace-page .store-workspace-card .categories-table th,
 .store-workspace-page .store-workspace-card .categories-table td,
 .store-workspace-page .store-workspace-card .fast-key-table th,
-.store-workspace-page .store-workspace-card .fast-key-table td {
+.store-workspace-page .store-workspace-card {
   height: 42px;
   padding: 32px 16px;
 }
@@ -4355,7 +4394,7 @@ body:has(.store-workspace-page),
   letter-spacing: 0;
 }
 .store-workspace-page .store-workspace-card .categories-table td,
-.store-workspace-page .store-workspace-card .fast-key-table td {
+.store-workspace-page .store-workspace-card {
   color: #465573;
   font-size: 13px;
   line-height: 18px;
@@ -4464,8 +4503,8 @@ body:has(.store-workspace-page),
 .fast-key-no-image { display: flex; flex-direction: column; align-items: center; gap: 3px; color: #8994a8; }
 .fast-key-no-image i { font-size: 18px; line-height: 20px; }
 .fast-key-no-image small { font-size: 9px; line-height: 12px; white-space: nowrap; }
-.fast-keys-panel .fast-key-table td > strong { color: #263550; font-size: 13px; font-weight: 600; }
-.fast-key-products { font-size: 12px; line-height: 18px; }
+.fast-keys-panel .fast-key-table td > strong { color: #10264d; font-size: 13px; font-weight: 600; }
+.fast-key-products { font-size: 13px; line-height: 18px; font-weight: 500; color:#10264d; }
 .fast-key-products small { color: #7c8799; font-size: 11px; }
 .fast-key-row { cursor: pointer; }
 .fast-key-row:hover { background: #f8faff; }
@@ -4492,10 +4531,26 @@ body:has(.store-workspace-page),
 .fast-key-detail-modal .bento-hero-card { padding: 8px 12px !important; gap: 8px; }
 .fast-key-detail-modal .bento-hero-icon-box { width: 48px; height: 48px; border-radius: 10px; }
 .fast-key-detail-modal .fast-key-modal-date { white-space: nowrap; }
-.fast-key-employee { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; }
+.fast-key-employee { 
+  display: block; 
+  overflow: hidden; 
+  text-overflow: ellipsis; 
+  white-space: nowrap; 
+  font-size: 13px;
+  font-weight: 500;
+  color:#10264d; 
+}
 .fast-key-timestamp { display: flex; flex-direction: column; gap: 3px; white-space: nowrap; }
-.fast-keys-panel .fast-key-timestamp strong { font-size: 12px; font-weight: 500; color: #10264d; }
-.fast-key-timestamp small { font-size: 11px; color: #7290ba; }
+.fast-keys-panel .fast-key-timestamp strong { 
+  font-size: 12px; 
+  font-weight: 600; 
+  color: #10264d; 
+}
+.fast-key-timestamp small { 
+  font-size: 12px;
+  color: #7290ba;
+  font-weight: 400;
+ }
 .fast-key-actions .edit-button { color: #5367f0 !important; border: 1.5px solid #dce9f5 !important; background: #fcfdff !important; }
 .fast-key-actions .delete-button { color: #d9485f !important; border: 1.5px solid #dce9f5 !important; background: #fcfdff !important; }
 .fast-keys-heading > button { flex-shrink: 0; }
@@ -4624,7 +4679,7 @@ body:has(.store-workspace-page),
   margin-left: auto;
 }
 
-.store-workspace-page .store-config-back-button {
+.store-workspace-page .store-config-back-button:not(.pch-button) {
   box-sizing: border-box;
   height: 35px;
   min-height: 35px;
@@ -4633,10 +4688,11 @@ body:has(.store-workspace-page),
   border-radius: 6px;
   background: #fff;
   color: #5143bc;
-  font: 600 14px Inter, Arial, sans-serif;
+  font-size: 14px;
+  font-weight: 500;
   white-space: nowrap;
 }
-.store-workspace-page .store-config-back-button:hover {
+.store-workspace-page .store-config-back-button:not(.pch-button):hover {
   background: #f5f3ff;
 }
 .store-workspace-page .store-workspace-card .vendor-search input {

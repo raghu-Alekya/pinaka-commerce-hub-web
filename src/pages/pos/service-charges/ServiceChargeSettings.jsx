@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { PrimaryButton, SecondaryButton } from "../../../components/Buttons";
 import FilterDropdown from "../../../components/FilterDropdown";
 import ListActions from "../../../components/ListActions";
 import Pagination from "../../../components/Pagination";
@@ -602,20 +603,16 @@ export function ServiceChargeSettings() {
 
             <div className="service-charge-page-actions pos-form-actions">
 
-                <button
-                    type="button"
-                    className="service-charge-cancel-button"
+                <SecondaryButton
                  onClick={() => settings.requestLeave(null)}>
                     Cancel
-                </button>
+                </SecondaryButton>
 
-                <button
-                    type="button"
-                    className="service-charge-save-button"
+                <PrimaryButton
                     onClick={saveServiceChargeSettings}
                 >
                     Save Changes
-                </button>
+                </PrimaryButton>
 
             </div>
 

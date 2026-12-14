@@ -1097,7 +1097,7 @@
 .employees-list-card .employees-table th:nth-child(1),
 .employees-list-card .employees-table td:nth-child(1) { width: 220px; min-width: 200px; }
 .employees-list-card .employees-table th:nth-child(2),
-.employees-list-card .employees-table td:nth-child(2) { width: 240px; min-width: 220px; }
+.employees-list-card .employees-table td:nth-child(2) { width: 300px; min-width: 280px; }
 .employees-list-card .employees-table th:nth-child(3),
 .employees-list-card .employees-table td:nth-child(3) { width: 120px; min-width: 110px; white-space: nowrap; }
 .employees-list-card .employees-table th:nth-child(4),
