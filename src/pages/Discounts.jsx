@@ -620,6 +620,7 @@ export default function Discounts({ embedded = false, storeId: storeIdProp, stor
                     </label>
                   </>}
                   {form.type === "auto" && <label className="coupon-form-toggle discount-auto-toggle">
+                    <input type="checkbox" checked={Boolean(form.auto_apply)} onChange={(event) => updateForm("auto_apply", event.target.checked)} />
                     <span>Apply automatically when conditions match</span>
                   </label>}
                   </>}
