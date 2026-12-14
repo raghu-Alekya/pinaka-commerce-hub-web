@@ -1,4 +1,5 @@
 import { pendingStoreRead } from "../api/http";
+import { BackButton, PrimaryButton, SecondaryButton } from "../components/Buttons";
 import { useEffect, useMemo, useState } from "react";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
 import Pagination from "../components/Pagination";
@@ -269,15 +270,14 @@ async function confirmDeleteRole() {
   return (
     <section className="role-templates-page">
       <div className="role-templates-top">
-  <button
+  <BackButton
     type="button"
+    iconOnly
     className="role-templates-back"
     onClick={() => navigate("/store-types/new")}
     aria-label="Back to Store Types"
     data-tooltip="Back to Store Types"
-  >
-    <i className="bi bi-arrow-left" />
-  </button>
+  />
 
   <div className="role-templates-title">
     <div className="store-type-title-line">
@@ -341,14 +341,13 @@ async function confirmDeleteRole() {
               />
             </label>
 
-            <button
+            <PrimaryButton
               type="button"
-              className="role-templates-add-button"
               onClick={openRoleModal}
             >
               <i className="bi bi-plus-lg" />
               Assign Role Templates
-            </button>
+            </PrimaryButton>
           </div>
         </div>
 
@@ -487,23 +486,23 @@ async function confirmDeleteRole() {
             </div>
 
             <div className="role-template-modal-actions">
-              <button
+              <SecondaryButton
                 type="button"
                 className="role-template-cancel-button"
                 onClick={() => setShowModal(false)}
                 disabled={savingRoles}
               >
                 Cancel
-              </button>
+              </SecondaryButton>
 
-              <button
+              <PrimaryButton
                 type="button"
                 className="role-template-create-button"
                 onClick={addSelectedRoles}
                 disabled={selectedRoles.length === 0 || savingRoles}
               >
                 {savingRoles ? "Adding..." : `Add Selected (${selectedRoles.length})`}
-              </button>
+              </PrimaryButton>
             </div>
           </div>
         </div>

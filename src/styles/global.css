@@ -1360,6 +1360,31 @@ label span.required,
   min-width: 0;
 }
 
+.pch-button.pch-button--back.pch-button--back-icon-only {
+  display: inline-flex;
+  width: 40px;
+  min-width: 40px;
+  max-width: 40px;
+  height: 40px;
+  min-height: 40px;
+  flex: 0 0 40px;
+  align-items: center;
+  justify-content: center;
+  gap: 0;
+  padding: 0;
+  border-color: #dce8f5;
+  border-radius: 8px;
+  background: #fff;
+  color: #684ee3;
+  font-size: 16px;
+  line-height: 1;
+}
+
+.pch-button.pch-button--back.pch-button--back-icon-only:hover:not(:disabled) {
+  border-color: #a9baff;
+  background: #f7f6ff;
+}
+
 .pch-button--secondary:hover:not(:disabled) {
   background: #f7f5ff;
 }

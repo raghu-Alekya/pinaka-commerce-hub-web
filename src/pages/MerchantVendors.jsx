@@ -8,6 +8,7 @@ import ListActions from "../components/ListActions";
 import Pagination from "../components/Pagination";
 import { BackButton, PrimaryButton, SecondaryButton } from "../components/Buttons";
 import "../styles/merchant-vendors.css";
+import { formatPhoneDisplay } from "../utils/formatPhoneDisplay";
 import Vendors from "./Vendors";
 
 import {
@@ -123,6 +124,14 @@ const matches = (vendor, query) => {
     return query.trim().toLowerCase().split(/\s+/).filter(Boolean).every(term => text.includes(term));
 };
 const vendorCountry = vendor => String(vendor.country || vendor.address?.country || "").trim();
+const formattedPhone = vendor => formatPhoneDisplay(vendor.phone, vendorCountry(vendor));
+const displayPhone = vendor => formattedPhone(vendor) || vendor.contact || "—";
+const contactInfo = vendor => (
+    <div className="mv-contact-info">
+        <strong>{displayPhone(vendor)}</strong>
+        <span>{vendor.email || "—"}</span>
+    </div>
+);
 const vendorState = vendor => String(vendor.state || vendor.address?.state || "").trim();
 const locationKey = value => value.toLowerCase();
 const locationOptions = values => [...new Map(values.filter(Boolean).map(value => [locationKey(value), value])).values()].sort((a, b) => a.localeCompare(b));
@@ -402,6 +411,8 @@ useEffect(() => {
         setMasterLoading(true);
         setMasterError("");
         setSelection([]);
+        setPickerPage(1);
+        setPickerPageSize(25);
         setSearch("");
         setCountryFilter("");
         setStateFilter("");
@@ -755,10 +766,6 @@ useEffect(() => {
                         onClear={() => { setSearch(""); setCountryFilter(""); setStateFilter(""); setPickerPage(1); }}
                     />
 
-                    <div className="mv-picker-summary">
-                        <span></span>
-                    </div>
-
                     <div className="mv-existing-table-wrap">
                         <table>
                             <thead><tr><th>Select</th><th>Vendor Code</th><th>Vendor Name</th><th>Vendor Type</th><th>Products Supplied</th><th>Contact</th></tr></thead>
@@ -781,7 +788,7 @@ useEffect(() => {
                                             <td><strong className="mv-cell-ellipsis">{vendor.name}</strong></td>
                                             <td><span className="mv-cell-ellipsis">{displayValue(vendor.type)}</span></td>
                                             <td><span className="mv-cell-ellipsis">{displayValue(vendor.products)}</span></td>
-                                            <td><span className="mv-cell-ellipsis">{vendor.phone || vendor.contact || "—"}</span></td>
+                                            <td>{contactInfo(vendor)}</td>
                                         </tr>
                                     );
                                 })}
@@ -940,9 +947,7 @@ useEffect(() => {
                                                 </td>
 
                                                 <td>
-                                                    {vendor.phone ||
-                                                        vendor.contact ||
-                                                        "—"}
+                                                    {contactInfo(vendor)}
                                                 </td>
 
                                                 {!storeScope && (
@@ -1225,9 +1230,7 @@ useEffect(() => {
                                                     </td>
 
                                                     <td>
-                                                        {vendor.phone ||
-                                                            vendor.contact ||
-                                                            "—"}
+                                                        {contactInfo(vendor)}
                                                     </td>
 
                                                 </tr>
@@ -1259,7 +1262,7 @@ useEffect(() => {
                                     ["Vendor Name", modal.vendor.name],
                                     ["Vendor Type", modal.vendor.type],
                                     ["Contact Person Name", modal.vendor.contactPerson || modal.vendor.contact],
-                                    ["Phone Number", modal.vendor.phone],
+                                    ["Phone Number", formattedPhone(modal.vendor) || "—"],
                                     ["Email Address", modal.vendor.email],
                                     ["Products Supplied", modal.vendor.products],
                                     ["Address Line 1", modal.vendor.addressLine1],
@@ -1321,7 +1324,7 @@ useEffect(() => {
 
                             <SecondaryButton
                                 disabled={busy}
-                                onClick={modal?.type === "view-existing" ? () => setModal({ type: "select" }) : close}
+                                onClick={modal?.type === "view-existing" ? () => { setPickerPage(1); setPickerPageSize(25); setModal({ type: "select" }); } : close}
                             >
                                 {modal?.type === "view-existing"
                                     ? "Back to list"
@@ -1435,7 +1438,7 @@ useEffect(() => {
                     {
                         title: "COMMUNICATION & AUDIT",
                         fields: [
-                            { label: "DIRECT PHONE", value: modal.vendor.phone },
+                            { label: "DIRECT PHONE", value: formattedPhone(modal.vendor) || "—" },
                             { label: "EMAIL ADDRESS", value: modal.vendor.email },
                             { label: "UPDATED AT", value: modal.vendor.updatedTime ? new Date(modal.vendor.updatedTime).toLocaleString("en-US", { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" }) : "Not available" }
                         ]

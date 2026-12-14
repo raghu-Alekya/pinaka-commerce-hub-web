@@ -1,7 +1,7 @@
 .tickets-page {
   color: #28384a;
   font-family: inherit;
-  padding: 16px;
+  padding: 10px !important;
   background: #f1f1f1;
   min-height: 300px;
 }

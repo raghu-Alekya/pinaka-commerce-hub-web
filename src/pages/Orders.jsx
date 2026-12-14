@@ -318,7 +318,10 @@ export default function Orders({
   const ordersToolbar = (
     <FiltersBar
       searchValue={search}
-      onSearchChange={setSearch}
+      onSearchChange={(value) => {
+        setSearch(value);
+        setCurrentPage(1);
+      }}
       searchPlaceholder="Search order ID, client order ID, customer..."
       filters={[
         ...(!embedded && !scopedToMerchant ? [

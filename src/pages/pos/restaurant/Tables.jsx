@@ -6,11 +6,12 @@ import FiltersBar from "../../../components/FiltersBar";
 import ListActions from "../../../components/ListActions";
 import Pagination from "../../../components/Pagination";
 import StatusBadge from "../../../components/StatusBadge";
+import "../../../styles/restaurant-tables.css";
 
 function DateTimeCell({ value }) {
   const date = value ? new Date(value) : null;
   if (!date || !Number.isFinite(date.getTime())) return <span>—</span>;
-  return <div className="store-table-datetime"><strong>{date.toLocaleDateString("en-US", { month: "short", day: "2-digit", year: "numeric" })}</strong><small>{date.toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit", hour12: true })}</small></div>;
+  return <div className="restaurant-table-datetime"><strong>{date.toLocaleDateString("en-US", { month: "short", day: "2-digit", year: "numeric" })}</strong><small>{date.toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit", hour12: true })}</small></div>;
 }
 
 const mergeDetailStyle = { display: "block", maxWidth: 180, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" };
@@ -62,7 +63,7 @@ export default function Tables({ merchantId, storeId }) {
   };
 
   return (
-    <div className="page-content stores-page" style={{ minHeight: 0, paddingBottom: 0 }}>
+    <div className="restaurant-tables-page">
       <div className="page-header">
         <div>
           <h1>Tables</h1>
@@ -76,7 +77,7 @@ export default function Tables({ merchantId, storeId }) {
       </div>
 
       {error && <div role="alert">{error} <button type="button" onClick={() => setAttempt(value => value + 1)}>Retry</button></div>}
-      <div className="stores-card restaurant-listing-card" style={{ paddingBottom: 24 }}>
+      <div className="restaurant-tables-card">
         <FiltersBar
           searchValue={search}
           onSearchChange={(value) => { setSearch(value); setPage(1); }}
@@ -105,17 +106,17 @@ export default function Tables({ merchantId, storeId }) {
           clearLabel="Reset"
         />
 
-        <div className="table-responsive">
-          <table className="table stores-table">
+        <div className="restaurant-tables-table-responsive">
+          <table className="restaurant-tables-table">
             <thead><tr><th>Table Name</th><th>Zone</th><th>Capacity</th><th>Shape</th><th>Merge Details</th><th>Status</th><th>Created At</th><th>Updated At</th><th>Actions</th></tr></thead>
             <tbody>
               {filteredTables.slice((page - 1) * pageSize, page * pageSize).map((table) => (
                 <tr key={table.id}>
-                  <td><div className="store-table-datetime"><span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>{table.name}{table.isMerged && <span title="Merged table" style={{ display: "inline-flex", color: "#6955d8", flexShrink: 0 }}><Link2 size={18} strokeWidth={2.5} role="img" aria-label="Merged table" /></span>}</span>{table.mergeRole && table.mergeRole !== "—" && <small>{table.mergeRole.charAt(0).toUpperCase() + table.mergeRole.slice(1)}</small>}</div></td>
+                  <td><div className="restaurant-table-datetime"><span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>{table.name}{table.isMerged && <span title="Merged table" style={{ display: "inline-flex", color: "#6955d8", flexShrink: 0 }}><Link2 size={18} strokeWidth={2.5} role="img" aria-label="Merged table" /></span>}</span>{table.mergeRole && table.mergeRole !== "—" && <small>{table.mergeRole.charAt(0).toUpperCase() + table.mergeRole.slice(1)}</small>}</div></td>
                   <td>{table.zoneName}</td>
                   <td>{table.capacity}</td>
                   <td>{table.shape}</td>
-                  <td>{table.isMerged ? <div className="store-table-datetime">
+                  <td>{table.isMerged ? <div className="restaurant-table-datetime">
                     <strong>Merged</strong>
                     {table.hasParentTable && <small style={mergeDetailStyle} title={`Parent: ${table.parentTableName}`}>Parent: {table.parentTableName}</small>}
                     {table.childTableNames.length > 0 && <small style={mergeDetailStyle} title={`Child: ${table.childTableNames.join(", ")}`}>Child: {table.childTableNames.join(", ")}</small>}

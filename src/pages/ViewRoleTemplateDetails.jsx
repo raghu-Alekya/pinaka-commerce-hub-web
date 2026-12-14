@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
 import { roleTemplatesApi } from "../api/roleTemplatesApi";
+import { BackButton } from "../components/Buttons";
 
 const defaultRoleTemplate = {
   id: "store-manager",
@@ -102,14 +103,13 @@ export default function ViewRoleTemplateOverview() {
 
   return (
     <section className="role-details-page">
-      <button
+      <BackButton
         type="button"
+        iconOnly
         className="role-details-back"
         onClick={() => navigate("/role-templates")}
         aria-label="Back to role templates"
-      >
-        <i className="bi bi-arrow-left" />
-      </button>
+      />
 
       <div className="role-details-heading">
         <div>

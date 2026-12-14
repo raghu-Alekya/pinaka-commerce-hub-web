@@ -23,11 +23,20 @@ export function SecondaryButton(props) {
   return <Button variant="secondary" {...props} />;
 }
 
-export function BackButton({ children = "Back", ...props }) {
+export function BackButton({
+  children = "Back",
+  iconOnly = false,
+  className = "",
+  ...props
+}) {
+  const classes = ["pch-button--back", iconOnly && "pch-button--back-icon-only", className]
+    .filter(Boolean)
+    .join(" ");
+
   return (
-    <SecondaryButton {...props} className={`pch-button--back ${props.className || ""}`.trim()}>
+    <SecondaryButton {...props} className={classes}>
       <i className="bi bi-arrow-left" aria-hidden="true" />
-      <span>{children}</span>
+      {!iconOnly && children ? <span>{children}</span> : null}
     </SecondaryButton>
   );
 }

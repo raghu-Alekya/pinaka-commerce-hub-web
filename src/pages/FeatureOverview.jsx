@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Info } from "lucide-react";
+import { BackButton } from "../components/Buttons";
 import { useNavigate, useParams } from 'react-router-dom';
 import { getFeature } from '../api/features';
 import '../styles/featureoverview.css';
@@ -25,15 +26,14 @@ const FeatureOverview = () => {
   return <div className="feature-overview-page feature-detail-page">
     <section className="feature-detail-header">
       <div className="feature-detail-top">
-        <button
-           type="button"
-             className="feature-detail-back"
-             onClick={() => navigate("/features")}
-             aria-label="Back to Features"
-             data-tooltip="Back to Features"
-             >
-            <i className="bi bi-arrow-left" />
-           </button>
+        <BackButton
+         type="button"
+         iconOnly
+         className="feature-detail-back"
+         onClick={() => navigate("/features")}
+         aria-label="Back to Features"
+         data-tooltip="Back to Features"
+        />
         <div className="feature-detail-copy"><h1>{name}</h1><p>View feature details and configuration.</p></div>
       </div>
       <nav className="feature-detail-tabs" aria-label="Feature sections">

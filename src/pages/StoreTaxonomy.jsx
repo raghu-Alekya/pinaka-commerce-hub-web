@@ -4,10 +4,20 @@ import FiltersBar from "../components/FiltersBar";
 import ListActions from "../components/ListActions";
 import Pagination from "../components/Pagination";
 import BentoDetailModal from "../components/BentoDetailModal";
+import DeleteConfirmationDialog from "../components/DeleteConfirmationDialog";
 import { BackButton, PrimaryButton } from "../components/Buttons";
 import { pendingStoreRead } from "../api/http";
 import { syncWordpressAttributes } from "../api/storeConnector";
-import { createStoreCategory, updateStoreCategory, deleteStoreCategory, getStoreCategories, getCategoryImageUrl, readCategoryPayload } from "../api/categories";
+import {
+  categoryTaxClassOf,
+  categoryTaxClassValueOf,
+  createStoreCategory,
+  updateStoreCategory,
+  deleteStoreCategory,
+  getStoreCategories,
+  getCategoryImageUrl,
+  readCategoryPayload,
+} from "../api/categories";
 import { createStoreTag, updateStoreTag, deleteStoreTag, getStoreTags, readTagPayload } from "../api/tags";
 import {
   createProductAttribute,
@@ -149,7 +159,6 @@ export default function StoreTaxonomy({
 
   const [search, setSearch] =
     useState("");
-  const [statusFilter, setStatusFilter] = useState("");
 
 
   /* =======================================================
@@ -214,7 +223,9 @@ export default function StoreTaxonomy({
   const [editingAttribute, setEditingAttribute] = useState(null);
   const [configuringAttribute, setConfiguringAttribute] = useState(null);
   const [attributeTermsLoading, setAttributeTermsLoading] = useState(false);
-  const [taxonomyActionError, setTaxonomyActionError] = useState("");
+  const [deleteTarget, setDeleteTarget] = useState(null);
+  const [deleteError, setDeleteError] = useState("");
+  const [deleting, setDeleting] = useState(false);
   const openTaxonomyProducts = (item, type) => {
     if (!storeId) return;
     const params = new URLSearchParams(type === "category" ? { category: String(item.id) } : { tag: item.name });
@@ -286,7 +297,7 @@ export default function StoreTaxonomy({
       page: attributePage,
       limit: attributePageSize,
       search: search.trim(),
-      status: statusFilter ? statusFilter.toLowerCase() : "all",
+      status: "all",
       sort: "name",
       order: "asc",
     };
@@ -297,7 +308,37 @@ export default function StoreTaxonomy({
     setAttributeTotalItems(Number(pagination.total ?? rows.length));
     setAttributeTotalPages(Number(pagination.total_pages ?? Math.max(1, Math.ceil(rows.length / attributePageSize))));
     return response;
-  }, [merchantId, storeId, attributePage, attributePageSize, search, statusFilter]);
+  }, [merchantId, storeId, attributePage, attributePageSize, search]);
+
+  const openDeleteDialog = (kind, item) => {
+    setDeleteTarget({ kind, item });
+    setDeleteError("");
+    if (kind === "attribute") setAttributeActionError("");
+  };
+
+  const confirmDelete = async () => {
+    if (!deleteTarget || deleting) return;
+    setDeleting(true);
+    setDeleteError("");
+    try {
+      const { kind, item } = deleteTarget;
+      if (kind === "category") {
+        await deleteStoreCategory(storeId, item.id);
+        await refreshTaxonomies();
+      } else if (kind === "tag") {
+        await deleteStoreTag(storeId, item.id);
+        await refreshTaxonomies();
+      } else {
+        await deleteProductAttribute(merchantId, storeId, item.id);
+        await refreshAttributes();
+      }
+      setDeleteTarget(null);
+    } catch (error) {
+      setDeleteError(error?.message || `Could not delete this ${deleteTarget.kind}.`);
+    } finally {
+      setDeleting(false);
+    }
+  };
 
   useEffect(() => {
     if (activeTab !== "attributes" || !storeId || !merchantId) return undefined;
@@ -433,12 +474,11 @@ export default function StoreTaxonomy({
             .toLowerCase()
             .includes(value)
         );
-        const matchesStatus = !statusFilter || String(item.status || "Active").toLowerCase() === statusFilter.toLowerCase();
-        return matchesSearch && matchesStatus;
+        return matchesSearch;
       }
     );
 
-  }, [categories, search, statusFilter]);
+  }, [categories, search]);
 
 
   /* =========================================================
@@ -461,12 +501,11 @@ export default function StoreTaxonomy({
             .toLowerCase()
             .includes(value)
         );
-        const matchesStatus = !statusFilter || String(item.status || "Active").toLowerCase() === statusFilter.toLowerCase();
-        return matchesSearch && matchesStatus;
+        return matchesSearch;
       }
     );
 
-  }, [search, tags, statusFilter]);
+  }, [search, tags]);
 
 
   /* =========================================================
@@ -489,12 +528,11 @@ export default function StoreTaxonomy({
             .toLowerCase()
             .includes(value)
         );
-        const matchesStatus = !statusFilter || String(item.status || "Active").toLowerCase() === statusFilter.toLowerCase();
-        return matchesSearch && matchesStatus;
+        return matchesSearch;
       }
     );
 
-  }, [attributes, search, statusFilter]);
+  }, [attributes, search]);
 
 
   /* =========================================================
@@ -556,7 +594,6 @@ export default function StoreTaxonomy({
     setActiveTab(tab);
 
     setSearch("");
-    setStatusFilter("");
 
     setSelectedItem(null);
     setSelectedItemType("");
@@ -579,16 +616,8 @@ export default function StoreTaxonomy({
     setAttributePage(1);
   };
 
-  const handleStatusFilterChange = (value) => {
-    setStatusFilter(value);
-    setCategoryPage(1);
-    setTagPage(1);
-    setAttributePage(1);
-  };
-
   const resetFilters = () => {
     setSearch("");
-    setStatusFilter("");
     setCategoryPage(1);
     setTagPage(1);
     setAttributePage(1);
@@ -944,6 +973,7 @@ export default function StoreTaxonomy({
 
   if (selectedItem && selectedItemType === "category") {
     const parentName = selectedItem.parent || "None (Root Category)";
+    const taxClass = categoryTaxClassValueOf(categoryTaxClassOf(selectedItem)) || "—";
     const subcategories = Array.isArray(selectedItem.subcategories)
       ? selectedItem.subcategories.map((item) => typeof item === "object" ? item.name : item).filter(Boolean)
       : [];
@@ -953,7 +983,6 @@ export default function StoreTaxonomy({
         <div className="store-category-view-header">
           <div><h1>{selectedItem.name || "Category"}</h1><p>Category details and organization for this store.</p></div>
           <div className="store-category-view-actions">
-            <span className={`store-category-view-status ${String(selectedItem.status || "Active").toLowerCase().replace(/\s+/g, "-")}`}><i className="bi bi-circle-fill" />{selectedItem.status || "Active"}</span>
             <BackButton className="store-category-view-back" onClick={closeView} />
           </div>
         </div>
@@ -964,10 +993,11 @@ export default function StoreTaxonomy({
               <dl className="store-category-view-field"><dt>Slug</dt><dd>{selectedItem.slug || "—"}</dd></dl>
               <dl className="store-category-view-field"><dt>Parent category</dt><dd>{parentName}</dd></dl>
               <dl className="store-category-view-field"><dt>Products</dt><dd>{selectedItem.productCount ?? 0}</dd></dl>
+              <dl className="store-category-view-field"><dt>Assigned Tax Class</dt><dd>{taxClass}</dd></dl>
               <dl className="store-category-view-field"><dt>Visibility</dt><dd>{selectedItem.visibility || (String(selectedItem.status || "").toLowerCase() === "inactive" ? "Hidden" : "Visible")}</dd></dl>
               <dl className="store-category-view-field"><dt>Display order</dt><dd>{selectedItem.displayOrder ?? selectedItem.menu_order ?? selectedItem.order ?? 0}</dd></dl>
               <dl className="store-category-view-field"><dt>Subcategories</dt><dd>{subcategories.length ? subcategories.join(", ") : "No subcategories"}</dd></dl>
-              <dl className="store-category-view-field"><dt>Description</dt><dd>{selectedItem.description || "No description provided."}</dd></dl>
+              <dl className="store-category-view-field store-category-view-field-wide"><dt>Description</dt><dd>{selectedItem.description || "No description provided."}</dd></dl>
             </div>
           </section>
         </div>
@@ -1014,10 +1044,6 @@ export default function StoreTaxonomy({
 
               <th>
                 Products
-              </th>
-
-              <th>
-                Status
               </th>
 
               <th>
@@ -1101,45 +1127,12 @@ export default function StoreTaxonomy({
 
                     <td>
 
-                      <span
-                        className={`category-status ${
-                          String(
-                            item.status ||
-                              ""
-                          )
-                            .toLowerCase()
-                            .replace(
-                              /\s+/g,
-                              "-"
-                            )
-                        }`}
-                      >
-                        {
-                          item.status ||
-                          "Active"
-                        }
-                      </span>
-
-                    </td>
-
-
-                    <td>
-
                       <ListActions
                         onView={() => openView(item, "category")}
                         viewLabel={`View ${item.name} category`}
                         onEdit={() => { setEditingCategory(item); setCreateCategoryOpen(true); }}
                         editLabel={`Edit ${item.name} category`}
-                        onDelete={async () => {
-                          if (!window.confirm(`Delete the ${item.name} category?`)) return;
-                          setTaxonomyActionError("");
-                          try {
-                            await deleteStoreCategory(storeId, item.id);
-                            await refreshTaxonomies();
-                          } catch (error) {
-                            setTaxonomyActionError(error?.message || "Could not delete this category.");
-                          }
-                        }}
+                        onDelete={() => openDeleteDialog("category", item)}
                         deleteLabel={`Delete ${item.name} category`}
                       />
 
@@ -1154,7 +1147,7 @@ export default function StoreTaxonomy({
 
               <tr>
 
-                <td colSpan="6">
+                <td colSpan="5">
 
                   <div className="categories-empty-state">
                     <p>
@@ -1244,10 +1237,6 @@ export default function StoreTaxonomy({
               </th>
 
               <th>
-                Status
-              </th>
-
-              <th>
                 Action
               </th>
 
@@ -1313,45 +1302,12 @@ export default function StoreTaxonomy({
 
                     <td>
 
-                      <span
-                        className={`category-status ${
-                          String(
-                            item.status ||
-                              ""
-                          )
-                            .toLowerCase()
-                            .replace(
-                              /\s+/g,
-                              "-"
-                            )
-                        }`}
-                      >
-                        {
-                          item.status ||
-                          "Active"
-                        }
-                      </span>
-
-                    </td>
-
-
-                    <td>
-
                       <ListActions
                         onView={() => openView(item, "tag")}
                         viewLabel={`View ${item.name} tag`}
                         onEdit={() => { setEditingTag(item); setCreateTagOpen(true); }}
                         editLabel={`Edit ${item.name} tag`}
-                        onDelete={async () => {
-                          if (!window.confirm(`Delete the ${item.name} tag?`)) return;
-                          setTaxonomyActionError("");
-                          try {
-                            await deleteStoreTag(storeId, item.id);
-                            await refreshTaxonomies();
-                          } catch (error) {
-                            setTaxonomyActionError(error?.message || "Could not delete this tag.");
-                          }
-                        }}
+                        onDelete={() => openDeleteDialog("tag", item)}
                         deleteLabel={`Delete ${item.name} tag`}
                       />
 
@@ -1366,7 +1322,7 @@ export default function StoreTaxonomy({
 
               <tr>
 
-                <td colSpan="5">
+                <td colSpan="4">
 
                   <div className="categories-empty-state">
                     <h3>
@@ -1461,10 +1417,6 @@ export default function StoreTaxonomy({
 
               <th>
                 Products
-              </th>
-
-              <th>
-                Status
               </th>
 
               <th>Configure Terms</th>
@@ -1584,30 +1536,6 @@ export default function StoreTaxonomy({
 
                     <td>
 
-                      <span
-                        className={`category-status ${
-                          String(
-                            item.status ||
-                              ""
-                          )
-                            .toLowerCase()
-                            .replace(
-                              /\s+/g,
-                              "-"
-                            )
-                        }`}
-                      >
-                        {
-                          item.status ||
-                          "Active"
-                        }
-                      </span>
-
-                    </td>
-
-
-                    <td>
-
                       <button type="button" className="attribute-configure-items" onClick={async () => {
                         if (configuringAttribute?.id === item.id) {
                           setConfiguringAttribute(null);
@@ -1642,16 +1570,7 @@ export default function StoreTaxonomy({
                           viewLabel={`View ${item.name} attribute`}
                           onEdit={() => { setEditingAttribute(item); setCreateAttributeOpen(true); }}
                           editLabel={`Edit ${item.name} attribute`}
-                          onDelete={async () => {
-                            if (!window.confirm(`Delete the ${item.name} attribute?`)) return;
-                            setAttributeActionError("");
-                            try {
-                              await deleteProductAttribute(merchantId, storeId, item.id);
-                              await refreshAttributes();
-                            } catch (error) {
-                              setAttributeActionError(error?.message || "Could not delete this attribute.");
-                            }
-                          }}
+                          onDelete={() => openDeleteDialog("attribute", item)}
                           deleteLabel={`Delete ${item.name} attribute`}
                         />
                       </div>
@@ -1667,7 +1586,7 @@ export default function StoreTaxonomy({
 
               <tr>
 
-                <td colSpan="7">
+                <td colSpan="6">
 
                   <div className="categories-empty-state">
                     <h3>{taxonomyError ? "Attributes unavailable" : "No attributes found"}</h3>
@@ -1921,19 +1840,6 @@ export default function StoreTaxonomy({
           onSearchChange={handleSearchChange}
           searchPlaceholder={`Search ${activeTab}...`}
           searchAriaLabel={`Search ${activeTab}`}
-          filters={[
-            {
-              key: "status",
-              label: `Filter ${activeTab} by status`,
-              value: statusFilter,
-              onChange: handleStatusFilterChange,
-              options: [
-                { label: "All Statuses", value: "" },
-                { label: "Active", value: activeTab === "attributes" ? "active" : "Active" },
-                { label: "Inactive", value: activeTab === "attributes" ? "inactive" : "Inactive" },
-              ],
-            },
-          ]}
           onClear={resetFilters}
           clearLabel="Reset"
           trailingAction={activeTab === "attributes" && (
@@ -1959,8 +1865,6 @@ export default function StoreTaxonomy({
             </>
           )}
         />
-
-        {taxonomyActionError && <div className="store-attribute-sync-message error" role="alert">{taxonomyActionError}</div>}
 
         {activeTab === "attributes" && attributeActionError && (
           <div className="store-attribute-sync-message error" role="alert">
@@ -2027,6 +1931,23 @@ export default function StoreTaxonomy({
         size="compact"
         hero={getCategoryHero()}
         fields={getCategoryFields()}
+      />
+
+      <DeleteConfirmationDialog
+        isOpen={Boolean(deleteTarget)}
+        title={`Delete ${deleteTarget?.kind || "item"}?`}
+        message={deleteTarget ? `Are you sure you want to delete "${deleteTarget.item.name}" ${deleteTarget.kind}?` : ""}
+        confirmLabel="Delete"
+        busyLabel="Deleting..."
+        busy={deleting}
+        error={deleteError}
+        onCancel={() => {
+          if (!deleting) {
+            setDeleteTarget(null);
+            setDeleteError("");
+          }
+        }}
+        onConfirm={confirmDelete}
       />
 
     </div>

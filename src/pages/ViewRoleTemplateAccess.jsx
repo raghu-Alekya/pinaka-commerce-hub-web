@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
 import { roleTemplatesApi } from "../api/roleTemplatesApi";
 import { listFeaturePermissions } from "../api/featurePermissionsApi";
+import { BackButton, PrimaryButton, SecondaryButton } from "../components/Buttons";
 
 const readFeatureList = (response) => {
   const candidates = [
@@ -578,14 +579,13 @@ function saveAndLeave() {
 
   return (
     <section className="role-details-page">
-      <button
+      <BackButton
   type="button"
+  iconOnly
   className="role-details-back"
   onClick={requestLeave}
   aria-label="Back to role templates"
->
-  <i className="bi bi-arrow-left" />
-</button>
+/>
 
       <div className="role-details-heading">
         <div>
@@ -761,21 +761,19 @@ function saveAndLeave() {
             )}
 
 <div className="role-details-actions">
-  <button
+  <SecondaryButton
     type="button"
-    className="role-details-secondary-btn"
     onClick={requestLeave}
   >
     Cancel
-  </button>
+  </SecondaryButton>
 
-  <button
+  <PrimaryButton
     type="button"
-    className="role-details-primary-btn"
     onClick={saveAndLeave}
   >
     Save Changes
-  </button>
+  </PrimaryButton>
 </div>
 
 {showLeaveWarning && (
@@ -814,13 +812,13 @@ function saveAndLeave() {
           Leave Anyway
         </button>
 
-        <button
+        <PrimaryButton
           type="button"
           className="role-leave-save-btn"
           onClick={saveAndLeave}
         >
           Save Changes
-        </button>
+        </PrimaryButton>
       </div>
     </div>
   </div>

@@ -1,4 +1,5 @@
 import FilterDropdown from "../components/FilterDropdown";
+import { PrimaryButton, SecondaryButton } from "../components/Buttons";
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import Pagination from "../components/Pagination";
@@ -558,18 +559,16 @@ async function confirmDeleteTemplate() {
           </div>
  
           <div className="role-form-actions">
-            <button
+            <SecondaryButton
               type="button"
-              className="role-template-cancel-button"
               onClick={resetForm}
               disabled={saving}
             >
               Cancel
-            </button>
+            </SecondaryButton>
  
-            <button
+            <PrimaryButton
               type="button"
-              className="role-template-submit-button"
               onClick={saveTemplate}
               disabled={saving || !canSubmit}
             >
@@ -578,7 +577,7 @@ async function confirmDeleteTemplate() {
                 : editingId !== null
                   ? "Update Role Template"
                   : "Add Role Template"}
-            </button>
+            </PrimaryButton>
           </div>
         </div>
 

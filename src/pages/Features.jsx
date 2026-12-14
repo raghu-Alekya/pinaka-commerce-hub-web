@@ -1,4 +1,5 @@
 import FilterDropdown from "../components/FilterDropdown";
+import { PrimaryButton, SecondaryButton } from "../components/Buttons";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import Pagination from "../components/Pagination";
@@ -446,17 +447,16 @@ const confirmDeleteFeature = async () => {
 
         <div className="feature-form-footer">
 <div className="feature-footer-actions">
-            <button className="feature-action secondary" type="button" onClick={clearForm}>
+            <SecondaryButton type="button" onClick={clearForm}>
               {isEditing ? "Cancel" : "Cancel"}
-            </button>
-            <button
-              className="feature-action primary"
+            </SecondaryButton>
+            <PrimaryButton
               type="button"
               onClick={isEditing ? updateFeature : saveFeature}
               disabled={!canSubmitFeature}
             >
               {isEditing ? "Update Feature" : "Add Feature"}
-            </button>
+            </PrimaryButton>
           </div>
         </div>
       </section>

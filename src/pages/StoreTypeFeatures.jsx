@@ -1,4 +1,5 @@
 import { pendingStoreRead } from "../api/http";
+import { BackButton, PrimaryButton, SecondaryButton } from "../components/Buttons";
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate, useParams, useLocation } from "react-router-dom";
 import Pagination from "../components/Pagination";
@@ -413,15 +414,14 @@ async function confirmDeleteFeature() {
     <section className="store-features-page">
       {error && <p role="alert">{error}</p>}
       <div className="store-features-top">
-        <button
+        <BackButton
           type="button"
+          iconOnly
           className="store-features-back"
           onClick={() => navigate("/store-types/new")}
           aria-label="Back to Store Types"
           data-tooltip="Back to Store Types"
-        >
-          <i className="bi bi-arrow-left" />
-        </button>
+        />
 
         <div className="store-features-title">
           <div className="store-type-title-line">
@@ -476,14 +476,13 @@ async function confirmDeleteFeature() {
               />
             </label>
 
-            <button
+            <PrimaryButton
               type="button"
-              className="store-features-add-button"
               onClick={openAddModal}
             >
               <i className="bi bi-plus-lg" />
               Assign Features
-            </button>
+            </PrimaryButton>
           </div>
         </div>
 
@@ -647,22 +646,22 @@ async function confirmDeleteFeature() {
             </div>
 
             <div className="add-features-modal-actions">
-              <button
+              <SecondaryButton
                 type="button"
                 className="add-features-cancel"
                 onClick={() => setShowAddModal(false)}
               >
                 Cancel
-              </button>
+              </SecondaryButton>
 
-              <button
+              <PrimaryButton
                 type="button"
                 className="add-features-confirm"
                 onClick={addSelectedFeatures}
                 disabled={selectedFeatures.length === 0 || saving}
               >
                 {saving ? "Adding..." : "Add Selected"}
-              </button>
+              </PrimaryButton>
             </div>
           </div>
         </div>

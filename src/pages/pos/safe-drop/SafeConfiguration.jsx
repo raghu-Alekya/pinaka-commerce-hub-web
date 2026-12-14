@@ -138,7 +138,7 @@ export function SafeConfiguration({ value, onSave, onBack }) {
     const safeDropPayload = (source) => ({
         enabled: source.enabled,
         primarySafe: source.primarySafe.trim(),
-        dropEnabled: Boolean(source.enabled),
+        dropEnabled: Boolean(source.enabled && source.dropEnabled),
         threshold: moneyOrNull(source.threshold),
         minimum: moneyOrNull(source.minimum),
         maximum: moneyOrNull(source.maximum),
@@ -158,12 +158,15 @@ export function SafeConfiguration({ value, onSave, onBack }) {
                 image: row.image,
             })),
     });
-    const applySafeDrop = (record, enabledOverride) => {
-        const enabled = typeof enabledOverride === "boolean" ? enabledOverride : Boolean(record.enabled);
+    const applySafeDrop = (record, safeEnabledOverride, safeDropEnabledOverride) => {
+        const enabled = typeof safeEnabledOverride === "boolean" ? safeEnabledOverride : Boolean(record.enabled);
+        const dropEnabled = enabled && (typeof safeDropEnabledOverride === "boolean"
+            ? safeDropEnabledOverride
+            : typeof record.dropEnabled === "boolean" ? record.dropEnabled : Boolean(record.enabled));
         const next = {
             enabled,
             primarySafe: record.primarySafe || "",
-            dropEnabled: enabled,
+            dropEnabled,
             threshold: record.threshold === null || record.threshold === undefined ? "" : String(record.threshold),
             minimum: record.minimum === null || record.minimum === undefined ? "" : String(record.minimum),
             maximum: record.maximum === null || record.maximum === undefined ? "" : String(record.maximum),
@@ -205,12 +208,21 @@ export function SafeConfiguration({ value, onSave, onBack }) {
             if (functionalityResult.status === "rejected" && !(functionalityResult.reason instanceof ApiError && functionalityResult.reason.status === 404)) {
                 setError(functionalityResult.reason?.message || "Unable to load functionality settings.");
             }
-            const featureEnabled = functionalityRecord?.features?.safeAndSafeDrop;
-            const enabledOverride = typeof featureEnabled === "boolean" ? featureEnabled : undefined;
+            const functionalityFeatures = functionalityRecord?.features || {};
+            const legacyEnabled = typeof functionalityFeatures.safeAndSafeDrop === "boolean"
+                ? functionalityFeatures.safeAndSafeDrop
+                : undefined;
+            const safeEnabledOverride = typeof functionalityFeatures.safe === "boolean"
+                ? functionalityFeatures.safe
+                : legacyEnabled;
+            const safeDropEnabledOverride = typeof functionalityFeatures.safeDrop === "boolean"
+                ? functionalityFeatures.safeDrop
+                : legacyEnabled;
             if (safeRecord?.id) {
-                applySafeDrop(safeRecord, enabledOverride);
-            } else if (enabledOverride !== undefined) {
-                const next = { ...settings.session.draft, enabled: enabledOverride, dropEnabled: enabledOverride };
+                applySafeDrop(safeRecord, safeEnabledOverride, safeDropEnabledOverride);
+            } else if (safeEnabledOverride !== undefined || safeDropEnabledOverride !== undefined) {
+                const enabled = Boolean(safeEnabledOverride || safeDropEnabledOverride);
+                const next = { ...settings.session.draft, enabled, dropEnabled: enabled && Boolean(safeDropEnabledOverride) };
                 setDraft(next);
                 onSave(next);
                 settings.session.baseline = { ...settings.session.draft };
@@ -234,7 +246,7 @@ export function SafeConfiguration({ value, onSave, onBack }) {
         if (unavailableDrops.size) { setError("Some safe-drop images are unavailable in this store. Select and upload a replacement for each unavailable image before saving."); return; }
         if ([draft.tubes, draft.drops].some((list) => new Set(list.map((row) => Number(row.amount))).size !== list.length)) { setError("Denomination amounts must be unique within each list."); return; }
         if (uploads > 0) { setError("Please wait for the image upload to finish."); return false; }
-        const next = { ...draft, primarySafe: draft.primarySafe.trim(), dropEnabled: Boolean(draft.enabled) };
+        const next = { ...draft, primarySafe: draft.primarySafe.trim(), dropEnabled: Boolean(draft.enabled && draft.dropEnabled) };
         const payload = safeDropPayload(next);
         if (new Blob([JSON.stringify(payload)]).size > 18 * 1024 * 1024) {
             setError("The combined denomination images are too large. Please use smaller images or fewer denominations.");
@@ -243,7 +255,7 @@ export function SafeConfiguration({ value, onSave, onBack }) {
         const record = savedId.current
             ? await updatePosSafeDrop(settings.storeId, payload)
             : await createPosSafeDrop(settings.storeId, payload);
-        await syncSafeDropFeatureEnabled(settings.storeId, next.enabled);
+        await syncSafeDropFeatureEnabled(settings.storeId, next.enabled, next.dropEnabled);
         applySafeDrop(record);
         setError("");
         setMessage("Changes are saved.");
@@ -253,11 +265,11 @@ export function SafeConfiguration({ value, onSave, onBack }) {
     return <section className="pc-screen">
         <ConfigHeader icon="safe" title="Safe & Safe Drop" description="Manage your safe, drop rules and cash-handling denominations." />
         <div className="pc-safe-grid">
-            <section className="pc-card"><h3>Safe Management</h3><ConfigSwitch label="Safe Enabled" checked={draft.enabled} onChange={(next) => { setDraft((current) => ({ ...current, enabled: next, dropEnabled: next })); setMessage(""); }} />
+            <section className="pc-card"><h3>Safe Management</h3><ConfigSwitch label="Safe Enabled" checked={draft.enabled} onChange={(next) => { setDraft((current) => ({ ...current, enabled: next, dropEnabled: next ? current.dropEnabled : false })); setMessage(""); }} />
                 <fieldset disabled={!draft.enabled}><ConfigField label="Primary Safe"><input value={draft.primarySafe} placeholder="SAFE-01" onChange={(e) => update("primarySafe", e.target.value)} /></ConfigField></fieldset>
                 <ConfigField label="Currency"><select value={currency} disabled aria-label="Store currency (managed in Currency & Taxes)"><option value={currency}>{currency}</option></select></ConfigField>
             </section>
-            <section className="pc-card"><h3>Safe Drop</h3><ConfigSwitch label="Safe Drop Enabled" checked={draft.enabled} disabled onChange={() => {}} />
+            <section className="pc-card"><h3>Safe Drop</h3><ConfigSwitch label="Safe Drop Enabled" checked={draft.dropEnabled} disabled={!draft.enabled} onChange={(next) => update("dropEnabled", next)} />
                 <fieldset disabled={!draft.enabled || !draft.dropEnabled}>{moneyField("Trigger Threshold", "threshold")}{moneyField("Minimum Drop", "minimum")}{moneyField("Maximum Drop", "maximum")}</fieldset>
             </section>
             <section className="pc-card"><h3>Approval & Permissions</h3><fieldset disabled={!draft.enabled || !draft.dropEnabled}>

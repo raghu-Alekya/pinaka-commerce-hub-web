@@ -1,6 +1,5 @@
 import { loadStorePosConfiguration, saveStorePosConfiguration } from "../storePosConfiguration";
-import { api, pendingStoreRead } from "../../../api/http";
-import { endpoints } from "../../../api/endpoints";
+import { ApiError, pendingStoreRead } from "../../../api/http";
 
 const NAME = "currency_taxes";
 
@@ -18,5 +17,15 @@ export function updatePosCurrencyTax(storeId, payload) {
 }
 
 export function updateStoreTaxSettings(storeId, taxEnabled) {
-  return api.patch(endpoints.storeCurrencyTax(storeId), { taxEnabled });
+  return loadStorePosConfiguration(storeId, NAME)
+    .catch((error) => {
+      if (error instanceof ApiError && error.status === 404) return {};
+      throw error;
+    })
+    .then((current) => {
+      const configuration =
+        current && typeof current === "object" && !Array.isArray(current) ? { ...current } : {};
+      delete configuration.id;
+      return saveStorePosConfiguration(storeId, NAME, { ...configuration, taxEnabled });
+    });
 }

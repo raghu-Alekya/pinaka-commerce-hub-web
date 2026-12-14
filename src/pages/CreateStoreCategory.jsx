@@ -1,5 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { getCategoryImageUrl, readCategoryPayload } from "../api/categories";
+import {
+  categoryTaxClassOf,
+  categoryTaxClassValueOf,
+  getCategoryImageUrl,
+  readCategoryPayload,
+} from "../api/categories";
 import { uploadStoreImage } from "../api/storeImages";
 import { getPosCurrencyTax } from "./pos/currency-tax/api";
 import { storeMediaApi } from "../api/media";
@@ -11,39 +16,6 @@ const slugify = (value) => value.toLowerCase().trim()
   .replace(/[^\w\s-]/g, "").replace(/[\s_-]+/g, "-").replace(/^-+|-+$/g, "");
 const mediaUrl = (value) => { const url = String(value || "").trim(); return !url || /^(?:https?:)?\/\//i.test(url) || url.startsWith("/") ? url : `/uploads/${url}`; };
 const MEDIA_PAGE_SIZE = 10;
-
-function taxClassValueOf(value) {
-  if (value && typeof value === "object") {
-    return String(value.name ?? value.class_name ?? value.tax_class_name ?? value.taxClassName ?? value.tax_class ?? value.taxClass
-      ?? value.slug ?? value.tax_class_id ?? value.taxClassId ?? value.class_id ?? value.id ?? value.value ?? "");
-  }
-  return String(value ?? "");
-}
-
-function categoryTaxClassOf(category, payload) {
-  const seen = new Set();
-  const find = (value, depth = 0) => {
-    if (!value || typeof value !== "object" || depth > 8 || seen.has(value)) return null;
-    seen.add(value);
-    if (Array.isArray(value)) {
-      for (const item of value) {
-        if (item && /tax.?class/i.test(String(item.key ?? item.name ?? "")) && item.value != null) return item.value;
-        const found = find(item, depth + 1);
-        if (found != null) return found;
-      }
-      return null;
-    }
-    for (const [key, child] of Object.entries(value)) {
-      if (/tax.?class/i.test(key) && child != null && child !== "") return child;
-    }
-    for (const child of Object.values(value)) {
-      const found = find(child, depth + 1);
-      if (found != null) return found;
-    }
-    return null;
-  };
-  return find(category) ?? find(payload);
-}
 
 function normalizeTaxClasses(record) {
   const getName = (item) => item?.name ?? item?.class_name ?? item?.className ?? item?.tax_class_name
@@ -93,7 +65,7 @@ export default function CreateStoreCategory({ categories = [], category, storeId
   const [parentId, setParentId] = useState(initialParentId ? String(initialParentId) : "");
   const [description, setDescription] = useState(category?.description || categoryPayload.description || "");
   const categoryTaxClass = categoryTaxClassOf(category, categoryPayload);
-  const initialTaxClassValue = taxClassValueOf(categoryTaxClass);
+  const initialTaxClassValue = categoryTaxClassValueOf(categoryTaxClass);
   const [taxClassValue, setTaxClassValue] = useState(initialTaxClassValue);
   const [taxClasses, setTaxClasses] = useState([]);
   const [taxClassesLoading, setTaxClassesLoading] = useState(Boolean(storeId));

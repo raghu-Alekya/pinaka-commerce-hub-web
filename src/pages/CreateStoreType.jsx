@@ -1,4 +1,5 @@
 import FilterDropdown from "../components/FilterDropdown";
+import { PrimaryButton, SecondaryButton } from "../components/Buttons";
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import Pagination from "../components/Pagination";
@@ -749,11 +750,9 @@ const paginatedStoreTypes = filteredStoreTypes.slice(
         </div>
 
         <div className="store-type-actions">
-          <button
+          <SecondaryButton
 
             type="button"
-
-            className="store-type-cancel-button"
 
             onClick={resetForm}
 
@@ -761,13 +760,11 @@ const paginatedStoreTypes = filteredStoreTypes.slice(
           >
 
             Cancel
-          </button>
+          </SecondaryButton>
 
-          <button
+          <PrimaryButton
 
             type="submit"
-
-            className="store-type-submit-button"
 
             disabled={
 
@@ -789,7 +786,7 @@ const paginatedStoreTypes = filteredStoreTypes.slice(
                 ? "Update Store Type"
 
                 : "Add Store Type"}
-          </button>
+          </PrimaryButton>
         </div>
       </form>
 
