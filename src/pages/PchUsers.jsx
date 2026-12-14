@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { createPchUser, listPchUsers } from "../api/pchUsers";
+import { BackButton, PrimaryButton, SecondaryButton } from "../components/Buttons";
 import PhoneInputModule from "react-phone-input-2";
 import "react-phone-input-2/lib/style.css";
 import "../styles/pch-users.css";
@@ -120,9 +121,13 @@ export default function PchUsers() {
     return <main className="pch-users-page">
       <header className="pch-users-header">
         <div>
-          <button type="button" className="pch-users-back" onClick={closeAddForm}>
-            <i className="bi bi-arrow-left" /> PCH Users
-          </button>
+          <BackButton
+            type="button"
+            iconOnly
+            className="pch-users-back"
+            onClick={closeAddForm}
+            aria-label="Back to PCH Users"
+          />
           <h1>{editingUser ? "Edit PCH User" : "Add PCH User"}</h1>
           <p>{editingUser ? "Update this user's account details." : "Create a user account for the PCH platform."}</p>
         </div>
@@ -157,8 +162,8 @@ export default function PchUsers() {
         </section>
 
         <div className="pch-user-actions">
-          <button type="button" className="pch-user-cancel" onClick={closeAddForm}>Cancel</button>
-          <button type="submit" className="pch-user-primary">{editingUser ? "Save Changes" : "Add PCH User"}</button>
+          <SecondaryButton type="button" className="pch-user-cancel" onClick={closeAddForm}>Cancel</SecondaryButton>
+          <PrimaryButton type="submit" className="pch-user-primary">{editingUser ? "Save Changes" : "Add PCH User"}</PrimaryButton>
         </div>
       </form>
     </main>;
@@ -171,9 +176,9 @@ export default function PchUsers() {
         <h1>PCH Users</h1>
         <p>Manage user accounts for the PCH platform.</p>
       </div>
-      <button type="button" className="pch-user-primary" onClick={openAddForm}>
+      <PrimaryButton type="button" className="pch-user-primary" onClick={openAddForm}>
         <i className="bi bi-plus-lg" /> Add PCH User
-      </button>
+      </PrimaryButton>
     </header>
 
     {notice && <p className="pch-user-notice" role="status">{notice}</p>}
@@ -219,7 +224,7 @@ export default function PchUsers() {
           ? <><strong>{pendingStatusUser.username}</strong> will be marked inactive. Their account will remain in the user list.</>
           : <><strong>{pendingStatusUser.username}</strong> will be marked active again.</>}</p>
         <div className="pch-user-confirm-actions">
-          <button type="button" className="pch-user-cancel" onClick={() => setPendingStatusUser(null)}>Cancel</button>
+          <SecondaryButton type="button" className="pch-user-cancel" onClick={() => setPendingStatusUser(null)}>Cancel</SecondaryButton>
           <button type="button" className={pendingStatusUser.status === "Active" ? "pch-user-confirm-deactivate" : "pch-user-confirm-activate"} onClick={confirmStatusChange}>
             {pendingStatusUser.status === "Active" ? "Deactivate User" : "Activate User"}
           </button>

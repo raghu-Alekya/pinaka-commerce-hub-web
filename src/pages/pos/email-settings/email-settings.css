@@ -1,21 +1,23 @@
 .email-settings { display: flex; flex-direction: column; gap: 18px; color: #33435f; }
-.email-list-card, .email-editor-card, .email-preview-section { border: 1px solid #dce3ee; border-radius: 12px; background: #fff; padding: 18px; box-shadow: 0 2px 5px #1b2b4610; }
-.email-settings-table-wrap { overflow-x: auto; border: 1px solid #e1e6ef; border-radius: 8px; }
-.email-settings-table { width: 100%; min-width: 700px; border-collapse: collapse; color: #33435f; font-size: 14px; }
-.email-settings-table th, .email-settings-table td { padding: 14px 16px; border-bottom: 1px solid #e1e6ef; text-align: left; }
-.email-settings-table th { background: #f1f4fc; color: #14294a; font-weight: 650; }
-.email-settings-table tbody tr:last-child td { border-bottom: 0; }
+.email-editor-card, .email-preview-section { border: 1px solid #dce3ee; border-radius: 12px; background: #fff; padding: 18px; box-shadow: 0 2px 5px #1b2b4610; }
+.email-list-card { display: flex; flex-direction: column; gap: 12px; }
+.email-settings-toolbar { display: grid; grid-template-columns: minmax(220px, 1fr) auto; align-items: center; gap: 10px; padding: 0 0 4px; }
+.email-settings-toolbar .filter-options { display: grid; grid-template-columns: repeat(2, minmax(150px, 180px)) auto; align-items: center; gap: 8px; }
+.email-settings-toolbar .filter-search { width: 100%; height: 40px; min-width: 0; border-color: #d9e1f0; border-radius: 7px; }
+.email-settings-toolbar .filter-select-wrapper { width: 100%; min-width: 0; }
+.email-settings-toolbar .filter-select-wrapper select { height: 40px; border-color: #d9e1f0; border-radius: 7px; }
+.email-settings-toolbar .filter-reset-btn { margin: 0; white-space: nowrap; }
+.email-settings-table { width: 100%; min-width: 700px; table-layout: fixed; }
+.email-settings-table th:nth-child(1), .email-settings-table td:nth-child(1) { width: 28%; }
+.email-settings-table th:nth-child(2), .email-settings-table td:nth-child(2) { width: 18%; }
+.email-settings-table th:nth-child(3), .email-settings-table td:nth-child(3) { width: 20%; }
+.email-settings-table th:nth-child(4), .email-settings-table td:nth-child(4) { width: 23%; }
+.email-settings-table th:nth-child(5), .email-settings-table td:nth-child(5) { width: 11%; }
 .email-expanded-row > td { padding: 18px; background: #f7f8fc; }
 .email-expanded-row .email-settings-editor { width: 100%; }
-.email-settings-table td strong { color: #0879b3; }
-.email-settings-table td:first-child { width: 72px; text-align: center; }
-.email-status { display: inline-grid; width: 30px; height: 30px; place-items: center; border-radius: 50%; color: #fff; }
-.email-status.enabled { background: #e88735; }
-.email-status.disabled { background: #b8bec8; }
-.email-manage-button { display: inline-grid; width: 42px; height: 40px; place-items: center; padding: 0; border: 1px solid #e88735; border-radius: 4px; background: #fff; color: #e27626; font: inherit; cursor: pointer; }
-.email-manage-button i { font-size: 18px; }
-.email-manage-button:focus-visible { outline: 2px solid #5143bc; outline-offset: 2px; }
-.email-manage-button:hover, .email-orange-button:hover { background: #fff7f0; }
+.email-settings-table td strong { color: #17233e; }
+.email-settings-table td:nth-child(3) { overflow-wrap: anywhere; }
+.email-orange-button:hover { background: #fff7f0; }
 
 .email-settings-editor { gap: 14px; }
 .email-editor-header { display: flex; justify-content: flex-start; align-items: center; min-height: 76px; margin: 0; }
@@ -97,9 +99,9 @@
     .email-editor-header { min-height: 0; }
     .email-editor-header .pc-heading-title { align-items: flex-start; gap: 10px; }
     .email-editor-header .pc-icon { flex: 0 0 auto; }
-    .email-settings-table { min-width: 0; }
-    .email-settings-table th, .email-settings-table td { padding: 9px 7px; }
-    .email-settings-table td:nth-child(4) { overflow-wrap: anywhere; }
+    .email-settings-toolbar { grid-template-columns: minmax(0, 1fr); }
+    .email-settings-toolbar .filter-options { grid-template-columns: repeat(2, minmax(0, 1fr)) auto; }
+    .email-settings-table td:nth-child(3) { overflow-wrap: anywhere; }
     .email-format-toolbar > span { width: 100%; margin: 2px 0 0; }
     .email-preview-frame { padding: 9px; }
 }

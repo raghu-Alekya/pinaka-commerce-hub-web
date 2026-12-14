@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { BackButton } from "../components/Buttons";
+import { BackButton, PrimaryButton, SecondaryButton } from "../components/Buttons";
 import FilterDropdown from "../components/FilterDropdown";
 import Pagination from "../components/Pagination";
 import BentoDetailModal from "../components/BentoDetailModal";
@@ -119,7 +119,7 @@ export default function StoreCustomers({
   const [pointsFilter, setPointsFilter] = useState("");
   const [selectedCustomerType, setSelectedCustomerType] = useState("");
   const [selectedCustomer, setSelectedCustomer] = useState(null);
-  const [showCreateForm, setShowCreateForm] = useState(false);
+  const [showCreateScreen, setShowCreateScreen] = useState(false);
   const [creatingCustomer, setCreatingCustomer] = useState(false);
   const [createError, setCreateError] = useState("");
   const [newCustomer, setNewCustomer] = useState({ name: "", contact: "", email: "", pay_later_enabled: false });
@@ -192,7 +192,7 @@ export default function StoreCustomers({
     if (!allowPayLater && selectedCustomerType === "paylater") {
       setSelectedCustomerType("");
       setSelectedCustomer(null);
-      setShowCreateForm(false);
+      setShowCreateScreen(false);
     }
   }, [allowPayLater, selectedCustomerType]);
 
@@ -321,7 +321,7 @@ export default function StoreCustomers({
           enable_paylater: newCustomer.pay_later_enabled,
         },
       });
-      setShowCreateForm(false);
+      setShowCreateScreen(false);
       setNewCustomer({ name: "", contact: "", email: "", pay_later_enabled: false });
       await loadCustomerType("paylater", true);
     } catch (error) {
@@ -329,6 +329,12 @@ export default function StoreCustomers({
     } finally {
       setCreatingCustomer(false);
     }
+  };
+
+  const closeCreateScreen = () => {
+    if (creatingCustomer) return;
+    setShowCreateScreen(false);
+    setCreateError("");
   };
 
   // =========================================================
@@ -346,49 +352,44 @@ export default function StoreCustomers({
 
         <div className="store-customers-title-area">
           <div>
-            <h1>{selectedCustomerType === "paylater" ? "Pay Later Customers" : selectedCustomerType === "loyalty" ? "Loyalty Customers" : "Customers"}</h1>
+            <h1>{showCreateScreen ? "Create Customer" : selectedCustomerType === "paylater" ? "Pay Later Customers" : selectedCustomerType === "loyalty" ? "Loyalty Customers" : "Customers"}</h1>
 
             <p>
-              {selectedCustomerType === "paylater" ? "Review Pay Later accounts and balances for this store." : selectedCustomerType === "loyalty" ? "Review loyalty points associated with this store." : "Choose a customer group to view its records."}
+              {showCreateScreen ? "Add a customer to this store." : selectedCustomerType === "paylater" ? "Review Pay Later accounts and balances for this store." : selectedCustomerType === "loyalty" ? "Review loyalty points associated with this store." : "Choose a customer group to view its records."}
             </p>
           </div>
 
         </div>
 
-        {selectedCustomerType && (
+        {showCreateScreen ? (
           <div className="store-customers-header-actions">
-            {selectedCustomerType === "paylater" && <button type="button" className="store-customers-create-btn" disabled={loading || creatingCustomer} onClick={() => { setCreateError(""); setShowCreateForm(true); }}><i className="bi bi-plus-lg" aria-hidden="true" />Create Customer</button>}
+            <BackButton onClick={closeCreateScreen} disabled={creatingCustomer}>Pay Later Customers</BackButton>
+          </div>
+        ) : selectedCustomerType && (
+          <div className="store-customers-header-actions">
             <BackButton onClick={() => { setSelectedCustomerType(""); setSearch(""); setCurrentPage(1); }}>All customer types</BackButton>
+            {selectedCustomerType === "paylater" && <PrimaryButton type="button" disabled={loading || creatingCustomer} onClick={() => { setCreateError(""); setShowCreateScreen(true); }}><i className="bi bi-plus-lg" aria-hidden="true" />Create Customer</PrimaryButton>}
           </div>
         )}
 
       </div>
 
-      {showCreateForm && (
-        <div className="store-customer-create-backdrop" onMouseDown={(event) => {
-          if (event.target === event.currentTarget && !creatingCustomer) setShowCreateForm(false);
-        }}>
-          <section className="store-customer-create-dialog" role="dialog" aria-modal="true" aria-labelledby="store-customer-create-title">
-            <div className="store-customer-create-heading">
-              <div><h2 id="store-customer-create-title">Create Customer</h2><p>Add a customer to this store.</p></div>
-              <button type="button" aria-label="Close" disabled={creatingCustomer} onClick={() => setShowCreateForm(false)}><i className="bi bi-x-lg" /></button>
-            </div>
+      {showCreateScreen ? (
+        <section className="store-customers-card store-customer-create-screen" aria-label="Create customer">
             <form onSubmit={createCustomer}>
               <label>Customer name<input required autoFocus value={newCustomer.name} onChange={(event) => setNewCustomer((current) => ({ ...current, name: event.target.value }))} placeholder="Enter customer name" /></label>
               <label>Phone number<input required type="tel" value={newCustomer.contact} onChange={(event) => setNewCustomer((current) => ({ ...current, contact: event.target.value }))} placeholder="Enter phone number" /></label>
-              <label>Email address <span>(optional)</span><input type="email" value={newCustomer.email} onChange={(event) => setNewCustomer((current) => ({ ...current, email: event.target.value }))} placeholder="name@example.com" /></label>
+              <label>Email address <input type="email" value={newCustomer.email} onChange={(event) => setNewCustomer((current) => ({ ...current, email: event.target.value }))} placeholder="name@example.com" /></label>
               <label className="store-customer-paylater-check"><input type="checkbox" checked={newCustomer.pay_later_enabled} onChange={(event) => setNewCustomer((current) => ({ ...current, pay_later_enabled: event.target.checked }))} /><span><strong>Enable Pay Later</strong><small>Allow this customer to use Pay Later at this store.</small></span></label>
               {createError && <p className="store-customer-create-error" role="alert">{createError}</p>}
               <div className="store-customer-create-actions">
-                <button type="button" disabled={creatingCustomer} onClick={() => setShowCreateForm(false)}>Cancel</button>
-                <button type="submit" disabled={creatingCustomer}>{creatingCustomer ? "Creating…" : "Create Customer"}</button>
+                <SecondaryButton type="button" disabled={creatingCustomer} onClick={closeCreateScreen}>Cancel</SecondaryButton>
+                <PrimaryButton type="submit" disabled={creatingCustomer}>{creatingCustomer ? "Creating…" : "Create Customer"}</PrimaryButton>
               </div>
             </form>
-          </section>
-        </div>
-      )}
+        </section>
+      ) : !selectedCustomerType ? (
 
-      {!selectedCustomerType ? (
         <section className="store-customer-type-chooser" aria-label="Customer types">
           {allowPayLater && <button type="button" className="store-customer-type-card paylater-card" onClick={() => openCustomerType("paylater")}>
             <span className="store-customer-type-card-icon"><i className="bi bi-wallet2" aria-hidden="true" /></span>

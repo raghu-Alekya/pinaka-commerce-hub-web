@@ -5,7 +5,7 @@ import { NavLink, useLocation, useNavigate, useParams } from "react-router-dom";
 import { getMerchant } from "../api/merchants";
 import { getStoreCoupons } from "../api/storeCoupons";
 import AddStore from "./AddStore";
-import { BackButton } from "../components/Buttons";
+import { BackButton, PrimaryButton } from "../components/Buttons";
 import { getActiveSubscriptions, extractActiveSubscription } from "../api/subscriptions_stores";
 
 import PosConfiguration from "./pos/PosConfiguration";
@@ -1101,9 +1101,9 @@ function OrderOutStorePublish({ merchantId, storeId, store = {}, storeResponse =
         {field("OrderOut Account Manager Phone", "managerPhone", "tel")}
         {field("Store Info", "storeInfo")}
         <div className="orderout-settings-actions">
-          <button type="button" className="store-config-btn" onClick={publishStore} disabled={publishing || !merchantId || !storeId}>
+          <PrimaryButton type="butto" onClick={publishStore} disabled={publishing || !merchantId || !storeId}>
             {publishing ? "Publishing…" : fields.restaurantId ? "Update store in OrderOut" : "Publish store to OrderOut"}
-          </button>
+          </PrimaryButton>
         </div>
         {status && <div className={`store-message orderout-publish-status ${status.type}`} role="status">{status.text}</div>}
       </div>

@@ -19,7 +19,8 @@ const FEATURE_GROUPS = [
       ["fullRefunds", "Full Refunds"],
       ["partialRefunds", "Partial Refunds"],
       ["cashback", "Cashback"],
-      ["safeAndSafeDrop", "Safe & Safe Drop"],
+      ["safe", "Safe"],
+      ["safeDrop", "Safe Drop"],
     ],
   },
   {
@@ -114,10 +115,24 @@ export function FunctionalitySettings() {
             .filter((key) => record.features?.[key] !== undefined)
             .map((key) => [key, record.features[key]]),
         );
-        const safeEnabled = typeof record.features?.safeAndSafeDrop === "boolean"
+        const legacySafeEnabled = typeof record.features?.safeAndSafeDrop === "boolean"
           ? record.features.safeAndSafeDrop
-          : (typeof safeRecord?.enabled === "boolean" ? safeRecord.enabled : DEFAULTS.safeAndSafeDrop);
-        setFeatures({ ...DEFAULTS, ...legacyFeatures, ...savedFeatures, safeAndSafeDrop: safeEnabled });
+          : undefined;
+        const safeDropEnabled = typeof record.features?.safeDrop === "boolean"
+          ? record.features.safeDrop
+          : (typeof safeRecord?.dropEnabled === "boolean"
+            ? safeRecord.dropEnabled
+            : legacySafeEnabled ?? (typeof safeRecord?.enabled === "boolean" ? safeRecord.enabled : DEFAULTS.safeDrop));
+        const safeEnabled = typeof record.features?.safe === "boolean"
+          ? record.features.safe
+          : (legacySafeEnabled ?? (typeof safeRecord?.enabled === "boolean" ? safeRecord.enabled : DEFAULTS.safe));
+        setFeatures({
+          ...DEFAULTS,
+          ...legacyFeatures,
+          ...savedFeatures,
+          safe: safeEnabled || safeDropEnabled,
+          safeDrop: safeDropEnabled,
+        });
         settings.session.baseline = { ...settings.session.draft };
       })
       .catch((error) => { if (active) alert(error?.message || "Unable to load functionality settings."); });
@@ -135,6 +150,9 @@ export function FunctionalitySettings() {
         Boolean(features[key]) && !(isConvenienceStore && CONVENIENCE_STORE_RESTRICTED_FEATURES.has(key)),
       ]),
     );
+    visibleFeatures.safeDrop = Boolean(features.safeDrop);
+    visibleFeatures.safe = Boolean(features.safe) || visibleFeatures.safeDrop;
+    visibleFeatures.safeAndSafeDrop = visibleFeatures.safe && visibleFeatures.safeDrop;
     if (isRestaurant) {
       RESTAURANT_FEATURE_KEYS.forEach((key) => {
         visibleFeatures[key] = Boolean(features[key]);
@@ -144,7 +162,7 @@ export function FunctionalitySettings() {
     await saveStorePosConfiguration(settings.storeId, "functionality_settings", {
       features: visibleFeatures,
     });
-    await syncPosSafeDropEnabled(settings.storeId, visibleFeatures.safeAndSafeDrop);
+    await syncPosSafeDropEnabled(settings.storeId, visibleFeatures.safe, visibleFeatures.safeDrop);
     if (cashbackChanged) {
       try {
         const cashback = await getPosCashback(settings.storeId);
@@ -172,7 +190,15 @@ export function FunctionalitySettings() {
           label={label}
           checked={isConvenienceStore && CONVENIENCE_STORE_RESTRICTED_FEATURES.has(key) ? false : Boolean(features[key])}
           disabled={isConvenienceStore && CONVENIENCE_STORE_RESTRICTED_FEATURES.has(key)}
-          onChange={(enabled) => setFeatures((current) => ({ ...current, [key]: enabled }))}
+          onChange={(enabled) => setFeatures((current) => {
+            if (key === "safeDrop") {
+              return { ...current, safe: current.safe || enabled, safeDrop: enabled };
+            }
+            if (key === "safe") {
+              return { ...current, safe: enabled, safeDrop: enabled ? current.safeDrop : false };
+            }
+            return { ...current, [key]: enabled };
+          })}
         />)}
       </div>
     </section>)}

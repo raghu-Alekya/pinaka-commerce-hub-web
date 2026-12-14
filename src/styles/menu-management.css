@@ -2,7 +2,7 @@
 
 .restaurant-menu-panel {
    margin: 0; 
-   padding: 0 2px 12px; 
+   padding: 0;
 }
 .restaurant-menu-intro { 
   display: flex; 
@@ -380,7 +380,14 @@
 .products-header-actions .restaurant-menu-create-button { margin-left: 0; }
 .restaurant-menu-management .products-title-row { width: 100%; align-items: center; justify-content: space-between; }
 .restaurant-menu-management .products-toolbar { flex-wrap: nowrap; gap: 8px; }
-.restaurant-menu-management .products-toolbar .filter-search { box-sizing: border-box; width: auto !important; min-width: 280px; max-width: none !important; flex: 1 1 0% !important; }
+.restaurant-menu-management .products-toolbar .filter-search,
+.store-workspace-page .store-workspace-card .restaurant-menu-management .products-toolbar .filter-search {
+  box-sizing: border-box;
+  width: auto !important;
+  min-width: min(280px, 100%) !important;
+  max-width: none !important;
+  flex: 1 1 55% !important;
+}
 .restaurant-menu-management .restaurant-menu-list-filters { display: flex; box-sizing: border-box; width: 100% !important; max-width: 100%; align-self: stretch; }
 .restaurant-menu-management .products-toolbar .filter-options { display: flex; flex: 0 0 auto; flex-wrap: nowrap; gap: 8px; }
 .restaurant-menu-management .products-toolbar .filter-select-wrapper { box-sizing: border-box; width: 150px !important; flex: 0 0 150px !important; }

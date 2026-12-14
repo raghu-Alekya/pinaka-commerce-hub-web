@@ -20,6 +20,7 @@ const mediaUrl = (value) => {
   return `/uploads/${url.replace(/^\/+/, "")}`;
 };
 const rowsFrom = (response) => response?.items || response?.data?.items || [];
+const mediaPageLimit = 100;
 
 export default function MediaLibrary({ storeId }) {
   const inputRef = useRef(null);
@@ -35,7 +36,6 @@ export default function MediaLibrary({ storeId }) {
   const [selected, setSelected] = useState(() => new Set());
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(5);
-  const [total, setTotal] = useState(0);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [uploading, setUploading] = useState(false);
@@ -57,19 +57,49 @@ export default function MediaLibrary({ storeId }) {
     setLoading(true);
     setError("");
     try {
-      const params = { page, limit: pageSize, search, media_type: mediaType, status };
-      const requestKey = `media-list:${storeId}:${JSON.stringify(params)}`;
-      const response = await pendingStoreRead(requestKey, () => storeMediaApi.list(storeId, params));
-      if (!isActive()) return;
-      setItems(rowsFrom(response));
-      setTotal(Number(response?.total ?? response?.data?.total ?? 0));
+      const allItems = [];
+      const pageSignatures = new Set();
+      let pageNumber = 1;
+      while (true) {
+        const params = { page: pageNumber, limit: mediaPageLimit, search, media_type: mediaType, status };
+        const requestKey = `media-list:${storeId}:${JSON.stringify(params)}`;
+        const response = await pendingStoreRead(requestKey, () => storeMediaApi.list(storeId, params));
+        if (!isActive()) return;
+
+        const pageItems = rowsFrom(response);
+        const signature = pageItems
+          .map((item) => String(item.id ?? item.media_id ?? item.mediaId ?? item.url ?? JSON.stringify(item)))
+          .join("\u001f");
+        if (signature && pageSignatures.has(signature)) {
+          throw new Error("The media service returned a repeated page while loading the full list.");
+        }
+        if (signature) pageSignatures.add(signature);
+        allItems.push(...pageItems);
+
+        const pagination = response?.pagination ?? response?.data?.pagination ?? {};
+        const reportedPages = Number(
+          pagination.total_pages ?? pagination.totalPages ??
+          response?.total_pages ?? response?.data?.total_pages ?? 0,
+        );
+        const reportedTotal = Number(
+          response?.total ?? response?.data?.total ??
+          pagination.total ?? pagination.total_records ?? 0,
+        );
+        if (reportedPages > 0 && pageNumber >= reportedPages) break;
+        if (reportedTotal > 0 && allItems.length >= reportedTotal) break;
+        if (!pageItems.length) break;
+        if (reportedPages <= 0 && reportedTotal <= 0 && pageItems.length < mediaPageLimit) break;
+        pageNumber += 1;
+      }
+
+      setItems(allItems);
       setSelected(new Set());
     } catch (failure) {
       if (isActive() && failure?.name !== "AbortError") setError(failure?.message || "Unable to load the media library.");
     } finally {
       if (isActive()) setLoading(false);
     }
-  }, [mediaType, page, pageSize, search, status, storeId]);
+  }, [mediaType, search, status, storeId]);
 
   useEffect(() => {
     let active = true;
@@ -96,7 +126,14 @@ export default function MediaLibrary({ storeId }) {
     const date = new Date(item.created_at || item.createdAt || "");
     return !Number.isNaN(date.getTime()) && `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}` === month;
   }), [items, month]);
-  const totalPages = Math.max(1, Math.ceil(total / pageSize));
+  const totalPages = Math.max(1, Math.ceil(visibleItems.length / pageSize));
+  const pageItems = useMemo(
+    () => visibleItems.slice((page - 1) * pageSize, page * pageSize),
+    [visibleItems, page, pageSize],
+  );
+  useEffect(() => {
+    if (page > totalPages) setPage(totalPages);
+  }, [page, totalPages]);
   const toggleItem = (id) => setSelected((current) => {
     const next = new Set(current);
     if (next.has(String(id))) next.delete(String(id)); else next.add(String(id));
@@ -286,7 +323,7 @@ export default function MediaLibrary({ storeId }) {
     <div className="media-toolbar">
         <SearchBar className="media-search" value={query} onChange={setQuery} placeholder="Search media..." ariaLabel="Search media" inputType="search" />
         <FilterDropdown aria-label="Filter by type" value={mediaType} onChange={(event) => { setPage(1); setMediaType(event.target.value); }}><option value="">All media items</option><option value="image">Images</option><option value="video">Videos</option><option value="audio">Audio</option><option value="document">Documents</option></FilterDropdown>
-        <FilterDropdown aria-label="Filter by date" value={month} onChange={(event) => setMonth(event.target.value)}><option value="all">All dates</option>{months.map((value) => <option key={value} value={value}>{new Date(`${value}-01T00:00:00`).toLocaleDateString(undefined, { month: "long", year: "numeric" })}</option>)}</FilterDropdown>
+        <FilterDropdown aria-label="Filter by date" value={month} onChange={(event) => { setMonth(event.target.value); setPage(1); }}><option value="all">All dates</option>{months.map((value) => <option key={value} value={value}>{new Date(`${value}-01T00:00:00`).toLocaleDateString(undefined, { month: "long", year: "numeric" })}</option>)}</FilterDropdown>
         <FilterDropdown aria-label="Media status" value={status} onChange={(event) => { setPage(1); setStatus(event.target.value); setSelected(new Set()); }}><option value="active">Library</option><option value="trash">Trash</option><option value="all">All statuses</option></FilterDropdown>
         <div className="media-view-toggle" aria-label="Media layout">
           <button type="button" aria-label="List view" aria-pressed={layout === "list"} onClick={() => setLayout("list")}><i className="bi bi-list-ul" /></button>
@@ -301,7 +338,7 @@ export default function MediaLibrary({ storeId }) {
     {loading ? <div className="media-library-empty" role="status">Loading media…</div> : visibleItems.length === 0 ? (
       <div className="media-library-empty">{search || month !== "all" ? "No media matches these filters." : status === "trash" ? "Trash is empty." : "No media files found for this store."}</div>
     ) : <div className={`media-items ${layout} ${selectionMode || selected.size ? "selectable" : ""}`}>
-      {visibleItems.map((item) => <article className={`media-item ${selected.has(String(item.id)) ? "selected" : ""}`} key={item.id}>
+      {pageItems.map((item) => <article className={`media-item ${selected.has(String(item.id)) ? "selected" : ""}`} key={item.id}>
         <button type="button" className="media-item-select" onClick={() => toggleItem(item.id)} aria-label={`Select ${mediaLabel(item)}`} aria-pressed={selected.has(String(item.id))}>
           <span className="media-item-preview">{item.mime_type?.startsWith("image/") ? <img src={mediaUrl(item.url)} alt={item.alt_text || mediaLabel(item)} loading="lazy" /> : <span className="media-file-icon"><i className={`bi ${item.media_type === "video" ? "bi-camera-video" : item.media_type === "audio" ? "bi-music-note-beamed" : "bi-file-earmark"}`} /></span>}
             <span className="media-item-check"><i className={`bi ${selected.has(String(item.id)) ? "bi-check-circle-fill" : "bi-circle"}`} /></span>
@@ -319,7 +356,7 @@ export default function MediaLibrary({ storeId }) {
     {!loading && <Pagination
       currentPage={page}
       totalPages={totalPages}
-      totalItems={total}
+      totalItems={visibleItems.length}
       pageSize={pageSize}
       onPageChange={setPage}
       onPageSizeChange={(size) => { setPageSize(size); setPage(1); }}

@@ -5,11 +5,12 @@ import FiltersBar from "../../../components/FiltersBar";
 import ListActions from "../../../components/ListActions";
 import Pagination from "../../../components/Pagination";
 import StatusBadge from "../../../components/StatusBadge";
+import "../../../styles/restaurant-zones.css";
 
 function DateTimeCell({ value }) {
   const date = value ? new Date(value) : null;
   if (!date || !Number.isFinite(date.getTime())) return <span>—</span>;
-  return <div className="store-table-datetime"><strong>{date.toLocaleDateString("en-US", { month: "short", day: "2-digit", year: "numeric" })}</strong><small>{date.toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit", hour12: true })}</small></div>;
+  return <div className="restaurant-zone-datetime"><strong>{date.toLocaleDateString("en-US", { month: "short", day: "2-digit", year: "numeric" })}</strong><small>{date.toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit", hour12: true })}</small></div>;
 }
 
 export default function Zones({ merchantId, storeId }) {
@@ -48,7 +49,7 @@ export default function Zones({ merchantId, storeId }) {
   };
 
   return (
-    <div className="page-content stores-page" style={{ minHeight: 0, paddingBottom: 0 }}>
+    <div className="restaurant-zones-page">
       <div className="page-header">
         <div>
           <h1>Zones</h1>
@@ -62,7 +63,7 @@ export default function Zones({ merchantId, storeId }) {
       </div>
 
       {error && <div role="alert">{error} <button type="button" onClick={() => setAttempt(value => value + 1)}>Retry</button></div>}
-      <div className="stores-card restaurant-listing-card restaurant-zones-listing-card" style={{ paddingBottom: 24 }}>
+      <div className="restaurant-zones-card">
         <FiltersBar
           searchValue={search}
           onSearchChange={(value) => { setSearch(value); setPage(1); }}
@@ -83,8 +84,8 @@ export default function Zones({ merchantId, storeId }) {
           clearLabel="Reset"
         />
 
-        <div className="table-responsive">
-          <table className="table stores-table">
+        <div className="restaurant-zones-table-responsive">
+          <table className="restaurant-zones-table">
             <thead><tr><th>Zone Name</th><th>Status</th><th>Created At</th><th>Updated At</th><th>Actions</th></tr></thead>
             <tbody>
               {filteredZones.slice((page - 1) * pageSize, page * pageSize).map((zone) => (

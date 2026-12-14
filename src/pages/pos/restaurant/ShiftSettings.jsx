@@ -68,7 +68,7 @@ export default function ShiftSettings({ storeId, onBack }) {
     }
   };
   return <section className="restaurant-shift-settings" aria-label="Shift settings">
-    <header className="pc-heading"><div className="pc-heading-title"><div><h1>Shift Settings</h1><p>Set the number of shifts and their working hours.</p></div></div><div className="pc-heading-actions">{onBack && <BackButton onClick={onBack} disabled={saving} />}</div></header>
+    <header className="pc-heading"><div className="pc-heading-title"><span className="pc-icon"><i className="bi bi-clock-history" aria-hidden="true" /></span><div><h1>Shift Settings</h1><p>Set the number of shifts and their working hours.</p></div></div><div className="pc-heading-actions">{onBack && <BackButton onClick={onBack} disabled={saving} />}</div></header>
     <form id="restaurant-shift-settings-form" onSubmit={save}>
       <fieldset disabled={saving || loading || loadFailed} style={{ border: 0, padding: 0, margin: 0, minWidth: 0 }}>
       <div className="restaurant-shift-summary">

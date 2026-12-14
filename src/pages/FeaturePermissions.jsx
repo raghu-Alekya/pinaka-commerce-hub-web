@@ -1,4 +1,5 @@
 import FilterDropdown from "../components/FilterDropdown";
+import { PrimaryButton, SecondaryButton } from "../components/Buttons";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import Pagination from "../components/Pagination";
@@ -1013,6 +1014,10 @@ const paginatedPermissions = filteredPermissions.slice(
 );
 
   useEffect(() => {
+    setCurrentPage(1);
+  }, [search, statusFilter]);
+
+  useEffect(() => {
   const pages = Math.max(
     1,
     Math.ceil(filteredPermissions.length / pageSize)
@@ -1323,23 +1328,21 @@ const paginatedPermissions = filteredPermissions.slice(
       ================================================= */}
 
   <div className="fp-form-actions">
-    <button
+    <SecondaryButton
       type="button"
-      className="fp-btn fp-btn-secondary"
       onClick={clearForm}
     >
       Cancel
-    </button>
+    </SecondaryButton>
 
-    <button
+    <PrimaryButton
       type="submit"
-      className="fp-btn fp-btn-primary"
       disabled={!canSubmit}
     >
       {isEditing
         ? "Update Permission"
         : "Add Permission"}
-    </button>
+    </PrimaryButton>
   </div>
 </form>
 

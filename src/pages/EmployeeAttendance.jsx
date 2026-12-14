@@ -6,7 +6,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { CalendarDays, ChevronLeft, ChevronRight } from "lucide-react";
 import {
   getAttendanceRecordById,
-  getAttendanceRecords,
+  getAllAttendanceRecords,
   getStoreEmployees,
 } from "../api/employeeAttendanceService";
 import "../styles/employee-attendance.css";
@@ -418,7 +418,7 @@ export default function EmployeeAttendance({
       try {
         const [employeeResult, attendanceResult] = await Promise.all([
           getStoreEmployees(merchantId, storeId),
-          getAttendanceRecords({ merchantId, storeId, page: 1, limit: 100 }),
+          getAllAttendanceRecords({ merchantId, storeId, limit: 100 }),
         ]);
 
         const employeeList = Array.isArray(employeeResult)

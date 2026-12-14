@@ -351,7 +351,7 @@ body:has(.store-workspace-page),
 .orderout-connection-heading h2 {
   margin: 0;
   color: #17233e;
-  font-size: 20px;
+  font-size: 19px;
   font-weight: 600;
 }
 
@@ -376,7 +376,7 @@ body:has(.store-workspace-page),
 .orderout-settings-panel h2 {
   margin: 0 0 22px;
   color: #17233e;
-  font-size: 19px;
+  font-size: 16px;
   font-weight: 600;
 }
 
@@ -2737,6 +2737,22 @@ body:has(.store-workspace-page),
     white-space: nowrap;
   }
 }
+@container permissions-panel (max-width: 600px) {
+  .store-section-editor .sf-permissions-panel > .pagination-container {
+    height: auto !important;
+    flex-wrap: wrap !important;
+    gap: 12px !important;
+  }
+  .store-section-editor .sf-permissions-panel > .pagination-container > .pagination-info {
+    flex: 1 1 100%;
+  }
+  .store-section-editor .sf-permissions-panel > .pagination-container > .pagination-controls {
+    box-sizing: border-box;
+    width: 100%;
+    flex: 0 0 100%;
+    justify-content: flex-end;
+  }
+}
 /* Store sub-screen spacing follows Customers: 24px, or 16px on mobile. */
 .store-workspace-page .store-workspace-main > .store-workspace-card {
   --store-content-padding: 24px;
@@ -4845,12 +4861,10 @@ body:has(.store-workspace-page),
 .store-workspace-page .store-section-editor .sf-feature-table th:nth-child(2),
 .store-workspace-page .store-section-editor .sf-feature-table td:nth-child(2) { width: 23%; }
 .store-workspace-page .store-section-editor .sf-feature-table th:nth-child(3),
-.store-workspace-page .store-section-editor .sf-feature-table td:nth-child(3) { width: 34%; }
+.store-workspace-page .store-section-editor .sf-feature-table td:nth-child(3) { width: 46%; }
 .store-workspace-page .store-section-editor .sf-feature-table th:nth-child(4),
-.store-workspace-page .store-section-editor .sf-feature-table td:nth-child(4) { width: 16%; }
-.store-workspace-page .store-section-editor .sf-feature-table th:nth-child(5),
-.store-workspace-page .store-section-editor .sf-feature-table td:nth-child(5) { width: 21%; }
-.store-workspace-page .store-section-editor .sf-feature-table-wrap { overflow-x: hidden; }
+.store-workspace-page .store-section-editor .sf-feature-table td:nth-child(4) { width: 26%; }
+.store-workspace-page .store-section-editor .sf-feature-table-wrap { overflow-x: auto; }
 .store-workspace-page .store-section-editor .sf-feature-tools {
   padding: 0 0 12px;
   border-bottom: 0;
@@ -5845,7 +5859,7 @@ body:has(.store-workspace-page),
   padding: 16px 24px 0 !important;
 }
 .store-workspace-page .store-workspace-card > .orders-embedded-page {
-  padding: 8px 24px 24px !important;
+  padding: 10 !important;
   text-align: left !important;
 }
 .store-workspace-page .store-workspace-card:has(.sf-permissions-layout) {
@@ -5868,56 +5882,6 @@ body:has(.store-workspace-page),
   grid-template-columns: minmax(0, 1fr) auto !important;
 }
 
-.store-workspace-page .store-workspace-card .restaurant-listing-card {
-  border: 0 !important;
-  border-radius: 0 !important;
-  background: transparent !important;
-  box-shadow: none !important;
-  overflow: visible !important;
-}
-.store-workspace-page .store-workspace-card .restaurant-listing-card .table-responsive {
-  box-sizing: border-box;
-  width: 100%;
-  max-width: 100%;
-  margin: 0;
-}
-.store-workspace-page .store-workspace-card .restaurant-zones-listing-card .table-responsive {
-  overflow-x: hidden;
-}
-.store-workspace-page .store-workspace-card .restaurant-zones-listing-card .stores-table {
-  width: 100%;
-  min-width: 0;
-  table-layout: fixed;
-}
-.store-workspace-page .store-workspace-card .restaurant-zones-listing-card .stores-table th,
-.store-workspace-page .store-workspace-card .restaurant-zones-listing-card .stores-table td {
-  min-width: 0;
-  white-space: normal;
-}
-.store-workspace-page .store-workspace-card .restaurant-zones-listing-card .stores-table th:nth-child(1),
-.store-workspace-page .store-workspace-card .restaurant-zones-listing-card .stores-table td:nth-child(1) { width: 24%; }
-.store-workspace-page .store-workspace-card .restaurant-zones-listing-card .stores-table th:nth-child(2),
-.store-workspace-page .store-workspace-card .restaurant-zones-listing-card .stores-table td:nth-child(2) { width: 15%; }
-.store-workspace-page .store-workspace-card .restaurant-zones-listing-card .stores-table th:nth-child(3),
-.store-workspace-page .store-workspace-card .restaurant-zones-listing-card .stores-table td:nth-child(3),
-.store-workspace-page .store-workspace-card .restaurant-zones-listing-card .stores-table th:nth-child(4),
-.store-workspace-page .store-workspace-card .restaurant-zones-listing-card .stores-table td:nth-child(4) { width: 22%; }
-.store-workspace-page .store-workspace-card .restaurant-zones-listing-card .stores-table th:nth-child(5),
-.store-workspace-page .store-workspace-card .restaurant-zones-listing-card .stores-table td:nth-child(5) { width: 17%; }
-.store-workspace-page .store-workspace-card .restaurant-listing-card .status-badge--occupied {
-  background: #fff0df !important;
-  color: #bd640d !important;
-}
-.store-workspace-page .store-workspace-card .restaurant-listing-card .status-badge--occupied .status-badge__dot {
-  background: #bd640d !important;
-}
-.store-workspace-page .store-workspace-card .restaurant-listing-card .status-badge--reserved {
-  background: #eeeaff !important;
-  color: #5143bc !important;
-}
-.store-workspace-page .store-workspace-card .restaurant-listing-card .status-badge--reserved .status-badge__dot {
-  background: #5143bc !important;
-}
 
 /* The search wrapper owns the focus border; keep its text input borderless. */
 .store-workspace-page .store-workspace-card .filters-bar .filter-search input:focus,
