@@ -173,6 +173,8 @@ export default function Products({
 }) {
     const location = useLocation();
     const [search, setSearch] = useState("");
+    const [submittedSearch, setSubmittedSearch] = useState("");
+    const [apiFilteredCategory, setApiFilteredCategory] = useState("");
     const [category, setCategory] = useState(() => new URLSearchParams(location.search).get("category") || "");
     const [tag, setTag] = useState(() => new URLSearchParams(location.search).get("tag") || "");
     const [type, setType] = useState("");
@@ -268,6 +270,8 @@ export default function Products({
 
     const [loadError, setLoadError] = useState("");
     const catalogRequestId = useRef(0);
+    const baseCatalogProducts = useRef([]);
+    const taxonomyRows = useRef({ categories: [], tags: [] });
 
     // =========================================================
     // VIEW PRODUCT MODAL
@@ -828,7 +832,7 @@ export default function Products({
             const [response, categoryRows, tagRows] = await Promise.all([
                 pendingStoreRead(`store-products:${storeId}:all:${showMenuManagement}`, () => showMenuManagement
                     ? menusApi.menuCatalog(storeId).catch(() => productsApi.getCatalog(storeId))
-                    : productsApi.getCatalog(storeId)),
+                    : productsApi.getAllCatalog(storeId)),
                 showMenuManagement ? Promise.resolve([]) : getStoreCategories(storeId).catch(() => null),
                 showMenuManagement ? Promise.resolve([]) : getStoreTags(storeId).catch(() => null),
             ]);
@@ -850,6 +854,14 @@ export default function Products({
             }
             if (showMenuManagement && loadedProducts.length === 0) {
                 throw new Error(`No products are available for this store. Add a product in Products, then reopen the menu.`);
+            }
+            if (!showMenuManagement) {
+                baseCatalogProducts.current = loadedProducts;
+                setApiFilteredCategory("");
+                taxonomyRows.current = {
+                    categories: catalog.categories || [],
+                    tags: tagRows || [],
+                };
             }
             if (requestId !== catalogRequestId.current) return;
             setProductCategoryRows(catalog.categories || []);
@@ -884,6 +896,46 @@ export default function Products({
         loadProducts();
     }, [storeId, showMenuManagement]);
 
+    const requestedCategory = submittedSearch.trim() ? "" : category;
+    useEffect(() => {
+        const term = submittedSearch.trim();
+        if (!storeId || showMenuManagement) return undefined;
+        if (!term && !requestedCategory) {
+            setApiFilteredCategory("");
+            setProducts(baseCatalogProducts.current);
+            return undefined;
+        }
+
+        let active = true;
+        const controller = new AbortController();
+        const requestId = ++catalogRequestId.current;
+        const runSearch = async () => {
+            setLoading(true);
+            setLoadError("");
+            try {
+                const response = term
+                    ? await productsApi.getAllCatalog(storeId, { search: term, signal: controller.signal })
+                    : await productsApi.getByCategory(storeId, requestedCategory, { signal: controller.signal });
+                if (!active || requestId !== catalogRequestId.current) return;
+                const result = normalizeCatalog(response, taxonomyRows.current.categories, taxonomyRows.current.tags);
+                setApiFilteredCategory(term ? "" : String(requestedCategory));
+                setProducts(result.products);
+            } catch (error) {
+                if (active && error?.name !== "AbortError") {
+                    setLoadError(error?.message || "Unable to search products.");
+                }
+            } finally {
+                if (active && requestId === catalogRequestId.current) setLoading(false);
+            }
+        };
+        runSearch();
+
+        return () => {
+            active = false;
+            controller.abort();
+        };
+    }, [submittedSearch, requestedCategory, storeId, showMenuManagement]);
+
     // =========================================================
     // CATEGORIES
     // =========================================================
@@ -910,15 +962,31 @@ export default function Products({
         const name = item.name || item.title || String(item.id);
         const sortPath = path.map((part) => part.name || part.title).filter(Boolean).join(" / ") || name;
         const depth = Math.max(0, path.length - 1);
-        const count = productGroups.filter(({ product, variants }) => [product, ...variants].some((entry) => {
+        const loadedCount = productGroups.filter(({ product, variants }) => [product, ...variants].some((entry) => {
             const ids = [...(entry.categoryIds || []), ...(Array.isArray(entry.categories) ? entry.categories.map((ref) => typeof ref === "object" ? ref?.id : ref) : [])].filter((value) => value != null).map(String);
             const entryId = entry.categoryId ?? entry.category_id;
             if (entryId != null && entryId !== "") ids.push(String(entryId));
             if (ids.includes(id)) return true;
             return !ids.length && String(entry.category || "").toLowerCase() === name.toLowerCase() && categories.filter((row) => String(row.name || row.title || "").toLowerCase() === name.toLowerCase()).length === 1;
         })).length;
+        const reportedCount = Number(item.productCount ?? item.product_count ?? item.count ?? 0) || 0;
+        const count = Math.max(loadedCount, reportedCount);
         return { id, label: `${"\u00a0\u00a0\u00a0\u00a0".repeat(depth)}${name} (${count})`, name, depth, sortPath };
     }).sort((a, b) => a.sortPath.localeCompare(b.sortPath)), [categories, productGroups]);
+    const tagFilterOptions = useMemo(() => {
+        const names = new Set();
+        productTagRows.forEach((item) => {
+            const payload = readTagPayload(item);
+            const name = item.name || item.tag_name || item.tagName || payload.tag_name || payload.tagName || payload.name;
+            if (name) names.add(String(name));
+        });
+        products.forEach((product) => {
+            (Array.isArray(product.tags) ? product.tags : []).forEach((name) => {
+                if (typeof name === "string" && name.trim()) names.add(name.trim());
+            });
+        });
+        return [...names].sort((a, b) => a.localeCompare(b));
+    }, [productTagRows, products]);
 
     // =========================================================
     // TYPES
@@ -960,7 +1028,7 @@ export default function Products({
                     search.toLowerCase()
                 );
 
-            const matchesCategory = !category || searchableProducts.some((item) => {
+            const matchesCategory = !category || apiFilteredCategory === String(category) || searchableProducts.some((item) => {
                 const ids = [...(item.categoryIds || []), ...(Array.isArray(item.categories) ? item.categories.map((ref) => typeof ref === "object" ? ref?.id : ref) : [])].map(String);
                 const itemId = item.categoryId ?? item.category_id;
                 if (itemId != null && itemId !== "") ids.push(String(itemId));
@@ -1001,6 +1069,7 @@ export default function Products({
         productGroups,
         search,
         category,
+        apiFilteredCategory,
         tag,
         menuDiet,
         type,
@@ -1177,6 +1246,7 @@ export default function Products({
 
     const clearFilters = () => {
         setSearch("");
+        setSubmittedSearch("");
         setCategory("");
         setTag("");
         setMenuDiet("");
@@ -1743,8 +1813,12 @@ export default function Products({
                     setSearch(value);
                     setCurrentPage(1);
                 }}
-                searchPlaceholder={showMenuManagement ? "Search menu items, category..." : "Search products, SKU, category..."}
-                searchAriaLabel={showMenuManagement ? "Search menu items or category" : "Search products, SKU, or category"}
+                onSearchSubmit={(value) => {
+                    setSubmittedSearch(String(value || "").trim());
+                    setCurrentPage(1);
+                }}
+                searchPlaceholder={showMenuManagement ? "Search menu items, category..." : "Search products, SKU, or slug, then press Enter..."}
+                searchAriaLabel={showMenuManagement ? "Search menu items or category" : "Search products, SKU, or slug"}
                 filters={[
                     ...(showMenuManagement ? [{
                         key: "diet",
@@ -1782,6 +1856,20 @@ export default function Products({
                         options: [
                             { label: "All Types", value: "" },
                             ...types.map((item) => ({ label: item, value: item })),
+                        ],
+                    },
+                    {
+                        key: "tag",
+                        label: "Filter products by tag",
+                        value: tag,
+                        searchable: true,
+                        onChange: (value) => {
+                            setTag(value);
+                            setCurrentPage(1);
+                        },
+                        options: [
+                            { label: "All Tags", value: "" },
+                            ...tagFilterOptions.map((name) => ({ label: name, value: name })),
                         ],
                     },
                     {

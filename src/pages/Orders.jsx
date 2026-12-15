@@ -182,21 +182,41 @@ export default function Orders({
   }, [selectedMerchant, embedded, scopedToMerchant]);
 
   useEffect(() => {
-    if (embedded || selectedMerchant || selectedStore) return undefined;
+    if (embedded || selectedStore) return undefined;
     let active = true;
     setLoading(true);
     setError("");
     setOrders([]);
-    pendingStoreRead(`all-orders:database-rows:${currentPage}:${pageSize}:${search}:${statusFilter}:${authorFilter}:${createdAfter}`, () =>
-      listScopedOrders({
-        page: currentPage,
-        perPage: pageSize,
-        search: search.trim(),
-        status: statusFilter,
-        author: authorFilter,
-        createdAfter,
-      }),
-    )
+    const registeredStores = stores.filter((item) => item.value);
+    const loadOrders = registeredStores.length
+      ? Promise.all(registeredStores.map(async (item) => {
+        const loadPage = (page) => pendingStoreRead(
+          `scoped-orders:${selectedMerchant || "all"}:${item.value}:${page}:100:${search}:${statusFilter}:${authorFilter}:${createdAfter}`,
+          () => listScopedOrders({ merchantId: selectedMerchant, storeId: item.value, page, perPage: 100, search: search.trim(), status: statusFilter, author: authorFilter, createdAfter }),
+        );
+        const firstPage = await loadPage(1);
+        const pageCount = Math.ceil(firstPage.total / 100);
+        const remainingPages = await Promise.all(Array.from({ length: Math.max(0, pageCount - 1) }, (_, index) => loadPage(index + 2)));
+        return {
+          orders: [firstPage, ...remainingPages].flatMap((result) => result.orders),
+          total: firstPage.total,
+        };
+      })).then((results) => ({
+        orders: results.flatMap((result) => result.orders),
+        total: results.reduce((sum, result) => sum + result.total, 0),
+      }))
+      : pendingStoreRead(`all-orders:database-rows:${currentPage}:${pageSize}:${search}:${statusFilter}:${authorFilter}:${createdAfter}`, () =>
+        listScopedOrders({
+          merchantId: selectedMerchant,
+          page: currentPage,
+          perPage: pageSize,
+          search: search.trim(),
+          status: statusFilter,
+          author: authorFilter,
+          createdAfter,
+        }),
+      );
+    loadOrders
       .then(async ({ orders: rows, total }) => {
         let ordersWithCurrencies = rows;
         try {
@@ -215,17 +235,10 @@ export default function Orders({
       })
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
-  }, [embedded, selectedMerchant, selectedStore, currentPage, pageSize, search, statusFilter, authorFilter, createdAfter]);
+  }, [embedded, selectedMerchant, selectedStore, stores, currentPage, pageSize, search, statusFilter, authorFilter, createdAfter]);
 
   useEffect(() => {
-    if (!selectedStore) {
-      if (embedded || selectedMerchant) {
-        setOrders([]);
-        setError("");
-        setLoading(false);
-      }
-      return undefined;
-    }
+    if (!selectedStore) return undefined;
     let active = true;
     setLoading(true);
     setError("");
@@ -281,7 +294,9 @@ export default function Orders({
   // Use the server total for the footer and page controls.
   const totalItems = orderTotal;
   const totalPages = Math.max(1, Math.ceil(totalItems / pageSize));
-  const paginatedOrders = filteredOrders;
+  const paginatedOrders = selectedStore
+    ? filteredOrders
+    : filteredOrders.slice((currentPage - 1) * pageSize, currentPage * pageSize);
 
   const completedCount = orders.filter((order) => statusClass(order.status) === "completed").length;
   const pendingCount = orders.filter((order) => statusClass(order.status) === "pending").length;

@@ -142,6 +142,7 @@ export default function MenuManagement({
 }) {
     const storeId = [store?.uuid, store?.id, requestedStoreId].find(isUuid) || requestedStoreId;
     const [search, setSearch] = useState("");
+    const [submittedSearch, setSubmittedSearch] = useState("");
     const [category, setCategory] = useState("");
     const [tag, setTag] = useState("");
     const [type, setType] = useState("");
@@ -252,6 +253,7 @@ export default function MenuManagement({
 
     const [loadError, setLoadError] = useState("");
     const catalogRequestId = useRef(0);
+    const baseCatalogProducts = useRef([]);
 
     // =========================================================
     // VIEW PRODUCT MODAL
@@ -848,9 +850,9 @@ export default function MenuManagement({
 
             setLoadError("");
             const [response, categoryRows, tagRows] = await Promise.all([
-                pendingStoreRead(`store-products:${storeId}`, () => showMenuManagement
+                pendingStoreRead(`store-products:${storeId}:${showMenuManagement ? "menu" : "all"}`, () => showMenuManagement
                     ? pendingStoreRead(`menu-catalog:${storeId}`, () => menusApi.menuCatalog(storeId)).catch(() => productsApi.getCatalog(storeId))
-                    : productsApi.getCatalog(storeId)),
+                    : productsApi.getAllCatalog(storeId)),
                 showMenuManagement ? Promise.resolve([]) : getStoreCategories(storeId).catch(() => []),
                 showMenuManagement ? Promise.resolve([]) : getStoreTags(storeId).catch(() => []),
             ]);
@@ -873,6 +875,7 @@ export default function MenuManagement({
             if (showMenuManagement && loadedProducts.length === 0) {
                 throw new Error(`No products are available for this store. Add a product in Products, then reopen the menu.`);
             }
+            if (!showMenuManagement) baseCatalogProducts.current = loadedProducts;
             if (requestId !== catalogRequestId.current) return;
             if (showMenuManagement) setMenuFullCategoryRows(catalog.categories || []);
             setProducts(loadedProducts);
@@ -902,6 +905,40 @@ export default function MenuManagement({
     useEffect(() => {
         loadProducts();
     }, [storeId, showMenuManagement]);
+
+    useEffect(() => {
+        const term = submittedSearch.trim();
+        if (!storeId || showMenuManagement) return undefined;
+        if (!term) {
+            setProducts(baseCatalogProducts.current);
+            return undefined;
+        }
+
+        let active = true;
+        const controller = new AbortController();
+        const requestId = ++catalogRequestId.current;
+        const runSearch = async () => {
+            setLoading(true);
+            setLoadError("");
+            try {
+                const response = await productsApi.getAllCatalog(storeId, { search: term, signal: controller.signal });
+                if (!active || requestId !== catalogRequestId.current) return;
+                setProducts(normalizeCatalog(response).products);
+            } catch (error) {
+                if (active && error?.name !== "AbortError") {
+                    setLoadError(error?.message || "Unable to search products.");
+                }
+            } finally {
+                if (active && requestId === catalogRequestId.current) setLoading(false);
+            }
+        };
+        runSearch();
+
+        return () => {
+            active = false;
+            controller.abort();
+        };
+    }, [submittedSearch, storeId, showMenuManagement]);
 
     // =========================================================
     // CATEGORIES
@@ -1106,6 +1143,7 @@ export default function MenuManagement({
 
     const clearFilters = () => {
         setSearch("");
+        setSubmittedSearch("");
         setCategory("");
         setTag("");
         setMenuDiet("");
@@ -1639,7 +1677,11 @@ export default function MenuManagement({
                     setSearch(value);
                     setCurrentPage(1);
                 }}
-                searchPlaceholder={showMenuManagement ? "Search menu items, category..." : "Search products, SKU, category..."}
+                onSearchSubmit={(value) => {
+                    setSubmittedSearch(String(value || "").trim());
+                    setCurrentPage(1);
+                }}
+                searchPlaceholder={showMenuManagement ? "Search menu items, category..." : "Search products, SKU, category, then press Enter..."}
                 searchAriaLabel={showMenuManagement ? "Search menu items or category" : "Search products, SKU, or category"}
                 filters={[
                     ...(showMenuManagement ? [{

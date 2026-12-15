@@ -78,6 +78,7 @@ export default function MerchantStores({
   embedded = false,
   merchantDetails = null,
   subscription: providedSubscription = null,
+  onStoresLoaded,
 }) {
   const params = useParams();
   const merchantId = selectedMerchantId ?? params.merchantId;
@@ -132,7 +133,9 @@ export default function MerchantStores({
           const listed = storesResult?.stores ?? storesResult?.data?.stores ?? result.stores ?? [];
           const subscription = providedSubscription || result.subscription || result.merchant?.subscription || merchantDetails?.subscription || null;
           setMerchant(result.merchant);
-          setStores((Array.isArray(listed) ? listed : []).map((store) => toStoreRow(store, subscription)));
+          const storeRows = (Array.isArray(listed) ? listed : []).map((store) => toStoreRow(store, subscription));
+          setStores(storeRows);
+          onStoresLoaded?.(storeRows);
         }
       } catch (err) {
         if (!cancelled) {

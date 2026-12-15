@@ -123,7 +123,7 @@ function rowsFor(response) {
 
 async function fetchStoreCategories(storeId, signal) {
   if (!storeId) return [];
-  const limit = 10;
+  const limit = 100;
   const readPage = (page) => api.get(`${storeReadPath(storeId)}/product-categories?page=${page}&limit=${limit}`, { signal });
   const firstPage = await readPage(1);
   const firstRows = rowsFor(firstPage);

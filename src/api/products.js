@@ -124,53 +124,29 @@ export const productsApi = {
     // GET STORE CATALOG
     // -----------------------------------------------------
 
-    getCatalogPage: (storeId, { page = 1, limit = 100 } = {}) => {
+    getAllCatalog: (storeId, { search = "", signal, token } = {}) => {
         if (!storeId) throw new Error("Store ID is required to load products.");
-        const params = new URLSearchParams({ page: String(page), limit: String(limit) });
-        return api.get(`${storeProductsReadPath(storeId)}?${params}`);
+        const params = new URLSearchParams({ all: "true" });
+        const term = String(search || "").trim();
+        if (term) params.set("search", term);
+        return api.get(`${storeProductsReadPath(storeId)}?${params}`, { signal, token });
     },
 
-    getCatalog: async (
-        storeId,
-        token,
-        { limit = 100 } = {},
-    ) => {
+    getByCategory: (storeId, categoryId, { signal } = {}) => {
+        if (!storeId || categoryId == null || categoryId === "") throw new Error("Store and category IDs are required to load category products.");
+        return api.get(`/api/v1/store/${encodeURIComponent(storeId)}/store-categories/${encodeURIComponent(categoryId)}/products`, { signal });
+    },
+
+    getCatalog: async (storeId, token, { search = "" } = {}) => {
         if (!storeId) {
             throw new Error(
                 "Store ID is required to load products."
             );
         }
-        const pageLimit = Math.max(1, Number(limit) || 100);
-        const readPage = (page) => {
-            const params = new URLSearchParams({ page: String(page), limit: String(pageLimit) });
-            return api.get(`${storeProductsReadPath(storeId)}?${params}`, { token });
-        };
-        const firstPage = await readPage(1);
-        const firstProducts = extractProducts(firstPage);
-        const pagination = firstPage?.pagination ?? firstPage?.data?.pagination ?? firstPage?.result?.pagination ?? firstPage?.data?.data?.pagination ?? {};
-        const declaredPages = Number(pagination.total_pages ?? pagination.totalPages ?? pagination.pages ?? 0);
-        let pages = [];
-        if (Number.isFinite(declaredPages) && declaredPages > 1) {
-            const batchSize = 25;
-            for (let firstPageInBatch = 2; firstPageInBatch <= declaredPages; firstPageInBatch += batchSize) {
-                const batchPages = Array.from(
-                    { length: Math.min(batchSize, declaredPages - firstPageInBatch + 1) },
-                    (_, index) => firstPageInBatch + index,
-                );
-                pages.push(...await Promise.all(batchPages.map(readPage)));
-            }
-        } else if (firstProducts.length >= pageLimit) {
-            for (let page = 2; ; page += 1) {
-                const nextPage = await readPage(page);
-                const nextProducts = extractProducts(nextPage);
-                if (!nextProducts.length) break;
-                pages.push(nextPage);
-                if (nextProducts.length < pageLimit) break;
-            }
-        }
-        const products = [firstPage, ...pages].flatMap(extractProducts);
-        const uniqueProducts = [...new Map(products.map((product, index) => [String(product?.id ?? product?.product_id ?? `page-row-${index}`), product])).values()];
-        return { ...firstPage, products: uniqueProducts };
+        const params = new URLSearchParams({ all: "true" });
+        const term = String(search || "").trim();
+        if (term) params.set("search", term);
+        return api.get(`${storeProductsReadPath(storeId)}?${params}`, { token });
     },
 
     importCsv: (storeId, file) => {
@@ -219,21 +195,23 @@ export const productsApi = {
 export function extractProducts(
     response
 ) {
-    const products =
-        response?.products ??
-        response?.data?.products ??
-        response?.data?.items ??
-        response?.data?.records ??
-        response?.result?.products ??
-        response?.result?.items ??
-        response?.items ??
-        response?.records ??
-        (Array.isArray(response?.data) ? response.data : undefined) ??
-        [];
-
-    return Array.isArray(products)
-        ? products
-        : [];
+    if (Array.isArray(response)) return response;
+    const visited = new Set();
+    const queue = [response];
+    while (queue.length) {
+        const current = queue.shift();
+        if (!current || typeof current !== "object" || visited.has(current)) continue;
+        visited.add(current);
+        for (const key of ["products", "items", "records", "results"]) {
+            if (Array.isArray(current[key])) return current[key];
+        }
+        for (const key of ["data", "result", "payload"]) {
+            const nested = current[key];
+            if (Array.isArray(nested)) return nested;
+            if (nested && typeof nested === "object") queue.push(nested);
+        }
+    }
+    return [];
 }
 
 // =========================================================
