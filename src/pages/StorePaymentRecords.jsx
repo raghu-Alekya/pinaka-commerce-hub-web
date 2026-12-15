@@ -6,6 +6,7 @@ import { pendingStoreRead } from "../api/http";
 import { listStorePosPayments } from "../api/storePosPayments";
 import { isUuid } from "../api/storeDetails";
 import { formatCurrency } from "../utils/currency";
+import CustomDateRange from "../components/CustomDateRange";
 import "../styles/store-payment-records.css";
 
 function isRestaurantStore(store = {}) {
@@ -74,7 +75,6 @@ export default function StorePaymentRecords({ store, storeId: storeIdProp, merch
   const restaurantStore = isRestaurantStore(store);
   const restaurantStoreRef = useRef(restaurantStore);
   const paymentResponseCache = useRef(new Map());
-  const datePresetBeforeCustom = useRef("any");
 
   useEffect(() => {
     restaurantStoreRef.current = restaurantStore;
@@ -172,7 +172,6 @@ export default function StorePaymentRecords({ store, storeId: storeIdProp, merch
   const chooseDatePreset = (preset) => {
     setDatePreset(preset);
     if (preset === "custom") {
-      datePresetBeforeCustom.current = datePreset;
       setCustomStart(dateFrom);
       setCustomEnd(dateTo);
       setShowDateRange(true);
@@ -184,12 +183,12 @@ export default function StorePaymentRecords({ store, storeId: storeIdProp, merch
     setShowDateRange(false);
   };
 
-  const applyCustomRange = () => {
-    if (!customStart || !customEnd || customStart > customEnd) return;
-    setDateFrom(customStart);
-    setDateTo(customEnd);
-    setDatePreset("custom");
+  const clearCustomRange = () => {
+    setDateFrom("");
+    setDateTo("");
+    setDatePreset("any");
     setShowDateRange(false);
+    setCurrentPage(1);
   };
  
   const clearFilters = () => {
@@ -221,6 +220,7 @@ export default function StorePaymentRecords({ store, storeId: storeIdProp, merch
       </div>
  
       <div className="store-payment-records-card">
+        <div className="pch-date-range-anchor store-payment-records-filter-anchor">
         <div className="store-payment-records-toolbar">
           <label className="store-payment-records-search">
             <i className="bi bi-search" aria-hidden="true" />
@@ -269,12 +269,15 @@ export default function StorePaymentRecords({ store, storeId: storeIdProp, merch
           </span>
         </div>
  
-        {showDateRange && <div className="store-payment-records-date-range" role="group" aria-label="Custom date range">
-          <label>From date<input type="date" value={customStart} max={customEnd || undefined} onChange={(event) => setCustomStart(event.target.value)} /></label>
-          <label>To date<input type="date" value={customEnd} min={customStart || undefined} onChange={(event) => setCustomEnd(event.target.value)} /></label>
-          <button type="button" className="store-payment-records-date-apply" disabled={!customStart || !customEnd || customStart > customEnd} onClick={applyCustomRange}>Apply date range</button>
-          <button type="button" className="store-payment-records-date-cancel" onClick={() => { setShowDateRange(false); setDatePreset(datePresetBeforeCustom.current); }}>Cancel</button>
-        </div>}
+        {showDateRange && <CustomDateRange
+          startDate={customStart}
+          endDate={customEnd}
+          onStartDateChange={setCustomStart}
+          onEndDateChange={setCustomEnd}
+          onApply={(from, to) => { setDateFrom(from); setDateTo(to); setDatePreset("custom"); setShowDateRange(false); }}
+          onClear={clearCustomRange}
+        />}
+        </div>
 
         <div className="store-payment-records-table-wrapper">
           <table className="store-payment-records-table">

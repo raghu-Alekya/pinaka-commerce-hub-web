@@ -347,6 +347,10 @@
     font-size: 14px;
 }
 
+.coupons-table td.coupon-row-actions {
+    display: table-cell !important;
+}
+
 .coupon-row-actions {
     white-space: nowrap;
 }
@@ -394,7 +398,7 @@
     display: grid;
     grid-template-columns: 235px minmax(0, 1fr);
     min-height: 510px;
-    overflow: hidden;
+    overflow: visible;
     border: 1px solid #e0e4ec;
     border-radius: 11px;
     background: #fff;
@@ -410,6 +414,8 @@
 .coupon-editor-tabs {
     display: flex;
     flex-direction: column;
+    overflow: hidden;
+    border-radius: 10px 0 0 10px;
     border-right: 1px solid #e5e8ef;
     background: #fafbfc;
 }
@@ -586,7 +592,7 @@
     .coupons-header-actions { width: 100%; flex-wrap: wrap; }
     .coupon-editor-grid { grid-template-columns: minmax(0, 1fr); }
     .coupon-editor-layout { grid-template-columns: 1fr; }
-    .coupon-editor-tabs { flex-direction: row; overflow-x: auto; border-right: 0; border-bottom: 1px solid #e5e8ef; }
+    .coupon-editor-tabs { flex-direction: row; overflow-x: auto; border-radius: 10px 10px 0 0; border-right: 0; border-bottom: 1px solid #e5e8ef; }
     .coupon-editor-tabs button { flex: 0 0 auto; padding: 0 14px; }
     .coupon-editor-body { padding: 18px; }
     .coupon-editor-actions { padding: 14px 18px; }

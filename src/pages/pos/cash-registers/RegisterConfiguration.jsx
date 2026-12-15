@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { PrimaryButton, SecondaryButton } from "../../../components/Buttons";
 import FilterDropdown from "../../../components/FilterDropdown";
+import FiltersBar from "../../../components/FiltersBar";
 import ListActions from "../../../components/ListActions";
 import Pagination from "../../../components/Pagination";
 import BentoDetailModal from "../../../components/BentoDetailModal";
@@ -50,10 +51,19 @@ export function RegisterConfiguration({ value, mappings, onSave, onBack }) {
     const [viewingRegister, setViewingRegister] = useState(null);
     const [currentPage, setCurrentPage] = useState(1);
     const [pageSize, setPageSize] = useState(5);
+    const [search, setSearch] = useState("");
+    const [statusFilter, setStatusFilter] = useState("");
+    const [safeDropFilter, setSafeDropFilter] = useState("");
     const [error, setError] = useState("");
     const [message, setMessage] = useState("");
-    const totalPages = Math.max(1, Math.ceil(rows.length / pageSize));
-    const paginatedRows = rows.slice((currentPage - 1) * pageSize, currentPage * pageSize);
+    const filteredRows = rows.filter((row) => {
+        const query = search.trim().toLowerCase();
+        return (!query || `${row.name} ${row.pos} ${row.maxCash}`.toLowerCase().includes(query))
+            && (!statusFilter || row.status === statusFilter)
+            && (!safeDropFilter || String(row.safeDrop) === safeDropFilter);
+    });
+    const totalPages = Math.max(1, Math.ceil(filteredRows.length / pageSize));
+    const paginatedRows = filteredRows.slice((currentPage - 1) * pageSize, currentPage * pageSize);
 
     useEffect(() => {
         setCurrentPage((page) => Math.min(page, totalPages));
@@ -147,6 +157,39 @@ export function RegisterConfiguration({ value, mappings, onSave, onBack }) {
             <div className="pc-editor-actions cash-register-editor-actions"><SecondaryButton onClick={() => { setEditor(null); setError(""); setMessage(""); }}>Cancel</SecondaryButton><PrimaryButton type="submit">{rows.some((row) => row.id === editor.id) ? "Update Register" : "Add Register"}</PrimaryButton></div>
         </form>}
         {error && <p className="pc-error" role="alert">{error}</p>}
+        <FiltersBar
+            className="pc-list-filters"
+            searchValue={search}
+            onSearchChange={(value) => { setSearch(value); setCurrentPage(1); }}
+            searchPlaceholder="Search registers..."
+            searchAriaLabel="Search registers"
+            filters={[
+                {
+                    key: "status",
+                    label: "Filter registers by status",
+                    value: statusFilter,
+                    onChange: (value) => { setStatusFilter(value); setCurrentPage(1); },
+                    options: [
+                        { label: "All Statuses", value: "" },
+                        { label: "Active", value: "Active" },
+                        { label: "Inactive", value: "Inactive" },
+                    ],
+                },
+                {
+                    key: "safe-drop",
+                    label: "Filter registers by safe drop",
+                    value: safeDropFilter,
+                    onChange: (value) => { setSafeDropFilter(value); setCurrentPage(1); },
+                    options: [
+                        { label: "All Safe Drops", value: "" },
+                        { label: "Enabled", value: "true" },
+                        { label: "Disabled", value: "false" },
+                    ],
+                },
+            ]}
+            onClear={() => { setSearch(""); setStatusFilter(""); setSafeDropFilter(""); setCurrentPage(1); }}
+            clearLabel="Reset"
+        />
         <div className="pc-table-wrap"><table className="pc-table"><caption className="pc-sr-only">Configured cash registers</caption>
             <thead><tr>{["Register", "Assigned POS", "Max Cash", "Safe Drop", "Status", "Actions"].map((heading) => <th scope="col" key={heading}>{heading}</th>)}</tr></thead>
             <tbody>{paginatedRows.map((row) => <tr key={row.id}><td><strong>{row.name}</strong></td><td>{row.pos}</td><td><strong>{new Intl.NumberFormat("en-US", { style: "currency", currency }).format(Number(row.maxCash))}</strong></td><td>{row.safeDrop ? "Enabled" : "Disabled"}</td><td><ConfigBadge>{row.status}</ConfigBadge></td><td><ListActions
@@ -160,9 +203,9 @@ export function RegisterConfiguration({ value, mappings, onSave, onBack }) {
                 editDisabled={!!editor}
                 deleteDisabled={!!editor}
             /></td></tr>)}
-            {!rows.length && <tr><td colSpan="6" className="pc-empty">No registers yet. Add your first register.</td></tr>}</tbody>
+            {!filteredRows.length && <tr><td colSpan="6" className="pc-empty">{rows.length ? "No registers match these filters." : "No registers yet. Add your first register."}</td></tr>}</tbody>
         </table></div>
-        <Pagination currentPage={currentPage} totalPages={totalPages} totalItems={rows.length}
+        <Pagination currentPage={currentPage} totalPages={totalPages} totalItems={filteredRows.length}
             pageSize={pageSize} onPageChange={setCurrentPage}
             onPageSizeChange={(size) => { setPageSize(size); setCurrentPage(1); }}
             itemLabel="registers" showWhenEmpty />

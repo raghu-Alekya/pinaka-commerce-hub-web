@@ -3,9 +3,12 @@ import { ClipboardList, Package, ShoppingBag } from "lucide-react";
 import { BackButton } from "../components/Buttons";
 import "../styles/store-shifts.css";
 import "../styles/void-items.css";
+import { pendingStoreRead } from "../api/http";
 import FiltersBar from "../components/FiltersBar";
 import Pagination from "../components/Pagination";
 import { listVoidItems } from "../api/voidItems";
+import { normalizeCatalog, normalizeProduct, productsApi } from "../api/products";
+import CustomDateRange from "../components/CustomDateRange";
 
 function eventDateKey(value) {
   const match = String(value || "").match(/^(\d{4}-\d{2}-\d{2})/);
@@ -27,6 +30,120 @@ function formatVoidTimestamp(value) {
   };
 }
 
+function displayText(value) {
+  if (typeof value === "string" || typeof value === "number") return String(value).trim();
+  if (value && typeof value === "object" && !Array.isArray(value)) {
+    return String(value.name ?? value.productName ?? value.product_name ?? value.variantName ?? value.variant_name
+      ?? value.variationName ?? value.variation_name ?? value.label ?? value.title
+      ?? value.displayName ?? value.display_name ?? value.option ?? value.value ?? "").trim();
+  }
+  return "";
+}
+
+function firstDisplayText(...values) {
+  return values.map(displayText).find(Boolean) || "";
+}
+
+function formatVariantAttributes(attributes) {
+  if (typeof attributes === "string") return attributes.trim();
+  if (Array.isArray(attributes)) {
+    return attributes.map((attribute) => {
+      if (typeof attribute === "string") return attribute.trim();
+      const name = displayText(attribute?.name ?? attribute?.key ?? attribute?.label);
+      const value = displayText(attribute?.option ?? attribute?.value ?? attribute?.displayValue ?? attribute?.display_value);
+      return [name, value].filter(Boolean).join(": ");
+    }).filter(Boolean).join(", ");
+  }
+  if (attributes && typeof attributes === "object") {
+    return Object.entries(attributes).map(([name, value]) => [name, displayText(value)].filter(Boolean).join(": ")).filter(Boolean).join(", ");
+  }
+  return "";
+}
+
+function variantDetails(row, product = {}) {
+  const variation = row.variationDetails ?? row.variation_details ?? row.productVariation ?? row.product_variation
+    ?? row.itemVariation ?? row.item_variation ?? row.variation ?? row.variant ?? row.productVariant ?? row.product_variant
+    ?? product.variation ?? product.variant;
+  const variationObject = variation && typeof variation === "object" && !Array.isArray(variation) ? variation : {};
+  const variantName = firstDisplayText(
+    row.variantName, row.variant_name, row.itemVariantName, row.item_variant_name,
+    row.variationName, row.variation_name, row.itemVariationName, row.item_variation_name,
+    row.variantLabel, row.variant_label, row.variationLabel, row.variation_label,
+    row.itemVariant, row.item_variant, row.variation, row.variant, row.productVariant, row.product_variant,
+    variationObject, product.variant, product.variation,
+  );
+  const variantId = row.variantId ?? row.variant_id ?? row.variationId ?? row.variation_id
+    ?? row.itemVariantId ?? row.item_variant_id ?? variationObject.id;
+  const attributes = [
+    row.variantAttributes, row.variant_attributes, row.variationAttributes, row.variation_attributes,
+    row.itemVariantAttributes, row.item_variant_attributes, variationObject.attributes,
+    product.variationAttributes, product.variation_attributes,
+    Array.isArray(variation) ? variation : undefined, variantId ? row.attributes ?? product.attributes : undefined,
+  ].map(formatVariantAttributes).find(Boolean) || "";
+  return {
+    variantName: variantName || attributes || (variantId ? `Variant ${variantId}` : ""),
+    variantId,
+  };
+}
+
+function removeParentPrefix(parentName, variantName) {
+  const parent = String(parentName || "").trim();
+  const variant = String(variantName || "").trim();
+  if (!parent || !variant || variant.toLowerCase() === parent.toLowerCase()) return "";
+  if (!variant.toLowerCase().startsWith(parent.toLowerCase())) return variant;
+  const nextCharacter = variant.slice(parent.length, parent.length + 1);
+  if (nextCharacter && !/[\s\-–—:|/]/.test(nextCharacter)) return variant;
+  return variant.slice(parent.length).replace(/^[\s\-–—:|/]+/, "").trim() || variant;
+}
+
+function productIdentifiers(product) {
+  return [
+    product.id, product.uuid, product.productId, product.product_id, product.productUuid,
+    product.product_uuid, product.storeProductId, product.store_product_id,
+    product.wordpressId, product.wordpress_id,
+  ].filter((value) => value !== undefined && value !== null && String(value).trim()).map(String);
+}
+
+function catalogVariantsById(products) {
+  const productById = new Map();
+  products.forEach((product) => productIdentifiers(product).forEach((id) => productById.set(id, product)));
+  const variants = new Map();
+  const addVariant = (ids, parentName, name, variantId) => {
+    const variantName = removeParentPrefix(parentName, name) || name;
+    ids.forEach((id) => variants.set(id, {
+      parentItemName: parentName,
+      variantName: variantName || (variantId ? `Variant ${variantId}` : ""),
+      variantId,
+    }));
+  };
+
+  products.forEach((product) => {
+    if (product.parentId) {
+      const parent = productById.get(String(product.parentId));
+      if (parent) {
+        const name = firstDisplayText(product.name, product.description, product.title)
+          || formatVariantAttributes(product.attributes);
+        addVariant(productIdentifiers(product), parent.name, name, product.id);
+      }
+    }
+
+    (Array.isArray(product.variations) ? product.variations : []).forEach((rawVariation) => {
+      const variation = normalizeProduct(rawVariation);
+      const name = firstDisplayText(
+        rawVariation?.name, rawVariation?.variantName, rawVariation?.variant_name,
+        rawVariation?.description, variation.name,
+      ) || formatVariantAttributes(rawVariation?.attributes ?? variation.attributes);
+      addVariant(
+        [...new Set([...productIdentifiers(variation), ...productIdentifiers(rawVariation)])],
+        product.name,
+        name,
+        variation.id ?? rawVariation?.id,
+      );
+    });
+  });
+  return variants;
+}
+
 /** Store-level view for voided line items. */
 function VoidItems({ store, storeId: storeIdProp }) {
   const storeId = storeIdProp || store?.uuid || store?.storeUUID || store?.storeUuid || store?.store_uuid || store?.id || store?.storeId || store?.store_id;
@@ -35,17 +152,22 @@ function VoidItems({ store, storeId: storeIdProp }) {
   const [deletedByFilter, setDeletedByFilter] = useState("all");
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
+  const [draftFrom, setDraftFrom] = useState("");
+  const [draftTo, setDraftTo] = useState("");
+  const [dateRangeOpen, setDateRangeOpen] = useState(false);
   const [selectedItem, setSelectedItem] = useState(null);
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(5);
   const [rows, setRows] = useState([]);
   const [loading, setLoading] = useState(false);
   const [loadError, setLoadError] = useState("");
+  const [variantLookupError, setVariantLookupError] = useState("");
   useEffect(() => {
     if (!storeId) { setRows([]); return undefined; }
     const controller = new AbortController();
     setLoading(true);
     setLoadError("");
+    setVariantLookupError("");
     const loadRows = async () => {
       const allRows = [];
       let nextPage = 1;
@@ -66,19 +188,50 @@ function VoidItems({ store, storeId: storeIdProp }) {
         if (!data.length || data.length < 500 || (Number.isFinite(total) && allRows.length >= total)) break;
         nextPage += 1;
       }
-      if (!controller.signal.aborted) setRows(allRows.map((row) => ({
+      let variantsById = new Map();
+      try {
+        const catalogResponse = await pendingStoreRead(
+          `store-products:${storeId}:all:false`,
+          () => productsApi.getCatalog(storeId),
+        );
+        if (catalogResponse?.success === false) {
+          throw new Error(catalogResponse.message || "Unable to load the store product catalog.");
+        }
+        variantsById = catalogVariantsById(normalizeCatalog(catalogResponse).products);
+      } catch (error) {
+        if (!controller.signal.aborted) {
+          setVariantLookupError(error?.message || "Unable to load variant details from the store product catalog.");
+        }
+      }
+      if (!controller.signal.aborted) setRows(allRows.map((row) => {
+        const product = row.product ?? row.productDetails ?? row.product_details ?? {};
+        const parent = row.parentItem ?? row.parent_item ?? row.parentProduct ?? row.parent_product ?? row.parent;
+        const catalogVariant = variantsById.get(String(row.itemId ?? row.item_id ?? ""));
+        const parentItemName = firstDisplayText(
+          row.parentItemName, row.parent_item_name, row.parentProductName, row.parent_product_name,
+          parent, catalogVariant?.parentItemName, row.itemName, row.item_name, row.productName, row.product_name, product,
+        );
+        const variant = variantDetails(row, product);
+        const variantName = removeParentPrefix(parentItemName, variant.variantName)
+          || catalogVariant?.variantName
+          || "";
+        return {
           ...row,
           clientOrderId: row.clientOrderId ?? row.client_order_id,
           shiftId: row.shiftId ?? row.shift_id,
           shiftName: row.shiftName ?? row.shift_name,
           itemId: row.itemId ?? row.item_id,
-          itemName: row.itemName ?? row.item_name ?? row.product_name,
+          itemName: parentItemName,
+          parentItemName,
+          variantName,
+          variantId: variant.variantId ?? catalogVariant?.variantId,
           quantity: row.quantity ?? row.item_qty,
           total: row.total ?? row.item_total,
           deletedBy: row.deletedBy ?? row.deleted_by,
           date: row.date ?? row.event_timestamp ?? row.timestamp,
           dateKey: eventDateKey(row.date ?? row.event_timestamp ?? row.timestamp),
-        })));
+        };
+      }));
     };
     loadRows()
       .catch((error) => { if (error?.name !== "AbortError" && !controller.signal.aborted) setLoadError(error?.message || "Unable to load void items."); })
@@ -93,7 +246,7 @@ function VoidItems({ store, storeId: storeIdProp }) {
   };
   const visibleRows = useMemo(() => rows.filter((row) => {
     const query = search.trim().toLowerCase();
-    const matchesSearch = !query || `${row.clientOrderId} ${row.itemId} ${row.itemName} ${row.deletedBy}`.toLowerCase().includes(query);
+    const matchesSearch = !query || `${row.clientOrderId} ${row.itemId} ${row.itemName} ${row.variantName} ${row.variantId} ${row.deletedBy}`.toLowerCase().includes(query);
     const matchesDate = dateFilter === "today" ? row.dateKey === todayKey
       : dateFilter === "yesterday" ? row.dateKey === dateOffset(1)
         : dateFilter === "last7" ? row.dateKey >= dateOffset(6) && row.dateKey <= todayKey
@@ -104,6 +257,17 @@ function VoidItems({ store, storeId: storeIdProp }) {
     return matchesSearch && matchesDate && matchesDeletedBy;
   }), [rows, search, dateFilter, deletedByFilter, from, to, todayKey]);
   const pageRows = visibleRows.slice((page - 1) * pageSize, page * pageSize);
+  const chooseDateFilter = (value) => {
+    setDateFilter(value);
+    setPage(1);
+    if (value === "custom") {
+      setDraftFrom(from);
+      setDraftTo(to);
+      setDateRangeOpen(true);
+    } else {
+      setDateRangeOpen(false);
+    }
+  };
 
   if (selectedItem) {
     const voidTimestamp = formatVoidTimestamp(selectedItem.date);
@@ -118,7 +282,9 @@ function VoidItems({ store, storeId: storeIdProp }) {
       ] },
       { title: "Item", Icon: Package, fields: [
         ["Item ID", selectedItem.itemId],
-        ["Item Name", selectedItem.itemName],
+        [selectedItem.variantName ? "Parent Item" : "Item Name", selectedItem.parentItemName || selectedItem.itemName],
+        ...(selectedItem.variantName ? [["Variant Item", selectedItem.variantName]] : []),
+        ...(selectedItem.variantId ? [["Variant ID", selectedItem.variantId]] : []),
         ["Item Quantity", selectedItem.quantity],
         ["Item Total", selectedItem.total],
       ] },
@@ -148,33 +314,40 @@ function VoidItems({ store, storeId: storeIdProp }) {
     </header>
 
     {loadError && <div className="sm-alert sm-alert-error" role="alert">{loadError}</div>}
+    {variantLookupError && <div className="sm-alert sm-alert-error" role="alert">Variant details could not be loaded: {variantLookupError}</div>}
 
-    <FiltersBar
-      className={`sm-filter-card void-items-filters${dateFilter === "custom" ? " has-custom-range" : ""}`}
-      searchValue={search}
-      onSearchChange={(value) => { setSearch(value); setPage(1); }}
-      searchPlaceholder="Search item, order, or employee..."
-      searchAriaLabel="Search void items"
-      filters={[{ key: "date", label: "Date", value: dateFilter, options: [
-        { label: "Any date", value: "any" }, { label: "Today", value: "today" },
-        { label: "Yesterday", value: "yesterday" }, { label: "Last 7 days", value: "last7" },
-        { label: "Last 30 days", value: "last30" }, { label: "Custom range", value: "custom" },
-      ], onChange: (value) => { setDateFilter(value); setPage(1); }}, { key: "deleted-by", label: "Deleted By", value: deletedByFilter, options: [
-        { label: "All employees", value: "all" },
-        ...Array.from(new Set(rows.map((row) => row.deletedBy).filter(Boolean))).sort().map((employee) => ({ label: employee, value: employee })),
-      ], onChange: (value) => { setDeletedByFilter(value); setPage(1); }}]}
-      trailingAction={dateFilter === "custom" ? <>
-        <div className="void-items-date"><input aria-label="From date" type="date" value={from} max={to || undefined} onChange={(event) => { setFrom(event.target.value); setPage(1); }} /></div>
-        <div className="void-items-date"><input aria-label="To date" type="date" value={to} min={from || undefined} onChange={(event) => { setTo(event.target.value); setPage(1); }} /></div>
-      </> : null}
-      onClear={() => { setSearch(""); setDateFilter("any"); setDeletedByFilter("all"); setFrom(""); setTo(""); setPage(1); }}
-    />
+    <div className="pch-date-range-anchor">
+      <FiltersBar
+        className="sm-filter-card void-items-filters"
+        searchValue={search}
+        onSearchChange={(value) => { setSearch(value); setPage(1); }}
+        searchPlaceholder="Search item, order, or employee..."
+        searchAriaLabel="Search void items"
+        filters={[{ key: "date", label: "Date", value: dateFilter, options: [
+          { label: "Any date", value: "any" }, { label: "Today", value: "today" },
+          { label: "Yesterday", value: "yesterday" }, { label: "Last 7 days", value: "last7" },
+          { label: "Last 30 days", value: "last30" }, { label: "Custom range", value: "custom" },
+        ], onChange: chooseDateFilter}, { key: "deleted-by", label: "Deleted By", value: deletedByFilter, options: [
+          { label: "All employees", value: "all" },
+          ...Array.from(new Set(rows.map((row) => row.deletedBy).filter(Boolean))).sort().map((employee) => ({ label: employee, value: employee })),
+        ], onChange: (value) => { setDeletedByFilter(value); setPage(1); }}]}
+        onClear={() => { setSearch(""); setDateFilter("any"); setDeletedByFilter("all"); setFrom(""); setTo(""); setDraftFrom(""); setDraftTo(""); setDateRangeOpen(false); setPage(1); }}
+      />
+      {dateRangeOpen && <CustomDateRange
+        startDate={draftFrom}
+        endDate={draftTo}
+        onStartDateChange={setDraftFrom}
+        onEndDateChange={setDraftTo}
+        onApply={(start, end) => { setFrom(start); setTo(end); setDateRangeOpen(false); setPage(1); }}
+        onClear={() => { setFrom(""); setTo(""); setDateFilter("any"); setDateRangeOpen(false); setPage(1); }}
+      />}
+    </div>
 
     <div className="sm-records-card void-items-records">
       <div className="sm-table-wrap">
         <table className="sm-table void-items-table">
-          <thead><tr><th>Client Order ID</th><th>Item Name</th><th>Item Quantity</th><th>Item Total</th><th>Deleted By</th><th>Date &amp; Time</th></tr></thead>
-          <tbody>{loading ? <tr><td colSpan={6} className="sm-empty">Loading void items…</td></tr> : pageRows.length ? pageRows.map((row) => { const timestamp = formatVoidTimestamp(row.date); return <tr key={row.id} className="void-items-row" tabIndex={0} aria-label={`View void item ${row.itemName || row.itemId}`} onClick={() => setSelectedItem(row)} onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); setSelectedItem(row); } }}><td>{row.clientOrderId || "—"}</td><td><span className="void-items-truncate" data-tooltip={`Item ID: ${row.itemId || "—"} | Product Name: ${row.itemName || "—"}`}>{row.itemName || row.itemId || "—"}</span></td><td>{row.quantity ?? "—"}</td><td>{row.total ?? "—"}</td><td>{row.deletedBy || "—"}</td><td data-no-tooltip="true"><span className="void-items-datetime"><strong>{timestamp.date}</strong>{timestamp.time && <small>{timestamp.time}</small>}</span></td></tr>; }) : <tr><td colSpan={6} className="sm-empty">{search || dateFilter !== "any" || deletedByFilter !== "all" || from || to ? "No void items match these filters." : "No void items found for this store."}</td></tr>}</tbody>
+          <thead><tr><th>Client Order ID</th><th>Item Name</th><th>Item Quantity</th><th>Item Total</th><th>Voided By</th><th>Date &amp; Time</th></tr></thead>
+          <tbody>{loading ? <tr><td colSpan={6} className="sm-empty">Loading void items…</td></tr> : pageRows.length ? pageRows.map((row) => { const timestamp = formatVoidTimestamp(row.date); const parentName = row.parentItemName || row.itemName || row.itemId; const itemDescription = [parentName, row.variantName && `Variant: ${row.variantName}`].filter(Boolean).join(" | "); return <tr key={row.id} className="void-items-row" tabIndex={0} aria-label={`View void item ${itemDescription}`} onClick={() => setSelectedItem(row)} onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); setSelectedItem(row); } }}><td>{row.clientOrderId || "—"}</td><td><div className="void-items-item-name" data-tooltip={`Item ID: ${row.itemId || "—"} | ${itemDescription || "Product Name unavailable"}${row.variantId ? ` | Variant ID: ${row.variantId}` : ""}`}><strong>{parentName || "—"}</strong>{row.variantName && <small>Variant: {row.variantName}</small>}</div></td><td>{row.quantity ?? "—"}</td><td>{row.total ?? "—"}</td><td>{row.deletedBy || "—"}</td><td data-no-tooltip="true"><span className="void-items-datetime"><strong>{timestamp.date}</strong>{timestamp.time && <small>{timestamp.time}</small>}</span></td></tr>; }) : <tr><td colSpan={6} className="sm-empty">{search || dateFilter !== "any" || deletedByFilter !== "all" || from || to ? "No void items match these filters." : "No void items found for this store."}</td></tr>}</tbody>
         </table>
       </div>
       <div className="sm-pagination-wrapper mt-4 mb-0">

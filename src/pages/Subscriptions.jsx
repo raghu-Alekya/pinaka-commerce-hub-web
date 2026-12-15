@@ -6,6 +6,7 @@ import Pagination from "../components/Pagination";
 import ListActions from "../components/ListActions";
 import FiltersBar from "../components/FiltersBar";
 import FilterDropdown from "../components/FilterDropdown";
+import CustomDateRange from "../components/CustomDateRange";
 import {
 
   Eye,
@@ -460,7 +461,6 @@ const [endDate, setEndDate] = useState("");
 const [datePickerOpen, setDatePickerOpen] = useState(false);
 const [draftStartDate, setDraftStartDate] = useState("");
 const [draftEndDate, setDraftEndDate] = useState("");
-const [dateRangeError, setDateRangeError] = useState("");
 
 const [page, setPage] = useState(1);
 const [pageSize, setPageSize] = useState(5);
@@ -707,8 +707,9 @@ const handleDateRangeChange = (value) => {
     } else if (value === "custom") {
         setDraftStartDate(startDate);
         setDraftEndDate(endDate);
-        setDateRangeError("");
         setDatePickerOpen(true);
+    } else {
+        setDatePickerOpen(false);
     }
 
     setPage(1);
@@ -729,7 +730,6 @@ const handleDateRangeChange = (value) => {
     setEndDate("");
     setDraftStartDate("");
     setDraftEndDate("");
-    setDateRangeError("");
     setDatePickerOpen(false);
     setPage(1);
 };
@@ -978,7 +978,7 @@ const handleDateRangeChange = (value) => {
             FILTER BAR
         ======================================== */}
 
-       <div className="subscription-filter-anchor">
+       <div className="subscription-filter-anchor pch-date-range-anchor">
        <FiltersBar
     searchValue={search}
     onSearchChange={(value) => {
@@ -1054,26 +1054,14 @@ const handleDateRangeChange = (value) => {
     ]}
     onClear={resetFilters}
 />
-        {datePickerOpen && <section className="subscription-custom-range" aria-label="Custom subscription date range">
-          <SubscriptionCalendarField label="From date" value={draftStartDate} max={draftEndDate || undefined} onChange={value => { setDraftStartDate(value); setDateRangeError(""); }} />
-          <SubscriptionCalendarField label="To date" value={draftEndDate} min={draftStartDate || undefined} onChange={value => { setDraftEndDate(value); setDateRangeError(""); }} />
-          <div className="subscription-range-actions"><button type="button" className="subscription-range-apply" onClick={() => {
-            if (!draftStartDate || !draftEndDate) { setDateRangeError("Select both dates."); return; }
-            if (draftStartDate > draftEndDate) { setDateRangeError("To date must be on or after From date."); return; }
-            setStartDate(draftStartDate);
-            setEndDate(draftEndDate);
-            setDatePickerOpen(false);
-            setDateRangeError("");
-            setPage(1);
-          }}>Apply date range</button>
-          <button type="button" className="subscription-range-clear" onClick={() => {
-            setDateRange(""); setStartDate(""); setEndDate("");
-            setDraftStartDate(""); setDraftEndDate(""); setDateRangeError("");
-            setDatePickerOpen(false); setPage(1);
-          }}>Clear dates</button>
-          </div>
-          {dateRangeError && <p role="alert">{dateRangeError}</p>}
-        </section>}
+        {datePickerOpen && <CustomDateRange
+          startDate={draftStartDate}
+          endDate={draftEndDate}
+          onStartDateChange={setDraftStartDate}
+          onEndDateChange={setDraftEndDate}
+          onApply={(from, to) => { setStartDate(from); setEndDate(to); setDatePickerOpen(false); setPage(1); }}
+          onClear={() => { setDateRange(""); setStartDate(""); setEndDate(""); setDatePickerOpen(false); setPage(1); }}
+        />}
         </div>
 
         {/* ========================================

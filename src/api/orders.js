@@ -76,7 +76,7 @@ export async function listOrders(storeId) {
   return result.orders;
 }
 
-export async function listScopedOrders({ merchantId, storeId, page = 1, perPage = 5, search, status, author, createdAfter } = {}) {
+export async function listScopedOrders({ merchantId, storeId, page = 1, perPage = 5, search, status, author, createdAfter, createdBefore } = {}) {
   const headers = {
     ...(merchantId ? { "x-merchant-id": String(merchantId) } : {}),
     ...(storeId ? { "x-store-id": String(storeId) } : {}),
@@ -87,6 +87,7 @@ export async function listScopedOrders({ merchantId, storeId, page = 1, perPage 
   if (status) query.set("status", status);
   if (author) query.set("author", author);
   if (createdAfter) query.set("created_after", createdAfter);
+  if (createdBefore) query.set("created_before", createdBefore);
   const response = await api.get(`${endpoints.allMerchantOrders}?${query}`, { headers });
   const payload = response?.data?.data && typeof response.data.data === "object"
     ? response.data.data

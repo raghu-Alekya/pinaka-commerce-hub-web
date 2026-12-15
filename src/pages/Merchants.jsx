@@ -18,7 +18,7 @@ import { formatDate, listSubscriptions } from "../api/subscriptions";
 import { listPlans } from "../api/plans";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
-import { CalendarDays, ChevronLeft, ChevronRight, Download } from "lucide-react";
+import { Download } from "lucide-react";
 import { listMerchants, getMerchant, updateMerchantStatus, deleteMerchant, isSubscriptionExpired } from "../api/merchants";
 import { storeTypesApi } from "../api/storeTypes";
 import { listMerchantEmployees, getEmployee, updateEmployeeStatus } from "../api/employees";
@@ -31,11 +31,14 @@ import { useAuth } from "../auth/AuthContext";
 import FiltersBar from "../components/FiltersBar";
 import DeleteConfirmationDialog from "../components/DeleteConfirmationDialog";
 import BentoDetailModal from "../components/BentoDetailModal";
+import CustomDateRange, { CalendarField } from "../components/CustomDateRange";
 import "../styles/merchants.css";
 import "../styles/merchant-details.css";
 import "../styles/global.css";
 import { formatPhoneDisplay } from "../utils/formatPhoneDisplay";
 import { countryNameFor, loadLocations } from "../data/locations";
+
+export { CalendarField };
 
 function readValue(value) {
   if (value === null || value === undefined || (typeof value === "string" && ["", "—", "–", "-"].includes(value.trim()))) return "Not provided";
@@ -802,86 +805,6 @@ function dateRangeMatch(merchant, value, from = '', to = '', now = new Date()) {
   else return true;
   return date >= start && date < end;
 }
-export function CalendarField({ label, value, onChange, min, max, showLabel = true, yearMonthSelect = false }) {
-  const selectedDate = value ? new Date(`${value}T00:00:00`) : null;
-  const [open, setOpen] = useState(false);
-  const [openAbove, setOpenAbove] = useState(false);
-  const pickerRef = useRef(null);
-  const [month, setMonth] = useState(() => selectedDate || new Date());
-  const [calendarView, setCalendarView] = useState("days");
-  const firstDay = new Date(month.getFullYear(), month.getMonth(), 1).getDay();
-  const daysInMonth = new Date(month.getFullYear(), month.getMonth() + 1, 0).getDate();
-  const daysInPreviousMonth = new Date(month.getFullYear(), month.getMonth(), 0).getDate();
-  const dateCells = Array.from({ length: 42 }, (_, index) => {
-    const dayOffset = index - firstDay + 1;
-    const date = dayOffset < 1
-      ? new Date(month.getFullYear(), month.getMonth() - 1, daysInPreviousMonth + dayOffset)
-      : dayOffset > daysInMonth
-        ? new Date(month.getFullYear(), month.getMonth() + 1, dayOffset - daysInMonth)
-        : new Date(month.getFullYear(), month.getMonth(), dayOffset);
-    const iso = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
-    return { date, iso, inMonth: date.getMonth() === month.getMonth() };
-  });
-  const currentYear = new Date().getFullYear();
-  const firstYear = min ? Number(min.slice(0, 4)) : currentYear - 120;
-  const lastYear = max ? Number(max.slice(0, 4)) : currentYear + 20;
-  const years = Array.from({ length: Math.max(0, lastYear - firstYear + 1) }, (_, index) => lastYear - index);
-  const months = Array.from({ length: 12 }, (_, index) => ({
-    index,
-    label: new Date(2000, index, 1).toLocaleDateString("en-US", { month: "long" }),
-  }));
-  const monthWithinBounds = (year, monthIndex) => {
-    const firstDate = new Date(year, monthIndex, 1);
-    const first = `${firstDate.getFullYear()}-${String(firstDate.getMonth() + 1).padStart(2, "0")}-01`;
-    const lastDate = new Date(firstDate.getFullYear(), firstDate.getMonth() + 1, 0);
-    const last = `${lastDate.getFullYear()}-${String(lastDate.getMonth() + 1).padStart(2, "0")}-${String(lastDate.getDate()).padStart(2, "0")}`;
-    return (!min || last >= min) && (!max || first <= max);
-  };
-  const previousMonthDisabled = !monthWithinBounds(month.getFullYear(), month.getMonth() - 1);
-  const displayValue = value ? `${value.slice(5, 7)}/${value.slice(8, 10)}/${value.slice(0, 4)}` : "mm/dd/yyyy";
-
-  return <div className="merchant-date-field">
-    {showLabel && <span>{label}</span>}
-    <div className="merchant-date-picker" ref={pickerRef}>
-      <button type="button" className={`merchant-date-trigger${value ? " has-value" : ""}`} aria-label={`${label}: ${displayValue}`} aria-expanded={open} onClick={() => { if (!open) { if (selectedDate) setMonth(selectedDate); const rect = pickerRef.current?.getBoundingClientRect(); setOpenAbove(Boolean(rect && window.innerHeight - rect.bottom < 370 && rect.top > window.innerHeight - rect.bottom)); } setCalendarView("days"); setOpen(current => !current); }}>
-        <span>{displayValue}</span><CalendarDays size={16} aria-hidden="true" />
-      </button>
-      {open && <div className={`merchant-calendar-popover${openAbove ? " open-above" : ""}`} role="dialog" aria-label={`${label} calendar`}>
-        <div className="merchant-calendar-heading">
-          {yearMonthSelect && calendarView !== "years" ? <button type="button" className="merchant-calendar-title" aria-label="Choose year" onClick={() => setCalendarView("years")}>
-            {calendarView === "months" ? month.getFullYear() : month.toLocaleDateString("en-US", { month: "long", year: "numeric" })}
-          </button> : <strong>{calendarView === "years" ? "Choose year" : month.toLocaleDateString("en-US", { month: "long", year: "numeric" })}</strong>}
-          {calendarView === "days" && <div>
-            <button type="button" aria-label="Previous month" disabled={previousMonthDisabled} onClick={() => setMonth(current => new Date(current.getFullYear(), current.getMonth() - 1, 1))}><ChevronLeft size={17} /></button>
-            <button type="button" aria-label="Next month" onClick={() => setMonth(current => new Date(current.getFullYear(), current.getMonth() + 1, 1))}><ChevronRight size={17} /></button>
-          </div>}
-        </div>
-        {calendarView === "days" ? <>
-          <div className="merchant-calendar-grid merchant-calendar-weekdays" aria-hidden="true">{"Su Mo Tu We Th Fr Sa".split(" ").map(day => <span key={day}>{day}</span>)}</div>
-          <div className="merchant-calendar-grid">
-            {dateCells.map(({ date, iso, inMonth }) => {
-              const disabled = (min && iso < min) || (max && iso > max);
-              return <button key={iso} type="button" disabled={disabled} aria-pressed={value === iso} className={`${inMonth ? "" : "outside-month"}${value === iso ? " selected" : ""}`} onClick={() => { onChange(iso); setOpen(false); }}>{date.getDate()}</button>;
-            })}
-          </div>
-        </> : calendarView === "years" ? (
-          <div className="merchant-calendar-choice-grid merchant-calendar-grid merchant-calendar-year-grid">
-            {years.map(year => <button key={year} type="button" aria-pressed={month.getFullYear() === year} className={month.getFullYear() === year ? "selected" : ""} onClick={() => { setMonth(current => new Date(year, current.getMonth(), 1)); setCalendarView("months"); }}>{year}</button>)}
-          </div>
-        ) : (
-          <div className="merchant-calendar-choice-grid merchant-calendar-grid merchant-calendar-month-grid">
-            {months.map(({ index, label: monthLabel }) => <button key={index} type="button" disabled={!monthWithinBounds(month.getFullYear(), index)} aria-pressed={month.getMonth() === index} className={month.getMonth() === index ? "selected" : ""} onClick={() => { setMonth(current => new Date(current.getFullYear(), index, 1)); setCalendarView("days"); }}>{monthLabel.slice(0, 3)}</button>)}
-          </div>
-        )}
-        <div className="merchant-calendar-footer">
-          <button type="button" onClick={() => { onChange(""); setOpen(false); }}>Clear</button>
-          <button type="button" onClick={() => { const today = new Date(); const iso = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}`; if ((!min || iso >= min) && (!max || iso <= max)) { onChange(iso); setOpen(false); setMonth(today); } }}>Today</button>
-        </div>
-      </div>}
-    </div>
-  </div>;
-}
-
 export default function Merchants({ localMerchants = [], onLocalDelete, onSaveEmployee, onSaveDevice, masterVendors = [], vendorAssignments = {}, onSaveVendorAssignments, vendorsLoading = false, vendorsError = "", masterTenders = [], tenderAssignments = {}, onSaveTenderAssignments, tendersLoading = false, tendersError = "" }) {
   const { user, can } = useAuth();
   const scopedToMerchant = user?.accountType === 'merchant' || user?.accountType === 'employee';
@@ -970,14 +893,7 @@ const [statusFilter, setStatusFilter] = useState("");
   const [datePickerOpen, setDatePickerOpen] = useState(false);
   const [dateFrom, setDateFrom] = useState(''); const [dateTo, setDateTo] = useState('');
   const [draftFrom, setDraftFrom] = useState(''); const [draftTo, setDraftTo] = useState('');
-  const [dateError, setDateError] = useState('');
-  function openDateRange() { setDraftFrom(dateFrom); setDraftTo(dateTo); setDateError(''); setDatePickerOpen(true); }
-  function applyDateRange() {
-    const start = parseFilterDate(draftFrom), end = parseFilterDate(draftTo);
-    if (!start || !end) { setDateError('Select both From and To dates.'); return; }
-    if (start > end) { setDateError('To date must be on or after From date.'); return; }
-    setDateFrom(draftFrom); setDateTo(draftTo); setJoinedRange('custom'); setPage(1); setDatePickerOpen(false);
-  }
+  function openDateRange() { setDraftFrom(dateFrom); setDraftTo(dateTo); setDatePickerOpen(true); }
   const [apiMerchants, setMerchants] = useState([]);
   const merchants = useMemo(() => {
     const combined = new Map(apiMerchants.map(row => [String(row.id), row]));
@@ -1180,7 +1096,7 @@ const [statusFilter, setStatusFilter] = useState("");
         ))}
       </div>
       <div className="merchant-table-card">
-        <div className="merchant-filters-anchor">
+        <div className="merchant-filters-anchor pch-date-range-anchor">
         <FiltersBar
     searchValue={q}
     onSearchChange={(value) => {
@@ -1220,6 +1136,7 @@ const [statusFilter, setStatusFilter] = useState("");
                 if (value === "custom") {
                     openDateRange();
                 } else {
+                    setDatePickerOpen(false);
                     setJoinedRange(value);
                     setDateFrom("");
                     setDateTo("");
@@ -1286,18 +1203,18 @@ const [statusFilter, setStatusFilter] = useState("");
         setDateFrom("");
         setDateTo("");
         setDatePickerOpen(false);
-        setDateError("");
         setPage(1);
     }}
 />
-        {datePickerOpen && <section id="merchant-date-range" className="merchant-date-range" aria-label="Custom date range">
-          <div className="merchant-date-range-fields">
-            <CalendarField label="From date" value={draftFrom} max={draftTo || undefined} onChange={value => { setDraftFrom(value); setDateError(''); }} />
-            <CalendarField label="To date" value={draftTo} min={draftFrom || undefined} onChange={value => { setDraftTo(value); setDateError(''); }} />
-            <div className="merchant-date-range-actions"><button type="button" className="merchant-date-apply" onClick={applyDateRange}>Apply date range</button>
-            <button type="button" className="merchant-date-secondary" onClick={() => { setJoinedRange(''); setDateFrom(''); setDateTo(''); setDatePickerOpen(false); setDateError(''); setPage(1); }}>Clear dates</button></div>
-          </div>{dateError && <p className="merchant-date-error" role="alert">{dateError}</p>}
-        </section>}
+        {datePickerOpen && <CustomDateRange
+          id="merchant-date-range"
+          startDate={draftFrom}
+          endDate={draftTo}
+          onStartDateChange={setDraftFrom}
+          onEndDateChange={setDraftTo}
+          onApply={(from, to) => { setDateFrom(from); setDateTo(to); setJoinedRange("custom"); setPage(1); setDatePickerOpen(false); }}
+          onClear={() => { setJoinedRange(""); setDateFrom(""); setDateTo(""); setDatePickerOpen(false); setPage(1); }}
+        />}
         </div>
         <div className="table-wrapper">
           <table className="merchant-table">
