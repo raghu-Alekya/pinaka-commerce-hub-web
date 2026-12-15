@@ -18,7 +18,7 @@
   width: 100%;
   max-width: 100%;
   margin: 0;
-  overflow-x: hidden;
+  overflow-x: auto;
   border: 1px solid #dfe9f4;
   border-radius: 8px;
   background: #fff;
@@ -27,7 +27,7 @@
 
 .restaurant-zones-table {
   width: 100%;
-  min-width: 0;
+  min-width: 660px;
   margin: 0;
   border-collapse: collapse;
   table-layout: fixed;
@@ -64,19 +64,19 @@
 
 .restaurant-zones-table th:nth-child(1),
 .restaurant-zones-table td:nth-child(1) {
-  width: 24%;
+  width: 21%;
 }
 
 .restaurant-zones-table th:nth-child(2),
 .restaurant-zones-table td:nth-child(2) {
-  width: 15%;
+  width: 20%;
 }
 
 .restaurant-zones-table th:nth-child(3),
 .restaurant-zones-table td:nth-child(3),
 .restaurant-zones-table th:nth-child(4),
 .restaurant-zones-table td:nth-child(4) {
-  width: 22%;
+  width: 21%;
 }
 
 .restaurant-zones-table th:nth-child(5),

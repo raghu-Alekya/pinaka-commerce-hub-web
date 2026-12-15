@@ -2,6 +2,7 @@ import { loadStorePosConfiguration } from "../storePosConfiguration";
 import { saveShiftSettings, normalizeShiftTime } from "../../../api/shiftSettings";
 import { useEffect, useRef, useState } from "react";
 import { BackButton, PrimaryButton, SecondaryButton } from "../../../components/Buttons";
+import FilterDropdown from "../../../components/FilterDropdown";
 import "../../../styles/restaurant-shift-settings.css";
 
 const blankShift = index => ({ shift_id: index + 1, name: "", start: "", end: "" });
@@ -73,9 +74,9 @@ export default function ShiftSettings({ storeId, onBack }) {
       <fieldset disabled={saving || loading || loadFailed} style={{ border: 0, padding: 0, margin: 0, minWidth: 0 }}>
       <div className="restaurant-shift-summary">
         <label htmlFor="restaurant-shift-count">Number of Shifts</label>
-        <select id="restaurant-shift-count" value={settings.shift_count} onChange={event => changeCount(event.target.value)}>
+        <FilterDropdown id="restaurant-shift-count" aria-label="Number of Shifts" value={settings.shift_count} onChange={event => changeCount(event.target.value)}>
           {Array.from({ length: 24 }, (_, index) => <option key={index + 1} value={index + 1}>{index + 1}</option>)}
-        </select>
+        </FilterDropdown>
         <label htmlFor="restaurant-shift-hours">Total Shift Hours</label>
         <input id="restaurant-shift-hours" type="number" min="1" max="24" step="0.01" required value={settings.total_hours} onChange={event => update({ total_hours: event.target.value })} />
       </div>

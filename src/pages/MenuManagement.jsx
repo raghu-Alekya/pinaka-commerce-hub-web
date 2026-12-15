@@ -4,6 +4,7 @@ import FiltersBar from "../components/FiltersBar";
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import Pagination from "../components/Pagination";
 import ListActions from "../components/ListActions";
+import DeleteConfirmationDialog from "../components/DeleteConfirmationDialog";
 import BentoDetailModal from "../components/BentoDetailModal";
 import { BackButton, PrimaryButton, SecondaryButton } from "../components/Buttons";
 import StatusBadge from "../components/StatusBadge";
@@ -201,6 +202,9 @@ export default function MenuManagement({
     const channelMenusStorageKey = `restaurant-channel-menus:${store?.uuid || store?.id || storeId || "default"}`;
     const [menuView, setMenuView] = useState(menuManagementView);
     const [savedMenuRecords, setSavedMenuRecords] = useState([]);
+    const [savedMenuDeleteTarget, setSavedMenuDeleteTarget] = useState(null);
+    const [savedMenuDeleteError, setSavedMenuDeleteError] = useState("");
+    const [deletingSavedMenu, setDeletingSavedMenu] = useState(false);
     const [viewingSavedMenu, setViewingSavedMenu] = useState(null);
     const [savedMenuSearch, setSavedMenuSearch] = useState("");
     const [savedMenuPlatform, setSavedMenuPlatform] = useState("");
@@ -349,13 +353,28 @@ export default function MenuManagement({
         setMenuFormError(assignmentsChanged ? "Some saved menu categories or products are no longer in this store catalog. Review the selection before saving." : "");
         setShowMenuTypeForm(true);
     };
-    const removeSavedMenu = async (menu) => {
-        if (!window.confirm(`Delete ${menu.menuName} from ${menu.platform}?`)) return;
+    const requestRemoveSavedMenu = (menu) => {
+        setSavedMenuDeleteError("");
+        setSavedMenuDeleteTarget(menu);
+    };
+    const removeSavedMenu = async () => {
+        if (!savedMenuDeleteTarget || deletingSavedMenu) return;
+        if (savedMenuDeleteTarget.id == null || savedMenuDeleteTarget.id === "") {
+            setSavedMenuDeleteError("Menu ID is missing. Could not delete menu.");
+            return;
+        }
+        setDeletingSavedMenu(true);
+        setSavedMenuDeleteError("");
         try {
-            await menusApi.remove(store?.uuid || storeId, menu.id);
+            await menusApi.remove(store?.uuid || storeId, savedMenuDeleteTarget.id);
             const rows = await menusApi.list(store?.uuid || storeId);
             setSavedMenuRecords(Array.isArray(rows) ? rows : rows?.menus || []);
-        } catch (error) { setLoadError(error.message || "Could not delete menu."); }
+            setSavedMenuDeleteTarget(null);
+        } catch (error) {
+            setSavedMenuDeleteError(error.message || "Could not delete menu.");
+        } finally {
+            setDeletingSavedMenu(false);
+        }
     };
     useEffect(() => {
         if (!showMenuManagement) return;
@@ -1462,7 +1481,7 @@ export default function MenuManagement({
                                 {isInactive ? <button type="button" disabled={Boolean(reactivatingMenuId)} onClick={() => reactivateSavedMenu(menuId)} aria-label={"Reactivate " + menuName + " " + destination + " menu"}>
                                     <i className="bi bi-arrow-counterclockwise" aria-hidden="true" /> {reactivatingMenuId === menuId ? "Reactivating..." : "Reactivate"}
                                 </button> : <>
-                                    <ListActions onEdit={() => beginEditSavedMenu(menu)} onDelete={() => removeSavedMenu(menu)} editLabel={"Edit " + menuName + " " + destination + " menu"} deleteLabel={"Deactivate " + menuName + " " + destination + " menu"} />
+                                    <ListActions onEdit={() => beginEditSavedMenu(menu)} onDelete={() => requestRemoveSavedMenu(menu)} editLabel={"Edit " + menuName + " " + destination + " menu"} deleteLabel={"Deactivate " + menuName + " " + destination + " menu"} />
                                     <button type="button" disabled={Boolean(publishingMenuId) || isPublished} onClick={() => publishSavedMenu(menuId)}>
                                         {publishingMenuId === menuId ? "Publishing..." : isPublished ? "Active" : "Publish"}
                                     </button>
@@ -2017,6 +2036,23 @@ export default function MenuManagement({
             />
 
             </>}
+
+            <DeleteConfirmationDialog
+                isOpen={Boolean(savedMenuDeleteTarget)}
+                title="Delete menu?"
+                message={savedMenuDeleteTarget
+                    ? `Delete “${savedMenuDeleteTarget.menu_name || savedMenuDeleteTarget.menuName || "this menu"}” from ${menuTargetOptions.find((option) => option.id === (savedMenuDeleteTarget.platform === "ONLINE" ? "website" : savedMenuDeleteTarget.platform?.toLowerCase()))?.label || savedMenuDeleteTarget.platform || "this store"}?`
+                    : ""}
+                busy={deletingSavedMenu}
+                busyLabel="Deleting…"
+                error={savedMenuDeleteError}
+                onCancel={() => {
+                    if (deletingSavedMenu) return;
+                    setSavedMenuDeleteTarget(null);
+                    setSavedMenuDeleteError("");
+                }}
+                onConfirm={removeSavedMenu}
+            />
 
         </div>
     );
