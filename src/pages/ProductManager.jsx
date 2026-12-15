@@ -7,6 +7,7 @@ import { listProductAttributeTerms, listProductAttributes } from "../api/product
 import { uploadStoreImage } from "../api/storeImages";
 import { storeMediaApi } from "../api/media";
 import FilterDropdown from "../components/FilterDropdown";
+import DeleteConfirmationDialog from "../components/DeleteConfirmationDialog";
 import { BackButton, PrimaryButton, SecondaryButton } from "../components/Buttons";
 import { getPosCurrencyTax } from "./pos/pos/currency-tax/api";
 import "../styles/product-manager.css";
@@ -177,9 +178,11 @@ export default function ProductManager({ merchantId, storeId, products, onSaved,
   const [categoriesTouched, setCategoriesTouched] = useState(false);
   const [tagsTouched, setTagsTouched] = useState(false);
   const [error, setError] = useState("");
+  const [deleteError, setDeleteError] = useState("");
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState(initialAction === "delete" ? initialProduct : null);
+  const [variationDeleteTarget, setVariationDeleteTarget] = useState(null);
   const [categories, setCategories] = useState(() => Array.isArray(initialCategories) ? initialCategories : []);
   const [tags, setTags] = useState(() => Array.isArray(initialTags) ? initialTags : []);
   const [availableAttributes, setAvailableAttributes] = useState([]);
@@ -433,14 +436,14 @@ export default function ProductManager({ merchantId, storeId, products, onSaved,
   }
 
   async function deleteProduct(product) {
-    if (!storeId || !product?.id) { setError("Store and product IDs are required to delete a product."); return; }
-    setBusy(true); setError("");
+    if (!storeId || !product?.id) { setDeleteError("Store and product IDs are required to delete a product."); return; }
+    setBusy(true); setDeleteError("");
     try {
       await productsApi.deleteProduct(storeId, product.id);
       await onSaved?.(); setDeleteTarget(null);
       if (editingProduct) close();
       else setNotice(`${product.name || "Product"} was deleted.`);
-    } catch (cause) { setError(cause?.message || "Unable to delete this product."); }
+    } catch (cause) { setDeleteError(cause?.message || "Unable to delete this product."); }
     finally { setBusy(false); }
   }
 
@@ -449,17 +452,26 @@ export default function ProductManager({ merchantId, storeId, products, onSaved,
       set("variations", draft.variations.filter((_, itemIndex) => itemIndex !== index));
       return;
     }
-    if (!window.confirm("Delete this saved product variation?")) return;
-    setBusy(true); setError("");
+    setBusy(true); setDeleteError("");
     try {
       await productsApi.deleteVariation(storeId, editingProduct.id, variation.id);
       set("variations", draft.variations.filter((_, itemIndex) => itemIndex !== index));
       await onSaved?.();
+      setVariationDeleteTarget(null);
     } catch (cause) {
-      setError(cause?.message || "Unable to delete this variation.");
+      setDeleteError(cause?.message || "Unable to delete this variation.");
     } finally {
       setBusy(false);
     }
+  }
+
+  function requestRemoveVariation(variation, index) {
+    if (!variation?.id || !editingProduct?.id) {
+      removeVariation(variation, index);
+      return;
+    }
+    setDeleteError("");
+    setVariationDeleteTarget({ variation, index });
   }
 
   function exportProducts() {
@@ -532,7 +544,40 @@ export default function ProductManager({ merchantId, storeId, products, onSaved,
         {(taxonomiesError || (draft.type === "variable" && attributeOptionsUnavailable && "Product attributes could not be loaded. Variable products need attributes to create variations.")) && <div className="pm-alert warning" role="status">{taxonomiesError || "Product attributes could not be loaded. Variable products need attributes to create variations."}</div>}
         {notice && <div className="pm-alert success" role="status">{notice}</div>}
 
-        {deleteTarget && <div className="pm-confirm-inline" role="alertdialog" aria-labelledby="pm-delete-title"><div><h3 id="pm-delete-title">Delete “{deleteTarget.name || "product"}”?</h3><p>This removes the product from this store catalog.</p></div><div className="pm-confirm-actions"><button type="button" className="pm-secondary" onClick={() => setDeleteTarget(null)}>Cancel</button><button type="button" className="pm-danger" disabled={busy} onClick={() => deleteProduct(deleteTarget)}>{busy ? "Deleting…" : "Delete product"}</button></div></div>}
+        <DeleteConfirmationDialog
+          isOpen={Boolean(deleteTarget)}
+          title="Delete product?"
+          message={deleteTarget ? `Delete “${deleteTarget.name || "this product"}” from this store catalog?` : ""}
+          busy={busy}
+          busyLabel="Deleting…"
+          error={deleteError}
+          onCancel={() => {
+            if (busy) return;
+            setDeleteTarget(null);
+            setDeleteError("");
+          }}
+          onConfirm={() => deleteProduct(deleteTarget)}
+        />
+        <DeleteConfirmationDialog
+          isOpen={Boolean(variationDeleteTarget)}
+          title="Delete product variation?"
+          message={variationDeleteTarget
+            ? `Delete the saved variation “${variationDeleteTarget.variation.name || "this variation"}”?`
+            : ""}
+          busy={busy}
+          busyLabel="Deleting…"
+          error={deleteError}
+          onCancel={() => {
+            if (busy) return;
+            setVariationDeleteTarget(null);
+            setDeleteError("");
+          }}
+          onConfirm={() => {
+            if (variationDeleteTarget) {
+              removeVariation(variationDeleteTarget.variation, variationDeleteTarget.index);
+            }
+          }}
+        />
 
         {(mode === "form" || mode === "edit") && <form className="pm-form" onSubmit={saveProduct}>
           <div className="pm-type-picker"><label>Product type</label><div className="pm-type-options">
@@ -558,20 +603,20 @@ export default function ProductManager({ merchantId, storeId, products, onSaved,
             {draft.attributes.map((attribute, index) => { const catalogAttribute = attribute.id == null ? null : availableAttributes.find((item) => String(item.id) === String(attribute.id)); return <div className="pm-attribute-block" key={attribute.id || attribute.name}><div className="pm-attribute-block-heading"><h4>{attribute.name}</h4><button type="button" className="pm-link danger" onClick={() => set("attributes", draft.attributes.filter((_, i) => i !== index))}>Remove attribute</button></div><div className="pm-attribute-values">{(catalogAttribute?.terms || attribute.options).map((option) => <label className="pm-attribute-value" key={option}><input type="checkbox" checked={attribute.options.includes(option)} onChange={(event) => set("attributes", draft.attributes.map((item, i) => i === index ? { ...item, options: event.target.checked ? [...new Set([...item.options, option])] : item.options.filter((value) => value !== option) } : item))} />{option}</label>)}{!catalogAttribute?.terms?.length && !attribute.options.length && <small>No existing values are available for this attribute.</small>}</div></div>; })}
             <div className="pm-generate-row"><PrimaryButton onClick={generateVariations} disabled={!draft.attributes.length || draft.attributes.some((attribute) => !attribute.options.length)}>Generate variations</PrimaryButton><span>{draft.variations.length} variation{draft.variations.length === 1 ? "" : "s"}</span></div>
             {draft.variations.map((variant, index) => <div className="pm-variation" key={variant.id || variationKey(variant.attributes) || `variation-${index}`}>
-              <div className="pm-variation-title"><span>Variation {index + 1}: {variant.attributes?.map((attribute) => `${attribute.name}: ${attribute.option ?? attribute.value ?? ""}`).join(" / ") || variant.name}</span><button type="button" className="pm-link danger" disabled={busy} onClick={() => removeVariation(variant, index)}>Remove</button></div>
+              <div className="pm-variation-title"><span>Variation {index + 1}: {variant.attributes?.map((attribute) => `${attribute.name}: ${attribute.option ?? attribute.value ?? ""}`).join(" / ") || variant.name}</span><button type="button" className="pm-link danger" disabled={busy} onClick={() => requestRemoveVariation(variant, index)}>Remove</button></div>
               <div className="pm-variation-parent-choice"><label><input type="checkbox" checked={Boolean(variant.useParentSku)} onChange={(e) => set("variations", draft.variations.map((item, i) => i === index ? { ...item, useParentSku: e.target.checked, sku: e.target.checked ? item.sku : item._ownSku ?? "", _ownSku: e.target.checked ? item.sku : item._ownSku } : item))} /> Use parent SKU</label><label><input type="checkbox" checked={variant.useParentTax !== false} onChange={(e) => set("variations", draft.variations.map((item, i) => i === index ? { ...item, useParentTax: e.target.checked } : item))} /> Use parent tax settings</label><label><input type="checkbox" checked={variant.useParentImage !== false} onChange={(e) => set("variations", draft.variations.map((item, i) => i === index ? { ...item, useParentImage: e.target.checked, image: e.target.checked ? item.image : item._ownImage ?? null, _ownImage: e.target.checked ? item.image : item._ownImage } : item))} /> Use parent image</label><label><input type="checkbox" checked={Boolean(variant.manageStock)} onChange={(e) => set("variations", draft.variations.map((item, i) => i === index ? { ...item, manageStock: e.target.checked } : item))} /> Manage stock</label></div>
               {variant.useParentImage === false && <div className="pm-image-picker"><label htmlFor={`variation-image-${index}`}>Variation image</label><input id={`variation-image-${index}`} type="file" accept="image/*" disabled={busy} onChange={(e) => { const file = e.target.files?.[0]; if (!file) return; if (!file.type.startsWith("image/")) { setError("Choose an image file."); return; } if (file.size > 5 * 1024 * 1024) { setError("Image must be 5 MB or smaller."); return; } const preview = URL.createObjectURL(file); set("variations", draft.variations.map((item, i) => i === index ? { ...item, image: preview, _imageFile: file } : item)); setError(""); }} />{(typeof variant.image === "string" ? variant.image : variant.image?.src || variant.image?.url) && <div className="pm-image-preview"><img src={typeof variant.image === "string" ? variant.image : variant.image?.src || variant.image?.url} alt={`Variation ${index + 1} preview`} /><button type="button" className="pm-reset-selection" onClick={() => set("variations", draft.variations.map((item, i) => i === index ? { ...item, image: "", _imageFile: null } : item))}>Remove image</button></div>}</div>}
               <div className="pm-grid"><label>SKU<input value={variant.useParentSku ? draft.sku : variant.sku} disabled={Boolean(variant.useParentSku)} placeholder={variant.useParentSku ? "Using parent SKU" : "Enter a variation SKU"} onChange={(e) => set("variations", draft.variations.map((item, i) => i === index ? { ...item, sku: e.target.value } : item))} /></label><label>Regular price<input type="number" min="0" step="0.01" value={variant.price} onChange={(e) => set("variations", draft.variations.map((item, i) => i === index ? { ...item, price: e.target.value } : item))} /></label><label>Sale price<input type="number" min="0" step="0.01" value={variant.salePrice || ""} onChange={(e) => set("variations", draft.variations.map((item, i) => i === index ? { ...item, salePrice: e.target.value } : item))} /></label>{variant.manageStock && <label>Stock quantity<input type="number" min="0" value={variant.quantity} onChange={(e) => set("variations", draft.variations.map((item, i) => i === index ? { ...item, quantity: e.target.value } : item))} /></label>}<label>Stock status<select value={variant.stockStatus} onChange={(e) => set("variations", draft.variations.map((item, i) => i === index ? { ...item, stockStatus: e.target.value } : item))}><option value="instock">In stock</option><option value="outofstock">Out of stock</option><option value="onbackorder">On backorder</option></select></label>{variant.useParentTax === false && <><label>Tax status<TaxDropdown label={`Tax status for variation ${index + 1}`} value={variant.taxStatus || "taxable"} onChange={(value) => set("variations", draft.variations.map((item, i) => i === index ? { ...item, taxStatus: value } : item))}><option value="taxable">Taxable</option><option value="shipping">Shipping only</option><option value="none">None</option></TaxDropdown></label><label>Tax class<TaxDropdown label={`Tax class for variation ${index + 1}`} value={variant.taxClass ?? draft.taxClass} onChange={(value) => set("variations", draft.variations.map((item, i) => i === index ? { ...item, taxClass: value } : item))} searchable><option value="">Use store default rate</option>{taxClasses.map((item) => <option key={item.id ?? item.name} value={item.name}>{item.name}{item.rate !== undefined ? ` (${item.rate}%)` : ""}</option>)}</TaxDropdown></label></>}</div>
             </div>)}
           </div>}
           {draft.type === "simple" && <div className="pm-section"><h3>Tax</h3><div className="pm-grid"><label>Tax status<TaxDropdown label="Tax status" value={draft.taxStatus} onChange={(value) => set("taxStatus", value)}><option value="taxable">Taxable</option><option value="shipping">Shipping only</option><option value="none">None</option></TaxDropdown></label><label>Tax class<TaxDropdown label="Tax class" value={draft.taxClass} onChange={(value) => set("taxClass", value)} searchable><option value="">Use store default rate</option>{taxClasses.map((item) => <option key={item.id ?? item.name} value={item.name}>{item.name}{item.rate !== undefined ? ` (${item.rate}%)` : ""}</option>)}</TaxDropdown>{!taxonomyLoading && !taxClasses.length && <small>No tax classes are configured for this store.</small>}</label></div></div>}
-          <footer className="pm-footer">{editingProduct && <button type="button" className="pm-danger pm-form-delete" onClick={() => setDeleteTarget(editingProduct)}>Delete product</button>}<SecondaryButton onClick={close}>Cancel</SecondaryButton><PrimaryButton type="submit" disabled={busy}>{busy ? "Saving…" : editingProduct ? "Save changes" : "Create product"}</PrimaryButton></footer>
+          <footer className="pm-footer">{editingProduct && <button type="button" className="pm-danger pm-form-delete" onClick={() => { setDeleteError(""); setDeleteTarget(editingProduct); }}>Delete product</button>}<SecondaryButton onClick={close}>Cancel</SecondaryButton><PrimaryButton type="submit" disabled={busy}>{busy ? "Saving…" : editingProduct ? "Save changes" : "Create product"}</PrimaryButton></footer>
         </form>}
 
         {mode === "import" && <div className="pm-import"><div className="pm-import-source"><h3>Import products from CSV</h3><p>Choose a CSV file to upload and import products for this store. The server processes the file and reports any import errors.</p>
           <input ref={fileInput} type="file" accept=".csv,text/csv" onChange={importProducts} disabled={busy} />
         </div>
-          <footer className="pm-footer"><SecondaryButton onClick={exportProducts}>Export current products</SecondaryButton><PrimaryButton onClick={() => fileInput.current?.click()} disabled={busy}>{busy ? "Importing…" : "Choose CSV file"}</PrimaryButton></footer>
+          <footer className="pm-footer"><SecondaryButton className="pch-export-button" onClick={exportProducts}>Export current products</SecondaryButton><PrimaryButton onClick={() => fileInput.current?.click()} disabled={busy}>{busy ? "Importing…" : "Choose CSV file"}</PrimaryButton></footer>
         </div>}
 
       </section>

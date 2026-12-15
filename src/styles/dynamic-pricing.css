@@ -112,10 +112,8 @@
 .dynamic-target-options > p { margin: 12px 10px; color: #778399; }
 .dynamic-price-form .dynamic-price-error { display: block; margin-top: 6px; color: #b42318; font-size: 12px; }
 
-.dynamic-pricing-toolbar { display: flex; align-items: center; gap: 14px; }
-.dynamic-pricing-toolbar .filter-options { display: flex; align-items: center; gap: 12px; }
-.dynamic-pricing-toolbar .filter-select-wrapper + .filter-select-wrapper { margin-left: 12px; }
-.dynamic-pricing-toolbar .filter-reset-btn { margin-left: 12px; }
+.dynamic-pricing-toolbar { box-sizing: border-box; display: flex; align-items: center; flex-wrap: wrap; gap: 8px; width: 100%; min-width: 0; }
+.dynamic-pricing-toolbar .filter-options { box-sizing: border-box; display: flex; flex: 1 1 340px; align-items: center; flex-wrap: wrap; gap: 8px; min-width: 0; max-width: 100%; }
 .dynamic-pricing-toolbar .filter-search { flex: 1; min-width: 0; }
 .dynamic-status-filter { display: flex; align-items: center; gap: 8px; color: #344054; font-size: 13px; white-space: nowrap; }
 .dynamic-status-filter select { min-height: 40px; padding: 0 10px; border: 1px solid #d7deea; border-radius: 7px; background: #fff; color: #24324a; font: inherit; }
@@ -235,14 +233,15 @@
 .dynamic-pricing-page .dynamic-pricing-header { display: flex; align-items: center; justify-content: space-between; gap: 20px; padding:20px 20px 0; }
 .dynamic-pricing-page .dynamic-pricing-header h1 { margin: 0; font-size: 18px; line-height: 1.25; font-weight: 600; }
 /* .dynamic-pricing-page .dynamic-pricing-list-card > .dynamic-pricing-toolbar { display: flex; align-items: center; gap: 12px; padding: 14px 16px; } */
-.dynamic-pricing-page .dynamic-pricing-toolbar .filter-search { box-sizing: border-box; flex: 1 1 280px; min-width: 220px; height: 42px; }
+.dynamic-pricing-page .dynamic-pricing-toolbar .filter-search { box-sizing: border-box; flex: 1 1 190px; min-width: min(190px, 100%); max-width: 100%; height: 42px; min-height: 42px; }
 .dynamic-pricing-page .dynamic-pricing-toolbar .filter-search input { height: 100%; font-size: 14px; }
-.dynamic-pricing-page .dynamic-pricing-toolbar .filter-options { display: flex; align-items: center; gap: 10px; }
-.dynamic-pricing-page .dynamic-pricing-toolbar .filter-select-wrapper { position: relative; min-width: 150px; }
+.dynamic-pricing-page .dynamic-pricing-toolbar .filter-options { display: flex; flex: 1 1 340px; align-items: center; flex-wrap: wrap; gap: 8px; min-width: 0; max-width: 100%; }
+.dynamic-pricing-page .dynamic-pricing-toolbar .filter-select-wrapper { position: relative; box-sizing: border-box; flex: 1 1 130px; min-width: min(130px, 100%); max-width: 150px; }
 .dynamic-pricing-page .dynamic-pricing-toolbar .filter-select-wrapper > .pch-filter-dropdown { width: 100%; }
-.dynamic-pricing-page .dynamic-pricing-toolbar .filter-select-wrapper .pch-filter-trigger { width: 100%; min-height: 42px; padding: 0 34px 0 12px; border: 1px solid #d7deea; border-radius: 7px; background: #fff; color: #294a76; font: inherit; text-align: left; }
+.dynamic-pricing-page .dynamic-pricing-toolbar .filter-select-wrapper .pch-filter-sizing { box-sizing: border-box; height: 42px; min-height: 42px; }
+.dynamic-pricing-page .dynamic-pricing-toolbar .filter-select-wrapper .pch-filter-trigger { box-sizing: border-box; width: 100%; height: 42px !important; min-height: 42px; padding: 0 34px 0 12px; border: 1px solid #d7deea; border-radius: 7px; background: #fff; color: #294a76; font: inherit; text-align: left; }
 .dynamic-pricing-page .dynamic-pricing-toolbar .filter-select-arrow { right: 12px; pointer-events: none; }
-.dynamic-pricing-page .dynamic-pricing-toolbar .filter-reset-btn { display: inline-flex; align-items: center; gap: 7px; min-height: 42px; padding: 0 14px; border: 1px solid #d7deea; border-radius: 7px; background: #fff; color: #294a76; font: inherit; cursor: pointer; }
+.dynamic-pricing-page .dynamic-pricing-toolbar .filter-reset-btn { box-sizing: border-box; display: inline-flex; flex: 0 0 auto; align-items: center; justify-content: center; gap: 7px; height: 42px; min-height: 42px; margin: 0; padding: 0 14px; border: 1px solid #d7deea; border-radius: 7px; background: #fff; color: #294a76; font: inherit; white-space: nowrap; cursor: pointer; }
 .dynamic-pricing-page .dynamic-pricing-table { min-width: 900px; table-layout: auto; }
 .dynamic-pricing-page .dynamic-pricing-table th { height: 48px; padding: 0 16px; border-bottom: 1px solid #dfe5ef; }
 .dynamic-pricing-page .dynamic-pricing-table td { height: 64px; padding: 10px 16px; border-bottom: 1px solid #e7ebf2; vertical-align: middle; }
@@ -260,10 +259,10 @@
 .dynamic-pricing-page .dynamic-pricing-list-card > .pagination-container .pagination-select-wrapper .pch-filter-trigger { min-height: 38px; } */
 @media (max-width: 760px) {
   .dynamic-pricing-page .dynamic-pricing-header { align-items: flex-start; flex-direction: column; }
-  .dynamic-pricing-page .dynamic-pricing-toolbar { align-items: stretch; flex-wrap: wrap; }
-  .dynamic-pricing-page .dynamic-pricing-toolbar .filter-search { flex-basis: 100%; min-width: 100%; }
-  .dynamic-pricing-page .dynamic-pricing-toolbar .filter-options { width: 100%; flex-wrap: wrap; }
-  .dynamic-pricing-page .dynamic-pricing-toolbar .filter-select-wrapper { flex: 1 1 140px; }
+  .dynamic-pricing-page .dynamic-pricing-toolbar { align-items: flex-start; flex-wrap: wrap; }
+  .dynamic-pricing-page .dynamic-pricing-toolbar .filter-search { flex: 1 1 100%; min-width: 0; }
+  .dynamic-pricing-page .dynamic-pricing-toolbar .filter-options { flex: 1 1 100%; width: 100%; flex-wrap: wrap; }
+  .dynamic-pricing-page .dynamic-pricing-toolbar .filter-select-wrapper { flex: 1 1 130px; min-width: min(130px, 100%); max-width: 100%; }
   /* .dynamic-pricing-page .dynamic-pricing-list-card > .pagination-container { align-items: flex-start; flex-direction: column; } */
 }
 
@@ -330,16 +329,29 @@
 
 /* Inset list contents within the Dynamic Pricing panel, like other store lists. */
 .dynamic-pricing-page .dynamic-pricing-list-card {
+  box-sizing: border-box;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 4px;
   padding: 20px 22px;
   overflow: visible;
+  min-width: 0;
 }
 .dynamic-pricing-page .dynamic-pricing-list-card > .filters-bar.dynamic-pricing-toolbar {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  flex-wrap: wrap;
+  gap: 8px;
   padding: 0 !important;
   border: 0;
 }
 .dynamic-pricing-page .dynamic-pricing-table-wrapper {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
   overflow-x: auto;
   border: 1px solid #dfe5ef;
   border-radius: 9px;

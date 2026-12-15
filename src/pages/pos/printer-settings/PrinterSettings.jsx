@@ -14,6 +14,17 @@ import { getPrinterSettings, savePrinterSettings } from "./api";
 import { posImageUrl, storedPosImagePath, uploadStorePosImage } from "../storePosConfiguration";
 
 const DEFAULTS = { header: "", footer: "", address: "", logo: "", logoName: "" };
+const RECEIPT_TEXT_ALLOWED = /^[A-Za-z0-9 \t\r\n!@#$%&*()_+=.,:;'"\/?-]*$/;
+const UNSUPPORTED_RECEIPT_TEXT_CHARACTERS = /[^A-Za-z0-9 \t\r\n!@#$%&*()_+=.,:;'"\/?-]/g;
+const RECEIPT_TEXT_FIELDS = ["header", "footer", "address"];
+
+function formatReceiptText(value) {
+  return String(value ?? "").replace(UNSUPPORTED_RECEIPT_TEXT_CHARACTERS, "");
+}
+
+function getInvalidReceiptTextFields(values) {
+  return RECEIPT_TEXT_FIELDS.filter((field) => !RECEIPT_TEXT_ALLOWED.test(String(values[field] ?? "")));
+}
 
 function mapGeneralSettings(record = {}) {
   const logo = record.logo_url || record.logoUrl || record.image_url || record.imageUrl || record.logo || record.image || "";
@@ -51,6 +62,10 @@ export function PrinterSettings({ onBack }) {
   const update = (field, value) => {
     setDraft((current) => ({ ...current, [field]: value }));
     setMessage("");
+  };
+  const updateReceiptText = (field, value) => {
+    update(field, formatReceiptText(value));
+    setError("");
   };
 
   useEffect(() => {
@@ -90,6 +105,14 @@ export function PrinterSettings({ onBack }) {
       return false;
     }
     setError("");
+    const invalidReceiptFields = getInvalidReceiptTextFields(draft);
+    if (invalidReceiptFields.length > 0) {
+      const fieldNames = invalidReceiptFields
+        .map((field) => ({ header: "Receipt Header", footer: "Receipt Footer", address: "Address" })[field])
+        .join(", ");
+      setError(`Remove unsupported characters from ${fieldNames} before saving.`);
+      return false;
+    }
     let logo = storedPosImagePath(draft.logo || "");
     let logoName = draft.logoName || "";
     if (logoFile.current) {
@@ -194,13 +217,13 @@ export function PrinterSettings({ onBack }) {
       <h3>Receipt Branding</h3>
       <div className="pc-form-grid">
         <ConfigField label="Receipt Header">
-          <textarea rows={3} maxLength={500} value={draft.header || ""} onChange={(event) => update("header", event.target.value)} placeholder="Store name, address, or welcome message" />
+          <textarea rows={3} maxLength={500} value={draft.header || ""} onChange={(event) => updateReceiptText("header", event.target.value)} placeholder="Store name, address, or welcome message" />
         </ConfigField>
         <ConfigField label="Receipt Footer">
-          <textarea rows={3} maxLength={500} value={draft.footer || ""} onChange={(event) => update("footer", event.target.value)} placeholder="Thank you message or return policy" />
+          <textarea rows={3} maxLength={500} value={draft.footer || ""} onChange={(event) => updateReceiptText("footer", event.target.value)} placeholder="Thank you message or return policy" />
         </ConfigField>
         <ConfigField label="Address">
-          <textarea rows={3} maxLength={500} value={draft.address || ""} onChange={(event) => update("address", event.target.value)} placeholder="Store address printed on receipts" />
+          <textarea rows={3} maxLength={500} value={draft.address || ""} onChange={(event) => updateReceiptText("address", event.target.value)} placeholder="Store address printed on receipts" />
         </ConfigField>
       </div>
     </section>

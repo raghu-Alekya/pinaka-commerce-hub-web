@@ -133,8 +133,8 @@
 ========================================================= */
 
 .summary-row {
-    margin-right: 0;
-    margin-left: 0;
+    margin-right: calc(var(--bs-gutter-x, 1rem) * -0.5);
+    margin-left: calc(var(--bs-gutter-x, 1rem) * -0.5);
     margin-bottom: 16px;
 }
 
