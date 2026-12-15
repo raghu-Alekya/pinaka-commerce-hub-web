@@ -211,6 +211,58 @@
     font-size: 11px;
 }
 
+.store-payment-records-date-range {
+    display: flex;
+    align-items: flex-end;
+    gap: 12px;
+    padding: 12px 16px;
+    border-bottom: 1px solid #e8eaee;
+    background: #fbfcff;
+}
+
+.store-payment-records-date-range label {
+    display: grid;
+    gap: 5px;
+    color: #4d5565;
+    font-size: 11px;
+}
+
+.store-payment-records-date-range input {
+    height: 34px;
+    padding: 0 8px;
+    border: 1px solid #d9dde4;
+    border-radius: 5px;
+    color: #3c465a;
+    font: inherit;
+}
+
+.store-payment-records-date-range button {
+    height: 34px;
+    padding: 0 11px;
+    border: 1px solid #315df5;
+    border-radius: 5px;
+    background: #fff;
+    color: #174ee7;
+    font-size: 11px;
+    cursor: pointer;
+    white-space: nowrap;
+}
+
+.store-payment-records-date-range button:disabled {
+    cursor: not-allowed;
+    opacity: 0.55;
+}
+
+.store-payment-records-date-range .store-payment-records-date-apply {
+    background: #315df5;
+    color: #fff;
+}
+
+.store-payment-records-date-range .store-payment-records-date-cancel {
+    border-color: #d9dde4;
+    color: #4d5565;
+}
+
 .store-payment-records-toolbar .store-payment-records-count,
 .store-payment-records-toolbar .store-payment-records-pagination {
     display: none;
@@ -451,5 +503,10 @@
 
     .store-payment-records-count {
         margin-left: 0;
+    }
+
+    .store-payment-records-date-range {
+        align-items: stretch;
+        flex-direction: column;
     }
 }

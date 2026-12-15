@@ -25,6 +25,23 @@ function restaurantPaymentSamples() {
     { id: "demo-payment-2003", order_number: "1004", client_order_id: "POS-1004", order_total: 2140, amount: 1000, remaining: 1140, change_amount: 0, payment_method_title: "UPI", payment_type: "Partial", status: "pending", payment_at: new Date(Date.now() - 2 * 60 * 60 * 1000).toISOString(), accepted_by_name: "Kabir Rao", transaction_id: "TXN-DEMO-2003", shift_id: "SHIFT-02" },
   ];
 }
+
+function localDateKey(date) {
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+}
+
+function dateBoundsForPreset(preset) {
+  const today = new Date();
+  const end = localDateKey(today);
+  if (preset === "today") return [end, end];
+  if (preset === "week") {
+    const start = new Date(today);
+    start.setDate(today.getDate() - ((today.getDay() + 6) % 7));
+    return [localDateKey(start), end];
+  }
+  if (preset === "month") return [localDateKey(new Date(today.getFullYear(), today.getMonth(), 1)), end];
+  return ["", ""];
+}
  
 export default function StorePaymentRecords({ store, storeId: storeIdProp, merchantId }) {
   const money = (value) => formatCurrency(value, store?.currency, store?.currencySymbol);
@@ -43,7 +60,12 @@ export default function StorePaymentRecords({ store, storeId: storeIdProp, merch
   const [loading, setLoading] = useState(Boolean(storeId));
   const [error, setError] = useState("");
   const [search, setSearch] = useState("");
-  const [dateFilter, setDateFilter] = useState("");
+  const [datePreset, setDatePreset] = useState("any");
+  const [dateFrom, setDateFrom] = useState("");
+  const [dateTo, setDateTo] = useState("");
+  const [showDateRange, setShowDateRange] = useState(false);
+  const [customStart, setCustomStart] = useState("");
+  const [customEnd, setCustomEnd] = useState("");
   const [statusFilter, setStatusFilter] = useState("");
   const [typeFilter, setTypeFilter] = useState("");
   const [selectedPayment, setSelectedPayment] = useState(null);
@@ -52,6 +74,7 @@ export default function StorePaymentRecords({ store, storeId: storeIdProp, merch
   const restaurantStore = isRestaurantStore(store);
   const restaurantStoreRef = useRef(restaurantStore);
   const paymentResponseCache = useRef(new Map());
+  const datePresetBeforeCustom = useRef("any");
 
   useEffect(() => {
     restaurantStoreRef.current = restaurantStore;
@@ -129,34 +152,54 @@ export default function StorePaymentRecords({ store, storeId: storeIdProp, merch
         .join(" ")
         .includes(query);
  
-      const matchesDate =
-        !dateFilter ||
-        payment.date.startsWith(
-          dateFilter.replaceAll("-", "/")
-        );
+      const paymentDate = payment.date.slice(0, 10).replaceAll("/", "-");
+      const matchesDate = (!dateFrom || paymentDate >= dateFrom) && (!dateTo || paymentDate <= dateTo);
  
       const matchesStatus = !statusFilter || String(payment.status).toLowerCase() === statusFilter.toLowerCase();
       const matchesType = !typeFilter || String(payment.paymentMethod).toLowerCase() === typeFilter.toLowerCase();
 
       return matchesSearch && matchesDate && matchesStatus && matchesType;
     });
-  }, [payments, search, dateFilter, statusFilter, typeFilter]);
-  const availableDates = useMemo(
-    () => Array.from(new Set(payments.map((payment) => payment.date.slice(0, 10).replaceAll("/", "-"))))
-      .filter((date) => date.length === 10),
-    [payments],
-  );
+  }, [payments, search, dateFrom, dateTo, statusFilter, typeFilter]);
   const availableStatuses = useMemo(() => uniquePaymentValues(payments, "status"), [payments]);
   const availableTypes = useMemo(() => uniquePaymentValues(payments, "paymentMethod"), [payments]);
   const pageCount = Math.max(1, Math.ceil(filteredPayments.length / rowsPerPage));
   const pageStart = (currentPage - 1) * rowsPerPage;
   const paginatedPayments = filteredPayments.slice(pageStart, pageStart + rowsPerPage);
 
-  useEffect(() => setCurrentPage(1), [search, dateFilter, statusFilter, typeFilter, rowsPerPage]);
+  useEffect(() => setCurrentPage(1), [search, dateFrom, dateTo, statusFilter, typeFilter, rowsPerPage]);
+
+  const chooseDatePreset = (preset) => {
+    setDatePreset(preset);
+    if (preset === "custom") {
+      datePresetBeforeCustom.current = datePreset;
+      setCustomStart(dateFrom);
+      setCustomEnd(dateTo);
+      setShowDateRange(true);
+      return;
+    }
+    const [from, to] = dateBoundsForPreset(preset);
+    setDateFrom(from);
+    setDateTo(to);
+    setShowDateRange(false);
+  };
+
+  const applyCustomRange = () => {
+    if (!customStart || !customEnd || customStart > customEnd) return;
+    setDateFrom(customStart);
+    setDateTo(customEnd);
+    setDatePreset("custom");
+    setShowDateRange(false);
+  };
  
   const clearFilters = () => {
     setSearch("");
-    setDateFilter("");
+    setDatePreset("any");
+    setDateFrom("");
+    setDateTo("");
+    setShowDateRange(false);
+    setCustomStart("");
+    setCustomEnd("");
     setStatusFilter("");
     setTypeFilter("");
   };
@@ -190,18 +233,14 @@ export default function StorePaymentRecords({ store, storeId: storeIdProp, merch
           </label>
           <FilterDropdown
             aria-label="Filter payments by date"
-            value={dateFilter}
-            onChange={(event) => setDateFilter(event.target.value)}
+            value={datePreset}
+            onChange={(event) => chooseDatePreset(event.target.value)}
           >
-            <option value="">All dates</option>
-            {availableDates.map((date) => (
-              <option key={date} value={date}>
-                {new Intl.DateTimeFormat("en-US", {
-                  dateStyle: "long",
-                  timeZone: "UTC",
-                }).format(new Date(`${date}T00:00:00Z`))}
-              </option>
-            ))}
+            <option value="any">Any Date</option>
+            <option value="today">Today</option>
+            <option value="week">This Week</option>
+            <option value="month">This Month</option>
+            <option value="custom">Custom Date Range</option>
           </FilterDropdown>
           <FilterDropdown
             aria-label="Filter payments by status"
@@ -230,6 +269,13 @@ export default function StorePaymentRecords({ store, storeId: storeIdProp, merch
           </span>
         </div>
  
+        {showDateRange && <div className="store-payment-records-date-range" role="group" aria-label="Custom date range">
+          <label>From date<input type="date" value={customStart} max={customEnd || undefined} onChange={(event) => setCustomStart(event.target.value)} /></label>
+          <label>To date<input type="date" value={customEnd} min={customStart || undefined} onChange={(event) => setCustomEnd(event.target.value)} /></label>
+          <button type="button" className="store-payment-records-date-apply" disabled={!customStart || !customEnd || customStart > customEnd} onClick={applyCustomRange}>Apply date range</button>
+          <button type="button" className="store-payment-records-date-cancel" onClick={() => { setShowDateRange(false); setDatePreset(datePresetBeforeCustom.current); }}>Cancel</button>
+        </div>}
+
         <div className="store-payment-records-table-wrapper">
           <table className="store-payment-records-table">
             <thead>
