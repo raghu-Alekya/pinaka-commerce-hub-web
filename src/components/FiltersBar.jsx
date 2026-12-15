@@ -1,7 +1,7 @@
 import FilterDropdown from "./FilterDropdown";
 import "../styles/list-filter-toolbar.css";
 
-export function SearchBar({ value = "", onChange, placeholder = "Search...", ariaLabel = "Search", className = "", disabled = false, autoFocus = false, inputType = "text" }) {
+export function SearchBar({ value = "", onChange, onSubmit, placeholder = "Search...", ariaLabel = "Search", className = "", disabled = false, autoFocus = false, inputType = "text" }) {
     return (
         <div className={`filter-search ${className}`.trim()}>
             <i className="bi bi-search" aria-hidden="true" />
@@ -13,6 +13,12 @@ export function SearchBar({ value = "", onChange, placeholder = "Search...", ari
                 placeholder={placeholder}
                 value={value}
                 onChange={(event) => onChange?.(event.target.value)}
+                onKeyDown={(event) => {
+                    if (event.key === "Enter" && !event.nativeEvent.isComposing) {
+                        event.preventDefault();
+                        onSubmit?.(value);
+                    }
+                }}
             />
         </div>
     );
@@ -21,6 +27,7 @@ export function SearchBar({ value = "", onChange, placeholder = "Search...", ari
 export default function FiltersBar({
     searchValue = "",
     onSearchChange,
+    onSearchSubmit,
     searchPlaceholder = "Search...",
     filters = [],
     onClear,
@@ -41,6 +48,7 @@ export default function FiltersBar({
         <SearchBar
             value={searchValue}
             onChange={onSearchChange}
+            onSubmit={onSearchSubmit}
             placeholder={searchPlaceholder}
             ariaLabel={searchAriaLabel}
             disabled={searchDisabled}

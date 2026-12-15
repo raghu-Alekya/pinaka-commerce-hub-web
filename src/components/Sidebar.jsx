@@ -73,11 +73,22 @@ export default function Sidebar({
 }) {
   const location = useLocation();
   const { user, can } = useAuth();
-  const scopedToMerchant = user?.accountType === "merchant" || user?.accountType === "employee";
+  const scopedToMerchant = ["merchant", "employee"].includes(String(user?.accountType || "").toLowerCase());
+  const merchantId = user?.merchantId || user?.merchant_id || user?.merchantUUID || user?.merchantUuid || user?.merchant_uuid || user?.merchantID || user?.merchant?.uuid || user?.merchant?.id || user?.merchant?.merchantId || user?.merchant?.merchant_id;
+  const merchantOverviewPath = merchantId
+    ? `/merchants?view=${encodeURIComponent(merchantId)}&tab=overview`
+    : "/merchant-dashboard";
   const visibleSections = scopedToMerchant
     ? sections.filter((section) => section.title !== "MASTER SETUP").map((section) => ({
         ...section,
-        items: section.items.filter(([path]) => path !== "/merchants" && can(MENU_MODULES[path], "view")),
+        items: section.title === ""
+          ? section.items
+              .filter(([path]) => path === "/merchant-dashboard" && can(MENU_MODULES[path], "view"))
+              .map((item) => [item[0], item[1], "Sales Dashboard"])
+          : [
+              ...(section.title === "MANAGE" ? [[merchantOverviewPath, "bi-grid-1x2", "Merchant overview"]] : []),
+              ...section.items.filter(([path]) => path !== "/merchants" && can(MENU_MODULES[path], "view")),
+            ],
       })).filter((section) => section.items.length)
     : sections;
   const originPath = location.state?.from?.split("?")[0] || "";

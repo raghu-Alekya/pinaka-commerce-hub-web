@@ -9,6 +9,7 @@ import FiltersBar from "../components/FiltersBar";
 import DeleteConfirmationDialog from "../components/DeleteConfirmationDialog";
 import { formatPhoneDisplay } from "../utils/formatPhoneDisplay";
 import { useAuth } from "../auth/AuthContext";
+import { devicesApi } from "../api/devices";
 
 const title = (value) =>
   String(value || "")
@@ -54,6 +55,43 @@ const displayStoreId = (store) =>
   ) || "—";
 const deviceCountOf = (store) =>
   store.deviceCount ?? store.device_count ?? (Array.isArray(store.devices) ? store.devices.length : "");
+
+function attachDeviceCounts(stores, devices) {
+  const countByStore = new Map();
+  const storesByMerchant = new Map();
+  const unassignedByMerchant = new Map();
+  const storeKeys = (store) => [
+    store.id, store._id, store.uuid, store.storeUUID, store.storeUuid, store.store_uuid,
+    store.storeId, store.store_id, store.storeCode, store.store_code, store.code,
+  ].filter(Boolean).map((value) => String(value).toLowerCase());
+  const merchantKey = (value) => String(value || "").toLowerCase();
+
+  stores.forEach((store) => {
+    const merchantId = merchantKey(store.merchantId || store.merchant_id || store.merchant?.id);
+    if (merchantId) storesByMerchant.set(merchantId, (storesByMerchant.get(merchantId) || 0) + 1);
+  });
+  devices.forEach((device) => {
+    const storeValue = device.storeId || device.store_id || device.store?.id || device.store?.storeId || device.store?.store_id;
+    const matchingStore = storeValue && stores.find((store) => storeKeys(store).includes(String(storeValue).toLowerCase()));
+    if (matchingStore) {
+      const key = storeKeys(matchingStore)[0];
+      if (key) countByStore.set(key, (countByStore.get(key) || 0) + 1);
+      return;
+    }
+    const owner = merchantKey(device.merchantId || device.merchant_id || device.merchant?.id);
+    if (owner) unassignedByMerchant.set(owner, (unassignedByMerchant.get(owner) || 0) + 1);
+  });
+
+  return stores.map((store) => {
+    const keys = storeKeys(store);
+    const assignedCount = keys.reduce((count, key) => count + (countByStore.get(key) || 0), 0);
+    if (assignedCount) return { ...store, deviceCount: assignedCount };
+    const owner = merchantKey(store.merchantId || store.merchant_id || store.merchant?.id);
+    const soleStoreMerchant = owner && storesByMerchant.get(owner) === 1;
+    const unassignedCount = soleStoreMerchant ? unassignedByMerchant.get(owner) || 0 : 0;
+    return { ...store, deviceCount: unassignedCount || deviceCountOf(store) || 0 };
+  });
+}
 
 function exportStores(rows, merchants) {
   if (!rows.length) {
@@ -116,6 +154,7 @@ export default function Stores() {
   const nav = useNavigate();
   const { user } = useAuth();
   const scopedToMerchant = user?.accountType === 'merchant' || user?.accountType === 'employee';
+  const ownMerchantId = user?.merchantId || user?.merchant_id || user?.merchantUUID || user?.merchantUuid || user?.merchant_uuid || user?.merchant?.id || user?.merchant?.uuid;
   const openView = (store) => nav(`/stores/${encodeURIComponent(store.id)}`);
 
   const [stores, setStores] = useState([]);
@@ -149,16 +188,25 @@ const handlePageSizeChange = (size) => {
     let active = true;
     setLoading(true);
     setError("");
-    listStores()
-      .then((data) => {
+    const storesRequest = listStores();
+    const devicesRequest = scopedToMerchant && ownMerchantId
+      ? devicesApi.listAllByMerchantId(ownMerchantId)
+      : devicesApi.listWithSummary().then((result) => result?.devices || []);
+    Promise.allSettled([storesRequest, devicesRequest])
+      .then(([storesResult, devicesResult]) => {
+        if (storesResult.status === "rejected") throw storesResult.reason;
+        const data = storesResult.value;
+        const devices = devicesResult.status === "fulfilled" && Array.isArray(devicesResult.value)
+          ? devicesResult.value
+          : [];
         if (active) {
           const ownMerchantIds = scopedToMerchant
-            ? [user.merchantId, user.merchantCode].filter(Boolean).map(String)
+            ? [user.merchantId, user.merchant_id, user.merchantUUID, user.merchantUuid, user.merchant_uuid, user.merchantCode].filter(Boolean).map(String)
             : [];
           const storeRows = (Array.isArray(data.stores) ? data.stores : []).filter((store) => (
             !scopedToMerchant || ownMerchantIds.includes(String(store.merchantId || ""))
           ));
-          setStores(storeRows);
+          setStores(attachDeviceCounts(storeRows, devices));
         }
       })
       .catch((e) => {
@@ -170,7 +218,7 @@ const handlePageSizeChange = (size) => {
     return () => {
       active = false;
     };
-  }, [scopedToMerchant, user?.merchantId, user?.merchantCode]);
+  }, [scopedToMerchant, ownMerchantId, user?.merchantId, user?.merchant_id, user?.merchantUUID, user?.merchantUuid, user?.merchant_uuid, user?.merchantCode]);
   const merchants = [...new Map(stores.map((store) => {
     const id = store.merchantId || store.merchant_id || store.merchant?.id || store.merchant?.merchantId;
     if (!id) return null;

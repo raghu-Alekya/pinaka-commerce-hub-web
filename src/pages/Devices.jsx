@@ -20,7 +20,7 @@ import DeleteConfirmationDialog from "../components/DeleteConfirmationDialog";
  
 export default function Devices() {
   const { user } = useAuth();
-  const scopedToMerchant = user?.accountType === "merchant" || user?.accountType === "employee";
+  const scopedToMerchant = ["merchant", "employee"].includes(String(user?.accountType || "").toLowerCase());
  
   /* ========================================================= STATE ========================================================= */ const [
  
@@ -496,7 +496,7 @@ export default function Devices() {
  
                 <th>Device Code</th> <th>Activation Key</th> <th>Device Name</th> <th>Device Type</th> <th>Serial Number</th>{" "}
  
-                <th>Merchant Name</th> <th>Connection Status</th>{" "}
+                {!scopedToMerchant && <th>Merchant Name</th>} <th>Connection Status</th>{" "}
  
                  <th>Actions</th>{" "}
  
@@ -514,7 +514,7 @@ export default function Devices() {
  
                   {" "}
  
-                  <td colSpan="8" className="devices-empty">
+                  <td colSpan={scopedToMerchant ? 7 : 8} className="devices-empty">
  
                     {" "}
  
@@ -530,6 +530,7 @@ export default function Devices() {
   <DeviceRow
     key={device.id}
     device={device}
+    scopedToMerchant={scopedToMerchant}
     onView={(event) => {
       event?.stopPropagation();
       navigate(`/devices/${device.id}`);
@@ -558,7 +559,7 @@ export default function Devices() {
                   {" "}
  
                  <td
-                    colSpan="8"
+                    colSpan={scopedToMerchant ? 7 : 8}
                     style={{
                       textAlign: "center",
                       padding: "40px",
@@ -701,6 +702,7 @@ export default function Devices() {
 ========================================================= */
 function DeviceRow({
   device,
+  scopedToMerchant,
   onView,
   onEdit,
   onDelete,
@@ -757,9 +759,9 @@ function DeviceRow({
       </td>
 
       {/* MERCHANT NAME */}
-      <td>
+      {!scopedToMerchant && <td>
         {device.merchant || "-"}
-      </td>
+      </td>}
 
       {/* CONNECTION STATUS */}
       <td>

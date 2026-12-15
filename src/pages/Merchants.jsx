@@ -22,6 +22,8 @@ import { CalendarDays, ChevronLeft, ChevronRight, Download } from "lucide-react"
 import { listMerchants, getMerchant, updateMerchantStatus, deleteMerchant, isSubscriptionExpired } from "../api/merchants";
 import { storeTypesApi } from "../api/storeTypes";
 import { listMerchantEmployees, getEmployee, updateEmployeeStatus } from "../api/employees";
+import { storeListFromResponse } from "../api/stores";
+import { endpoints } from "../api/endpoints";
 import { api, ApiError, pendingStoreRead } from "../api/http";
 import { devicesApi } from "../api/devices";
 import Pagination from "../components/Pagination";
@@ -189,6 +191,7 @@ function MerchantReadOnly({ merchantId, merchant, onBack, onSaveEmployee, onSave
   const [allSubscriptions, setAllSubscriptions] = useState([]);
   const [allPlans, setAllPlans] = useState([]);
   const [masterStoreTypes, setMasterStoreTypes] = useState([]);
+  const [apiStoreCount, setApiStoreCount] = useState(null);
 
   useEffect(() => {
     if (activeTab !== 'subscription') return undefined;
@@ -215,6 +218,18 @@ function MerchantReadOnly({ merchantId, merchant, onBack, onSaveEmployee, onSave
   const raw = response.merchant || response.data?.merchant || response.data || response;
   const merchantIds = [merchant?.merchantId, result?.merchant?.merchantId, raw.merchantId, raw.id, merchantId].filter(Boolean);
   const apiMerchantId = merchantIds.find(value => /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(String(value))) || merchantIds[0];
+
+  useEffect(() => {
+    if (activeTab !== 'subscription' || !apiMerchantId || draft) return undefined;
+    let active = true;
+    pendingStoreRead(`merchant-stores:${apiMerchantId}`, () => api.get(endpoints.merchantStores(apiMerchantId)))
+      .then(response => {
+        const stores = response?.stores ?? response?.data?.stores ?? result?.stores ?? storeListFromResponse(response);
+        if (active) setApiStoreCount(current => Math.max(current ?? 0, Array.isArray(stores) ? stores.length : 0));
+      })
+      .catch(() => {});
+    return () => { active = false; };
+  }, [activeTab, apiMerchantId, draft, result]);
 async function openEmployeeEdit(employee) {
     const employeeId = employee.employeeId || employee.employee_id || employee.id || employee.employeeCode;
     if (!employeeId) {
@@ -244,7 +259,7 @@ async function openEmployeeEdit(employee) {
   }
   useEffect(() => {
     let active = true;
-    if (activeTab !== 'employees' || !apiMerchantId) return;
+    if (!['employees', 'subscription'].includes(activeTab) || !apiMerchantId) return;
     setEmployeesLoading(true);
     setEmployeesError('');
     setApiEmployees(null);
@@ -259,7 +274,7 @@ async function openEmployeeEdit(employee) {
   }, [apiMerchantId, activeTab]);
   useEffect(() => {
     let active = true;
-    if (activeTab !== 'devices' || !apiMerchantId) return;
+    if (!['devices', 'subscription'].includes(activeTab) || !apiMerchantId) return;
     setDevicesLoading(true);
     setDevicesError('');
     setApiDevices([]);
@@ -438,7 +453,7 @@ async function openEmployeeEdit(employee) {
 
   const address = contact.address || raw.businessAddress || {};
   const list = value => Array.isArray(value) ? value : [];
-  const stores = list(saved?.stores ?? response.stores ?? raw.stores);
+  const stores = list(saved?.stores ?? result?.stores ?? response.stores ?? raw.stores);
   const employeeRecords = apiEmployees ?? saved?.employees ?? raw.employees ?? response.employees ?? response.data?.employees ?? merchant?.employees;
   const employeeRows = list(employeeRecords).filter(employee=>!createdEmployees.some(item=>String(item.id)===String(employee.id || employee.employeeId) || (item.email && item.email===employee.email)));
  const employees = (apiEmployees ??  [...createdEmployees, ...employeeRows]).filter(employee => {
@@ -465,9 +480,12 @@ async function openEmployeeEdit(employee) {
     : subscriptionPlan.storeType && typeof subscriptionPlan.storeType === 'object'
       ? subscriptionPlan.storeType
       : {};
-  const registeredStores = raw.storeCount ?? response.storeCount ?? summary.storeCount ?? stores.length;
-  const registeredDevices = raw.deviceCount ?? response.deviceCount ?? summary.deviceCount ?? devices.length;
-  const registeredEmployees = raw.employeeCount ?? response.employeeCount ?? summary.employeeCount ?? employees.length;
+  const reportedStoreCount = Number(raw.storeCount ?? raw.store_count ?? raw.registeredStores ?? raw.registered_stores ?? response.storeCount ?? response.store_count ?? summary.storeCount ?? summary.store_count ?? 0) || 0;
+  const registeredStores = Math.max(stores.length, apiStoreCount ?? 0, reportedStoreCount);
+  const reportedDeviceCount = Number(raw.deviceCount ?? raw.device_count ?? raw.registeredDevices ?? raw.registered_devices ?? response.deviceCount ?? response.device_count ?? summary.deviceCount ?? summary.device_count ?? 0) || 0;
+  const registeredDevices = Math.max(devices.length, reportedDeviceCount);
+  const reportedEmployeeCount = Number(raw.employeeCount ?? raw.employee_count ?? raw.registeredEmployees ?? raw.registered_employees ?? response.employeeCount ?? response.employee_count ?? summary.employeeCount ?? summary.employee_count ?? 0) || 0;
+  const registeredEmployees = Math.max(employees.length, reportedEmployeeCount);
   const storeAllowance = subscriptionPlan.includedStores ?? subscriptionPlan.storesLimit ?? subscriptionPlan.stores_limit;
   const deviceAllowance = subscriptionPlan.includedTerminals ?? subscriptionPlan.terminalLimit ?? subscriptionPlan.terminal_limit;
   const employeeAllowance = subscriptionPlan.includedEmployees ?? subscriptionPlan.employeesLimit ?? subscriptionPlan.employees_limit;
@@ -576,16 +594,16 @@ async function openEmployeeEdit(employee) {
           ['Store Type', displayStoreType],
           ['Subscription Status', displayStatus], ['Start Date', displayStartDate],
           ['End Date', displayRenewalDate],
-          ['Registered Stores', stores.length > 0 ? stores.length : (subMatch?.stores ?? summary.stores ?? raw.storeCount ?? (Array.isArray(raw.stores) ? raw.stores.length : 0))],
+          ['Registered Stores', registeredStores],
           ['Store Allowance', displayStoreAllowance],
-          ['Registered Devices', devices.length > 0 ? devices.length : (subMatch?.devices ?? raw.deviceCount ?? response.deviceCount ?? summary.deviceCount ?? (Array.isArray(raw.devices) ? raw.devices.length : 0))],
+          ['Registered Devices', registeredDevices],
           ['Device Allowance', displayDeviceAllowance],
-          ['Registered Employees', employees.length > 0 ? employees.length : (subMatch?.employees ?? saved?.employeeCount ?? raw.employeeCount ?? response.employeeCount ?? summary.employeeCount ?? (Array.isArray(employeeRecords) ? employeeRecords.length : 0))],
+          ['Registered Employees', registeredEmployees],
           ['Employee Allowance', displayEmployeeAllowance],
         ]} /></ViewSection>
       </div>
       <div role="tabpanel" id="merchant-panel-stores" aria-labelledby="merchant-tab-stores" hidden={activeTab !== 'stores'} tabIndex={0}>
-        {activeTab === 'stores' && <MerchantStores merchantId={apiMerchantId || merchantId} merchantDetails={result?.merchant || merchant || raw} subscription={result?.subscription || subscription} embedded />}
+        {activeTab === 'stores' && <MerchantStores merchantId={apiMerchantId || merchantId} merchantDetails={result?.merchant || merchant || raw} subscription={result?.subscription || subscription} onStoresLoaded={storeRows => setApiStoreCount(storeRows.length)} embedded />}
       </div>
       <div role="tabpanel" id="merchant-panel-vendors" aria-labelledby="merchant-tab-vendors" hidden={activeTab !== 'vendors'} tabIndex={0}>
         {activeTab === 'vendors' && <MerchantVendors merchantId={merchantId} masterVendors={masterVendors} assignedVendorIds={vendorAssignments?.[merchantId] ?? saved?.vendorIds ?? raw.vendorIds ?? raw.vendors ?? []} onSaveAssignments={onSaveVendorAssignments} onNavigationChange={setVendorFlow} navigationBackRef={vendorBackRef} loading={vendorsLoading} error={vendorsError}/>}
@@ -884,7 +902,7 @@ export function CalendarField({ label, value, onChange, min, max, showLabel = tr
 
 export default function Merchants({ localMerchants = [], onLocalDelete, onSaveEmployee, onSaveDevice, masterVendors = [], vendorAssignments = {}, onSaveVendorAssignments, vendorsLoading = false, vendorsError = "", masterTenders = [], tenderAssignments = {}, onSaveTenderAssignments, tendersLoading = false, tendersError = "" }) {
   const { user, can } = useAuth();
-  const scopedToMerchant = user?.accountType === 'merchant' || user?.accountType === 'employee';
+  const scopedToMerchant = ['merchant', 'employee'].includes(String(user?.accountType || '').toLowerCase());
   const nav = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const [countryRecords, setCountryRecords] = useState([]);
@@ -982,7 +1000,7 @@ const [statusFilter, setStatusFilter] = useState("");
   const merchants = useMemo(() => {
     const combined = new Map(apiMerchants.map(row => [String(row.id), row]));
     if (!scopedToMerchant) localMerchants.forEach(row => combined.set(String(row.id), row));
-    const ownIds = [user?.merchantId, user?.merchantCode].filter(Boolean).map(value => String(value).toLowerCase());
+    const ownIds = [user?.merchantId, user?.merchant_id, user?.merchantUUID, user?.merchantUuid, user?.merchant_uuid, user?.merchantID, user?.merchantCode, user?.merchant?.uuid, user?.merchant?.id, user?.merchant?.merchantId, user?.merchant?.merchant_id].filter(Boolean).map(value => String(value).toLowerCase());
     return [...combined.values()].filter(row => !scopedToMerchant || [
       row.id, row.uuid, row.merchantId, row.merchantCode,
       row._raw?.merchant?.id, row._raw?.merchant?.merchant_code,
@@ -995,7 +1013,7 @@ const [statusFilter, setStatusFilter] = useState("");
       }
       return row;
     });
-  }, [apiMerchants, localMerchants, scopedToMerchant, user?.merchantId, user?.merchantCode]);
+  }, [apiMerchants, localMerchants, scopedToMerchant, user]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
@@ -1126,7 +1144,8 @@ const [statusFilter, setStatusFilter] = useState("");
   const locations = [...new Set(merchants.map(m => `${countryNameFor(m.country, countryRecords)} ${m.state || ''}`.trim()).filter(Boolean))];
   const storeTypes = [...new Set(merchants.flatMap(merchantStoreTypes))].sort((a, b) => a.localeCompare(b));
 
-  if (viewedId && (!scopedToMerchant || merchants.some(item => [item.id, item.merchantId, item.merchantCode].some(value => String(value) === viewedId)))) return <MerchantReadOnly masterTenders={masterTenders} tenderAssignments={tenderAssignments} onSaveTenderAssignments={onSaveTenderAssignments} tendersLoading={tendersLoading} tendersError={tendersError} masterVendors={masterVendors} vendorAssignments={vendorAssignments} onSaveVendorAssignments={onSaveVendorAssignments} vendorsLoading={vendorsLoading} vendorsError={vendorsError} key={viewedId} merchantId={viewedId} onSaveEmployee={onSaveEmployee} onSaveDevice={onSaveDevice}
+  const scopedMerchantIds = [user?.merchantId, user?.merchant_id, user?.merchantUUID, user?.merchantUuid, user?.merchant_uuid, user?.merchantID, user?.merchant?.uuid, user?.merchant?.id, user?.merchant?.merchantId, user?.merchant?.merchant_id].filter(Boolean).map(String);
+  if (viewedId && (!scopedToMerchant || scopedMerchantIds.includes(viewedId) || merchants.some(item => [item.id, item.merchantId, item.merchantCode].some(value => String(value) === viewedId)))) return <MerchantReadOnly masterTenders={masterTenders} tenderAssignments={tenderAssignments} onSaveTenderAssignments={onSaveTenderAssignments} tendersLoading={tendersLoading} tendersError={tendersError} masterVendors={masterVendors} vendorAssignments={vendorAssignments} onSaveVendorAssignments={onSaveVendorAssignments} vendorsLoading={vendorsLoading} vendorsError={vendorsError} key={viewedId} merchantId={viewedId} onSaveEmployee={onSaveEmployee} onSaveDevice={onSaveDevice}
     merchant={merchants.find(item => String(item.id) === viewedId || String(item.merchantId) === viewedId || String(item.merchantCode) === viewedId)} onBack={closeView}
     />;
 
