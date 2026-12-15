@@ -68,6 +68,7 @@ export default function FiltersBar({
                     aria-label={filter.label}
                     disabled={filter.disabled}
                     searchable={filter.searchable}
+                    placement={filter.placement}
                     value={filter.value ?? ""}
                     onChange={(e) =>
                         filter.onChange(e.target.value)

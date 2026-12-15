@@ -23,7 +23,7 @@ import {
 
 import "../styles/add-employee.css";
 import FilterDropdown from "../components/FilterDropdown";
-import { CalendarField } from "./Merchants";
+import { CalendarField } from "../components/CustomDateRange";
 import ImageSourcePicker from "../components/ImageSourcePicker";
 import { createEmployee } from "../api/employees";
 import { uploadStoreMedia } from "../api/media";

@@ -6,6 +6,7 @@ import Pagination from "../components/Pagination";
 import BentoDetailModal from "../components/BentoDetailModal";
 import FiltersBar from "../components/FiltersBar";
 import ListActions from "../components/ListActions";
+import CustomDateRange from "../components/CustomDateRange";
 import { listMerchants } from "../api/merchants";
 import { listMerchantStores, listStores } from "../api/stores";
 import { listScopedOrders, normalizeOrder } from "../api/orders";
@@ -59,10 +60,15 @@ function statusClass(status) {
   return "processing";
 }
 
-function matchesDate(createdAt, dateFilter) {
+function matchesDate(createdAt, dateFilter, startDate, endDate) {
   if (!dateFilter) return true;
   const orderDate = new Date(createdAt);
   if (Number.isNaN(orderDate.getTime())) return false;
+  if (dateFilter === "custom") {
+    if (!startDate || !endDate) return true;
+    const orderDateKey = `${orderDate.getFullYear()}-${String(orderDate.getMonth() + 1).padStart(2, "0")}-${String(orderDate.getDate()).padStart(2, "0")}`;
+    return orderDateKey >= startDate && orderDateKey <= endDate;
+  }
   const today = new Date();
   if (dateFilter === "today") return orderDate.toDateString() === today.toDateString();
   const from = new Date(today);
@@ -104,17 +110,31 @@ export default function Orders({
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("");
   const [dateFilter, setDateFilter] = useState("");
+  const [dateFrom, setDateFrom] = useState("");
+  const [dateTo, setDateTo] = useState("");
+  const [draftDateFrom, setDraftDateFrom] = useState("");
+  const [draftDateTo, setDraftDateTo] = useState("");
+  const [customDateRangeOpen, setCustomDateRangeOpen] = useState(false);
   const [authorFilter, setAuthorFilter] = useState("");
   const [zoneFilter, setZoneFilter] = useState("");
   const [currentPage, setCurrentPage] = useState(1);
   const [pageSize, setPageSize] = useState(5);
   const selectedStoreDetails = stores.find((item) => String(item.value) === String(selectedStore));
   const restaurantStore = isRestaurantStore(store || selectedStoreDetails || {});
-  const createdAfter = dateFilter
+  const createdAfter = dateFilter === "custom"
+    ? dateFrom ? new Date(`${dateFrom}T00:00:00`).toISOString() : ""
+    : dateFilter
     ? (() => {
       const date = new Date();
       date.setDate(date.getDate() - (dateFilter === "today" ? 0 : dateFilter === "7days" ? 7 : 30));
       date.setHours(0, 0, 0, 0);
+      return date.toISOString();
+    })()
+    : "";
+  const createdBefore = dateFilter === "custom" && dateTo
+    ? (() => {
+      const date = new Date(`${dateTo}T00:00:00`);
+      date.setDate(date.getDate() + 1);
       return date.toISOString();
     })()
     : "";
@@ -245,8 +265,8 @@ export default function Orders({
     setOrders([]);
     setSamplePreview(false);
     pendingStoreRead(
-      `scoped-orders:${selectedMerchant || "all"}:${selectedStore || "all"}:${currentPage}:${pageSize}:${search}:${statusFilter}:${authorFilter}:${createdAfter}`,
-      () => listScopedOrders({ merchantId: selectedMerchant, storeId: selectedStore, page: currentPage, perPage: pageSize, search: search.trim(), status: statusFilter, author: authorFilter, createdAfter }),
+      `scoped-orders:${selectedMerchant || "all"}:${selectedStore || "all"}:${currentPage}:${pageSize}:${search}:${statusFilter}:${authorFilter}:${createdAfter}:${createdBefore}`,
+      () => listScopedOrders({ merchantId: selectedMerchant, storeId: selectedStore, page: currentPage, perPage: pageSize, search: search.trim(), status: statusFilter, author: authorFilter, createdAfter, createdBefore }),
     )
       .then(async ({ orders: rows, total }) => {
         let ordersWithCurrencies = rows;
@@ -270,7 +290,7 @@ export default function Orders({
     return () => {
       active = false;
     };
-  }, [selectedStore, selectedMerchant, embedded, currentPage, pageSize, search, statusFilter, authorFilter, createdAfter]);
+  }, [selectedStore, selectedMerchant, embedded, currentPage, pageSize, search, statusFilter, authorFilter, createdAfter, createdBefore]);
 
   const authors = useMemo(
     () => [...new Set(orders.map((order) => order.author).filter(Boolean))],
@@ -285,10 +305,10 @@ export default function Orders({
         (!query || searchText.includes(query)) &&
         (!statusFilter || order.status === statusFilter) &&
         (!authorFilter || order.author === authorFilter) &&
-        matchesDate(order.createdAt, dateFilter)
+        matchesDate(order.createdAt, dateFilter, dateFrom, dateTo)
       );
     });
-  }, [orders, search, statusFilter, authorFilter, dateFilter]);
+  }, [orders, search, statusFilter, authorFilter, dateFilter, dateFrom, dateTo]);
 
   // The API is paginated, so `orders.length` only represents the current page.
   // Use the server total for the footer and page controls.
@@ -318,6 +338,11 @@ export default function Orders({
     setSearch("");
     setStatusFilter("");
     setDateFilter("");
+    setDateFrom("");
+    setDateTo("");
+    setDraftDateFrom("");
+    setDraftDateTo("");
+    setCustomDateRangeOpen(false);
     setAuthorFilter("");
     setZoneFilter("");
     if (!embedded) {
@@ -328,6 +353,20 @@ export default function Orders({
       rememberFilters("", "");
     }
     setCurrentPage(1);
+  }
+
+  function changeDateFilter(value) {
+    setDateFilter(value);
+    setCurrentPage(1);
+    if (value === "custom") {
+      setDraftDateFrom(dateFrom);
+      setDraftDateTo(dateTo);
+      setCustomDateRangeOpen(true);
+    } else {
+      setDateFrom("");
+      setDateTo("");
+      setCustomDateRangeOpen(false);
+    }
   }
 
   const ordersToolbar = (
@@ -393,8 +432,9 @@ export default function Orders({
             { label: "Today", value: "today" },
             { label: "Last 7 Days", value: "7days" },
             { label: "Last 30 Days", value: "30days" },
+            { label: "Custom Range", value: "custom" },
           ],
-          onChange: (value) => { setDateFilter(value); setCurrentPage(1); },
+          onChange: changeDateFilter,
         },
         restaurantStore ? {
           key: "zone",
@@ -488,7 +528,17 @@ export default function Orders({
 
       <div className={`orders-card ${!embedded ? "orders-standalone-card" : ""} w-full max-w-full min-w-0 overflow-hidden`}>
         {embedded && <div className="orders-list-heading"><div><h2>Orders</h2><p>{restaurantStore ? "Review restaurant orders, dining tables, and kitchen tickets." : "View orders and transaction information."}</p></div></div>}
-        {ordersToolbar}
+        <div className="pch-date-range-anchor">
+          {ordersToolbar}
+          {customDateRangeOpen && <CustomDateRange
+            startDate={draftDateFrom}
+            endDate={draftDateTo}
+            onStartDateChange={setDraftDateFrom}
+            onEndDateChange={setDraftDateTo}
+            onApply={(from, to) => { setDateFrom(from); setDateTo(to); setCustomDateRangeOpen(false); setCurrentPage(1); }}
+            onClear={() => { setDateFilter(""); setDateFrom(""); setDateTo(""); setCustomDateRangeOpen(false); setCurrentPage(1); }}
+          />}
+        </div>
 
 
         {error && <div className="orders-banner error">{error}</div>}

@@ -2419,25 +2419,6 @@ dialog.merchant-delete-dialog::backdrop {
 .merchant-notice { display: flex; align-items: center; }
 .merchant-notice-deactivated { background: #fee2e2; border-color: #fca5a5; color: #b91c1c; }
 
-/* Merchant custom date range */
-.merchant-table-card > .merchant-date-range {
-  box-sizing: border-box;
-  width: max-content;
-  max-width: calc(100% - 24px);
-  margin: 8px 12px 12px;
-  padding: 14px;
-  background: #f8f7ff;
-  border: 1px solid #e1e4eb;
-  border-radius: 10px;
-}
-
-.merchant-date-range-fields {
-  display: flex;
-  align-items: end;
-  flex-wrap: wrap;
-  gap: 12px;
-}
-
 .merchant-date-field {
   display: flex;
   flex-direction: column;
@@ -2473,49 +2454,6 @@ dialog.merchant-delete-dialog::backdrop {
   box-shadow: 0 0 0 3px rgba(89, 72, 199, .12);
 }
 
-.merchant-date-range-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-
-.merchant-date-range-actions button {
-  height: 42px;
-  padding: 0 15px;
-  border-radius: 8px;
-  font: inherit;
-  font-size: 13px;
-  font-weight: 600;
-  cursor: pointer;
-}
-
-.merchant-date-range-actions .merchant-date-apply {
-  border: 1px solid #5544c5;
-  background: #5544c5;
-  color: #fff;
-}
-
-.merchant-date-range-actions .merchant-date-apply:hover {
-  background: #4636b2;
-}
-
-.merchant-date-range-actions .merchant-date-secondary {
-  border: 1px solid #d7dced;
-  background: #fff;
-  color: #475467;
-}
-
-.merchant-date-range-actions .merchant-date-secondary:hover {
-  border-color: #a9afd0;
-  background: #fdfdff;
-}
-
-.merchant-date-error {
-  margin: 10px 0 0;
-  color: #b42318;
-  font-size: 13px;
-}
-
 .merchant-filters-anchor {
   position: relative;
   z-index: 5;
@@ -2535,22 +2473,6 @@ dialog.merchant-delete-dialog::backdrop {
   gap: 10px;
   margin: 0;
   border-bottom: 0;
-}
-
-.merchant-filters-anchor > .merchant-date-range {
-  position: absolute;
-  top: calc(100% - 4px);
-  left: 12px;
-  z-index: 10;
-  box-sizing: border-box;
-  width: max-content;
-  max-width: calc(100vw - 48px);
-  padding: 14px;
-  margin: 0;
-  border: 1px solid #e1e4eb;
-  border-radius: 10px;
-  background: #f8f7ff;
-  box-shadow: 0 10px 28px rgba(31, 41, 75, .16);
 }
 
 @media (max-width: 640px) {

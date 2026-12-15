@@ -1046,7 +1046,9 @@ export default function Products({
 
             const matchesType =
                 !type ||
-                searchableProducts.some((item) => item.type === type);
+                (type === "__variants__"
+                    ? variants.length > 0
+                    : searchableProducts.some((item) => item.type === type));
 
             const selectedStock =
                 normalizeStock(stockStatus);
@@ -1484,7 +1486,7 @@ export default function Products({
                     </div>
                 </div>
                 <div className="products-header-actions">
-                    {!showMenuManagement && <a className="pch-button pch-button--secondary" href={sampleInventorySheetUrl} download="PCH_Inventory_Sample_Sheet.csv"><i className="bi bi-download" aria-hidden="true" /> Download sample inventory sheet</a>}
+                    {!showMenuManagement && <a className="pch-button pch-button--secondary" href={sampleInventorySheetUrl} download="PCH_Inventory_Sample_Sheet.csv"><i className="bi bi-download" aria-hidden="true" /> Inventory template</a>}
                     {showMenuManagement && menuView === "items" && (
                         <PrimaryButton
                             onClick={() => {
@@ -1839,6 +1841,7 @@ export default function Products({
                         label: "Filter products by category",
                         value: category,
                         searchable: true,
+                        placement: "below",
                         onChange: (value) => { setCategory(value); setCurrentPage(1); },
                         options: [
                             { label: "All Categories", value: "" },
@@ -1856,6 +1859,7 @@ export default function Products({
                         options: [
                             { label: "All Types", value: "" },
                             ...types.map((item) => ({ label: item, value: item })),
+                            { label: "Variants", value: "__variants__" },
                         ],
                     },
                     {

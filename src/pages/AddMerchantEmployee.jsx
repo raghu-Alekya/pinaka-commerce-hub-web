@@ -22,7 +22,7 @@ import {
 
 import FilterDropdown from "../components/FilterDropdown";
 import { BackButton, PrimaryButton, SecondaryButton } from "../components/Buttons";
-import { CalendarField } from "./Merchants";
+import { CalendarField } from "../components/CustomDateRange";
 import "../styles/add-merchant-employee.css";
 import "../styles/merchant-form-shared.css";
 

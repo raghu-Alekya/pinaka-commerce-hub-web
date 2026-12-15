@@ -7,7 +7,7 @@ import Pagination from "../components/Pagination";
 import DeleteConfirmationDialog from "../components/DeleteConfirmationDialog";
 import ListActions from "../components/ListActions";
 import { BackButton, PrimaryButton, SecondaryButton } from "../components/Buttons";
-import { CalendarField } from "./Merchants";
+import { CalendarField } from "../components/CustomDateRange";
 import { buildDiscountPayload, catalogProductId, catalogProductIds, catalogProductNames, storedProductId, validateDiscountForm } from "./discountForm";
 import { normalizeCatalog, normalizeProduct, productsApi } from "../api/products";
 import { formatCurrency } from "../utils/currency";
@@ -602,9 +602,9 @@ export default function Discounts({ embedded = false, storeId: storeIdProp, stor
                   </label>}
                   {(orderLevel || form.product) && <>
                   <label className="coupon-form-field"><span className="discount-field-label">Discount type <span className="discount-required text-red-500" data-tooltip="Required" aria-label="Required">*</span></span>
-                    <select value={form.discount_type} onChange={(event) => updateForm("discount_type", event.target.value)} required>
+                    <FilterDropdown aria-label="Discount type" value={form.discount_type} onChange={(event) => updateForm("discount_type", event.target.value)} required>
                       {(orderLevel ? orderLevelDiscountOptions : typeOptions[form.type]).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-                    </select>
+                    </FilterDropdown>
                   </label>
                   <label className="coupon-form-field"><span className="discount-field-label">Amount {form.discount_type === "percent" ? "(%)" : ""} <span className="discount-required text-red-500" data-tooltip="Required" aria-label="Required">*</span></span>
                     <input type="number" min="0.01" max={form.discount_type === "percent" ? 100 : undefined} step="0.01" value={form.amount} aria-invalid={amountExceedsProductPrice || amountPriceUnavailable} onChange={(event) => { updateForm("amount", event.target.value); setFormError(""); }} placeholder="0.00" required />

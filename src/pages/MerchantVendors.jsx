@@ -164,7 +164,7 @@ export default function MerchantVendors({
     const [page, setPage] = useState(1);
     const [pageSize, setPageSize] = useState(5);
     const [pickerPage, setPickerPage] = useState(1);
-    const [pickerPageSize, setPickerPageSize] = useState(25);
+    const [pickerPageSize, setPickerPageSize] = useState(storeScope ? 5 : 25);
 
     const [sort, setSort] = useState({
         key: "name",
@@ -412,7 +412,7 @@ useEffect(() => {
         setMasterError("");
         setSelection([]);
         setPickerPage(1);
-        setPickerPageSize(25);
+        setPickerPageSize(storeScope ? 5 : 25);
         setSearch("");
         setCountryFilter("");
         setStateFilter("");

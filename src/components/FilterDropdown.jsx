@@ -4,7 +4,7 @@ import "../styles/filter-dropdown.css";
 
 // The noninteractive select retains each screen's existing CSS sizing. Only the
 // overlaid trigger and portalled listbox receive user interaction.
-export default function FilterDropdown({ children, value, defaultValue, onChange, onSearch, disabled, renderFooter, triggerIcon, preserveToolbarLayout = false, placeholder, searchable = false, searchPlaceholder = "Search...", emptyMessage = "No options found.", ...props }) {
+export default function FilterDropdown({ children, value, defaultValue, onChange, onSearch, disabled, renderFooter, triggerIcon, preserveToolbarLayout = false, placeholder, searchable = false, searchPlaceholder = "Search...", emptyMessage = "No options found.", placement = "auto", ...props }) {
   const id = useId();
   const nativeRef = useRef(null);
   const triggerRef = useRef(null);
@@ -77,7 +77,7 @@ export default function FilterDropdown({ children, value, defaultValue, onChange
       const contentHeight = menu.scrollHeight + parseFloat(menuStyle.borderTopWidth) + parseFloat(menuStyle.borderBottomWidth);
       const below = Math.max(0, window.innerHeight - rect.bottom - 12);
       const above = Math.max(0, rect.top - 12);
-      const upwards = below < contentHeight && above > below;
+      const upwards = placement === "above" || (placement !== "below" && below < contentHeight && above > below);
       const height = upwards ? above : below;
       const overflowing = contentHeight > height;
       const maxLeft = Math.max(8, window.innerWidth - menuWidth - 8);
@@ -100,7 +100,7 @@ export default function FilterDropdown({ children, value, defaultValue, onChange
     window.addEventListener("resize", place);
     window.addEventListener("scroll", onScroll, true);
     return () => { observer.disconnect(); contentObserver.disconnect(); window.removeEventListener("resize", place); window.removeEventListener("scroll", onScroll, true); };
-  }, [open, options.length, preserveToolbarLayout]);
+  }, [open, options.length, preserveToolbarLayout, placement]);
 
   useEffect(() => {
     if (open && position) {

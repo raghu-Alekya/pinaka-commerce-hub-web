@@ -6,7 +6,7 @@ import BentoDetailModal from "../components/BentoDetailModal";
 import DeleteConfirmationDialog from "../components/DeleteConfirmationDialog";
 import ListActions from "../components/ListActions";
 import { BackButton, PrimaryButton, SecondaryButton } from "../components/Buttons";
-import { CalendarField } from "./Merchants";
+import { CalendarField } from "../components/CustomDateRange";
 import { api, pendingStoreRead } from "../api/http";
 import { catalogProductId } from "./discountForm";
 import { formatCurrency } from "../utils/currency";

@@ -288,7 +288,6 @@ export function CashbackSettings() {
 
                 </div>
 
-
                 {/* TABLE */}
 
                 <div className="cashback-table-wrapper">
