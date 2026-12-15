@@ -222,15 +222,21 @@ export default function StorePaymentRecords({ store, storeId: storeIdProp, merch
       <div className="store-payment-records-card">
         <div className="pch-date-range-anchor store-payment-records-filter-anchor">
         <div className="store-payment-records-toolbar">
-          <label className="store-payment-records-search">
-            <i className="bi bi-search" aria-hidden="true" />
-            <input
-              type="text"
-              value={search}
-              placeholder="Search order ID, client ID, accepted by..."
-              onChange={(event) => setSearch(event.target.value)}
-            />
-          </label>
+          <div className="store-payment-records-search-reset">
+            <label className="store-payment-records-search">
+              <i className="bi bi-search" aria-hidden="true" />
+              <input
+                type="text"
+                value={search}
+                placeholder="Search order ID, client ID, accepted by..."
+                onChange={(event) => setSearch(event.target.value)}
+              />
+            </label>
+            <button type="button" className="store-payment-reset-btn" onClick={clearFilters}>
+              <i className="bi bi-arrow-counterclockwise" aria-hidden="true" />
+              Reset
+            </button>
+          </div>
           <FilterDropdown
             aria-label="Filter payments by date"
             value={datePreset}
@@ -258,11 +264,6 @@ export default function StorePaymentRecords({ store, storeId: storeIdProp, merch
             <option value="">All payment types</option>
             {availableTypes.map((type) => <option key={type} value={type}>{type}</option>)}
           </FilterDropdown>
- 
-          <button type="button" className="store-payment-reset-btn" onClick={clearFilters}>
-            <i className="bi bi-arrow-counterclockwise" aria-hidden="true" />
-            Reset
-          </button>
  
           <span className="store-payment-records-count">
             {filteredPayments.length} items

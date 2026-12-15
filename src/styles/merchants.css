@@ -1615,8 +1615,8 @@ dialog.merchant-delete-dialog::backdrop {
 .page-content:has(> .merchant-table-card) > .stats-grid {
   --bs-gutter-x: 10px;
   --bs-gutter-y: 10px;
-  margin-right: 0;
-  margin-left: 0;
+  margin-right: calc(var(--bs-gutter-x) * -0.5);
+  margin-left: calc(var(--bs-gutter-x) * -0.5);
   margin-bottom: 16px;
 }
 .page-content:has(> .merchant-table-card) .stat-card {

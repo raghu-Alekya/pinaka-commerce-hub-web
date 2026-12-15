@@ -1,11 +1,16 @@
 .delete-confirmation-dialog {
   position: fixed;
-  inset: 0;
+  top: 50%;
+  left: 50%;
+  right: auto;
+  bottom: auto;
   width: min(380px, calc(100vw - 24px));
   max-width: 380px;
   height: fit-content;
   max-height: calc(100vh - 32px);
-  margin: auto;
+  margin: 0;
+  transform: translate(-50%, -50%);
+  box-sizing: border-box;
   padding: 22px;
   overflow-y: auto;
   border: 0;

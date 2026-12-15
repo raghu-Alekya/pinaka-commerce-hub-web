@@ -28,6 +28,7 @@ import ImageSourcePicker from "../components/ImageSourcePicker";
 import { createEmployee } from "../api/employees";
 import { uploadStoreMedia } from "../api/media";
 import { listMerchants } from "../api/merchants";
+import { useAuth } from "../auth/AuthContext";
 
 function latestEligibleEmployeeDob() {
   const today = new Date();
@@ -97,6 +98,10 @@ function StoreRoleAssignmentStyles() {
 
 export default function AddEmployee() {
   const navigate = useNavigate();
+  const { user } = useAuth();
+  const scopedToMerchant = ["merchant", "employee"].includes(String(user?.accountType || "").toLowerCase());
+  const signedInMerchantId = String(user?.merchantId || user?.merchant_id || user?.merchantUUID || user?.merchantUuid || user?.merchant_uuid || user?.merchantID || user?.merchant?.uuid || user?.merchant?.id || user?.merchant?.merchantId || user?.merchant?.merchant_id || "");
+  const signedInMerchantName = user?.businessDisplayName || user?.business_display_name || user?.businessName || user?.merchantName || user?.merchant_name || user?.merchant?.businessDisplayName || user?.merchant?.business_display_name || user?.merchant?.businessName || user?.merchant?.name || user?.name || "";
   const [locations, setLocations] = useState([]);
   const [locationError, setLocationError] = useState("");
   const [locationsLoading, setLocationsLoading] = useState(true);
@@ -160,7 +165,14 @@ export default function AddEmployee() {
 
     pendingStoreRead("employee-create-merchants", () => listMerchants())
       .then((merchants) => {
-        if (active) setMerchantOptions(merchants);
+        if (!active) return;
+        setMerchantOptions(merchants);
+        if (scopedToMerchant && signedInMerchantId) {
+          const selected = merchants.find((item) => [item.id, item.uuid, item.merchantId, item._raw?.merchant?.id, item._raw?.merchant?.merchant_id]
+            .some((value) => value && String(value).toLowerCase() === signedInMerchantId.toLowerCase()));
+          if (selected) setFormData((current) => ({ ...current, merchant: selected.id }));
+          else setFormData((current) => ({ ...current, merchant: signedInMerchantId }));
+        }
       })
       .catch((error) => {
         if (active)
@@ -170,7 +182,7 @@ export default function AddEmployee() {
     return () => {
       active = false;
     };
-  }, []);
+  }, [scopedToMerchant, signedInMerchantId]);
 
   const validateField = (name, value) => {
     const trimmed = typeof value === "string" ? value.trim() : value;
@@ -901,6 +913,15 @@ export default function AddEmployee() {
                 </label>
 
                 <div className="employee-select">
+                  {scopedToMerchant ? (
+                    <input
+                      className="employee-text-input"
+                      value={merchantOptions.find((item) => String(item.id) === String(formData.merchant))?.name || signedInMerchantName}
+                      readOnly
+                      aria-readonly="true"
+                      aria-label="Merchant"
+                    />
+                  ) : (
                   <FilterDropdown
                     name="merchant"
                     value={formData.merchant || ""}
@@ -918,6 +939,7 @@ export default function AddEmployee() {
                       </option>
                     ))}
                   </FilterDropdown>
+                  )}
                 </div>
                 {errors.merchant && (
                   <span className="field-error">{errors.merchant}</span>

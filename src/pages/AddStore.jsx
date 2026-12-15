@@ -39,12 +39,25 @@ import { api, ApiError, pendingStoreRead } from "../api/http";
 import { endpoints } from "../api/endpoints";
 import { normalizeStore, storeListFromResponse } from "../api/stores";
 import {
-  getActiveSubscriptions,
   extractActiveSubscription,
 } from "../api/subscriptions_stores";
+import { listSubscriptions } from "../api/subscriptions";
 import "../styles/add-store.css";
 
 const PhoneInput = PhoneInputModule.default || PhoneInputModule;
+
+function subscriptionRowsForMerchant(response, merchantId) {
+  const rows = Array.isArray(response)
+    ? response
+    : response?.subscriptions || response?.data?.subscriptions || response?.data?.data?.subscriptions ||
+      (Array.isArray(response?.data) ? response.data : null);
+  if (!Array.isArray(rows)) return null;
+  const target = String(merchantId || "").trim().toLowerCase();
+  return rows.filter((item) => [
+    item.merchant_uuid, item.merchantUuid, item.merchantId, item.merchant_id,
+    item.merchant?.id, item.merchant?.uuid, item.merchant?.merchantId, item.merchant?.merchant_id,
+  ].some((value) => String(value || "").trim().toLowerCase() === target));
+}
 
 const DAYS = [
   "Monday",
@@ -1268,7 +1281,13 @@ export default function AddStore({ embeddedStep = null, readOnly = false, onEdit
   // for this merchant. Only expose roles present in the merchant's selected
   // role catalog in the employee assignment dropdown.
   const employeeRoleOptions = needsEmployees
-    ? selectableRoleDefinitions.map((role) => role.id)
+    ? roles.map((roleId) => {
+        const key = String(roleId).trim().toLowerCase();
+        const definition = roleDefinitions.find((role) =>
+          role.id === roleId || roleTemplateKeys(role).includes(key),
+        );
+        return { id: roleId, name: definition?.name || roleName(roleId) };
+      })
     : roles.filter((roleId) => {
         const key = String(roleId).trim().toLowerCase();
         return selectableRoleDefinitions.some((role) => roleTemplateKeys(role).includes(key));
@@ -1670,11 +1689,13 @@ export default function AddStore({ embeddedStep = null, readOnly = false, onEdit
     if (requestedActiveSubscription.current === requestKey) return;
     requestedActiveSubscription.current = requestKey;
     let active = true;
-    getActiveSubscriptions(merchantId)
+    pendingStoreRead("subscription-list", () => listSubscriptions())
       .then((result) => {
         if (!active) return;
-        setActiveSubscriptions(result);
-        setSubscription(extractActiveSubscription(result) || merchantInfo?.subscription || null);
+        const rows = subscriptionRowsForMerchant(result, merchantId);
+        const subscriptions = rows || result;
+        setActiveSubscriptions(subscriptions);
+        setSubscription(extractActiveSubscription(subscriptions) || merchantInfo?.subscription || null);
       })
       .catch(() => {
         if (active) setActiveSubscriptions(null);
@@ -2369,8 +2390,11 @@ export default function AddStore({ embeddedStep = null, readOnly = false, onEdit
     setSubscriptionLoading(true);
     setError("");
     try {
-      const res = await getActiveSubscriptions(targetMerchantId);
-      const activeSub = extractActiveSubscription(res);
+      const res = await pendingStoreRead("subscription-list", () => listSubscriptions());
+      const rows = subscriptionRowsForMerchant(res, targetMerchantId);
+      const activeSub = rows
+        ? extractActiveSubscription(rows)
+        : extractActiveSubscription(res);
       setSubscription(activeSub);
       return activeSub;
     } catch (err) {
@@ -3915,9 +3939,9 @@ export default function AddStore({ embeddedStep = null, readOnly = false, onEdit
                           }
                         >
                           <option value="">{isAssigned ? "Select role" : "Select employee first"}</option>
-                          {employeeRoleOptions.map((roleId) => (
-                            <option key={roleId} value={roleId}>
-                              {roleName(roleId)}
+                          {employeeRoleOptions.map((role) => (
+                            <option key={role.id} value={role.id}>
+                              {role.name}
                             </option>
                           ))}
                         </FilterDropdown>

@@ -8,13 +8,19 @@ import { Settings, ChevronDown } from "lucide-react";
 import "../styles/add-device.css";
 import { devicesApi } from "../api/devices";
 import { listMerchants } from "../api/merchants";
+import { useAuth } from "../auth/AuthContext";
 
 const deviceTypes = ["POS Terminal", "Kitchen Display", "Barcode Scanner", "Receipt Printer", "Customer Display"]
   .map((label) => ({ value: label, label }));
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-export default function AddDevice({ merchantId: scopedMerchantId = "", merchant: scopedMerchant = null, embedded = false, onSave, onCancel, initialDevice = null, editSubmitLabel = "Save Changes" } = {}) {
+export default function AddDevice({ merchantId: merchantIdProp = "", merchant: merchantProp = null, embedded = false, onSave, onCancel, initialDevice = null, editSubmitLabel = "Save Changes" } = {}) {
   const navigate = useNavigate();
+  const { user } = useAuth();
+  const scopedToMerchant = ["merchant", "employee"].includes(String(user?.accountType || "").toLowerCase());
+  const scopedMerchantId = String(merchantIdProp || (scopedToMerchant && (user?.merchantId || user?.merchant_id || user?.merchantUUID || user?.merchantUuid || user?.merchant_uuid || user?.merchantID || user?.merchant?.uuid || user?.merchant?.id || user?.merchant?.merchantId || user?.merchant?.merchant_id)) || "");
+  const scopedMerchant = merchantProp || user?.merchant || null;
+  const scopedMerchantName = scopedMerchant?.businessDisplayName || scopedMerchant?.business_display_name || scopedMerchant?.businessName || scopedMerchant?.name || user?.businessDisplayName || user?.business_display_name || user?.businessName || user?.merchantName || user?.merchant_name || user?.name || "";
 
   const [formData, setFormData] = useState({
     deviceName: "",
@@ -43,7 +49,7 @@ export default function AddDevice({ merchantId: scopedMerchantId = "", merchant:
       serialNumber: initialDevice.serialNumber || initialDevice.serial_number || initialDevice.serial || "",
       activationKey: initialDevice.activationKey || initialDevice.device_active_code || initialDevice.authorization_code || initialDevice.activation_code || "",
       merchantId: scopedMerchantId || initialDevice.merchantId || initialDevice.merchant_id || "",
-      merchantName: scopedMerchant?.businessDisplayName || scopedMerchant?.name || initialDevice.merchantName || initialDevice.merchant_name || "",
+      merchantName: scopedMerchantName || initialDevice.merchantName || initialDevice.merchant_name || "",
       status: initialDevice.status || initialDevice.connectionStatus || "Active",
       notes: initialDevice.notes || "",
     }));
@@ -51,7 +57,7 @@ export default function AddDevice({ merchantId: scopedMerchantId = "", merchant:
 
   useEffect(() => {
     if (scopedMerchantId && UUID_PATTERN.test(String(scopedMerchantId))) {
-      const label = scopedMerchant?.businessDisplayName || scopedMerchant?.name || scopedMerchant?.businessName || String(scopedMerchantId);
+      const label = scopedMerchantName || String(scopedMerchantId);
       setMerchants([{ value: scopedMerchantId, label }]);
       setFormData((current) => ({ ...current, merchantId: scopedMerchantId, merchantName: label }));
       setLoadingOptions(false);
@@ -75,7 +81,7 @@ export default function AddDevice({ merchantId: scopedMerchantId = "", merchant:
       .catch((error) => { if (active) setApiError(error?.message || "Failed to load merchants."); })
       .finally(() => { if (active) setLoadingOptions(false); });
     return () => { active = false; };
-  }, [scopedMerchantId, scopedMerchant]);
+  }, [scopedMerchantId, scopedMerchantName, scopedMerchant]);
 
   const handleChange = (e) => {
     const { value, type, checked } = e.target;

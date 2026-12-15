@@ -1,5 +1,6 @@
 export function catalogProductId(product) {
-  return catalogProductIds(product)[0] || "";
+  const ids = catalogProductIds(product);
+  return ids.find(isUuid) || ids[0] || "";
 }
 
 export function catalogProductIds(product) {
