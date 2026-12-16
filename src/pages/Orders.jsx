@@ -188,9 +188,6 @@ export default function Orders({
         setStores(rows);
         if (scopedToMerchant) {
           setSelectedStore((current) => current && !rows.some((row) => row.value === current) ? "" : current);
-        } else if (rows.length === 1) {
-          setSelectedStore(rows[0].value);
-          setCurrentPage(1);
         }
       })
       .catch(() => {
@@ -207,35 +204,19 @@ export default function Orders({
     setLoading(true);
     setError("");
     setOrders([]);
-    const registeredStores = stores.filter((item) => item.value);
-    const loadOrders = registeredStores.length
-      ? Promise.all(registeredStores.map(async (item) => {
-        const loadPage = (page) => pendingStoreRead(
-          `scoped-orders:${selectedMerchant || "all"}:${item.value}:${page}:100:${search}:${statusFilter}:${authorFilter}:${createdAfter}`,
-          () => listScopedOrders({ merchantId: selectedMerchant, storeId: item.value, page, perPage: 100, search: search.trim(), status: statusFilter, author: authorFilter, createdAfter }),
-        );
-        const firstPage = await loadPage(1);
-        const pageCount = Math.ceil(firstPage.total / 100);
-        const remainingPages = await Promise.all(Array.from({ length: Math.max(0, pageCount - 1) }, (_, index) => loadPage(index + 2)));
-        return {
-          orders: [firstPage, ...remainingPages].flatMap((result) => result.orders),
-          total: firstPage.total,
-        };
-      })).then((results) => ({
-        orders: results.flatMap((result) => result.orders),
-        total: results.reduce((sum, result) => sum + result.total, 0),
-      }))
-      : pendingStoreRead(`all-orders:database-rows:${currentPage}:${pageSize}:${search}:${statusFilter}:${authorFilter}:${createdAfter}`, () =>
-        listScopedOrders({
-          merchantId: selectedMerchant,
-          page: currentPage,
-          perPage: pageSize,
-          search: search.trim(),
-          status: statusFilter,
-          author: authorFilter,
-          createdAfter,
-        }),
-      );
+    const loadOrders = pendingStoreRead(
+      `all-orders:${selectedMerchant || "all"}:${currentPage}:${pageSize}:${search}:${statusFilter}:${authorFilter}:${createdAfter}:${createdBefore}`,
+      () => listScopedOrders({
+        merchantId: selectedMerchant,
+        page: currentPage,
+        perPage: pageSize,
+        search: search.trim(),
+        status: statusFilter,
+        author: authorFilter,
+        createdAfter,
+        createdBefore,
+      }),
+    );
     loadOrders
       .then(async ({ orders: rows, total }) => {
         let ordersWithCurrencies = rows;
@@ -255,7 +236,7 @@ export default function Orders({
       })
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
-  }, [embedded, selectedMerchant, selectedStore, stores, currentPage, pageSize, search, statusFilter, authorFilter, createdAfter]);
+  }, [embedded, selectedMerchant, selectedStore, currentPage, pageSize, search, statusFilter, authorFilter, createdAfter, createdBefore]);
 
   useEffect(() => {
     if (!selectedStore) return undefined;
@@ -314,9 +295,7 @@ export default function Orders({
   // Use the server total for the footer and page controls.
   const totalItems = orderTotal;
   const totalPages = Math.max(1, Math.ceil(totalItems / pageSize));
-  const paginatedOrders = selectedStore
-    ? filteredOrders
-    : filteredOrders.slice((currentPage - 1) * pageSize, currentPage * pageSize);
+  const paginatedOrders = filteredOrders;
 
   const completedCount = orders.filter((order) => statusClass(order.status) === "completed").length;
   const pendingCount = orders.filter((order) => statusClass(order.status) === "pending").length;
@@ -521,8 +500,8 @@ export default function Orders({
 
       <div className="orders-summary">
         <SummaryCard icon="bi-bag-fill" tone="purple" label="Total Orders" value={totalOrderCount} meta="Live Records" metaTone="positive" />
-        <SummaryCard icon="bi-check-circle-fill" tone="green" label="Completed" value={completedCount} meta={`${completedPercentage}% of total`} metaTone="success" />
-        <SummaryCard icon="bi-clock-fill" tone="orange" label="Pending Payment" value={pendingCount} meta={`${pendingPercentage}% of total`} metaTone="warning" />
+        <SummaryCard icon="bi-check-circle-fill" tone="green" label="Completed" value={completedCount} meta={`${completedPercentage}% of page`} metaTone="success" />
+        <SummaryCard icon="bi-clock-fill" tone="orange" label="Pending Payment" value={pendingCount} meta={`${pendingPercentage}% of page`} metaTone="warning" />
         <SummaryCard icon="bi-arrow-counterclockwise" tone="red" label="Refunded Orders" value={refundedCount} meta="Live Records" metaTone="info" />
       </div>
 
@@ -549,11 +528,12 @@ export default function Orders({
             
 
             <div className={`orders-table-wrapper ${!embedded ? "orders-standalone-table-wrapper" : ""} w-full overflow-x-auto`}>
-              <table className={`orders-table w-full ${restaurantStore ? "orders-restaurant-table min-w-[1020px]" : "min-w-[880px]"} text-left`}>
+              <table className={`orders-table w-full ${restaurantStore ? "orders-restaurant-table min-w-[1020px]" : "min-w-[880px]"} text-left`} style={{ minWidth: !embedded ? restaurantStore ? 1120 : 980 : restaurantStore ? 1020 : 880 }}>
                 <thead>
                   <tr>
                     <th>Order ID</th>
                     <th>Client Order ID</th>
+                    {!embedded && <th>Store Name</th>}
                     {restaurantStore ? <><th>Zone</th><th>Table No.</th></> : <th>Customer</th>}
                     <th>Total</th>
                     <th>Date</th>
@@ -583,6 +563,7 @@ export default function Orders({
                         </div>
                       </td>
                       <td title={order.offlineOrderId || "No client order ID"}><span className="offline-order-id">{order.offlineOrderId || "—"}</span></td>
+                      {!embedded && <td>{order.storeName || stores.find((item) => String(item.value) === String(order.storeId))?.label || (String(selectedStore) === String(order.storeId) ? selectedStoreDetails?.label : "") || order.storeId || "—"}</td>}
                       {restaurantStore ? <>
                       <td><span className="order-dining-location">{order.zone || "—"}</span></td>
                       <td><span className="order-table-number">{order.tableNumber || "—"}</span></td>
@@ -631,7 +612,7 @@ export default function Orders({
                     </tr>
                   )) : (
                     <tr>
-                      <td className="orders-table-empty" colSpan={restaurantStore ? 9 : 7}>
+                      <td className="orders-table-empty" colSpan={(restaurantStore ? 9 : 7) + (!embedded ? 1 : 0)}>
                         <div className="products-table-empty-state">
                           <span>
                             {!selectedStore && embedded
