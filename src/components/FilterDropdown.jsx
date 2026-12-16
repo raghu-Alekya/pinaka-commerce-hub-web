@@ -4,7 +4,7 @@ import "../styles/filter-dropdown.css";
 
 // The noninteractive select retains each screen's existing CSS sizing. Only the
 // overlaid trigger and portalled listbox receive user interaction.
-export default function FilterDropdown({ children, value, defaultValue, onChange, onSearch, onOpen, disabled, renderFooter, triggerIcon, preserveToolbarLayout = false, placeholder, searchable = false, searchPlaceholder = "Search...", emptyMessage = "No options found.", placement = "auto", ...props }) {
+export default function FilterDropdown({ children, value, defaultValue, onChange, onSearch, onOpen, disabled, renderFooter, triggerIcon, preserveToolbarLayout = false, placeholder, searchable = false, searchPlaceholder = "Search...", emptyMessage = "No options found.", placement = "auto", maxMenuHeight, ...props }) {
   const id = useId();
   const nativeRef = useRef(null);
   const triggerRef = useRef(null);
