@@ -39,10 +39,13 @@ export default function FiltersBar({
     className = "",
     trailingAction = null,
     leadingAction = null,
+    leadingActionBeforeSearch = false,
     clearAfterFilters = false,
 }) {
     return (
         <div className={`filters-bar ${className}`.trim()}>
+
+    {leadingActionBeforeSearch && leadingAction}
 
     {onSearchChange && (
         <SearchBar
@@ -57,7 +60,7 @@ export default function FiltersBar({
     )}
 
     <div className="filter-options">
-        {leadingAction}
+        {!leadingActionBeforeSearch && leadingAction}
 
         {filters.map((filter) => (
             <div

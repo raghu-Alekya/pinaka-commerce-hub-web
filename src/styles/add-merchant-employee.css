@@ -350,8 +350,10 @@
         .merchant-employee-embedded .add-employee-layout{display:grid;grid-template-columns:minmax(0,1fr);gap:16px;}
         .merchant-employee-embedded .add-employee-layout > *{min-width:0;}
 
-.merchant-employee-create-page .mv-create-content{padding:24px;}
-.merchant-employee-create-page .merchant-employee-embedded.add-employee-page{padding:0;}
+.merchant-employee-create-page { background: #fff; border: 1px solid #dfe4ee; border-radius: 12px; overflow: hidden; }
+.merchant-employee-create-page > .mv-header { background: transparent; border-bottom: 1px solid #e5eaf2; border-radius: 0; padding: 20px 24px; }
+.merchant-employee-create-page .mv-create-content{padding: 20px 24px 24px;}
+.merchant-employee-create-page .merchant-employee-embedded.add-employee-page{padding:0;min-height:0;background:transparent;}
 
 /* Keep the merchant employee save action visually primary within the tab. */
 .merchant-employee-create-page .save-employee-btn {

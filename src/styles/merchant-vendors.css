@@ -1404,6 +1404,10 @@
    padding: 10px 10px; 
    background: #f6f8fc; 
 } */
+.mv-existing-filter{
+    padding:0px 0px 4px !important;
+}
+
 .mv-existing-selection-card {
     padding: 12px;
     border-radius: 0px 0px 12px 12px;
@@ -1909,4 +1913,72 @@
 .merchant-vendors .mv-existing-toolbar .pch-filter-trigger[aria-expanded="true"] {
   border-color: #5143bc !important;
   box-shadow: 0 0 0 2px rgba(81, 67, 188, 0.08) !important;
+}
+
+/* Merchant vendor create and picker screens share one frame for the heading and content. */
+.merchant-vendors.merchant-vendor-create-page {
+  box-sizing: border-box;
+  padding: 0;
+  background: #fff;
+  border: 1px solid #dfe4ee;
+  border-radius: 12px;
+  overflow: hidden;
+}
+
+.merchant-vendors.merchant-vendor-create-page > .mv-header {
+  background: transparent;
+  border: 0;
+  border-bottom: 1px solid #e5eaf2;
+  border-radius: 0;
+  padding: 20px 24px;
+}
+
+.merchant-vendors.merchant-vendor-create-page > .mv-create-content {
+  padding: 20px 24px 24px;
+}
+
+.merchant-vendors.merchant-vendor-create-page.mv-existing-page > .mv-existing-content {
+  margin: 0;
+  padding: 20px 16px 12px;
+  background: #fff;
+  border-radius: 0;
+}
+
+.merchant-vendors.merchant-vendor-create-page.mv-existing-page .mv-existing-selection-card {
+  padding: 0;
+  border-radius: 0;
+}
+
+.merchant-vendors.merchant-vendor-create-page.mv-existing-page > .mv-existing-footer {
+  margin: 0;
+  padding: 0 16px 20px;
+  background: #fff;
+}
+
+.merchant-vendors.merchant-vendor-create-page.mv-existing-page .mv-existing-toolbar .filter-search {
+  height: 36px;
+}
+
+.merchant-vendors.merchant-vendor-create-page.mv-existing-page .mv-existing-toolbar .pch-filter-sizing,
+.merchant-vendors.merchant-vendor-create-page.mv-existing-page .mv-existing-toolbar .pch-filter-trigger {
+  height: 36px !important;
+}
+
+.merchant-vendors.merchant-vendor-create-page.mv-existing-page .mv-existing-table-wrap th,
+.merchant-vendors.merchant-vendor-create-page.mv-existing-page .mv-existing-table-wrap td {
+  padding: 8px 12px;
+}
+
+@media (max-width: 600px) {
+  .merchant-vendors.merchant-vendor-create-page > .mv-header {
+    padding: 18px 16px;
+  }
+
+  .merchant-vendors.merchant-vendor-create-page > .mv-existing-content {
+    padding: 16px 16px 8px;
+  }
+
+  .merchant-vendors.merchant-vendor-create-page.mv-existing-page > .mv-existing-footer {
+    padding: 12px 12px 16px;
+  }
 }

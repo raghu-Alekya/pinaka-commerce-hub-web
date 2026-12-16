@@ -725,7 +725,7 @@ useEffect(() => {
     ========================================================= */
 
     if (modal?.type === "create") return (
-        <section className="merchant-vendors mv-create-page">
+        <section className={`merchant-vendors mv-create-page${storeScope ? "" : " merchant-vendor-create-page"}`}>
             <header className="mv-card mv-header">
                 <div className="mv-create-header-copy">
                     <h2>Add New Vendor</h2>
@@ -738,7 +738,7 @@ useEffect(() => {
     );
 
     if (modal?.type === "select") return (
-        <section className="merchant-vendors mv-create-page mv-existing-page">
+        <section className={`merchant-vendors mv-create-page mv-existing-page${storeScope ? "" : " merchant-vendor-create-page"}`}>
             <header className="mv-card mv-header">
                 <div>
                     <h2 className="mv-existing-title"> Add Existing Vendor</h2>
@@ -753,7 +753,7 @@ useEffect(() => {
                     {masterError && <p role="alert" className="mv-error">{masterError}</p>}
 
                     <FiltersBar
-                        className="mv-existing-toolbar"
+                        className="mv-existing-filter"
                         searchValue={search}
                         onSearchChange={value => { setSearch(value); setPickerPage(1); }}
                         searchPlaceholder="Search vendors by name, code, contact or product"

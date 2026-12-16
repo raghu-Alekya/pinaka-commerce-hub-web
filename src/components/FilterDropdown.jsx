@@ -78,7 +78,8 @@ export default function FilterDropdown({ children, value, defaultValue, onChange
       const below = Math.max(0, window.innerHeight - rect.bottom - 12);
       const above = Math.max(0, rect.top - 12);
       const upwards = placement === "above" || (placement !== "below" && below < contentHeight && above > below);
-      const height = upwards ? above : below;
+      const availableHeight = upwards ? above : below;
+      const height = maxMenuHeight ? Math.min(availableHeight, maxMenuHeight) : availableHeight;
       const overflowing = contentHeight > height;
       const maxLeft = Math.max(8, window.innerWidth - menuWidth - 8);
       const nextPosition = { width: menuWidth, left: Math.max(8, Math.min(rect.left, maxLeft)),
@@ -100,7 +101,7 @@ export default function FilterDropdown({ children, value, defaultValue, onChange
     window.addEventListener("resize", place);
     window.addEventListener("scroll", onScroll, true);
     return () => { observer.disconnect(); contentObserver.disconnect(); window.removeEventListener("resize", place); window.removeEventListener("scroll", onScroll, true); };
-  }, [open, options.length, preserveToolbarLayout, placement]);
+  }, [open, options.length, preserveToolbarLayout, placement, maxMenuHeight]);
 
   useEffect(() => {
     if (open && position) {
