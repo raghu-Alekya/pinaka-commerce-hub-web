@@ -10,6 +10,7 @@ import {BackButton, PrimaryButton, SecondaryButton } from "../components/Buttons
 import FiltersBar from "../components/FiltersBar";
 import Pagination from "../components/Pagination";
 import FilterDropdown from "../components/FilterDropdown";
+import MoneyInput from "../components/MoneyInput";
 import { CalendarField } from "../components/CustomDateRange";
 import "../styles/dynamic-pricing.css";
 
@@ -418,7 +419,7 @@ function RuleSection({ rows, kind, onChange, onAdd, onRemove, currency, symbol, 
         {targetType === "product" && <label className="dynamic-pricing-field"><span>Price (Existing)</span><input value={price(existingPrice, currency, symbol)} disabled readOnly /></label>}
         {targetType === "product" && <label className="dynamic-pricing-field"><span>Dynamic price type <b>*</b></span><FilterDropdown aria-label="Dynamic price type" required value={row.priceType || "fixed"} onChange={(e) => onChange(kind, index, "priceType", e.target.value)}><option value="fixed">Fixed</option><option value="percentage">Percentage</option></FilterDropdown></label>}
         {(targetType === "category" || (row.priceType || "fixed") === "percentage") && <label className="dynamic-pricing-field"><span>Change direction <b>*</b></span><select value={row.changeDirection || "increase"} onChange={(e) => onChange(kind, index, "changeDirection", e.target.value)}><option value="increase">Increase</option><option value="decrease">Decrease</option></select></label>}
-        <label className="dynamic-pricing-field"><span>{targetType === "category" || (row.priceType || "fixed") === "percentage" ? "Change (%)" : "New price"} <b>*</b></span><input type="number" min="0" max={(targetType === "category" || (row.priceType || "fixed") === "percentage") && row.changeDirection === "decrease" ? "100" : undefined} step="0.01" required value={row.dynamicPrice} onChange={(e) => onChange(kind, index, "dynamicPrice", e.target.value)} placeholder="0.00" />{priceError(existingPrice, row, targetType) && <small className="dynamic-price-error" role="alert">{priceError(existingPrice, row, targetType)}</small>}</label>
+        <label className="dynamic-pricing-field"><span>{targetType === "category" || (row.priceType || "fixed") === "percentage" ? "Change (%)" : "New price"} <b>*</b></span><MoneyInput min="0" max={(targetType === "category" || (row.priceType || "fixed") === "percentage") && row.changeDirection === "decrease" ? "100" : undefined} step="0.01" required value={row.dynamicPrice} onChange={(e) => onChange(kind, index, "dynamicPrice", e.target.value)} placeholder="0.00" />{priceError(existingPrice, row, targetType) && <small className="dynamic-price-error" role="alert">{priceError(existingPrice, row, targetType)}</small>}</label>
         {targetType === "product" && (row.priceType || "fixed") === "percentage" && <label className="dynamic-pricing-field"><span>New price</span><input value={effectiveRulePrice(existingPrice, row, currency, symbol)} disabled readOnly /></label>}
         {targetType === "product" && <label className="dynamic-pricing-field"><span>Changed amount</span><input value={changedRuleAmount(existingPrice, row, currency, symbol)} disabled readOnly /></label>}
       </div>

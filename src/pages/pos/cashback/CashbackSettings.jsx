@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import MoneyInput from "../../../components/MoneyInput";
 import { PrimaryButton, SecondaryButton } from "../../../components/Buttons";
 import Pagination from "../../../components/Pagination";
 import ListActions from "../../../components/ListActions";
@@ -232,8 +233,7 @@ export function CashbackSettings() {
                             Max Cash Back Limit ({currency})
                         </label>
 
-                        <input
-                            type="number"
+                        <MoneyInput
                             min="0"
                             step="0.01"
                             value={maxCashback}
@@ -329,12 +329,11 @@ export function CashbackSettings() {
 
                                     <td>
 
-                                        <input
+                                        <MoneyInput
                                             ref={(element) => {
                                                 if (element) tierInputRefs.current.set(tier.id, element);
                                                 else tierInputRefs.current.delete(tier.id);
                                             }}
-                                            type="number"
                                             min="0"
                                             step="0.01"
                                             value={tier.from}
@@ -355,8 +354,7 @@ export function CashbackSettings() {
 
                                     <td>
 
-                                        <input
-                                            type="number"
+                                        <MoneyInput
                                             min="0"
                                             step="0.01"
                                             value={tier.to}
@@ -377,8 +375,7 @@ export function CashbackSettings() {
 
                                     <td>
 
-                                        <input
-                                            type="number"
+                                        <MoneyInput
                                             min="0"
                                             step="0.01"
                                             value={tier.fee}

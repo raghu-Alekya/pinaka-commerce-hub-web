@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { PrimaryButton, SecondaryButton } from "../../../components/Buttons";
+import MoneyInput from "../../../components/MoneyInput";
 import FilterDropdown from "../../../components/FilterDropdown";
 import FiltersBar from "../../../components/FiltersBar";
 import ListActions from "../../../components/ListActions";
@@ -150,7 +151,7 @@ export function RegisterConfiguration({ value, mappings, onSave, onBack }) {
             <div className="pc-form-grid">
                 <ConfigField label="Register"><input autoFocus required value={editor.name} onChange={(e) => update("name", e.target.value)} placeholder="REG-04" /></ConfigField>
                 <ConfigField label="Assigned POS"><input required value={editor.pos} onChange={(e) => update("pos", e.target.value)} placeholder="SUNMI-D3-004" /></ConfigField>
-                <ConfigField label={`Maximum Cash (${currency})`}><input required type="number" min="0.01" step="0.01" value={editor.maxCash} onChange={(e) => update("maxCash", e.target.value)} /></ConfigField>
+                <ConfigField label={`Maximum Cash (${currency})`}><MoneyInput required min="0.01" step="0.01" value={editor.maxCash} onChange={(e) => update("maxCash", e.target.value)} /></ConfigField>
                 <ConfigField label="Status"><FilterDropdown value={editor.status} onChange={(e) => update("status", e.target.value)}><option>Active</option><option>Inactive</option></FilterDropdown></ConfigField>
                 <ConfigSwitch label="Safe Drop Enabled" checked={editor.safeDrop} onChange={(next) => update("safeDrop", next)} />
             </div>

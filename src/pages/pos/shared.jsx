@@ -1,5 +1,6 @@
 import { createContext, useContext, useEffect, useRef, useState } from "react";
 import { BackButton, PrimaryButton, SecondaryButton } from "../../components/Buttons";
+import MoneyInput from "../../components/MoneyInput";
 import ListActions from "../../components/ListActions";
 import { posImageUrl } from "./storePosConfiguration";
 import ImageSourcePicker from "../../components/ImageSourcePicker";
@@ -178,8 +179,7 @@ export function DenominationRow({
             <div className="denomination-amount-field">
                 <label>Amount ({currency})</label>
 
-                <input
-                    type="number"
+                <MoneyInput
                     min="0"
                     step="0.01"
                     value={item.amount}

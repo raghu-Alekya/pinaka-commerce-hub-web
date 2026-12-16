@@ -448,7 +448,7 @@ input {
 .orders-table.orders-restaurant-table :is(th, td):nth-child(8) {
     width: 104px;
     min-width: 104px;
-    padding-left: 28px;
+    text-align: center;
 }
 
 .orders-table.orders-restaurant-table { min-width: 1180px; }
