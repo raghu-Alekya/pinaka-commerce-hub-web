@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import MoneyInput from "../../../../components/MoneyInput";
 import { ApiError } from "../../../api/http";
 import {
   ConfigBadge, ConfigField, ConfigFooter, ConfigHeader, ConfigSwitch,
@@ -178,8 +179,7 @@ export function OpeningBalanceSettings() {
 
                             <span>{currencySymbol}</span>
 
-                            <input
-                                type="number"
+                            <MoneyInput
                                 min="0"
                                 step="0.01"
                                 value={
@@ -212,8 +212,7 @@ export function OpeningBalanceSettings() {
 
                             <span>{currencySymbol}</span>
 
-                            <input
-                                type="number"
+                            <MoneyInput
                                 min="0"
                                 step="0.01"
                                 value={

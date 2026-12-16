@@ -5,6 +5,7 @@ import { useAuth } from "../auth/AuthContext";
 import Pagination from "../components/Pagination";
 import ListActions from "../components/ListActions";
 import { PrimaryButton, SecondaryButton } from "../components/Buttons";
+import MoneyInput from "../components/MoneyInput";
 import FiltersBar from "../components/FiltersBar";
 import FilterDropdown from "../components/FilterDropdown";
 import CustomDateRange from "../components/CustomDateRange";
@@ -2406,9 +2407,8 @@ function SubscriptionCrudForm({
 
             <label className="form-group">
               Price
-              <input
+              <MoneyInput
                 required
-                type="number"
                 min="0"
                 step="0.01"
                 value={form.price ?? 0}

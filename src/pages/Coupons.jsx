@@ -7,6 +7,7 @@ import DeleteConfirmationDialog from "../components/DeleteConfirmationDialog";
 import ListActions from "../components/ListActions";
 import { BackButton, PrimaryButton, SecondaryButton } from "../components/Buttons";
 import { CalendarField } from "../components/CustomDateRange";
+import MoneyInput from "../components/MoneyInput";
 import { api, pendingStoreRead } from "../api/http";
 import { catalogProductId } from "./discountForm";
 import { formatCurrency } from "../utils/currency";

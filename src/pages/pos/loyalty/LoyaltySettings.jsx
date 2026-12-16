@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Award } from "lucide-react";
+import MoneyInput from "../../../components/MoneyInput";
 import { BackButton, PrimaryButton, SecondaryButton } from "../../../components/Buttons";
 import FiltersBar from "../../../components/FiltersBar";
 import ListActions from "../../../components/ListActions";
@@ -332,11 +333,11 @@ export function LoyaltySettings() {
           <section className="loyalty-card">
             <h2 className="loyalty-section-title"><Award size={20} /> Earning Settings</h2>
             <div className="loyalty-form-grid">
-              <div className="loyalty-field loyalty-field-wide"><label>Earning Ratio <b>*</b></label><div className="loyalty-ratio"><span>{currencySymbol}</span><input type="number" min="0" step="1" name="ratio_dollar" value={settings.ratio_dollar} onChange={updateField} required /><span>=</span><input type="number" min="0" step="1" name="ratio_point" value={settings.ratio_point} onChange={updateField} required /><span>point(s)</span></div><small>Example: spend {currencySymbol}{settings.ratio_dollar} to earn {settings.ratio_point} point(s).</small></div>
+              <div className="loyalty-field loyalty-field-wide"><label>Earning Ratio <b>*</b></label><div className="loyalty-ratio"><span>{currencySymbol}</span><MoneyInput min="0" step="0.01" name="ratio_dollar" value={settings.ratio_dollar} onChange={updateField} required /><span>=</span><input type="number" min="0" step="1" name="ratio_point" value={settings.ratio_point} onChange={updateField} required /><span>point(s)</span></div><small>Example: spend {currencySymbol}{settings.ratio_dollar} to earn {settings.ratio_point} point(s).</small></div>
               <NumberField label="New Customer Reward Points" name="new_customer_points" value={settings.new_customer_points} onChange={updateField} help="Points awarded to newly registered customers." />
               <NumberField label="Points Expiry (Days)" name="expiry_days" value={settings.expiry_days} onChange={updateField} help="Number of days before points expire." />
-              <NumberField label={`Minimum Amount to Earn (${currencySymbol})`} name="min_spend" value={settings.min_spend} onChange={updateField} help="Minimum spend required to earn points." />
-              <NumberField label={`Maximum Amount to Earn (${currencySymbol})`} name="max_spend" value={settings.max_spend} onChange={updateField} help="Spends above this amount will not earn extra points." />
+              <NumberField label={`Minimum Amount to Earn (${currencySymbol})`} name="min_spend" value={settings.min_spend} onChange={updateField} help="Minimum spend required to earn points." monetary />
+              <NumberField label={`Maximum Amount to Earn (${currencySymbol})`} name="max_spend" value={settings.max_spend} onChange={updateField} help="Spends above this amount will not earn extra points." monetary />
               <div className="loyalty-field"><label>Points Calculation Mode <b>*</b></label><div className="loyalty-radio-options"><label><input type="radio" name="calculation_mode" value="order" checked={settings.calculation_mode === "order"} onChange={updateField} /> Order Level</label><label><input type="radio" name="calculation_mode" value="item" checked={settings.calculation_mode === "item"} onChange={updateField} /> Item Level</label></div><small>Choose how loyalty points are calculated.</small></div>
               <label className="loyalty-field"><span>Loyalty Tag Name <b>*</b></span><input name="loyalty_tag" value={settings.loyalty_tag} onChange={updateField} required /><small>Tag used to identify loyalty point products.</small></label>
             </div>
@@ -345,7 +346,7 @@ export function LoyaltySettings() {
           <section className="loyalty-card">
             <h2 className="loyalty-section-title"><i className="bi bi-gift" /> Redeem Settings</h2>
             <div className="loyalty-form-grid">
-              <div className="loyalty-field loyalty-field-wide"><label>Redeem Ratio <b>*</b></label><div className="loyalty-ratio"><input type="number" min="0" step="1" name="redeem_point" value={settings.redeem_point} onChange={updateField} required /><span>point(s) =</span><span>{currencySymbol}</span><input type="number" min="0" step="1" name="redeem_amt" value={settings.redeem_amt} onChange={updateField} required /></div><small>Example: {settings.redeem_point} points = {currencySymbol}{settings.redeem_amt}.</small></div>
+              <div className="loyalty-field loyalty-field-wide"><label>Redeem Ratio <b>*</b></label><div className="loyalty-ratio"><input type="number" min="0" step="1" name="redeem_point" value={settings.redeem_point} onChange={updateField} required /><span>point(s) =</span><span>{currencySymbol}</span><MoneyInput min="0" step="0.01" name="redeem_amt" value={settings.redeem_amt} onChange={updateField} required /></div><small>Example: {settings.redeem_point} points = {currencySymbol}{settings.redeem_amt}.</small></div>
               <label className="loyalty-field loyalty-field-wide loyalty-checkbox-field"><span>Allow Loyalty with Coupons?</span><span className="loyalty-checkbox-control"><input type="checkbox" name="allow_with_coupons" checked={settings.allow_with_coupons} onChange={updateField} /> Enable</span><small>If enabled, customers can still earn loyalty points when coupons or discounts are used.</small></label>
             </div>
           </section>
@@ -358,8 +359,9 @@ export function LoyaltySettings() {
   );
 }
 
-function NumberField({ label, name, value, onChange, help, disabled = false }) {
-  return <label className={`loyalty-field${disabled ? " is-disabled" : ""}`}><span>{label} <b>*</b></span><input type="number" min="0" step="1" name={name} value={value} onChange={onChange} required disabled={disabled} /><small>{help}</small></label>;
+function NumberField({ label, name, value, onChange, help, disabled = false, monetary = false }) {
+  const FieldInput = monetary ? MoneyInput : "input";
+  return <label className={`loyalty-field${disabled ? " is-disabled" : ""}`}><span>{label} <b>*</b></span><FieldInput type="number" min="0" step={monetary ? "0.01" : "1"} name={name} value={value} onChange={onChange} required disabled={disabled} /><small>{help}</small></label>;
 }
 
 function DetailField({ label, value }) {

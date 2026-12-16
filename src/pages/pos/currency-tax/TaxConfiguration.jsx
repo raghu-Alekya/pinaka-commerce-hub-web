@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import MoneyInput from "../../../components/MoneyInput";
 import { PrimaryButton, SecondaryButton } from "../../../components/Buttons";
 import FilterDropdown from "../../../components/FilterDropdown";
 import { ApiError } from "../../../api/http";
@@ -454,9 +455,9 @@ export function TaxConfiguration() {
                                         Default Tax Rate (%)
                                     </label>
 
-                                    <input
-                                        type="number"
+                                    <MoneyInput
                                         min="0"
+                                        max="100"
                                         step="0.01"
                                         value={
                                             defaultTaxRate
@@ -575,8 +576,7 @@ export function TaxConfiguration() {
                                                         />
                                                     </div>
                                                     <div className="tax-class-rate">
-                                                        <input
-                                                            type="number"
+                                                        <MoneyInput
                                                             min="0"
                                                             max="100"
                                                             disabled={saving || taxClass.rates?.length > 1}

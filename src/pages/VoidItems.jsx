@@ -81,7 +81,7 @@ function variantDetails(row, product = {}) {
     Array.isArray(variation) ? variation : undefined, variantId ? row.attributes ?? product.attributes : undefined,
   ].map(formatVariantAttributes).find(Boolean) || "";
   return {
-    variantName: variantName || attributes || (variantId ? `Variant ${variantId}` : ""),
+    variantName: variantName || attributes,
     variantId,
   };
 }
@@ -108,11 +108,12 @@ function catalogVariantsById(products) {
   const productById = new Map();
   products.forEach((product) => productIdentifiers(product).forEach((id) => productById.set(id, product)));
   const variants = new Map();
-  const addVariant = (ids, parentName, name, variantId) => {
+  const addVariant = (ids, parentName, name, variantId, parentItemId) => {
     const variantName = removeParentPrefix(parentName, name) || name;
     ids.forEach((id) => variants.set(id, {
       parentItemName: parentName,
-      variantName: variantName || (variantId ? `Variant ${variantId}` : ""),
+      parentItemId,
+      variantName,
       variantId,
     }));
   };
@@ -123,7 +124,7 @@ function catalogVariantsById(products) {
       if (parent) {
         const name = firstDisplayText(product.name, product.description, product.title)
           || formatVariantAttributes(product.attributes);
-        addVariant(productIdentifiers(product), parent.name, name, product.id);
+        addVariant(productIdentifiers(product), parent.name, name, product.id, parent.id);
       }
     }
 
@@ -138,10 +139,17 @@ function catalogVariantsById(products) {
         product.name,
         name,
         variation.id ?? rawVariation?.id,
+        product.id,
       );
     });
   });
   return variants;
+}
+
+function catalogProductsById(products) {
+  const productById = new Map();
+  products.forEach((product) => productIdentifiers(product).forEach((id) => productById.set(id.toLowerCase(), product)));
+  return productById;
 }
 
 /** Store-level view for voided line items. */
@@ -189,6 +197,7 @@ function VoidItems({ store, storeId: storeIdProp }) {
         nextPage += 1;
       }
       let variantsById = new Map();
+      let productsById = new Map();
       try {
         const catalogResponse = await pendingStoreRead(
           `store-products:${storeId}:all:false`,
@@ -197,7 +206,9 @@ function VoidItems({ store, storeId: storeIdProp }) {
         if (catalogResponse?.success === false) {
           throw new Error(catalogResponse.message || "Unable to load the store product catalog.");
         }
-        variantsById = catalogVariantsById(normalizeCatalog(catalogResponse).products);
+        const catalogProducts = normalizeCatalog(catalogResponse).products;
+        variantsById = catalogVariantsById(catalogProducts);
+        productsById = catalogProductsById(catalogProducts);
       } catch (error) {
         if (!controller.signal.aborted) {
           setVariantLookupError(error?.message || "Unable to load variant details from the store product catalog.");
@@ -206,25 +217,32 @@ function VoidItems({ store, storeId: storeIdProp }) {
       if (!controller.signal.aborted) setRows(allRows.map((row) => {
         const product = row.product ?? row.productDetails ?? row.product_details ?? {};
         const parent = row.parentItem ?? row.parent_item ?? row.parentProduct ?? row.parent_product ?? row.parent;
-        const catalogVariant = variantsById.get(String(row.itemId ?? row.item_id ?? ""));
-        const parentItemName = firstDisplayText(
+        const itemId = row.itemId ?? row.item_id;
+        const catalogVariant = variantsById.get(String(itemId ?? "").toLowerCase());
+        const catalogProduct = productsById.get(String(itemId ?? "").toLowerCase());
+        const catalogSaysSimple = String(catalogProduct?.type ?? catalogProduct?.productType ?? catalogProduct?.product_type ?? "").toLowerCase() === "simple";
+        const parentItemId = catalogSaysSimple ? null : catalogVariant?.parentItemId ?? row.parentItemId ?? row.parent_item_id ?? row.parentId ?? row.parent_id;
+        const parentItemName = catalogSaysSimple
+          ? firstDisplayText(catalogProduct.name, catalogProduct)
+          : firstDisplayText(
           row.parentItemName, row.parent_item_name, row.parentProductName, row.parent_product_name,
           parent, catalogVariant?.parentItemName, row.itemName, row.item_name, row.productName, row.product_name, product,
         );
         const variant = variantDetails(row, product);
-        const variantName = removeParentPrefix(parentItemName, variant.variantName)
+        const variantName = !catalogSaysSimple && (removeParentPrefix(parentItemName, variant.variantName)
           || catalogVariant?.variantName
-          || "";
+          || "");
         return {
           ...row,
           clientOrderId: row.clientOrderId ?? row.client_order_id,
           shiftId: row.shiftId ?? row.shift_id,
           shiftName: row.shiftName ?? row.shift_name,
-          itemId: row.itemId ?? row.item_id,
+          parentItemId,
+          itemId,
           itemName: parentItemName,
           parentItemName,
           variantName,
-          variantId: variant.variantId ?? catalogVariant?.variantId,
+          variantId: catalogSaysSimple ? null : variant.variantId ?? catalogVariant?.variantId,
           quantity: row.quantity ?? row.item_qty,
           total: row.total ?? row.item_total,
           deletedBy: row.deletedBy ?? row.deleted_by,
@@ -283,6 +301,7 @@ function VoidItems({ store, storeId: storeIdProp }) {
       { title: "Item", Icon: Package, fields: [
         ["Item ID", selectedItem.itemId],
         [selectedItem.variantName ? "Parent Item" : "Item Name", selectedItem.parentItemName || selectedItem.itemName],
+        ...(selectedItem.variantId ? [["Parent Product ID", selectedItem.parentItemId]] : []),
         ...(selectedItem.variantName ? [["Variant Item", selectedItem.variantName]] : []),
         ...(selectedItem.variantId ? [["Variant ID", selectedItem.variantId]] : []),
         ["Item Quantity", selectedItem.quantity],
@@ -347,7 +366,7 @@ function VoidItems({ store, storeId: storeIdProp }) {
       <div className="sm-table-wrap">
         <table className="sm-table void-items-table">
           <thead><tr><th>Client Order ID</th><th>Item Name</th><th>Item Quantity</th><th>Item Total</th><th>Voided By</th><th>Date &amp; Time</th></tr></thead>
-          <tbody>{loading ? <tr><td colSpan={6} className="sm-empty">Loading void items…</td></tr> : pageRows.length ? pageRows.map((row) => { const timestamp = formatVoidTimestamp(row.date); const parentName = row.parentItemName || row.itemName || row.itemId; const itemDescription = [parentName, row.variantName && `Variant: ${row.variantName}`].filter(Boolean).join(" | "); return <tr key={row.id} className="void-items-row" tabIndex={0} aria-label={`View void item ${itemDescription}`} onClick={() => setSelectedItem(row)} onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); setSelectedItem(row); } }}><td>{row.clientOrderId || "—"}</td><td><div className="void-items-item-name" data-tooltip={`Item ID: ${row.itemId || "—"} | ${itemDescription || "Product Name unavailable"}${row.variantId ? ` | Variant ID: ${row.variantId}` : ""}`}><strong>{parentName || "—"}</strong>{row.variantName && <small>Variant: {row.variantName}</small>}</div></td><td>{row.quantity ?? "—"}</td><td>{row.total ?? "—"}</td><td>{row.deletedBy || "—"}</td><td data-no-tooltip="true"><span className="void-items-datetime"><strong>{timestamp.date}</strong>{timestamp.time && <small>{timestamp.time}</small>}</span></td></tr>; }) : <tr><td colSpan={6} className="sm-empty">{search || dateFilter !== "any" || deletedByFilter !== "all" || from || to ? "No void items match these filters." : "No void items found for this store."}</td></tr>}</tbody>
+          <tbody>{loading ? <tr><td colSpan={6} className="sm-empty">Loading void items…</td></tr> : pageRows.length ? pageRows.map((row) => { const timestamp = formatVoidTimestamp(row.date); const parentName = row.parentItemName || row.itemName || row.itemId; const displayName = row.variantName ? `${parentName} - ${row.variantName}` : parentName; const itemDescription = [displayName, row.variantId && `Variant ID: ${row.variantId}`].filter(Boolean).join(" | "); return <tr key={row.id} className="void-items-row" tabIndex={0} aria-label={`View void item ${itemDescription}`} onClick={() => setSelectedItem(row)} onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); setSelectedItem(row); } }}><td>{row.clientOrderId || "—"}</td><td><span className="void-items-truncate" data-tooltip={`Item ID: ${row.itemId || "—"} | ${itemDescription || "Product Name unavailable"}`}>{displayName || "—"}</span></td><td>{row.quantity ?? "—"}</td><td>{row.total ?? "—"}</td><td>{row.deletedBy || "—"}</td><td data-no-tooltip="true"><span className="void-items-datetime"><strong>{timestamp.date}</strong>{timestamp.time && <small>{timestamp.time}</small>}</span></td></tr>; }) : <tr><td colSpan={6} className="sm-empty">{search || dateFilter !== "any" || deletedByFilter !== "all" || from || to ? "No void items match these filters." : "No void items found for this store."}</td></tr>}</tbody>
         </table>
       </div>
       <div className="sm-pagination-wrapper mt-4 mb-0">

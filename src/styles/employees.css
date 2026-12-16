@@ -1111,7 +1111,7 @@
 }
 .employees-list-card .employees-table th:nth-child(5),
 .employees-list-card .employees-table td:nth-child(5) {
-  width: 135px; min-width: 135px; padding-left: 14px; padding-right: 14px;
+  width: 145px; min-width: 145px; padding-left: 14px; padding-right: 14px;
   white-space: nowrap; overflow: visible; text-overflow: clip;
 }
 .employees-list-card .employees-table th:nth-child(6),
