@@ -5,6 +5,7 @@ import { isUuid } from "../api/storeDetails";
 import FiltersBar from "../components/FiltersBar";
 import Pagination from "../components/Pagination";
 import ListActions from "../components/ListActions";
+import MoneyInput from "../components/MoneyInput";
 import CustomDateRange from "../components/CustomDateRange";
 import "../styles/orders.css";
 import "../styles/employee-view.css";
@@ -344,7 +345,7 @@ export default function Tickets({ embedded = false, merchantId, storeId, store }
         </section>
         <section className="employee-view-card order-detail-block tickets-receive-payment"><div className="employee-view-card-header"><h2>Receive Payment</h2></div>
           <form className="tickets-payment-form" onSubmit={completePayment}>
-            <label>Amount<div className="tickets-payment-amount"><input type="number" min="0.01" max={paymentSummary.balance} step="0.01" value={paymentAmount} onChange={(event) => setPaymentAmount(event.target.value)} disabled={Number(paymentSummary.balance) <= 0 || paymentSaving} /><small>Remaining Balance: <strong>{money(paymentSummary.balance)}</strong></small></div></label>
+            <label>Amount<div className="tickets-payment-amount"><MoneyInput min="0.01" max={paymentSummary.balance} step="0.01" value={paymentAmount} onChange={(event) => setPaymentAmount(event.target.value)} disabled={Number(paymentSummary.balance) <= 0 || paymentSaving} /><small>Remaining Balance: <strong>{money(paymentSummary.balance)}</strong></small></div></label>
             <label>Payment Method<select value={paymentMethod} onChange={(event) => setPaymentMethod(event.target.value)} disabled={paymentSaving}><option>Cash</option><option>Card</option><option>Bank Transfer</option><option>Other</option></select></label>
             {paymentError && <p role="alert" className="tickets-state">{paymentError}</p>}
             <button type="submit" disabled={!paymentAmount || Number(paymentSummary.balance) <= 0 || paymentSaving}>{paymentSaving ? "Recording…" : "Complete Payment"}</button>

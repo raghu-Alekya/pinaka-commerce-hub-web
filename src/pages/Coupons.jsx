@@ -7,6 +7,7 @@ import DeleteConfirmationDialog from "../components/DeleteConfirmationDialog";
 import ListActions from "../components/ListActions";
 import { BackButton, PrimaryButton, SecondaryButton } from "../components/Buttons";
 import { CalendarField } from "../components/CustomDateRange";
+import MoneyInput from "../components/MoneyInput";
 import { api, pendingStoreRead } from "../api/http";
 import { catalogProductId } from "./discountForm";
 import { formatCurrency } from "../utils/currency";
@@ -1007,7 +1008,9 @@ function CouponEditor({ mode, form, setForm, error, busy, products = [], categor
             ) : options.type === "date" ? (
                 <CalendarField label={label} value={form[name] || ""} showLabel={false} allowManualEntry openBeside="left" onChange={(value) => setForm((current) => ({ ...current, [name]: value }))} />
             ) : (
-                <input name={name} type={options.type || "text"} value={form[name] ?? ""} onChange={change} required={options.required} min={options.min} step={options.step} />
+                options.step === "0.01"
+                    ? <MoneyInput name={name} value={form[name] ?? ""} onChange={change} required={options.required} min={options.min} step={options.step} />
+                    : <input name={name} type={options.type || "text"} value={form[name] ?? ""} onChange={change} required={options.required} min={options.min} step={options.step} />
             )}
             {options.help && <small>{options.help}</small>}
         </label>

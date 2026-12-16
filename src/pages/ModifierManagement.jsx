@@ -9,6 +9,7 @@ import { BackButton, PrimaryButton, SecondaryButton } from "../components/Button
 import { pendingStoreRead } from "../api/http";
 import { normalizeCatalog, productsApi } from "../api/products";
 import { formatCurrency } from "../utils/currency";
+import MoneyInput from "../components/MoneyInput";
 import { modifierGroupsApi, modifiersApi, modifierData, menusApi } from "../api/storeModifiers";
 import "../styles/modifier-management.css";
 
@@ -386,7 +387,7 @@ export default function ModifierManagement({ storeId, store }) {
           <h2>Modifier Details</h2><p>Set the modifier name, price, and the groups where it is available.</p>
           <div className="modifier-management-modifier-fields">
             <label className="modifier-management-field"><span className="modifier-management-field-label">Modifier name <b>*</b></span><input autoFocus value={modifierDraft.name} onChange={(event) => { setModifierDraft((current) => ({ ...current, name: event.target.value })); setFormError(""); }} placeholder="Enter modifier name" maxLength={80} /></label>
-            <label className="modifier-management-field">Price<input type="number" min="0" step="0.01" value={modifierDraft.price} onChange={(event) => { setModifierDraft((current) => ({ ...current, price: event.target.value })); setFormError(""); }} placeholder="0.00" /></label>
+            <label className="modifier-management-field">Price<MoneyInput min="0" step="0.01" value={modifierDraft.price} onChange={(event) => { setModifierDraft((current) => ({ ...current, price: event.target.value })); setFormError(""); }} placeholder="0.00" /></label>
             <div className="modifier-management-availability"><span className="modifier-management-field-label">Availability</span><button type="button" role="switch" aria-checked={modifierDraft.available} className={`modifier-management-switch${modifierDraft.available ? " is-on" : ""}`} onClick={() => setModifierDraft((current) => ({ ...current, available: !current.available }))}><span className="modifier-management-switch-thumb" /><span>{modifierDraft.available ? "Available" : "Unavailable"}</span></button></div>
           </div>
           {formError && <p className="modifier-management-error" role="alert">{formError}</p>}

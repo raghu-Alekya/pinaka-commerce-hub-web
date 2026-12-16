@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import MoneyInput from "../../../components/MoneyInput";
 import { ApiError } from "../../../api/http";
 import { storeMediaApi } from "../../../api/media";
 import ListActions from "../../../components/ListActions";
@@ -261,7 +262,7 @@ export function SafeConfiguration({ value, onSave, onBack }) {
         setMessage("Changes are saved.");
         return true;
     });
-    const moneyField = (label, field) => <ConfigField label={`${label} (${currency})`}><input type="number" min="0.01" step="0.01" value={draft[field]} onChange={(e) => update(field, e.target.value)} /></ConfigField>;
+    const moneyField = (label, field) => <ConfigField label={`${label} (${currency})`}><MoneyInput min="0.01" step="0.01" value={draft[field]} onChange={(e) => update(field, e.target.value)} /></ConfigField>;
     return <section className="pc-screen">
         <ConfigHeader icon="safe" title="Safe & Safe Drop" description="Manage your safe, drop rules and cash-handling denominations." />
         <div className="pc-safe-grid">
@@ -282,12 +283,12 @@ export function SafeConfiguration({ value, onSave, onBack }) {
             <ConfigField label="Safe Drop Tube Size"><input type="number" min="1" step="1" value={draft.tubeSize} placeholder="Enter tube size" onChange={(e) => update("tubeSize", e.target.value)} /></ConfigField>
         </div></section>
         <section className="pc-card pc-spaced"><div className="pc-section-heading"><div><h3>Manage Tube Denominations</h3><p>Set the amount and quantity for each tube denomination.</p></div><button type="button" className="pc-button" onClick={() => update("tubes", [...draft.tubes, { id: newRecordId(), amount: "", quantity: "" }])}>+ Add Denomination</button></div>
-            <div className="pc-table-wrap"><table className="pc-table"><caption className="pc-sr-only">Tube denominations</caption><thead><tr>{["Currency", "Amount", "Quantity", "Actions"].map((text) => <th key={text} scope="col">{text}</th>)}</tr></thead><tbody>{draft.tubes.map((row, index) => <tr key={row.id}><td>{currency}</td><td><input aria-label={`Tube ${index + 1} amount`} type="number" min="0.01" step="0.01" value={row.amount} onChange={(e) => updateRow("tubes", row.id, { amount: e.target.value })} /></td><td><input aria-label={`Tube ${index + 1} quantity`} type="number" min="1" step="1" value={row.quantity} onChange={(e) => updateRow("tubes", row.id, { quantity: e.target.value })} /></td><td><ListActions onDelete={() => update("tubes", draft.tubes.filter((item) => item.id !== row.id))} deleteLabel={`Remove tube ${index + 1}`} /></td></tr>)}{!draft.tubes.length && <tr><td colSpan="4" className="pc-empty">No tube denominations added yet.</td></tr>}</tbody></table></div>
+            <div className="pc-table-wrap"><table className="pc-table"><caption className="pc-sr-only">Tube denominations</caption><thead><tr>{["Currency", "Amount", "Quantity", "Actions"].map((text) => <th key={text} scope="col">{text}</th>)}</tr></thead><tbody>{draft.tubes.map((row, index) => <tr key={row.id}><td>{currency}</td><td><MoneyInput aria-label={`Tube ${index + 1} amount`} min="0.01" step="0.01" value={row.amount} onChange={(e) => updateRow("tubes", row.id, { amount: e.target.value })} /></td><td><input aria-label={`Tube ${index + 1} quantity`} type="number" min="1" step="1" value={row.quantity} onChange={(e) => updateRow("tubes", row.id, { quantity: e.target.value })} /></td><td><ListActions onDelete={() => update("tubes", draft.tubes.filter((item) => item.id !== row.id))} deleteLabel={`Remove tube ${index + 1}`} /></td></tr>)}{!draft.tubes.length && <tr><td colSpan="4" className="pc-empty">No tube denominations added yet.</td></tr>}</tbody></table></div>
         </section>
         <section className="pc-card pc-spaced"><div className="pc-section-heading"><div><h3>Manage Safe Drop Denominations</h3><p>Add amounts and denomination images for safe drops.</p></div><button type="button" className="pc-button" onClick={() => update("drops", [...draft.drops, { id: newRecordId(), amount: "", image: "", imageName: "" }])}>+ Add Denomination</button></div>
             {!draft.drops.length && <p className="pc-empty">No safe-drop denominations added yet.</p>}
             {draft.drops.map((row, index) => <div className="pc-denomination" key={row.id}>
-                <ConfigField label={`Amount (${currency})`}><input type="number" min="0.01" step="0.01" value={row.amount} onChange={(e) => updateRow("drops", row.id, { amount: e.target.value })} /></ConfigField>
+                <ConfigField label={`Amount (${currency})`}><MoneyInput min="0.01" step="0.01" value={row.amount} onChange={(e) => updateRow("drops", row.id, { amount: e.target.value })} /></ConfigField>
                 <div className="pc-upload">
                     {row.image && <img src={posImageUrl(row.image)} alt={`Safe-drop denomination ${row.amount}`} onError={(event) => { event.currentTarget.alt = `Image unavailable; select a replacement for safe-drop denomination ${row.amount}`; setUnavailableDrops((current) => new Set(current).add(row.id)); }} onLoad={() => setUnavailableDrops((current) => { if (!current.has(row.id)) return current; const next = new Set(current); next.delete(row.id); return next; })} />}
                     <div className="pc-field">

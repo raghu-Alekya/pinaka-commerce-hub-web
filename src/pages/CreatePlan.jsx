@@ -5,6 +5,7 @@ import { useNavigate } from "react-router-dom";
 import Pagination from "../components/Pagination";
 import DeleteConfirmationDialog from "../components/DeleteConfirmationDialog";
 import ListActions from "../components/ListActions";
+import MoneyInput from "../components/MoneyInput";
 import { CalendarDays, ChevronLeft, ChevronRight } from "lucide-react";
 import { storeTypesApi } from "../api/storeTypes";
 import { createPlan, deletePlan, listPlans, updatePlan } from "../api/plans";
@@ -940,10 +941,9 @@ export default function CreatePlan() {
                 Base Subscription Price <span className="text-red-500">*</span>
               </span>
               <div className="plan-price-input">
-                <input
+                <MoneyInput
                   {...textInputProps}
                   name="basePrice"
-                  type="number"
                   min="0"
                   value={form.basePrice}
                   onChange={updateField}
@@ -986,10 +986,9 @@ export default function CreatePlan() {
             <label className="plan-field">
               <span>Price per Additional POS Terminal</span>
               <div className="plan-price-input">
-                <input
+                <MoneyInput
                   {...textInputProps}
                   name="additionalTerminalPrice"
-                  type="number"
                   min="0"
                   value={form.additionalTerminalPrice}
                   onChange={updateField}
@@ -1002,10 +1001,9 @@ export default function CreatePlan() {
             <label className="plan-field">
               <span>Price per Additional Employee License</span>
               <div className="plan-price-input">
-                <input
+                <MoneyInput
                   {...textInputProps}
                   name="additionalUserPrice"
-                  type="number"
                   min="0"
                   value={form.additionalUserPrice}
                   onChange={updateField}

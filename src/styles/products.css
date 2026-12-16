@@ -344,7 +344,7 @@
     box-shadow: 0 0 0 2px rgba(104, 78, 227, 0.06);
 }
 .store-workspace-page .store-workspace-card .products-page .products-toolbar {
-    flex-wrap: nowrap !important;
+    flex-wrap: wrap !important;
 }
 .store-workspace-page .store-workspace-card .products-page .products-toolbar .filter-search {
     order: 0 !important;
@@ -360,7 +360,7 @@
     flex: 0 1 auto !important;
     min-width: 0 !important;
     max-width: 100%;
-    flex-wrap: nowrap !important;
+    flex-wrap: wrap !important;
     overflow: visible !important;
 }
 .products-page .products-toolbar .filter-options > .filter-select-wrapper:nth-of-type(2) {

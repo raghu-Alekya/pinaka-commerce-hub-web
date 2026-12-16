@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { listStoreVendorPayments } from "../api/vendorPayments";
 import FilterDropdown from "../components/FilterDropdown";
 import Pagination from "../components/Pagination";
+import MoneyInput from "../components/MoneyInput";
 import { formatCurrency } from "../utils/currency";
 import "../styles/vendor-payments.css";
 
@@ -616,8 +617,7 @@ export default function VendorPayments({ viewMode, merchantId, storeId, store } 
             <label className={fieldErrors.amount ? "has-error" : ""}>
               Payment Amount
 
-              <input
-                type="number"
+              <MoneyInput
                 min="0"
                 step="0.01"
                 value={payment.amount}
