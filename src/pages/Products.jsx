@@ -6,6 +6,7 @@ import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import Pagination from "../components/Pagination";
 import ListActions from "../components/ListActions";
 import BentoDetailModal from "../components/BentoDetailModal";
+import DeleteConfirmationDialog from "../components/DeleteConfirmationDialog";
 import { BackButton, PrimaryButton, SecondaryButton } from "../components/Buttons";
 import StatusBadge from "../components/StatusBadge";
 import ProductManager from "./ProductManager";
@@ -201,6 +202,9 @@ export default function Products({
     const [productManagerMode, setProductManagerMode] = useState("form");
     const [actionProduct, setActionProduct] = useState(null);
     const [productAction, setProductAction] = useState("edit");
+    const [deleteProductTarget, setDeleteProductTarget] = useState(null);
+    const [deleteProductBusy, setDeleteProductBusy] = useState(false);
+    const [deleteProductError, setDeleteProductError] = useState("");
     const [expandedProductIds, setExpandedProductIds] = useState(() => new Set());
     const [selectedBulkProductIds, setSelectedBulkProductIds] = useState(() => new Set());
     const [bulkAction, setBulkAction] = useState("");
@@ -1145,6 +1149,26 @@ export default function Products({
         activeMenuTaxonomyRows,
     ]);
 
+    const confirmDeleteProduct = async () => {
+        if (!deleteProductTarget || deleteProductBusy) return;
+        setDeleteProductBusy(true);
+        setDeleteProductError("");
+        try {
+            await productsApi.deleteProduct(storeId, deleteProductTarget.id);
+            setDeleteProductTarget(null);
+            setSelectedBulkProductIds((current) => {
+                const next = new Set(current);
+                next.delete(String(deleteProductTarget.id));
+                return next;
+            });
+            await loadProducts();
+        } catch (error) {
+            setDeleteProductError(error?.message || "Could not delete product.");
+        } finally {
+            setDeleteProductBusy(false);
+        }
+    };
+
     const applyBulkAction = async () => {
         const selectedProducts = productGroups.map(({ product }) => product).filter((product) => selectedBulkProductIds.has(String(product.id)));
         if (!bulkAction || !selectedProducts.length) return;
@@ -1802,6 +1826,7 @@ export default function Products({
             {!showMenuManagement && <>
             <FiltersBar
                 className="products-toolbar"
+                leadingActionBeforeSearch
                 leadingAction={!showMenuManagement && <div className="products-bulk-toolbar">
                     <FilterDropdown aria-label="Bulk actions" value={bulkAction} onChange={(event) => setBulkAction(event.target.value)}>
                         <option value="">Bulk actions</option>
@@ -1952,14 +1977,14 @@ export default function Products({
                                 {!showMenuManagement && bulkEditOpen && <tr className="products-bulk-edit-row"><td colSpan="8">
                                     <div className="products-bulk-edit-panel">
                                         <section className="products-bulk-selected"><h3>Bulk edit · {selectedBulkProductIds.size} products</h3><div className="products-bulk-selected-list">{productGroups.filter(({ product }) => selectedBulkProductIds.has(String(product.id))).map(({ product }) => <div key={product.id}><span>{product.name}</span><button type="button" aria-label={`Remove ${product.name} from bulk edit`} onClick={() => setSelectedBulkProductIds((current) => { const next = new Set(current); next.delete(String(product.id)); return next; })}>×</button></div>)}</div></section>
-                                        <section className="products-bulk-taxonomy"><label className="products-bulk-field">Product brands<select value={bulkEditValues.brand} onChange={(event) => setBulkEditValues((current) => ({ ...current, brand: event.target.value }))}><option value="">No change</option>{[...new Set(productGroups.map(({ product }) => String(product.brand || "").trim()).filter(Boolean))].sort().map((brand) => <option key={brand} value={brand}>{brand}</option>)}</select></label><label className="products-bulk-section-label">Product categories</label><div className="products-bulk-category-list">{categoryFilterOptions.map((option) => <label key={option.id} style={{ paddingLeft: `${8 + option.depth * 16}px` }}><input type="checkbox" checked={bulkEditValues.categoryIds.includes(option.id)} onChange={(event) => setBulkEditValues((current) => ({ ...current, categoryIds: event.target.checked ? [...new Set([...current.categoryIds, option.id])] : current.categoryIds.filter((id) => id !== option.id) }))} /><span>{option.name}</span></label>)}</div><span className="products-bulk-section-label">Product tags</span><div className="products-bulk-category-list products-bulk-tags">{productTagRows.map((tagRow) => { const id = String(tagRow.id ?? tagRow.tag_id ?? ""); const payload = readTagPayload(tagRow); const name = tagRow.name || tagRow.tag_name || tagRow.tagName || payload.tag_name || payload.tagName || payload.name || "Unnamed tag"; return id && <label key={id}><input type="checkbox" checked={bulkEditValues.tagIds.includes(id)} onChange={(event) => setBulkEditValues((current) => ({ ...current, tagIds: event.target.checked ? [...new Set([...current.tagIds, id])] : current.tagIds.filter((tagId) => tagId !== id) }))} /><span>{name}</span></label>; })}{!productTagRows.length && <span className="products-bulk-empty-tags">No product tags configured for this store.</span>}</div></section>
+                                        <section className="products-bulk-taxonomy"><label className="products-bulk-field">Product brands<FilterDropdown aria-label="Product brands" value={bulkEditValues.brand} onChange={(event) => setBulkEditValues((current) => ({ ...current, brand: event.target.value }))}><option value="">No change</option>{[...new Set(productGroups.map(({ product }) => String(product.brand || "").trim()).filter(Boolean))].sort().map((brand) => <option key={brand} value={brand}>{brand}</option>)}</FilterDropdown></label><label className="products-bulk-section-label">Product categories</label><div className="products-bulk-category-list">{categoryFilterOptions.map((option) => <label key={option.id} style={{ paddingLeft: `${8 + option.depth * 16}px` }}><input type="checkbox" checked={bulkEditValues.categoryIds.includes(option.id)} onChange={(event) => setBulkEditValues((current) => ({ ...current, categoryIds: event.target.checked ? [...new Set([...current.categoryIds, option.id])] : current.categoryIds.filter((id) => id !== option.id) }))} /><span>{option.name}</span></label>)}</div><span className="products-bulk-section-label">Product tags</span><div className="products-bulk-category-list products-bulk-tags">{productTagRows.map((tagRow) => { const id = String(tagRow.id ?? tagRow.tag_id ?? ""); const payload = readTagPayload(tagRow); const name = tagRow.name || tagRow.tag_name || tagRow.tagName || payload.tag_name || payload.tagName || payload.name || "Unnamed tag"; return id && <label key={id}><input type="checkbox" checked={bulkEditValues.tagIds.includes(id)} onChange={(event) => setBulkEditValues((current) => ({ ...current, tagIds: event.target.checked ? [...new Set([...current.tagIds, id])] : current.tagIds.filter((tagId) => tagId !== id) }))} /><span>{name}</span></label>; })}{!productTagRows.length && <span className="products-bulk-empty-tags">No product tags configured for this store.</span>}</div></section>
                                         <section className="products-bulk-data">
                                             <h3>Product data</h3>
-                                            <div className="products-bulk-price-controls"><label>Price action<select value={bulkEditValues.priceAction} onChange={(event) => setBulkEditValues((current) => ({ ...current, priceAction: event.target.value }))}><option value="">No change</option><option value="increase-amount">Increase by amount</option><option value="increase-percent">Increase by percentage</option><option value="decrease-amount">Decrease by amount</option><option value="decrease-percent">Decrease by percentage</option></select></label><input aria-label="Price change amount" type="number" min="0" step="0.01" value={bulkEditValues.price} onChange={(event) => setBulkEditValues((current) => ({ ...current, price: event.target.value }))} placeholder={bulkEditValues.priceAction ? "Amount" : "No change"} disabled={!bulkEditValues.priceAction} /></div>
+                                            <div className="products-bulk-price-controls"><label>Price action<FilterDropdown aria-label="Price action" value={bulkEditValues.priceAction} onChange={(event) => setBulkEditValues((current) => ({ ...current, priceAction: event.target.value }))}><option value="">No change</option><option value="increase-amount">Increase by amount</option><option value="increase-percent">Increase by percentage</option><option value="decrease-amount">Decrease by amount</option><option value="decrease-percent">Decrease by percentage</option></FilterDropdown></label><input aria-label="Price change amount" type="number" min="0" step="0.01" value={bulkEditValues.price} onChange={(event) => setBulkEditValues((current) => ({ ...current, price: event.target.value }))} placeholder={bulkEditValues.priceAction ? "Amount" : "No change"} disabled={!bulkEditValues.priceAction} /></div>
                                             <label>Sale price<input type="number" min="0" step="0.01" value={bulkEditValues.salePrice} onChange={(event) => setBulkEditValues((current) => ({ ...current, salePrice: event.target.value }))} placeholder="No change" /></label>
-                                            <div className="products-bulk-price-controls"><label>Stock quantity<select value={bulkEditValues.quantityAction} onChange={(event) => setBulkEditValues((current) => ({ ...current, quantityAction: event.target.value }))}><option value="">No change</option><option value="increase">Increase existing stock by</option><option value="decrease">Decrease existing stock by</option></select></label><input aria-label="Stock quantity change amount" type="number" min="0" step="1" value={bulkEditValues.quantity} onChange={(event) => setBulkEditValues((current) => ({ ...current, quantity: event.target.value }))} placeholder={bulkEditValues.quantityAction ? "Quantity" : "No change"} disabled={!bulkEditValues.quantityAction} /></div>
-                                            {[["Tax status", "taxStatus", [["", "No change"], ["taxable", "Taxable"], ["shipping", "Shipping only"], ["none", "None"]]], ["In stock?", "inStock", [["", "No change"], ["yes", "In stock"], ["no", "Out of stock"]]], ["Manage stock?", "manageStock", [["", "No change"], ["yes", "Yes"], ["no", "No"]]]].map(([label, key, options]) => <label key={key}>{label}<select value={bulkEditValues[key]} onChange={(event) => setBulkEditValues((current) => ({ ...current, [key]: event.target.value }))}>{options.map(([value, text], index) => <option key={`${value}-${index}`} value={value}>{text}</option>)}</select></label>)}
-                                            <label>Tax class<select value={bulkEditValues.taxClass} onChange={(event) => setBulkEditValues((current) => ({ ...current, taxClass: event.target.value }))}><option value="">No change</option><option value="__default__">Store default</option>{storeTaxClasses.map((taxClass) => <option key={taxClass.id ?? taxClass.name} value={taxClass.name}>{taxClass.name}{taxClass.rate !== undefined ? ` (${taxClass.rate}%)` : ""}</option>)}</select>{!storeTaxClasses.length && <small>No tax classes are configured for this store.</small>}</label>
+                                            <div className="products-bulk-price-controls"><label>Stock quantity<FilterDropdown aria-label="Stock quantity action" value={bulkEditValues.quantityAction} onChange={(event) => setBulkEditValues((current) => ({ ...current, quantityAction: event.target.value }))}><option value="">No change</option><option value="increase">Increase existing stock by</option><option value="decrease">Decrease existing stock by</option></FilterDropdown></label><input aria-label="Stock quantity change amount" type="number" min="0" step="1" value={bulkEditValues.quantity} onChange={(event) => setBulkEditValues((current) => ({ ...current, quantity: event.target.value }))} placeholder={bulkEditValues.quantityAction ? "Quantity" : "No change"} disabled={!bulkEditValues.quantityAction} /></div>
+                                            {[["Tax status", "taxStatus", [["", "No change"], ["taxable", "Taxable"], ["shipping", "Shipping only"], ["none", "None"]]], ["In stock?", "inStock", [["", "No change"], ["yes", "In stock"], ["no", "Out of stock"]]], ["Manage stock?", "manageStock", [["", "No change"], ["yes", "Yes"], ["no", "No"]]]].map(([label, key, options]) => <label key={key}>{label}<FilterDropdown aria-label={label} value={bulkEditValues[key]} onChange={(event) => setBulkEditValues((current) => ({ ...current, [key]: event.target.value }))}>{options.map(([value, text], index) => <option key={`${value}-${index}`} value={value}>{text}</option>)}</FilterDropdown></label>)}
+                                            <label>Tax class<FilterDropdown aria-label="Tax class" value={bulkEditValues.taxClass} onChange={(event) => setBulkEditValues((current) => ({ ...current, taxClass: event.target.value }))}><option value="">No change</option><option value="__default__">Store default</option>{storeTaxClasses.map((taxClass) => <option key={taxClass.id ?? taxClass.name} value={taxClass.name}>{taxClass.name}{taxClass.rate !== undefined ? ` (${taxClass.rate}%)` : ""}</option>)}</FilterDropdown>{!storeTaxClasses.length && <small>No tax classes are configured for this store.</small>}</label>
                                         </section>
                                         <footer><SecondaryButton onClick={() => setBulkEditOpen(false)}>Cancel</SecondaryButton><PrimaryButton onClick={applyBulkEdit} disabled={bulkBusy || !bulkEditHasChanges}>{bulkBusy ? "Updating…" : "Update"}</PrimaryButton></footer>
                                     </div>
@@ -2027,7 +2052,7 @@ export default function Products({
                                             })}
                                             onSelect={setSelectedProduct}
                                             onEdit={(item) => { setActionProduct(item); setProductAction("edit"); }}
-                                            onDelete={(item) => { setActionProduct(item); setProductAction("delete"); }}
+                                            onDelete={(item) => { setDeleteProductError(""); setDeleteProductTarget(item); }}
                                             selected={selectedBulkProductIds.has(String(product.id))}
                                             onToggleSelected={() => setSelectedBulkProductIds((current) => { const next = new Set(current); const id = String(product.id); if (next.has(id)) next.delete(id); else next.add(id); return next; })}
                                         />
@@ -2177,6 +2202,16 @@ export default function Products({
             />
 
             </>}
+
+            <DeleteConfirmationDialog
+                isOpen={Boolean(deleteProductTarget)}
+                title="Delete product?"
+                message={deleteProductTarget ? `Delete “${deleteProductTarget.name || "this product"}” from this store catalog?` : ""}
+                busy={deleteProductBusy}
+                error={deleteProductError}
+                onCancel={() => { if (!deleteProductBusy) { setDeleteProductTarget(null); setDeleteProductError(""); } }}
+                onConfirm={confirmDeleteProduct}
+            />
 
         </div>
     );

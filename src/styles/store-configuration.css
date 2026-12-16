@@ -883,7 +883,7 @@ body:has(.store-workspace-page),
    ========================================================= */
 
 .fast-keys-panel {
-  padding: 24px;
+  padding: 10px !important;
   min-width: 0;
 }
 

@@ -4,6 +4,7 @@ import { listMerchants } from "../api/merchants";
 import { useAuth } from "../auth/AuthContext";
 import Pagination from "../components/Pagination";
 import ListActions from "../components/ListActions";
+import { PrimaryButton, SecondaryButton } from "../components/Buttons";
 import FiltersBar from "../components/FiltersBar";
 import FilterDropdown from "../components/FilterDropdown";
 import CustomDateRange from "../components/CustomDateRange";
@@ -1464,11 +1465,11 @@ function SubscriptionDetails({ merchant, onBack, onChangePlan, canChangePlan = t
 
         </div>
 
-        <button className="subscription-change-plan-button" onClick={onChangePlan}>
+        <PrimaryButton className="subscription-change-plan-button" onClick={onChangePlan}>
 
           <ArrowLeftRight size={18} />Change Subscription Plan
 
-        </button>
+        </PrimaryButton>
 
       </div>}
 
@@ -1617,14 +1618,13 @@ function ChoosePlan({
           </div>
 
           <div className="flow-bottom-actions choose-plan-actions">
-            <button
+            <PrimaryButton
               type="button"
-              className="primary-flow-button"
               disabled={!selectedPlan || selectedPlan === currentKey || plansLoading || !plans.length}
               onClick={onNext}
             >
               Next
-            </button>
+            </PrimaryButton>
           </div>
         </div>
       </div>
@@ -1777,10 +1777,10 @@ function ConfirmPlanChange({ merchant, plans, selectedPlan, onBack, onNext }) {
           </div>
 
           <div className="flow-bottom-actions confirm-plan-actions">
-            <button type="button" className="secondary-flow-button" onClick={onBack}>Cancel</button>
-            <button type="button" className="primary-flow-button" onClick={onNext}>
+            <SecondaryButton onClick={onBack}>Cancel</SecondaryButton>
+            <PrimaryButton onClick={onNext}>
               Proceed to Payment
-            </button>
+            </PrimaryButton>
           </div>
         </main>
       </div>
@@ -2111,23 +2111,20 @@ function PaymentScreen({
         {paymentError && <div className="payment-error">{paymentError}</div>}
 
         <div className="payment-actions">
-          <button
+          <SecondaryButton
             type="button"
-            className="secondary-flow-button"
             onClick={onBack}
           >
             Back
-          </button>
+          </SecondaryButton>
 
-          <button
+          <PrimaryButton
             type="button"
-            className="primary-flow-button"
             disabled={paymentSubmitting}
             onClick={() => onSubmit({ agreementPrice: amount, tax, totalDueToday })}
           >
-            <Lock size={16} />
             {paymentSubmitting ? "Processing…" : `Pay ${formatPrice(totalDueToday, currency)}`}
-          </button>
+          </PrimaryButton>
         </div>
 
       </div>
@@ -2229,9 +2226,9 @@ function PaymentSuccess({
             <CircleCheck size={18} />
             <span>The merchant can now use the features of the {planName(next)}.</span>
           </div>
-          <button type="button" className="primary-flow-button success-back-button" onClick={onBack}>
+          <PrimaryButton type="button" onClick={onBack}>
             <ArrowLeft size={17} />Back to Subscription Details
-          </button>
+          </PrimaryButton>
         </main>
       </div>
     </section>

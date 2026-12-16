@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { api } from "../api/http";
+import { normalizeCatalog, productsApi } from "../api/products";
 import { getStoreCategories, readCategoryPayload } from "../api/categories";
 import { formatCurrency } from "../utils/currency";
 import ListActions from "../components/ListActions";
@@ -167,8 +168,8 @@ function DynamicPricing({ storeId: storeIdProp, store, embedded = false }) {
     let active = true;
     setProductLoading(true);
     const timer = setTimeout(() => {
-      api.get(`${pricingPath(storeId)}/products?search=${encodeURIComponent(targetSearch)}`)
-        .then((items) => { if (active) { setProductOptions(Array.isArray(items) ? items : []); setCatalogError(""); } })
+      productsApi.getAllCatalog(storeId, { search: targetSearch })
+        .then((response) => { if (active) { setProductOptions(normalizeCatalog(response).products); setCatalogError(""); } })
         .catch((error) => { if (active) setCatalogError(error.message || "Unable to search products."); })
         .finally(() => { if (active) setProductLoading(false); });
     }, targetSearch ? 250 : 0);
@@ -192,7 +193,7 @@ function DynamicPricing({ storeId: storeIdProp, store, embedded = false }) {
   }, [editorOpen, storeId, form.targetType]);
 
   const targets = useMemo(() => form.targetType === "product" ? productOptions : flattenCategories(catalog.categories), [catalog, form.targetType, productOptions]);
-  const visibleTargets = useMemo(() => form.targetType === "product" ? targets.slice(0, 10) : targets.filter((item) => item.name?.toLowerCase().includes(targetSearch.toLowerCase())).slice(0, 10), [form.targetType, targets, targetSearch]);
+  const visibleTargets = useMemo(() => form.targetType === "product" ? targets : targets.filter((item) => item.name?.toLowerCase().includes(targetSearch.toLowerCase())).slice(0, 10), [form.targetType, targets, targetSearch]);
   const selectedTarget = targets.find((item) => String(item.id) === String(form.targetId)) || (form.targetId && form.targetName ? { id: form.targetId, name: form.targetName, price: form.targetPrice } : null);
   const startCreate = () => { setEditingId(null); setForm(blank()); setSearch(""); setTargetSearch(""); setNotice(""); };
   const startEdit = (item) => {
@@ -323,6 +324,7 @@ function DynamicPricing({ storeId: storeIdProp, store, embedded = false }) {
               placeholder="Select product"
               searchable
               placement="below"
+              maxMenuHeight={400}
               searchPlaceholder="Search products..."
               emptyMessage={productLoading ? "Loading products..." : "No products found."}
               onSearch={setTargetSearch}
@@ -364,7 +366,7 @@ function DynamicPricing({ storeId: storeIdProp, store, embedded = false }) {
       onClear={() => { setSearch(""); setStatusFilter("all"); setScheduleFilter("all"); setCurrentPage(1); }}
     />
       <div className="dynamic-pricing-table-wrapper"><table className="dynamic-pricing-table"><thead><tr><th>Applies to</th><th>Schedule</th><th>Rules</th><th>Status</th><th>Created At</th><th>Updated At</th><th>Actions</th></tr></thead><tbody>
-        {paginatedRules.map((item) => <tr key={item.id}><td>{item.targetType === "category" ? "Category" : "Product"}: {item.targetName}</td><td>{item.scheduleType === "date" ? "Date range based" : "Day wise"}</td><td>{item.scheduleType === "date" ? item.dateRules?.length || 0 : item.typeRules?.length || 0}</td><td><StatusBadge status={pricingStatus(item)} /></td><td><PricingTimestamp value={item.createdAt} /></td><td><PricingTimestamp value={item.updatedAt} /></td><td className="dynamic-row-actions"><ListActions onView={() => setViewingRule(item)} onEdit={item.isDeleted ? undefined : () => startEdit(item)} onActivate={item.isDeleted ? () => setStatus(item.id, true) : undefined} onDelete={item.isDeleted ? undefined : () => requestDeactivation(item)} viewLabel={`View ${item.targetName || "dynamic price"}`} editLabel="Edit dynamic price" activateLabel="Activate dynamic price" deleteLabel="Deactivate dynamic price" /></td></tr>)}
+        {paginatedRules.map((item) => <tr key={item.id}><td> {item.targetName}</td><td>{item.scheduleType === "date" ? "Date range based" : "Day wise"}</td><td>{item.scheduleType === "date" ? item.dateRules?.length || 0 : item.typeRules?.length || 0}</td><td><StatusBadge status={pricingStatus(item)} /></td><td><PricingTimestamp value={item.createdAt} /></td><td><PricingTimestamp value={item.updatedAt} /></td><td className="dynamic-row-actions"><ListActions onView={() => setViewingRule(item)} onEdit={item.isDeleted ? undefined : () => startEdit(item)} onActivate={item.isDeleted ? () => setStatus(item.id, true) : undefined} onDelete={item.isDeleted ? undefined : () => requestDeactivation(item)} viewLabel={`View ${item.targetName || "dynamic price"}`} editLabel="Edit dynamic price" activateLabel="Activate dynamic price" deleteLabel="Deactivate dynamic price" /></td></tr>)}
         {!filteredRules.length && <tr><td className="dynamic-pricing-empty" colSpan="7"><strong>{rules.length ? "No matching dynamic prices" : "No dynamic prices yet"}</strong><p>{rules.length ? "Try another status or search term." : "Create a dynamic price to configure product or category schedules."}</p></td></tr>}
       </tbody></table></div>
       <Pagination currentPage={currentPage} totalPages={totalPages} totalItems={filteredRules.length} pageSize={pageSize}
@@ -409,7 +411,7 @@ function RuleSection({ rows, kind, onChange, onAdd, onRemove, currency, symbol, 
   return <div className="dynamic-inline-rule-list">{rows.map((row, index) => <div className="dynamic-inline-rule" key={index}>
       {index > 0 && <button className="dynamic-remove-rule" type="button" onClick={() => onRemove(index)}><i className="bi bi-trash" /> Remove rule</button>}
       <div className="dynamic-pricing-rule-fields">
-        {kind === "typeRules" ? <label className="dynamic-pricing-field"><span>Type (day) <b>*</b></span><select value={row.day} onChange={(e) => onChange(kind, index, "day", e.target.value)}>{days.map((day) => <option key={day}>{day}</option>)}</select></label> : <>
+        {kind === "typeRules" ? <label className="dynamic-pricing-field"><span>Type (day) <b>*</b></span><FilterDropdown aria-label="Type (day)" required value={row.day} onChange={(e) => onChange(kind, index, "day", e.target.value)}>{days.map((day) => <option key={day} value={day}>{day}</option>)}</FilterDropdown></label> : <>
           <div className="dynamic-pricing-field"><span>Start Day <b>*</b></span><CalendarField label="Start Day" value={row.startDay} showLabel={false} onChange={(value) => onChange(kind, index, "startDay", value)} /></div>
           <div className="dynamic-pricing-field"><span>End Day <b>*</b></span><CalendarField label="End Day" value={row.endDay} showLabel={false} onChange={(value) => onChange(kind, index, "endDay", value)} /></div>
         </>}
@@ -417,7 +419,7 @@ function RuleSection({ rows, kind, onChange, onAdd, onRemove, currency, symbol, 
         <label className="dynamic-pricing-field"><span>End Time <b>*</b></span><PricingTimePicker value={row.endTime} onChange={(value) => onChange(kind, index, "endTime", value)} label="End Time" /></label>
         {targetType === "product" && <label className="dynamic-pricing-field"><span>Price (Existing)</span><input value={price(existingPrice, currency, symbol)} disabled readOnly /></label>}
         {targetType === "product" && <label className="dynamic-pricing-field"><span>Dynamic price type <b>*</b></span><FilterDropdown aria-label="Dynamic price type" required value={row.priceType || "fixed"} onChange={(e) => onChange(kind, index, "priceType", e.target.value)}><option value="fixed">Fixed</option><option value="percentage">Percentage</option></FilterDropdown></label>}
-        {(targetType === "category" || (row.priceType || "fixed") === "percentage") && <label className="dynamic-pricing-field"><span>Change direction <b>*</b></span><select value={row.changeDirection || "increase"} onChange={(e) => onChange(kind, index, "changeDirection", e.target.value)}><option value="increase">Increase</option><option value="decrease">Decrease</option></select></label>}
+        {(targetType === "category" || (row.priceType || "fixed") === "percentage") && <label className="dynamic-pricing-field"><span>Change direction <b>*</b></span><FilterDropdown aria-label="Change direction" required value={row.changeDirection || "increase"} onChange={(e) => onChange(kind, index, "changeDirection", e.target.value)}><option value="increase">Increase</option><option value="decrease">Decrease</option></FilterDropdown></label>}
         <label className="dynamic-pricing-field"><span>{targetType === "category" || (row.priceType || "fixed") === "percentage" ? "Change (%)" : "New price"} <b>*</b></span><input type="number" min="0" max={(targetType === "category" || (row.priceType || "fixed") === "percentage") && row.changeDirection === "decrease" ? "100" : undefined} step="0.01" required value={row.dynamicPrice} onChange={(e) => onChange(kind, index, "dynamicPrice", e.target.value)} placeholder="0.00" />{priceError(existingPrice, row, targetType) && <small className="dynamic-price-error" role="alert">{priceError(existingPrice, row, targetType)}</small>}</label>
         {targetType === "product" && (row.priceType || "fixed") === "percentage" && <label className="dynamic-pricing-field"><span>New price</span><input value={effectiveRulePrice(existingPrice, row, currency, symbol)} disabled readOnly /></label>}
         {targetType === "product" && <label className="dynamic-pricing-field"><span>Changed amount</span><input value={changedRuleAmount(existingPrice, row, currency, symbol)} disabled readOnly /></label>}

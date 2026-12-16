@@ -155,7 +155,7 @@
     overflow-y: auto;
 }
 
-@media (max-width: 991px) {
+@media (max-width: 850px) {
     #pch-new.pch-editing > .pch-layout {
         grid-template-columns: minmax(0, 1fr);
         grid-template-rows: fit-content(40%) minmax(0, 1fr);
@@ -250,27 +250,11 @@
 
 #pch-new .pch-rail button.pch-current {
     border-color: #c4b9ff;
-    background: #e7e1ff;
+    background: #f3efff;
     color: #5143bc;
     border-radius: 9px;
 }
 
-#pch-new .pch-rail button.pch-current:hover:not(:disabled) {
-    border-color: #c4b9ff;
-    background: #e7e1ff;
-    color: #5143bc;
-    box-shadow: none;
-}
-
-#pch-new .pch-rail button.pch-current:hover .pch-number {
-    border-color: #5937e8;
-    background: #5937e8;
-    color: #fff;
-}
-
-#pch-new .pch-rail button.pch-current:hover .pch-rail-description {
-    color: #8994aa;
-}
 
 #pch-new .pch-rail .pch-number {
     border: 1px solid #dce2ed;
@@ -289,8 +273,8 @@
 }
 
 #pch-new .pch-rail button.pch-current .pch-number {
-    border-color: #5937e8;
-    background: #5937e8;
+    border-color: #5143bc;
+    background: #5143bc;
     color: #fff;
 }
 
@@ -300,7 +284,7 @@
 }
 
 #pch-new .pch-rail button:not(.pch-current) .pch-number {
-    color: #76829a;
+    color: #535860;
 }
 
 #pch-new .pch-rail button:not(.pch-current) .pch-number.pch-complete {
@@ -1246,7 +1230,7 @@
     }
 }
 
-@media (max-width: 991px) {
+@media (max-width: 850px) {
 
     #pch-new .pch-layout {
         grid-template-columns: 1fr;
@@ -2288,13 +2272,13 @@
   overflow: visible;
 }
 
-/* Keep the step rail fixed beside the independently scrolling form content. */
+/* Keep the step rail aligned with the top of the merchant form workspace. */
 #pch-new.pch-merchant-one-page > .pch-layout > aside {
-  position: sticky;
-  top: 62px;
-  align-self: start;
-  height: calc(100dvh - 62px);
-  max-height: calc(100dvh - 62px);
+  position: static;
+  top: auto;
+  align-self: stretch;
+  height: auto;
+  max-height: none;
   overflow: hidden;
 }
 
@@ -2331,14 +2315,14 @@
 
 @media (max-width: 991px) {
   #pch-new.pch-merchant-one-page > .pch-layout > aside {
-    position: sticky;
-    top: 62px;
+    position: static;
+    top: auto;
     height: auto;
     max-height: none;
   }
 }
 
-@media (max-width: 991px) {
+@media (max-width: 850px) {
   #pch-new.pch-merchant-one-page > .pch-layout {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -3516,14 +3500,14 @@
   background: transparent;
 }
 
-/* The rail stays fixed in place and never creates its own scroll area. */
+/* The rail aligns with the form workspace and never creates its own scroll area. */
 #pch-new.pch-merchant-one-page > .pch-layout > aside,
 #pch-new.pch-merchant-one-page.pch-editing > .pch-layout > aside {
-  position: sticky;
-  top: 62px;
-  align-self: start;
-  height: calc(100dvh - 62px);
-  max-height: calc(100dvh - 62px);
+  position: static;
+  top: auto;
+  align-self: stretch;
+  height: auto;
+  max-height: none;
   overflow: hidden !important;
   scrollbar-width: none;
 }
@@ -3535,7 +3519,7 @@
 @media (max-width: 991px) {
   #pch-new.pch-merchant-one-page > .pch-layout > aside,
   #pch-new.pch-merchant-one-page.pch-editing > .pch-layout > aside {
-    top: 62px;
+    top: auto;
     height: auto;
     max-height: none;
   }
@@ -3703,7 +3687,7 @@
   overflow-y: auto;
 }
 
-@media (max-width: 991px) {
+@media (max-width: 850px) {
   #pch-new.pch-step-scroll > .pch-layout {
     grid-template-columns: minmax(0, 1fr);
     grid-template-rows: fit-content(40%) minmax(0, 1fr);
@@ -3750,7 +3734,7 @@
   overflow-y: auto;
 }
 
-@media (max-width: 991px) {
+@media (max-width: 850px) {
   #pch-new.pch-merchant-one-page.pch-editing > .pch-layout {
     grid-template-columns: minmax(0, 1fr);
     grid-template-rows: fit-content(40%) minmax(0, 1fr);

@@ -197,11 +197,6 @@
   background: #f8f7ff;
 }
 
-.sf-sidebar nav button.active {
-  border-color: #06021c;
-  background: var(--sf-purple-soft);
-  color: #5143bc;
-}
 
 .sf-sidebar nav button.complete .sf-step-number {
   color: #fff;
@@ -224,8 +219,8 @@
 }
 
 .sf-sidebar nav button.active .sf-step-number {
-  border-color: var(--sf-purple);
-  background: var(--sf-purple);
+  border-color: #5143bc;
+  background: #5143bc;
   color: #fff;
 }
 
@@ -235,9 +230,9 @@
 
 .sf-sidebar nav strong {
   display: block;
-  font-size: 12px;
+  font-size: 14px;
+  font-weight: 500;
 }
-
 
 .sf-sidebar-foot {
   margin-top: auto;
@@ -1992,12 +1987,11 @@
 .sf-sidebar nav { display: grid; gap: 7px; }
 .sf-sidebar nav button { display: flex; width: 100%; min-height: 59px; align-items: center; gap: 11px; padding: 8px 10px; border: 1px solid transparent; border-radius: 9px; background: transparent; color: #56627a; text-align: left; }
 .sf-sidebar nav button:hover { background: #f8f7ff; }
-.sf-sidebar nav button.active { border-color: #c4b9ff; background: #e7e1ff ; color:#5143bc; }
+.sf-sidebar nav button.active { 
+  border-color: #c4b9ff; background: #f3efff ; color:#5143bc; }
 .sf-sidebar nav button.complete .sf-step-number { color: #fff; background: #16a567; border-color: #16a567; }
 .sf-step-number { display: inline-grid; width: 30px; height: 30px; flex: 0 0 30px; place-items: center; border: 1px solid #dce2ed; border-radius: 50%; background: #fff; color: #76829a; font-size: 12px; font-weight: 700; }
-.sf-sidebar nav button.active .sf-step-number { border-color: var(--sf-purple); background: var(--sf-purple); color: #fff; }
 .sf-sidebar nav button > span:last-child { min-width: 0; }
-.sf-sidebar nav strong { display: block; font-size: 14px; font-weight: 500; }
 .sf-sidebar nav small { display: block; margin-top: 3px; color: #535860; font-size: 11px; line-height: 1.25; }
 .sf-sidebar-foot { margin-top: auto; padding: 20px 10px 0; color: #98a2b5; font-size: 11px; }
 .sf-main { min-width: 0; padding: 24px; }
