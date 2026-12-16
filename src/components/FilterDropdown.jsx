@@ -4,7 +4,7 @@ import "../styles/filter-dropdown.css";
 
 // The noninteractive select retains each screen's existing CSS sizing. Only the
 // overlaid trigger and portalled listbox receive user interaction.
-export default function FilterDropdown({ children, value, defaultValue, onChange, onSearch, disabled, renderFooter, triggerIcon, preserveToolbarLayout = false, placeholder, searchable = false, searchPlaceholder = "Search...", emptyMessage = "No options found.", placement = "auto", maxMenuHeight, ...props }) {
+export default function FilterDropdown({ children, value, defaultValue, onChange, onSearch, onOpen, disabled, renderFooter, triggerIcon, preserveToolbarLayout = false, placeholder, searchable = false, searchPlaceholder = "Search...", emptyMessage = "No options found.", placement = "auto", ...props }) {
   const id = useId();
   const nativeRef = useRef(null);
   const triggerRef = useRef(null);
@@ -190,7 +190,7 @@ export default function FilterDropdown({ children, value, defaultValue, onChange
       aria-controls={open ? id : undefined} aria-label={props["aria-label"] || options[0]?.label || "Filter"}
       aria-required={props["aria-required"]}
       onKeyDown={keyDown}
-      onClick={() => { if (open) close(); else { setSearchText(""); setActive(selected >= 0 && !options[selected].disabled ? selected : options.findIndex((option) => !option.disabled && !option.hidden)); setOpen(true); } }}>
+      onClick={() => { if (open) close(); else { onOpen?.(); setSearchText(""); setActive(selected >= 0 && !options[selected].disabled ? selected : options.findIndex((option) => !option.disabled && !option.hidden)); setOpen(true); } }}>
       {triggerIcon}<span>{options[selected]?.label || placeholder || ""}</span>
       {(!preserveToolbarLayout || !triggerStyle.backgroundImage || triggerStyle.backgroundImage === "none") && <i className="bi bi-chevron-down" aria-hidden="true" />}
     </button>;
