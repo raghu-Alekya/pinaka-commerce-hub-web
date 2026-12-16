@@ -236,6 +236,14 @@ export function SafeConfiguration({ value, onSave, onBack }) {
             setError("Open Safe & Safe Drop from a store before saving.");
             return false;
         }
+        if (draft.enabled && !draft.tubes.length) {
+            setError("Please assign at least one denomination for Safe. Tube denomination is required.");
+            return false;
+        }
+        if (draft.enabled && draft.dropEnabled && !draft.drops.length) {
+            setError("Please assign at least one denomination for Safe Drop.");
+            return false;
+        }
         if (draft.enabled && !draft.primarySafe.trim()) { setError("Enter a primary safe."); return; }
         if (draft.enabled && draft.dropEnabled && (![draft.threshold, draft.minimum, draft.maximum].every((amount) => validMoney(amount)) || Number(draft.minimum) > Number(draft.maximum))) {
             setError("Enter positive drop amounts with up to two decimal places. Minimum drop must not exceed maximum drop."); return;
