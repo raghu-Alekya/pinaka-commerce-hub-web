@@ -103,14 +103,12 @@ function lineItemSku(item) {
   const metadataSku = metadata.find((entry) =>
     ["sku", "product_sku", "productsku"].includes(String(entry?.key || "").toLowerCase()),
   )?.value;
-  return item.sku
-    || item.productSku
-    || item.product_sku
-    || item.product?.sku
-    || item.productDetails?.sku
-    || item.product_details?.sku
-    || metadataSku
-    || "";
+  const candidates = [
+    item.sku, item.productSku, item.product_sku,
+    item.product?.sku, item.productDetails?.sku, item.product_details?.sku,
+    metadataSku,
+  ];
+  return candidates.find((value) => value != null && String(value).trim() && !["not provided", "—", "–", "-"].includes(String(value).trim().toLowerCase())) || "";
 }
 
 function productCatalogMap(response) {
@@ -834,7 +832,7 @@ export default function OrderDetail({ embedded = false, orderId: providedOrderId
                 }
                 return {
                   ...item,
-                  sku: item.sku || catalogProduct?.sku || "",
+                  sku: lineItemSku(item) || catalogProduct?.sku || "",
                   originalUnitPrice,
                   discountedUnitPrice,
                 };

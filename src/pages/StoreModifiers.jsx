@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { api } from "../api/http";
 import { flattenMenuCategories, modifierData, modifierGroupsApi, modifiersApi } from "../api/storeModifiers";
+import MoneyInput from "../components/MoneyInput";
 import "../styles/store-menu.css";
 
 const modifierPlatforms = ["OrderOut", "POS", "Kiosk", "Online"];
@@ -93,7 +94,7 @@ export default function StoreModifiers({ storeId }) {
       <form className="store-menu-panel" onSubmit={save}>
         <h3>{editingId ? "Edit" : "Add new"} {kind === "groups" ? "modifier group" : "modifier"}</h3>
         <label>Name <input required maxLength={255} value={form.name} onChange={(event) => setForm({ ...form, name: event.target.value })} /></label>
-        {kind === "modifiers" && <label>Price <input required type="number" min="0" step="0.01" value={form.price} onChange={(event) => setForm({ ...form, price: event.target.value })} /></label>}
+        {kind === "modifiers" && <label>Price <MoneyInput required min="0" step="0.01" value={form.price} onChange={(event) => setForm({ ...form, price: event.target.value })} /></label>}
         <label className="store-menu-check"><input type="checkbox" checked={form.is_available} onChange={(event) => setForm({ ...form, is_available: event.target.checked })} /> Is available</label>
         <label className="store-menu-check"><input type="checkbox" checked={form.is_online} onChange={(event) => setForm({ ...form, is_online: event.target.checked })} /> Show online</label>
         <fieldset><legend>Available on platforms</legend>{modifierPlatforms.map((platform) => <label className="store-menu-check" key={platform}><input type="checkbox" checked={(form.platforms || []).includes(platform.toLowerCase())} onChange={() => setForm({ ...form, platforms: toggle(form.platforms || [], platform.toLowerCase()) })} /> {platform}</label>)}</fieldset>

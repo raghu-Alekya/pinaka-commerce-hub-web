@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import MoneyInput from "../../../components/MoneyInput";
 import { PrimaryButton, SecondaryButton } from "../../../components/Buttons";
 import { ApiError } from "../../../api/http";
 import {
@@ -179,8 +180,7 @@ export function OpeningBalanceSettings() {
 
                             <span>{currencySymbol}</span>
 
-                            <input
-                                type="number"
+                            <MoneyInput
                                 min="0"
                                 step="0.01"
                                 value={
@@ -213,8 +213,7 @@ export function OpeningBalanceSettings() {
 
                             <span>{currencySymbol}</span>
 
-                            <input
-                                type="number"
+                            <MoneyInput
                                 min="0"
                                 step="0.01"
                                 value={

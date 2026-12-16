@@ -1,4 +1,5 @@
 import { formatCurrency } from "../utils/currency";
+import MoneyInput from "../components/MoneyInput";
 import "../styles/menu-product-picker.css";
 
 function categoryIcon(name = "") {
@@ -59,10 +60,10 @@ export default function MenuProductPicker({ groups, categoryProducts, onTogglePr
     const attachedGroups = availableModifierGroupsForProduct(id, node.productModifierCategoryIds[id] || [node.key]);
     return <article className="menu-product-picker-product" key={`${node.key}:${id}`}>
       <div className="menu-product-picker-product-row"><label><input type="checkbox" checked={assigned} onChange={(event) => onToggleProduct(node, event.target.checked, id)} /><span><strong>{product.name}</strong><b>{formatCurrency(product.price, store?.currency, store?.currencySymbol)}</b></span></label></div>
-      {assigned && <div className="menu-product-picker-details"><label className="menu-product-picker-price">Menu price <input type="number" min="0" step="0.01" value={productPrices[id] ?? ""} placeholder={String(product.price ?? "0")} onChange={(event) => onProductPriceChange(id, event.target.value)} /></label>
+      {assigned && <div className="menu-product-picker-details"><label className="menu-product-picker-price">Menu price <MoneyInput min="0" step="0.01" value={productPrices[id] ?? ""} onChange={(event) => onProductPriceChange(id, event.target.value)} /></label>
         {attachedGroups.map((group) => <div className="restaurant-menu-product-modifiers" key={group.id}><strong>{group.name}</strong><div className="menu-product-picker-modifier-list">{group.modifiers.length ? group.modifiers.map((modifier) => {
           const data = modifier.jsonData ?? modifier.json_data ?? {};
-          return <label className="menu-product-picker-price" key={modifier.id}>{data.name}<input type="number" min="0" step="0.01" value={modifierPrices[String(modifier.id)] ?? ""} placeholder={String(data.price ?? "0")} onChange={(event) => onModifierPriceChange(String(modifier.id), event.target.value)} /></label>;
+          return <label className="menu-product-picker-price" key={modifier.id}>{data.name}<MoneyInput min="0" step="0.01" value={modifierPrices[String(modifier.id)] ?? ""} onChange={(event) => onModifierPriceChange(String(modifier.id), event.target.value)} /></label>;
         }) : <span>No available modifiers</span>}</div></div>)}</div>}
     </article>;
   };
