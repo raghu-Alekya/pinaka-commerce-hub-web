@@ -298,7 +298,7 @@ export default function Orders({
   // current page again in the browser.
   const totalItems = orderTotal;
   const totalPages = Math.max(1, Math.ceil(totalItems / pageSize));
-  const paginatedOrders = filteredOrders;
+  const paginatedOrders = orders;
   const retainStoreOrdersWhileLoading = Boolean(selectedStore && loading && orders.length);
 
   const completedCount = statusCounts.completed;
@@ -503,9 +503,9 @@ export default function Orders({
 
       <div className="orders-summary">
         <SummaryCard icon="bi-bag-fill" tone="purple" label="Total Orders" value={totalOrderCount} meta="Live Records" metaTone="positive" />
-        <SummaryCard icon="bi-check-circle-fill" tone="green" label="Completed" value={completedCount} meta={`${completedPercentage}% of filtered orders`} metaTone="success" />
+        <SummaryCard icon="bi-check-circle-fill" tone="green" label="Completed Orders" value={completedCount} meta={`${completedPercentage}% of filtered orders`} metaTone="success" />
         <SummaryCard icon="bi-arrow-counterclockwise" tone="red" label="Refunded Orders" value={refundedCount} meta="Live Records" metaTone="info" />
-        <SummaryCard icon="bi-x-circle-fill" tone="orange" label="Cancelled" value={cancelledCount} meta="Live Records" metaTone="warning" />
+        <SummaryCard icon="bi-x-circle-fill" tone="orange" label="Cancelled Orders" value={cancelledCount} meta="Live Records" metaTone="warning" />
       </div>
 
       <div className={`orders-card ${!embedded ? "orders-standalone-card" : ""} w-full max-w-full min-w-0 overflow-hidden`} aria-busy={loading}>
