@@ -2600,8 +2600,7 @@ function ProductRow({
             <td>
 
                 <span className="category-chip">
-                    {product.category ||
-                        "Uncategorized"}
+                    {(product.categoryNames?.length ? product.categoryNames : [product.category || "Uncategorized"]).join(", ")}
                 </span>
 
             </td>
