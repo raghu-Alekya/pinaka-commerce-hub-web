@@ -60,6 +60,13 @@ function formatVariantAttributes(attributes) {
   return "";
 }
 
+function variantOptionName(attributes) {
+  if (!Array.isArray(attributes)) return "";
+  return attributes.map((attribute) => displayText(
+    typeof attribute === "string" ? attribute : attribute?.option ?? attribute?.value ?? attribute?.displayValue ?? attribute?.display_value,
+  )).filter(Boolean).join(", ");
+}
+
 function variantDetails(row, product = {}) {
   const variation = row.variationDetails ?? row.variation_details ?? row.productVariation ?? row.product_variation
     ?? row.itemVariation ?? row.item_variation ?? row.variation ?? row.variant ?? row.productVariant ?? row.product_variant
@@ -97,20 +104,56 @@ function removeParentPrefix(parentName, variantName) {
 }
 
 function productIdentifiers(product) {
+  const payload = parseCatalogValue(product.payload);
+  const productData = payload && typeof payload === "object" && !Array.isArray(payload) ? payload : {};
   return [
     product.id, product.uuid, product.productId, product.product_id, product.productUuid,
     product.product_uuid, product.storeProductId, product.store_product_id,
     product.wordpressId, product.wordpress_id,
+    product.externalId, product.external_id,
+    productData.id, productData.wordpressId, productData.wordpress_id,
+    productData.externalId, productData.external_id,
+    // Catalog APIs may expose variation IDs under their own field names
+    // instead of `id`; void events still send that ID as `item_id`.
+    product.variantId, product.variant_id, product.variationId, product.variation_id,
+    product.itemId, product.item_id,
   ].filter((value) => value !== undefined && value !== null && String(value).trim()).map(String);
+}
+
+function parseCatalogValue(value) {
+  if (typeof value !== "string") return value;
+  try { return JSON.parse(value); } catch { return value; }
+}
+
+function expandCatalogProducts(products) {
+  return products.map((product) => {
+    const payload = parseCatalogValue(product.payload);
+    const expanded = payload && typeof payload === "object" && !Array.isArray(payload)
+      ? { ...payload, ...product }
+      : { ...product };
+    const variations = parseCatalogValue(expanded.variations);
+    expanded.variations = Array.isArray(variations) ? variations.map((variation) => {
+      const variationPayload = parseCatalogValue(variation?.payload);
+      const mergedVariation = variationPayload && typeof variationPayload === "object" && !Array.isArray(variationPayload)
+        ? { ...variationPayload, ...variation }
+        : variation;
+      if (mergedVariation && typeof mergedVariation === "object") {
+        mergedVariation.id ??= mergedVariation.variationId ?? mergedVariation.variation_id
+          ?? mergedVariation.variantId ?? mergedVariation.variant_id;
+      }
+      return mergedVariation;
+    }) : [];
+    return normalizeProduct(expanded);
+  });
 }
 
 function catalogVariantsById(products) {
   const productById = new Map();
-  products.forEach((product) => productIdentifiers(product).forEach((id) => productById.set(id, product)));
+  products.forEach((product) => productIdentifiers(product).forEach((id) => productById.set(id.toLowerCase(), product)));
   const variants = new Map();
   const addVariant = (ids, parentName, name, variantId, parentItemId) => {
     const variantName = removeParentPrefix(parentName, name) || name;
-    ids.forEach((id) => variants.set(id, {
+    ids.forEach((id) => variants.set(id.toLowerCase(), {
       parentItemName: parentName,
       parentItemId,
       variantName,
@@ -120,7 +163,11 @@ function catalogVariantsById(products) {
 
   products.forEach((product) => {
     if (product.parentId) {
-      const parent = productById.get(String(product.parentId));
+      const parentId = typeof product.parentId === "object"
+        ? product.parentId.id ?? product.parentId.uuid ?? product.parentId.wordpressId
+          ?? product.parentId.wordpress_id
+        : product.parentId;
+      const parent = productById.get(String(parentId).toLowerCase());
       if (parent) {
         const name = firstDisplayText(product.name, product.description, product.title)
           || formatVariantAttributes(product.attributes);
@@ -131,9 +178,10 @@ function catalogVariantsById(products) {
     (Array.isArray(product.variations) ? product.variations : []).forEach((rawVariation) => {
       const variation = normalizeProduct(rawVariation);
       const name = firstDisplayText(
-        rawVariation?.name, rawVariation?.variantName, rawVariation?.variant_name,
-        rawVariation?.description, variation.name,
-      ) || formatVariantAttributes(rawVariation?.attributes ?? variation.attributes);
+        rawVariation?.variantName, rawVariation?.variant_name, rawVariation?.name,
+      ) || variantOptionName(rawVariation?.attributes ?? variation.attributes)
+        || firstDisplayText(rawVariation?.description, variation.name)
+        || formatVariantAttributes(rawVariation?.attributes ?? variation.attributes);
       addVariant(
         [...new Set([...productIdentifiers(variation), ...productIdentifiers(rawVariation)])],
         product.name,
@@ -179,8 +227,17 @@ function VoidItems({ store, storeId: storeIdProp }) {
     const loadRows = async () => {
       const allRows = [];
       let nextPage = 1;
+      const catalogPromise = pendingStoreRead(
+        `store-products:${storeId}:all:false`,
+        () => productsApi.getCatalog(storeId),
+      ).then((response) => ({ response }), (error) => ({ error }));
       while (true) {
-        const response = await listVoidItems(storeId, { page: nextPage, perPage: 500, signal: controller.signal });
+        const currentPage = nextPage;
+        const response = await pendingStoreRead(
+          `void-items:${storeId}:${currentPage}:500`,
+          () => listVoidItems(storeId, { page: currentPage, perPage: 500 }),
+        );
+        if (controller.signal.aborted) return;
         const data = Array.isArray(response) ? response
           : Array.isArray(response?.data) ? response.data
             : Array.isArray(response?.data?.data) ? response.data.data
@@ -199,14 +256,13 @@ function VoidItems({ store, storeId: storeIdProp }) {
       let variantsById = new Map();
       let productsById = new Map();
       try {
-        const catalogResponse = await pendingStoreRead(
-          `store-products:${storeId}:all:false`,
-          () => productsApi.getCatalog(storeId),
-        );
+        const catalogResult = await catalogPromise;
+        if (catalogResult.error) throw catalogResult.error;
+        const catalogResponse = catalogResult.response;
         if (catalogResponse?.success === false) {
           throw new Error(catalogResponse.message || "Unable to load the store product catalog.");
         }
-        const catalogProducts = normalizeCatalog(catalogResponse).products;
+        const catalogProducts = expandCatalogProducts(normalizeCatalog(catalogResponse).products);
         variantsById = catalogVariantsById(catalogProducts);
         productsById = catalogProductsById(catalogProducts);
       } catch (error) {
@@ -218,15 +274,38 @@ function VoidItems({ store, storeId: storeIdProp }) {
         const product = row.product ?? row.productDetails ?? row.product_details ?? {};
         const parent = row.parentItem ?? row.parent_item ?? row.parentProduct ?? row.parent_product ?? row.parent;
         const itemId = row.itemId ?? row.item_id;
-        const catalogVariant = variantsById.get(String(itemId ?? "").toLowerCase());
+        const eventItemName = firstDisplayText(row.itemName, row.item_name, row.productName, row.product_name);
+        const rowVariantId = row.variantId ?? row.variant_id ?? row.variationId ?? row.variation_id;
         const catalogProduct = productsById.get(String(itemId ?? "").toLowerCase());
-        const catalogSaysSimple = String(catalogProduct?.type ?? catalogProduct?.productType ?? catalogProduct?.product_type ?? "").toLowerCase() === "simple";
-        const parentItemId = catalogSaysSimple ? null : catalogVariant?.parentItemId ?? row.parentItemId ?? row.parent_item_id ?? row.parentId ?? row.parent_id;
+        const catalogVariantById = [rowVariantId, itemId]
+          .filter((id) => id != null && String(id).trim())
+          .map((id) => variantsById.get(String(id).toLowerCase()))
+          .find(Boolean);
+        const catalogProductParentId = catalogProduct?.parentId && typeof catalogProduct.parentId === "object"
+          ? catalogProduct.parentId.id ?? catalogProduct.parentId.uuid ?? catalogProduct.parentId.wordpressId
+            ?? catalogProduct.parentId.wordpress_id
+          : catalogProduct?.parentId;
+        const catalogProductParent = catalogProductParentId == null
+          ? null : productsById.get(String(catalogProductParentId).toLowerCase());
+        const catalogProductVariant = catalogProductParentId != null ? {
+          parentItemName: catalogProductParent?.name,
+          parentItemId: catalogProductParent?.id ?? catalogProductParentId,
+          variantName: removeParentPrefix(catalogProductParent?.name,
+            firstDisplayText(catalogProduct.name, catalogProduct.description, catalogProduct.title)
+              || formatVariantAttributes(catalogProduct.attributes)),
+          variantId: catalogProduct.id,
+        } : null;
+        const catalogVariant = catalogVariantById || catalogProductVariant;
+        const rowParentItemId = row.parentItemId ?? row.parent_item_id ?? row.parentId ?? row.parent_id;
+        const catalogSaysSimple = !catalogVariant && rowParentItemId == null && Boolean(catalogProduct);
+        const parentItemId = catalogSaysSimple ? null : catalogVariant?.parentItemId
+          ?? rowParentItemId;
+        const catalogParent = parentItemId == null ? null : productsById.get(String(parentItemId).toLowerCase());
         const parentItemName = catalogSaysSimple
           ? firstDisplayText(catalogProduct.name, catalogProduct)
           : firstDisplayText(
           row.parentItemName, row.parent_item_name, row.parentProductName, row.parent_product_name,
-          parent, catalogVariant?.parentItemName, row.itemName, row.item_name, row.productName, row.product_name, product,
+          catalogVariant?.parentItemName, catalogParent?.name, parent,
         );
         const variant = variantDetails(row, product);
         const variantName = !catalogSaysSimple && (removeParentPrefix(parentItemName, variant.variantName)
@@ -239,7 +318,9 @@ function VoidItems({ store, storeId: storeIdProp }) {
           shiftName: row.shiftName ?? row.shift_name,
           parentItemId,
           itemId,
-          itemName: parentItemName,
+          // The event name is the API-provided fallback for rows whose product
+          // is no longer resolvable in the current catalog.
+          itemName: parentItemName || eventItemName || (itemId ? `Product unavailable (${itemId})` : "Product unavailable"),
           parentItemName,
           variantName,
           variantId: catalogSaysSimple ? null : variant.variantId ?? catalogVariant?.variantId,
