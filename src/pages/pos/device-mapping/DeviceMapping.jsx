@@ -354,4 +354,5 @@ export function DeviceMapping({ onBack }) {
       ] : []}
     />
   </section>;
+  
 }
