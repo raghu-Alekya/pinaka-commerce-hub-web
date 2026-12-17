@@ -533,7 +533,7 @@ export default function MerchantDashboard() {
 
         <article className="merchant-dashboard-card merchant-running-shift">
           <div className="merchant-dashboard-card-heading"><div className="merchant-information-title"><span><i className="bi bi-clock-history" /></span><div><h2>{storeId === "all" ? "Store running shift" : "Running shift"}</h2><p>{storeId === "all" ? "Current shift for the selected store" : "Current cash drawer and staff"}</p></div></div>{storeId !== "all" && <Link to={shiftsHref}>Manage shifts <ChevronRight className="merchant-dashboard-chevron" size={16} strokeWidth={2} aria-hidden="true" /></Link>}</div>
-          {storeId === "all" && stores.length > 0 && <label className="merchant-mini-store-picker"><span>View shifts for</span><select value={shiftStore?.value || ""} onChange={(event) => setShiftStoreId(event.target.value)}>{stores.map((store) => <option key={store.value} value={store.value}>{store.label}</option>)}</select></label>}
+          {storeId === "all" && stores.length > 0 && <label className="merchant-mini-store-picker"><span>View shifts for</span><FilterDropdown aria-label="View shifts for" value={shiftStore?.value || ""} onChange={(event) => setShiftStoreId(event.target.value)}>{stores.map((store) => <option key={store.value} value={store.value}>{store.label}</option>)}</FilterDropdown></label>}
           {activeShift || isDemo ? <>
             <div className="merchant-shift-status"><span className="merchant-live-dot" /> Shift open <span>{isDemo ? "SHIFT-104" : activeShift.id}</span></div>
             <dl>

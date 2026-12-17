@@ -3,7 +3,8 @@ import { uploadStoreMedia } from "../api/media";
 import { allocateId } from "../api/ids";
 import { useLocationOptions } from "../data/useLocationOptions";
 import { phoneDigitLimitForCountry, validatePhoneForCountry } from "../utils/phoneValidation";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
 import PhoneInputModule from "react-phone-input-2";
 import "react-phone-input-2/lib/style.css";
@@ -724,6 +725,236 @@ const SelectField = ({
     {error && <small className="sf-field-error" role="alert">{error}</small>}
   </label>
 );
+
+const SCHEDULE_HOURS = ["01", "02", "03", "04", "05", "06", "07", "08", "09", "10", "11", "12"];
+const SCHEDULE_MINUTES = Array.from({ length: 60 }, (_, idx) => String(idx).padStart(2, "0"));
+const SCHEDULE_PERIODS = ["AM", "PM"];
+
+function parseScheduleTime(value) {
+  const match = String(value || "").trim().match(/^([01]\d|2[0-3]):([0-5]\d)$/);
+  if (!match) return null;
+  const h24 = Number(match[1]);
+  return {
+    hour: String(h24 % 12 || 12).padStart(2, "0"),
+    minute: match[2],
+    period: h24 >= 12 ? "PM" : "AM",
+  };
+}
+
+function formatScheduleTime(value) {
+  const parts = parseScheduleTime(value);
+  return parts ? `${parts.hour}:${parts.minute} ${parts.period}` : "--:-- --";
+}
+
+function buildScheduleTime({ hour, minute, period }) {
+  const hour24 = (Number(hour) % 12) + (period === "PM" ? 12 : 0);
+  return `${String(hour24).padStart(2, "0")}:${minute}`;
+}
+
+function ScheduleTimePicker({ value, disabled, onChange, ariaLabel, ariaInvalid }) {
+  const menuId = useId();
+  const triggerRef = useRef(null);
+  const menuRef = useRef(null);
+  const hourColRef = useRef(null);
+  const minuteColRef = useRef(null);
+  const [open, setOpen] = useState(false);
+  const [position, setPosition] = useState(null);
+  const parts = parseScheduleTime(value);
+  const partsRef = useRef(parts);
+  partsRef.current = parts;
+
+  useEffect(() => {
+    if (disabled) setOpen(false);
+  }, [disabled]);
+
+  useLayoutEffect(() => {
+    if (!open) return;
+    const place = () => {
+      const trigger = triggerRef.current;
+      const menu = menuRef.current;
+      if (!trigger || !menu) return;
+      const rect = trigger.getBoundingClientRect();
+      const width = Math.min(Math.max(rect.width, 196), Math.max(160, window.innerWidth - 16));
+      menu.style.width = `${width}px`;
+      const menuHeight = menu.offsetHeight || 268;
+      const below = Math.max(0, window.innerHeight - rect.bottom - 12);
+      const above = Math.max(0, rect.top - 12);
+      const upwards = below < menuHeight && above > below;
+      const maxLeft = Math.max(8, window.innerWidth - width - 8);
+      const left = Math.max(8, Math.min(rect.left, maxLeft));
+      setPosition(
+        upwards
+          ? { width, left, top: "auto", bottom: window.innerHeight - rect.top + 4 }
+          : { width, left, top: rect.bottom + 4, bottom: "auto" },
+      );
+    };
+    place();
+    const onScroll = (event) => {
+      if (!menuRef.current?.contains(event.target)) place();
+    };
+    window.addEventListener("resize", place);
+    window.addEventListener("scroll", onScroll, true);
+    return () => {
+      window.removeEventListener("resize", place);
+      window.removeEventListener("scroll", onScroll, true);
+    };
+  }, [open]);
+
+  useEffect(() => {
+    if (!open) return;
+    const scrollColumn = (col) => {
+      const selected = col?.querySelector('[aria-selected="true"]');
+      if (col && selected) {
+        col.scrollTop = Math.max(0, selected.offsetTop - (col.clientHeight - selected.offsetHeight) / 2);
+      }
+    };
+    const raf = requestAnimationFrame(() => {
+      scrollColumn(hourColRef.current);
+      scrollColumn(minuteColRef.current);
+    });
+    const onPointerOrFocus = (event) => {
+      if (!triggerRef.current?.contains(event.target) && !menuRef.current?.contains(event.target)) {
+        setOpen(false);
+        setPosition(null);
+      }
+    };
+    const onKeyDown = (event) => {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        setOpen(false);
+        setPosition(null);
+        triggerRef.current?.focus();
+      }
+    };
+    document.addEventListener("pointerdown", onPointerOrFocus);
+    document.addEventListener("focusin", onPointerOrFocus);
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      cancelAnimationFrame(raf);
+      document.removeEventListener("pointerdown", onPointerOrFocus);
+      document.removeEventListener("focusin", onPointerOrFocus);
+      document.removeEventListener("keydown", onKeyDown);
+    };
+  }, [open]);
+
+  const close = (restore = true) => {
+    setOpen(false);
+    setPosition(null);
+    if (restore) triggerRef.current?.focus();
+  };
+
+  const selectPart = (patch) => {
+    const base = partsRef.current || { hour: "09", minute: "00", period: "AM" };
+    const next = { ...base, ...patch };
+    partsRef.current = next;
+    onChange(buildScheduleTime(next));
+  };
+
+  return (
+    <>
+      <button
+        type="button"
+        ref={triggerRef}
+        className={`sf-time-trigger${parts ? "" : " is-placeholder"}`}
+        disabled={disabled}
+        aria-label={ariaLabel}
+        aria-invalid={ariaInvalid || undefined}
+        aria-haspopup="dialog"
+        aria-expanded={open}
+        aria-controls={open ? menuId : undefined}
+        onClick={() => {
+          if (open) close(false);
+          else setOpen(true);
+        }}
+      >
+        <span>{formatScheduleTime(value)}</span>
+        <i className="bi bi-clock" aria-hidden="true" />
+      </button>
+      {open && createPortal(
+        <div
+          ref={menuRef}
+          id={menuId}
+          role="dialog"
+          aria-label={ariaLabel}
+          className="pch-filter-menu sf-time-menu"
+          style={position || { visibility: "hidden" }}
+        >
+          <div className="sf-time-grid-head" aria-hidden="true">
+            <span>Hour</span>
+            <span>Min</span>
+            <span>AM/PM</span>
+          </div>
+          <div className="sf-time-grid">
+            <div ref={hourColRef} className="sf-time-col" role="listbox" aria-label={`${ariaLabel} hour`}>
+              {SCHEDULE_HOURS.map((h) => (
+                <button
+                  key={h}
+                  type="button"
+                  role="option"
+                  aria-selected={parts?.hour === h}
+                  className="sf-time-option"
+                  onClick={() => selectPart({ hour: h })}
+                >
+                  {h}
+                </button>
+              ))}
+            </div>
+            <div ref={minuteColRef} className="sf-time-col" role="listbox" aria-label={`${ariaLabel} minute`}>
+              {SCHEDULE_MINUTES.map((m) => (
+                <button
+                  key={m}
+                  type="button"
+                  role="option"
+                  aria-selected={parts?.minute === m}
+                  className="sf-time-option"
+                  onClick={() => selectPart({ minute: m })}
+                >
+                  {m}
+                </button>
+              ))}
+            </div>
+            <div className="sf-time-col sf-time-col-period" role="listbox" aria-label={`${ariaLabel} period`}>
+              {SCHEDULE_PERIODS.map((p) => (
+                <button
+                  key={p}
+                  type="button"
+                  role="option"
+                  aria-selected={parts?.period === p}
+                  className="sf-time-option"
+                  onClick={() => selectPart({ period: p })}
+                >
+                  {p}
+                </button>
+              ))}
+            </div>
+          </div>
+          <div className="sf-time-footer">
+            <button
+              type="button"
+              className="sf-time-footer-btn"
+              disabled={!value}
+              onClick={() => {
+                partsRef.current = null;
+                onChange("");
+                close(true);
+              }}
+            >
+              Clear
+            </button>
+            <button
+              type="button"
+              className="sf-time-footer-btn is-primary"
+              onClick={() => close(true)}
+            >
+              Done
+            </button>
+          </div>
+        </div>,
+        document.body,
+      )}
+    </>
+  );
+}
 
 const Panel = ({ title, subtitle, action, children, className = "" }) => (
   <section className={`sf-panel ${className}`}>
@@ -3419,26 +3650,24 @@ export default function AddStore({ embeddedStep = null, readOnly = false, onEdit
                         </FilterDropdown>
                       </td>
                       <td>
-                        <input
-                          aria-label={`${row.day} opens`}
-                          aria-invalid={invalidStoreFields.has(`${row.day} Schedule`)}
-                          type="time"
+                        <ScheduleTimePicker
+                          ariaLabel={`${row.day} opens`}
+                          ariaInvalid={invalidStoreFields.has(`${row.day} Schedule`)}
                           value={row.open}
                           disabled={row.status === "Closed"}
-                          onChange={(event) =>
-                            updateHours(index, "open", event.target.value)
+                          onChange={(nextValue) =>
+                            updateHours(index, "open", nextValue)
                           }
                         />
                       </td>
                       <td>
-                        <input
-                          aria-label={`${row.day} closes`}
-                          aria-invalid={invalidStoreFields.has(`${row.day} Schedule`)}
-                          type="time"
+                        <ScheduleTimePicker
+                          ariaLabel={`${row.day} closes`}
+                          ariaInvalid={invalidStoreFields.has(`${row.day} Schedule`)}
                           value={row.close}
                           disabled={row.status === "Closed"}
-                          onChange={(event) =>
-                            updateHours(index, "close", event.target.value)
+                          onChange={(nextValue) =>
+                            updateHours(index, "close", nextValue)
                           }
                         />
                       </td>

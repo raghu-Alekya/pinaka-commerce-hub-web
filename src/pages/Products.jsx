@@ -2125,10 +2125,14 @@ export default function Products({
                 code={
                     selectedProduct?.sku
                         ? `SKU: ${selectedProduct.sku}`
-                        : selectedProduct?.id
-                        ? `ID: ${selectedProduct.id}`
                         : ""
                 }
+                secondaryCode={(() => {
+                    const productId = selectedProduct?.id ?? selectedProduct?.product_id ?? selectedProduct?.productId ?? "";
+                    return String(productId).trim()
+                        ? { label: "Product ID", value: productId }
+                        : null;
+                })()}
                 size="compact"
                 hero={
                     selectedProduct

@@ -28,13 +28,14 @@
   outline: none !important;
 }
 
-.add-employee-page .employee-phone-invalid .flag-dropdown {
+.add-employee-page .employee-phone-invalid .flag-dropdown,
+.add-employee-page .employee-phone-invalid .selected-flag {
   border-color: #ef4456 !important;
+  background-color: #fffafb !important;
 }
 
 .add-employee-page .employee-phone-field .react-tel-input,
-.add-employee-page .employee-phone-field .react-tel-input .form-control,
-.add-employee-page .employee-phone-field .react-tel-input .flag-dropdown {
+.add-employee-page .employee-phone-field .react-tel-input .form-control {
   height: 42px !important;
   box-sizing: border-box;
 }
@@ -43,13 +44,6 @@
   max-width: calc(100vw - 32px);
   overflow-x: hidden;
   box-sizing: border-box;
-}
-
-@media (max-width: 640px) {
-  .add-employee-page .employee-phone-field .react-tel-input .country-list {
-    right: 0;
-    left: auto !important;
-  }
 }
 
 

@@ -235,6 +235,8 @@ const findCurrentPlan = (merchant, plans) =>
 
     includedTerminals: merchant?.devices || 0,
 
+    ...(merchant?.hasEmployeeLimit ? { includedEmployees: merchant.employees } : {}),
+
     includedFeatures: merchant?.entitlements || [],
 
   };
@@ -1229,10 +1231,50 @@ const handleDateRangeChange = (value) => {
 
 \======================================== */
 
-function SubscriptionDetails({ merchant, onBack, onChangePlan, canChangePlan = true }) {
+function readEmployeeLimitValue(record) {
+  if (!record || typeof record !== "object") return null;
+  const candidate =
+    record.includedEmployees ??
+    record.included_employees ??
+    record.employees_limit ??
+    record.employeesLimit ??
+    record.employee_limit ??
+    record.employeeLimit ??
+    record.maxEmployeesAllowed ??
+    record.max_employees_allowed ??
+    record.licensedEmployeeCount ??
+    record.includedUsers ??
+    record.included_users;
+  return candidate !== undefined && candidate !== null && candidate !== "" && Number.isFinite(Number(candidate))
+    ? Number(candidate)
+    : null;
+}
+
+function resolveEmployeesAllowed(merchant, plans = []) {
+  if (!merchant) return null;
+  if (merchant.hasEmployeeLimit && Number.isFinite(Number(merchant.employees))) {
+    return Number(merchant.employees);
+  }
+  const direct =
+    readEmployeeLimitValue(merchant.raw) ??
+    readEmployeeLimitValue(merchant.planDetails);
+  if (direct !== null) return direct;
+  const matchedPlan = (Array.isArray(plans) ? plans : []).find(
+    (plan) =>
+      (merchant?.planId && String(plan.id) === String(merchant.planId)) ||
+      planName(plan).toLowerCase() === String(merchant?.plan || "").toLowerCase(),
+  );
+  const fromPlan = readEmployeeLimitValue(matchedPlan);
+  if (fromPlan !== null) return fromPlan;
+  return null;
+}
+
+function SubscriptionDetails({ merchant, plans = [], onBack, onChangePlan, canChangePlan = true }) {
 
 
   if (!merchant) return null;
+
+  const employeesAllowed = resolveEmployeesAllowed(merchant, plans);
 
   const entitlements =
 
@@ -1399,6 +1441,8 @@ function SubscriptionDetails({ merchant, onBack, onChangePlan, canChangePlan = t
             <div className="subscription-information-row"><span>Stores</span><strong>{merchant.stores} allowed</strong></div>
 
             <div className="subscription-information-row"><span>Devices</span><strong>{merchant.devices} allowed</strong></div>
+
+            <div className="subscription-information-row"><span>Employees</span><strong>{employeesAllowed !== null ? `${employeesAllowed} allowed` : "—"}</strong></div>
 
             <div className="subscription-information-row"><span>Pricing</span><strong>{merchant.currency || "USD"} {merchant.price} / {billingLabel}</strong></div>
 
@@ -2790,24 +2834,26 @@ export default function MerchantSubscriptions() {
 
   useEffect(() => {
 
-    if (screen !== "choose") return undefined;
+    if (!["choose", "details"].includes(screen)) return undefined;
+
+    if (screen === "details" && resolveEmployeesAllowed(selectedMerchant, plans) !== null) {
+      return undefined;
+    }
 
     let active = true;
 
-    setPlansLoading(true);
-
-    setPlansError("");
+    if (screen === "choose") {
+      setPlansLoading(true);
+      setPlansError("");
+    }
 
     const storeTypeId = String(selectedMerchant?.storeTypeId || "").trim();
 
-    if (!storeTypeId) {
+    if (!storeTypeId && screen === "choose") {
 
       setPlans([]);
-
       setSelectedPlan("");
-
       setPlansError("This subscription has no store type ID, so plans cannot be filtered.");
-
       setPlansLoading(false);
 
       return () => {
@@ -2824,22 +2870,22 @@ export default function MerchantSubscriptions() {
 
         if (!active) return;
 
-        const matchingPlans = allPlans.filter(
-
-          (plan) => planMatchesStoreType(plan, selectedMerchant)
-
-        );
+        const matchingPlans = storeTypeId
+          ? allPlans.filter((plan) => planMatchesStoreType(plan, selectedMerchant))
+          : allPlans;
 
         setPlans(matchingPlans);
 
-        const current = findCurrentPlan(selectedMerchant, matchingPlans);
+        if (screen === "choose") {
+          const current = findCurrentPlan(selectedMerchant, matchingPlans);
 
-        setSelectedPlan(planKey(current) || selectedMerchant?.planId || "");
+          setSelectedPlan(planKey(current) || selectedMerchant?.planId || "");
 
-        if (matchingPlans.length === 0) {
+          if (matchingPlans.length === 0) {
 
-          setPlansError("No subscription plans are configured for this store type.");
+            setPlansError("No subscription plans are configured for this store type.");
 
+          }
         }
 
       })
@@ -2848,15 +2894,16 @@ export default function MerchantSubscriptions() {
 
         if (!active) return;
 
-        setPlans([]);
-
-        setPlansError(err.message || "Failed to load subscription plans.");
+        if (screen === "choose") {
+          setPlans([]);
+          setPlansError(err.message || "Failed to load subscription plans.");
+        }
 
       })
 
       .finally(() => {
 
-        if (active) setPlansLoading(false);
+        if (active && screen === "choose") setPlansLoading(false);
 
       });
 
@@ -3041,6 +3088,10 @@ export default function MerchantSubscriptions() {
 
         devices: Number(plan.includedTerminals ?? plan.included_terminals ?? selectedMerchant.devices),
 
+        employees: readEmployeeLimitValue(plan) ?? selectedMerchant.employees ?? 0,
+
+        hasEmployeeLimit: readEmployeeLimitValue(plan) !== null || Boolean(selectedMerchant.hasEmployeeLimit),
+
         entitlements: planFeatures(plan),
 
       };
@@ -3080,6 +3131,8 @@ export default function MerchantSubscriptions() {
       <SubscriptionDetails
 
         merchant={selectedMerchant}
+
+        plans={plans}
 
         onBack={() => setScreen("list")}
 

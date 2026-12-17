@@ -238,41 +238,45 @@ export function DeviceMapping({ onBack }) {
   });
   const backToMapped = () => { setView("mapped"); setSelection([]); setError(""); };
 
-  if (view === "picker") return <section className="merchant-vendors mv-create-page mv-existing-page mv-device-picker">
-    <header className="mv-card mv-header">
-      <div><h2>Add Existing Device</h2><p>Choose one or more devices to map to this store.</p></div>
-      <BackButton onClick={backToMapped}>Back to Mapped Devices</BackButton>
+  if (view === "picker") return <section className="pc-screen pos-device-picker-screen">
+    <header className="pc-heading">
+      <div className="pc-heading-title">
+        <div><h2>Add Existing Device</h2><p>Choose one or more devices to map to this store.</p></div>
+      </div>
+      <div className="pc-heading-actions">
+        <BackButton onClick={backToMapped}>Back to Mapped Devices</BackButton>
+      </div>
     </header>
-    <div className="mv-existing-content">
-      {error && <p role="alert" className="mv-error">{error}</p>}
-      <FiltersBar
-        searchValue={search}
-        onSearchChange={(value) => { setSearch(value); setPage(1); }}
-        searchPlaceholder="Search devices by name, code, activation key, type or serial…"
-        filters={[
-          { key: "deviceType", label: "Device type", value: deviceTypeFilter, options: [{ value: "all", label: "All Device Types" }, ...availableTypes.map((value) => ({ value, label: value }))], onChange: (value) => { setDeviceTypeFilter(value); setPage(1); } },
-          { key: "status", label: "Status", value: deviceStatusFilter, options: [{ value: "all", label: "All Statuses" }, { value: "active", label: "Active" }, { value: "inactive", label: "Inactive" }, { value: "online", label: "Online" }, { value: "offline", label: "Offline" }], onChange: (value) => { setDeviceStatusFilter(value); setPage(1); } },
-        ]}
-        onClear={() => { setSearch(""); setDeviceTypeFilter("all"); setDeviceStatusFilter("all"); setPage(1); setSelection([]); }}
-      />
-      <div className="mv-picker-summary"></div>
-      <div className="mv-existing-table-wrap"><table>
-        <thead><tr><th>Select</th><th>Device ID</th><th>Device Code</th><th>Activation Key</th><th>Device Name</th><th>Device Type</th><th>Serial Number</th><th>Status</th><th>Actions</th></tr></thead>
-        <tbody>
-          {pageRows.map((device) => { const selected = selection.includes(String(device.id)); return <tr key={device.id} className={selected ? "mv-row-selected" : ""} aria-selected={selected} onClick={(event) => { if (!event.target.closest("input,button,a,select")) toggleSelection(device.id); }}>
-            <td><input type="checkbox" aria-label={`Select ${device.name}`} checked={selected} onChange={() => toggleSelection(device.id)} /></td>
-            <td>{displayDeviceId(device) || "—"}</td><td>{device.code || device.deviceCode || device.device_code || "—"}</td><td>{device.activationKey || device.device_active_code || device.authorization_code || device.activation_code || "—"}</td><td><strong>{device.name || "—"}</strong></td><td>{device.type || "—"}</td><td>{device.serial || "—"}</td><td><StatusBadge status={device.status || "Active"} /></td>
-            <td><ListActions onView={() => setViewingDevice(device)} viewLabel={`View ${device.name || "device"}`} viewDisabled={savingSelection} /></td>
-          </tr>; })}
-          {!loading && !pageRows.length && <tr><td colSpan="9">No unassigned devices found for this merchant.</td></tr>}
-          {loading && <tr><td colSpan="9" role="status">Loading merchant devices…</td></tr>}
-        </tbody>
-      </table></div>
-      <Pagination currentPage={page} totalPages={pageCount} totalItems={available.length}
-        pageSize={pageSize} onPageChange={setPage} onPageSizeChange={changePageSize}
-        itemLabel="devices" showWhenEmpty pageSizeOptions={[5, 10, 25, 50, 100]} />
-    </div>
-    <footer className="mv-existing-footer"><div className="mv-popup-actions"><SecondaryButton disabled={savingSelection} onClick={backToMapped}>Cancel</SecondaryButton><PrimaryButton disabled={!selection.length || savingSelection} onClick={addSelected}>{savingSelection ? "Saving…" : "Add Selected"}</PrimaryButton></div></footer>
+    {error && <p role="alert" className="pc-error">{error}</p>}
+    <FiltersBar
+      className="pc-list-filters"
+      searchValue={search}
+      onSearchChange={(value) => { setSearch(value); setPage(1); }}
+      searchPlaceholder="Search devices by name, code, activation key, type or serial…"
+      searchAriaLabel="Search unassigned devices"
+      filters={[
+        { key: "deviceType", label: "Device type", value: deviceTypeFilter, options: [{ value: "all", label: "All Device Types" }, ...availableTypes.map((value) => ({ value, label: value }))], onChange: (value) => { setDeviceTypeFilter(value); setPage(1); } },
+        { key: "status", label: "Status", value: deviceStatusFilter, options: [{ value: "all", label: "All Statuses" }, { value: "active", label: "Active" }, { value: "inactive", label: "Inactive" }, { value: "online", label: "Online" }, { value: "offline", label: "Offline" }], onChange: (value) => { setDeviceStatusFilter(value); setPage(1); } },
+      ]}
+      onClear={() => { setSearch(""); setDeviceTypeFilter("all"); setDeviceStatusFilter("all"); setPage(1); setSelection([]); }}
+    />
+    <div className="pc-table-wrap"><table className="pc-table pos-device-picker-table">
+      <caption className="pc-sr-only">Unassigned merchant devices</caption>
+      <thead><tr><th>Select</th><th>Device ID</th><th>Device Code</th><th>Activation Key</th><th>Device Name</th><th>Device Type</th><th>Serial Number</th><th>Status</th><th>Actions</th></tr></thead>
+      <tbody>
+        {pageRows.map((device) => { const selected = selection.includes(String(device.id)); return <tr key={device.id} className={selected ? "mv-row-selected" : ""} aria-selected={selected} style={{ cursor: "pointer" }} onClick={(event) => { if (!event.target.closest("input,button,a,select")) toggleSelection(device.id); }}>
+          <td><input type="checkbox" aria-label={`Select ${device.name}`} checked={selected} onChange={() => toggleSelection(device.id)} /></td>
+          <td>{displayDeviceId(device) || "—"}</td><td>{device.code || device.deviceCode || device.device_code || "—"}</td><td>{device.activationKey || device.device_active_code || device.authorization_code || device.activation_code || "—"}</td><td><strong>{device.name || "—"}</strong></td><td>{device.type || "—"}</td><td>{device.serial || "—"}</td><td><StatusBadge status={device.status || "Active"} /></td>
+          <td><ListActions onView={() => setViewingDevice(device)} viewLabel={`View ${device.name || "device"}`} viewDisabled={savingSelection} /></td>
+        </tr>; })}
+        {!loading && !pageRows.length && <tr><td colSpan="9" className="pc-empty">No unassigned devices found for this merchant.</td></tr>}
+        {loading && <tr><td colSpan="9" className="pc-empty" role="status">Loading merchant devices…</td></tr>}
+      </tbody>
+    </table></div>
+    <Pagination currentPage={page} totalPages={pageCount} totalItems={available.length}
+      pageSize={pageSize} onPageChange={setPage} onPageSizeChange={changePageSize}
+      itemLabel="devices" showWhenEmpty pageSizeOptions={[5, 10, 25, 50, 100]} />
+    <footer className="pc-footer pos-form-actions"><SecondaryButton disabled={savingSelection} onClick={backToMapped}>Cancel</SecondaryButton><PrimaryButton disabled={!selection.length || savingSelection} onClick={addSelected}>{savingSelection ? "Saving…" : "Add Selected"}</PrimaryButton></footer>
     <BentoDetailModal
       open={Boolean(viewingDevice)}
       onClose={() => setViewingDevice(null)}
@@ -301,28 +305,28 @@ export function DeviceMapping({ onBack }) {
     />
   </section>;
 
-  return <section className="merchant-vendors mv-device-mapped-page">
-    <header className="mv-card mv-header pc-heading"><div className="pc-heading-title"><span className="pc-icon"><i className="bi bi-pc-display" aria-hidden="true" /></span><div><h2>Devices</h2><p>These are the devices mapped to this store.</p></div></div><div className="mv-device-header-actions pc-heading-actions"><BackButton onClick={onBack} /><PrimaryButton className="mv-primary" onClick={openPicker}>＋ Add Existing Device</PrimaryButton></div></header>
-    {error && <p role="alert" className="mv-error">{error}</p>}
-    <section className="mv-card mv-device-list-card">
-      <FiltersBar
-        searchValue={mappedSearch}
-        onSearchChange={(value) => { setMappedSearch(value); setMappedPage(1); }}
-        searchPlaceholder="Search devices by name, activation key, type or serial…"
-        filters={[
-          { key: "deviceType", label: "Device type", value: mappedTypeFilter, options: [{ value: "all", label: "All Device Types" }, ...mappedTypes.map((value) => ({ value, label: value }))], onChange: (value) => { setMappedTypeFilter(value); setMappedPage(1); } },
-          { key: "status", label: "Status", value: mappedStatusFilter, options: [{ value: "all", label: "All Statuses" }, { value: "active", label: "Active" }, { value: "inactive", label: "Inactive" }, { value: "online", label: "Online" }, { value: "offline", label: "Offline" }], onChange: (value) => { setMappedStatusFilter(value); setMappedPage(1); } },
-        ]}
-        onClear={() => { setMappedSearch(""); setMappedTypeFilter("all"); setMappedStatusFilter("all"); setMappedPage(1); }}
-      />
-      <div className="mv-scroll"><table><thead><tr><th>Device Code</th><th>Activation Key</th><th>Device ID</th><th>Device Name</th><th>Serial Number</th><th>Device Type</th><th>Actions</th></tr></thead><tbody>
-        {mappedRows.map((device) => <tr key={device.deviceId} style={{ cursor: "pointer" }} onClick={(event) => { if (event.target.closest('button, a, input, select, textarea, label, [role="button"], [contenteditable="true"]')) return; setViewingDevice(device); }}><td>{device.code || "—"}</td><td>{device.activationKey || "—"}</td><td>{displayDeviceId(device) || "—"}</td><td><strong>{device.name || "—"}</strong></td><td>{device.serial || "—"}</td><td>{device.type || "—"}</td><td><ListActions onView={() => setViewingDevice(device)} viewLabel={`View ${device.name || "device"} mapping`} onDelete={() => removeMapping(device)} deleteLabel={`Remove ${device.name || "device"} from this store`} deleteDisabled={deletingMappingId === String(device.deviceId)} /></td></tr>)}
-        {!mappedRows.length && <tr><td colSpan="7">No mapped devices match. Use Add Existing Device to select from merchant devices.</td></tr>}
-      </tbody></table></div>
-      <Pagination currentPage={mappedPage} totalPages={mappedPageCount} totalItems={filteredMappings.length}
-        pageSize={pageSize} onPageChange={setMappedPage} onPageSizeChange={changePageSize}
-        itemLabel="entries" showWhenEmpty pageSizeOptions={[5, 10, 25, 50, 100]} />
-    </section>
+  return <section className="pc-screen pos-device-mapping-screen">
+    <header className="pc-heading"><div className="pc-heading-title"><span className="pc-icon"><i className="bi bi-pc-display" aria-hidden="true" /></span><div><h2>Devices</h2><p>These are the devices mapped to this store.</p></div></div><div className="pc-heading-actions"><BackButton onClick={onBack} /><PrimaryButton onClick={openPicker}>＋ Add Existing Device</PrimaryButton></div></header>
+    {error && <p role="alert" className="pc-error">{error}</p>}
+    <FiltersBar
+      className="pc-list-filters"
+      searchValue={mappedSearch}
+      onSearchChange={(value) => { setMappedSearch(value); setMappedPage(1); }}
+      searchPlaceholder="Search devices by name, activation key, type or serial…"
+      searchAriaLabel="Search mapped devices"
+      filters={[
+        { key: "deviceType", label: "Device type", value: mappedTypeFilter, options: [{ value: "all", label: "All Device Types" }, ...mappedTypes.map((value) => ({ value, label: value }))], onChange: (value) => { setMappedTypeFilter(value); setMappedPage(1); } },
+        { key: "status", label: "Status", value: mappedStatusFilter, options: [{ value: "all", label: "All Statuses" }, { value: "active", label: "Active" }, { value: "inactive", label: "Inactive" }, { value: "online", label: "Online" }, { value: "offline", label: "Offline" }], onChange: (value) => { setMappedStatusFilter(value); setMappedPage(1); } },
+      ]}
+      onClear={() => { setMappedSearch(""); setMappedTypeFilter("all"); setMappedStatusFilter("all"); setMappedPage(1); }}
+    />
+    <div className="pc-table-wrap"><table className="pc-table pos-device-mapping-table"><caption className="pc-sr-only">Devices mapped to this store</caption><thead><tr><th>Device Code</th><th>Activation Key</th><th>Device ID</th><th>Device Name</th><th>Serial Number</th><th>Device Type</th><th>Actions</th></tr></thead><tbody>
+      {mappedRows.map((device) => <tr key={device.deviceId} style={{ cursor: "pointer" }} onClick={(event) => { if (event.target.closest('button, a, input, select, textarea, label, [role="button"], [contenteditable="true"]')) return; setViewingDevice(device); }}><td>{device.code || "—"}</td><td>{device.activationKey || "—"}</td><td>{displayDeviceId(device) || "—"}</td><td><strong>{device.name || "—"}</strong></td><td>{device.serial || "—"}</td><td>{device.type || "—"}</td><td><ListActions onView={() => setViewingDevice(device)} viewLabel={`View ${device.name || "device"} mapping`} onDelete={() => removeMapping(device)} deleteLabel={`Remove ${device.name || "device"} from this store`} deleteDisabled={deletingMappingId === String(device.deviceId)} /></td></tr>)}
+      {!mappedRows.length && <tr><td colSpan="7" className="pc-empty">No mapped devices match. Use Add Existing Device to select from merchant devices.</td></tr>}
+    </tbody></table></div>
+    <Pagination currentPage={mappedPage} totalPages={mappedPageCount} totalItems={filteredMappings.length}
+      pageSize={pageSize} onPageChange={setMappedPage} onPageSizeChange={changePageSize}
+      itemLabel="entries" showWhenEmpty pageSizeOptions={[5, 10, 25, 50, 100]} />
     <BentoDetailModal
       open={Boolean(viewingDevice)}
       onClose={() => setViewingDevice(null)}
