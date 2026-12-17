@@ -162,6 +162,11 @@ export const productsApi = {
         return api.get(`${storeProductsReadPath(storeId)}/${encodeURIComponent(productId)}`, { token });
     },
 
+    getVariations: (storeId, productId, token) => {
+        if (!storeId || !productId) throw new Error("Store and parent product IDs are required to load variations.");
+        return api.get(`/api/v1/store/${encodeURIComponent(storeId)}/products/${encodeURIComponent(productId)}/variations`, { token });
+    },
+
     createProduct: (storeId, payload) => {
         if (!storeId) throw new Error("Store ID is required to create a product.");
         return api.post(storeProductsPath(storeId), toPchProductPayload({ status: "active", catalogVisibility: "visible", ...payload }));

@@ -428,7 +428,6 @@ export default function EditEmployee({ employee: employeeProp, onBack: onBackPro
 
     username: employee.username || employee.employeeCode || employee.id || "",
 
-    password: "",
 
     status: String(employee.status || "INACTIVE").toUpperCase() === "ACTIVE" ? "Active" : "Inactive",
 
@@ -1363,7 +1362,7 @@ export default function EditEmployee({ employee: employeeProp, onBack: onBackPro
 
       {/* PAGE HEADER */}
 
-      <div className="add-employee-header">
+      {!employeeProp && <div className="add-employee-header">
 
         <div>
 
@@ -1413,7 +1412,7 @@ export default function EditEmployee({ employee: employeeProp, onBack: onBackPro
 
         )}
 
-      </div>
+      </div>}
 
 
 
@@ -1431,7 +1430,6 @@ export default function EditEmployee({ employee: employeeProp, onBack: onBackPro
 
       <form id="edit-employee-form" onSubmit={handleSave} autoComplete="off" noValidate>
 
-          <div className="add-employee-layout">
 
           {/* LEFT COLUMN */}
 
@@ -1741,28 +1739,26 @@ export default function EditEmployee({ employee: employeeProp, onBack: onBackPro
 
 
                 <div>
-
-                  <ImageSourcePicker storeId={profilePhotoStoreIdValue} accept="image/jpeg,image/jpg,image/png" disabled={loadingDetails || uploadingProfileImage || deletingProfileImage} triggerClassName="upload-photo-btn" ariaLabel="Choose employee profile photo source" mediaUnavailableMessage="Assign the employee to a store before choosing a photo from its Media Library." onLocalFiles={(files) => handleProfileUpload(files[0])} onMediaSelect={selectLibraryPhoto}>
-                    <Upload size={17} />{profileImage ? "Change Photo" : "Upload Photo"}
-                  </ImageSourcePicker>
-
-
-
+                  <div className="profile-photo-actions">
+                    <ImageSourcePicker storeId={profilePhotoStoreIdValue} accept="image/jpeg,image/jpg,image/png" disabled={loadingDetails || uploadingProfileImage || deletingProfileImage} triggerClassName="upload-photo-btn" ariaLabel="Choose employee profile photo source" mediaUnavailableMessage="Assign the employee to a store before choosing a photo from its Media Library." onLocalFiles={(files) => handleProfileUpload(files[0])} onMediaSelect={selectLibraryPhoto}>
+                      <Upload size={17} />{profileImage ? "Change Photo" : "Upload Photo"}
+                    </ImageSourcePicker>
+                    {profileImage && (
+                      <button
+                        type="button"
+                        className="profile-photo-delete-btn"
+                        disabled={deletingProfileImage || uploadingProfileImage}
+                        onClick={() => setConfirmPhotoDelete(true)}
+                        aria-label="Delete profile photo"
+                        title="Delete profile photo"
+                      >
+                        <Trash2 size={17} aria-hidden="true" />
+                      </button>
+                    )}
+                  </div>
+     
                   <div className="upload-help">JPG, PNG (Max 2MB)</div>
                   {uploadingProfileImage && <div className="upload-help" role="status">Uploading photo…</div>}
-                  {profileImage && (
-                    <button
-                      type="button"
-                      className="profile-photo-delete-btn"
-                      disabled={deletingProfileImage || uploadingProfileImage}
-                      onClick={() => setConfirmPhotoDelete(true)}
-                      aria-label="Delete profile photo"
-                      title="Delete profile photo"
-                    >
-                      <Trash2 size={17} aria-hidden="true" />
-                    </button>
-                  )}
-
                 </div>
 
               </div>
@@ -1805,40 +1801,6 @@ export default function EditEmployee({ employee: employeeProp, onBack: onBackPro
                   error={errors.username}
 
                 />
-
-
-
-                <div className="employee-field">
-
-                  <label htmlFor="employee-temporary-password">Temporary Password</label>
-
-                  <div className="password-input">
-
-                    <input
-
-                      id="employee-temporary-password"
-
-                      name="password"
-
-                      type="text"
-
-                      placeholder="Enter a new temporary password"
-
-                      value={formData.password}
-
-                      onChange={handleChange}
-
-                      autoComplete="new-password"
-
-                      spellCheck={false}
-
-                      autoCapitalize="none"
-
-                    />
-
-                  </div>
-
-                </div>
 
 
 
@@ -1894,6 +1856,7 @@ export default function EditEmployee({ employee: employeeProp, onBack: onBackPro
               />
 
 
+              <div className="employee-form-grid two-columns employee-work-information-grid">
 
               <div className="employee-field">
 
@@ -1905,15 +1868,14 @@ export default function EditEmployee({ employee: employeeProp, onBack: onBackPro
 
 
 
-              <div style={{ marginTop: "12px" }}>
-
-                <SelectField
+              <SelectField
 
                   label="Status"
 
                   required
 
                   name="status"
+                  placeholder="Select status"
 
                   value={formData.status}
 
@@ -1924,10 +1886,6 @@ export default function EditEmployee({ employee: employeeProp, onBack: onBackPro
                   error={errors.status}
 
                 />
-
-              </div>
-
-
 
               {/* DYNAMIC MERCHANT DROPDOWN */}
 
@@ -1959,11 +1917,11 @@ export default function EditEmployee({ employee: employeeProp, onBack: onBackPro
 
               </div>
 
+              </div>
+
             </section>
 
           </div>
-
-        </div>
 
       </form>
 

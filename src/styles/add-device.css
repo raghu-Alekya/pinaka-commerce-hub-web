@@ -73,6 +73,13 @@
   height: 46px;
 }
 
+.merchant-device-create-page .device-field textarea {
+  height: 46px;
+  min-height: 46px;
+  padding-right: 44px;
+  resize: none;
+}
+
 .merchant-device-create-page .add-device-actions {
   padding-top: 18px;
 }

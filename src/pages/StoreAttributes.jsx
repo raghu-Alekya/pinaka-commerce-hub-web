@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import ListActions from "../components/ListActions";
 import { BackButton, PrimaryButton } from "../components/Buttons";
+import DeleteConfirmationDialog from "../components/DeleteConfirmationDialog";
 import StoreTaxonomy from "./StoreTaxonomy";
 import "../styles/store-attributes.css";
 
@@ -12,6 +13,7 @@ function ConfigureAttributeTerms({ attribute, loadingTerms, onClose, onAddItem, 
   const [saving, setSaving] = useState(false);
   const savingRef = useRef(false);
   const [busyTermId, setBusyTermId] = useState(null);
+  const [pendingDeleteTerm, setPendingDeleteTerm] = useState(null);
   const [error, setError] = useState("");
 
   useEffect(() => setTerms(attribute.terms || []), [attribute.id, attribute.terms]);
@@ -75,13 +77,20 @@ function ConfigureAttributeTerms({ attribute, loadingTerms, onClose, onAddItem, 
     }
   };
 
-  const deleteTerm = async (term) => {
-    if (!window.confirm(`Delete the ${term.name} term?`)) return;
+  const deleteTerm = (term) => {
+    setError("");
+    setPendingDeleteTerm(term);
+  };
+
+  const confirmDeleteTerm = async () => {
+    const term = pendingDeleteTerm;
+    if (!term) return;
     setBusyTermId(term.id);
     setError("");
     try {
       await onDeleteItem(term);
       setTerms((current) => current.filter((item) => item.id !== term.id));
+      setPendingDeleteTerm(null);
     } catch (submitError) {
       setError(submitError?.message || "Could not delete this term.");
     } finally {
@@ -89,7 +98,8 @@ function ConfigureAttributeTerms({ attribute, loadingTerms, onClose, onAddItem, 
     }
   };
 
-  return <main className="configure-attribute-page">
+  return <>
+  <main className="configure-attribute-page">
     <header className="configure-attribute-header"><div><h2>Configure Terms</h2><p>Manage the available items for {attribute.name}.</p></div><BackButton className="configure-attribute-back" onClick={onClose}>Back to Attributes</BackButton></header>
     <section className="configure-attribute-card">
       <form className="configure-attribute-add-form" onSubmit={submit}><label htmlFor="attribute-item-name">Item name</label><div><input id="attribute-item-name" value={itemName} onChange={(event) => setItemName(event.target.value)} placeholder="Enter item name" /><PrimaryButton type="submit" disabled={!itemName.trim() || saving}>{saving ? "Adding…" : "Add item"}</PrimaryButton></div></form>
@@ -106,7 +116,17 @@ function ConfigureAttributeTerms({ attribute, loadingTerms, onClose, onAddItem, 
         /></>}
       </li>)}</ul> : <p className="configure-attribute-empty">No items have been configured yet.</p>}</div>
     </section>
-  </main>;
+  </main>
+  <DeleteConfirmationDialog
+    isOpen={Boolean(pendingDeleteTerm)}
+    title="Delete configured item?"
+    message={pendingDeleteTerm ? `Delete the ${pendingDeleteTerm.name || pendingDeleteTerm.value || "item"} term? This action cannot be undone.` : ""}
+    busy={Boolean(pendingDeleteTerm && busyTermId === pendingDeleteTerm.id)}
+    error={error}
+    onCancel={() => { if (!busyTermId) { setPendingDeleteTerm(null); setError(""); } }}
+    onConfirm={confirmDeleteTerm}
+  />
+  </>;
 }
 
 export default function StoreAttributes(props) {

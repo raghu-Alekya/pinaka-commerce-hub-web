@@ -19,7 +19,7 @@ import {
   Filter,
 } from "lucide-react";
 import ListActions from "../components/ListActions";
-import "../styles/Employees.css";
+import "../styles/employees.css";
 /* =========================================================
    AVATAR COMPONENT WITH SAFE FALLBACK
 ========================================================= */
