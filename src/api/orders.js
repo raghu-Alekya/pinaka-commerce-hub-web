@@ -16,7 +16,7 @@ function titleCase(value) {
 
 export function normalizeOrderStatus(value) {
   const status = titleCase(value || "Created");
-  return status.toLowerCase() === "created" ? "Pending Payment" : status;
+  return status.toLowerCase() === "created" ? "Processing" : status;
 }
 
 export function currencySymbol(currency = "USD") {
@@ -41,6 +41,7 @@ export function normalizeOrder(order = {}) {
   const zone = order.zoneName || order.zone_name || order.diningZone?.name || order.dining_zone?.name || order.zone?.name || order.zone || "";
   const tableNumber = order.tableNumber || order.table_number || order.tableNo || order.table_no || order.diningTable?.number || order.dining_table?.number || order.table?.number || order.table?.name || order.table?.tableNumber || "";
   const rawKotCount = order.kotCount ?? order.kot_count ?? order.kotTotal ?? order.kot_total ?? kots.length;
+  const sourceStatus = order.orderStatus || order.order_status || order.status || "Created";
   return {
     id: order.id || order.orderUuid || order.order_uuid || order.orderId || order.order_id,
     wooOrderId: String(order.orderNumber || order.order_number || order.wooOrderId || order.woo_order_id || order.number || order.orderId || order.order_id || order.id || "").replace(/^#/, ""),
@@ -52,7 +53,8 @@ export function normalizeOrder(order = {}) {
     time: validDate
       ? created.toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit" })
       : "",
-    status: normalizeOrderStatus(order.orderStatus || order.order_status || order.status || "Created"),
+    status: normalizeOrderStatus(sourceStatus),
+    sourceStatus: String(sourceStatus),
     author: order.customerName || order.customer_name || order.customer || metaValue(metadata, "pos_placed_by") || "Walk-in Customer",
     employeeName: order.employeeName || order.employee_name || order.cashierName || order.cashier_name
       || order.createdByName || order.created_by_name || metaValue(metadata, "_pos_employee_name")
@@ -78,7 +80,7 @@ export async function listOrders(storeId) {
   return result.orders;
 }
 
-export async function listScopedOrders({ merchantId, storeId, page = 1, perPage = 5, search, status, author, createdAfter, createdBefore } = {}) {
+export async function listScopedOrders({ merchantId, storeId, page = 1, perPage = 5, search, status, author, zone, createdAfter, createdBefore } = {}) {
   const headers = {
     ...(merchantId ? { "x-merchant-id": String(merchantId) } : {}),
     ...(storeId ? { "x-store-id": String(storeId) } : {}),
@@ -88,6 +90,7 @@ export async function listScopedOrders({ merchantId, storeId, page = 1, perPage 
   if (search) query.set("search", search);
   if (status) query.set("status", status);
   if (author) query.set("author", author);
+  if (zone) query.set("zone", zone);
   if (createdAfter) query.set("created_after", createdAfter);
   if (createdBefore) query.set("created_before", createdBefore);
   const response = await api.get(`${endpoints.allMerchantOrders}?${query}`, { headers });
@@ -110,6 +113,30 @@ export async function listScopedOrders({ merchantId, storeId, page = 1, perPage 
     ? parsedTotal
     : orders.length;
   return { orders, total };
+}
+
+// Read status totals from the server's pagination metadata, so dashboard cards
+// describe the complete filtered result set rather than only the visible page.
+export async function getScopedOrderStatusCounts(filters = {}, cancelledStatusValues = []) {
+  const statuses = [
+    { label: "Completed", values: ["completed"] },
+    { label: "Cancelled", values: cancelledStatusValues.length ? cancelledStatusValues : ["cancelled"] },
+    { label: "Refunded", values: ["refunded"] },
+  ];
+  const allOrders = await listScopedOrders({ ...filters, page: 1, perPage: 1, status: "" });
+  const countEntries = await Promise.all(statuses.map(async ({ label, values }) => {
+    const results = await Promise.all(values.map((status) =>
+      listScopedOrders({ ...filters, page: 1, perPage: 1, status }),
+    ));
+    return [label, results.reduce((total, result) => total + result.total, 0)];
+  }));
+  return { total: allOrders.total, counts: Object.fromEntries(countEntries) };
+}
+
+export function orderStatusFilterValue(status, pendingStatusValues = []) {
+  if (!status) return "";
+  if (String(status).toLowerCase() === "pending payment") return pendingStatusValues[0] || "pending_payment";
+  return String(status).trim().toLowerCase().replace(/\s+/g, "_");
 }
 
 export async function getOrder(orderId, storeId) {

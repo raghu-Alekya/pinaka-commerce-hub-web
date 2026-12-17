@@ -9,7 +9,7 @@ import ListActions from "../components/ListActions";
 import CustomDateRange from "../components/CustomDateRange";
 import { listMerchants } from "../api/merchants";
 import { listMerchantStores, listStores } from "../api/stores";
-import { listScopedOrders, normalizeOrder } from "../api/orders";
+import { getScopedOrderStatusCounts, listScopedOrders, normalizeOrder, orderStatusFilterValue } from "../api/orders";
 import { loadStorePosConfiguration } from "./pos/storePosConfiguration";
 import { formatCurrency, getCurrencySymbol } from "../utils/currency";
 import OrderDetail from "./OrderDetail";
@@ -60,22 +60,6 @@ function statusClass(status) {
   return "processing";
 }
 
-function matchesDate(createdAt, dateFilter, startDate, endDate) {
-  if (!dateFilter) return true;
-  const orderDate = new Date(createdAt);
-  if (Number.isNaN(orderDate.getTime())) return false;
-  if (dateFilter === "custom") {
-    if (!startDate || !endDate) return true;
-    const orderDateKey = `${orderDate.getFullYear()}-${String(orderDate.getMonth() + 1).padStart(2, "0")}-${String(orderDate.getDate()).padStart(2, "0")}`;
-    return orderDateKey >= startDate && orderDateKey <= endDate;
-  }
-  const today = new Date();
-  if (dateFilter === "today") return orderDate.toDateString() === today.toDateString();
-  const from = new Date(today);
-  from.setDate(today.getDate() - (dateFilter === "7days" ? 7 : 30));
-  return orderDate >= from;
-}
-
 async function applyStorePosCurrencies(orders) {
   return orders;
 }
@@ -101,7 +85,11 @@ export default function Orders({
     storeId || (!embedded && searchParams.get("store")) || "",
   );
   const [orders, setOrders] = useState([]);
+  const [pendingStatusValues, setPendingStatusValues] = useState([]);
+  const [cancelledStatusValues, setCancelledStatusValues] = useState([]);
   const [orderTotal, setOrderTotal] = useState(0);
+  const [summaryTotal, setSummaryTotal] = useState(0);
+  const [statusCounts, setStatusCounts] = useState({ completed: 0, cancelled: 0, refunded: 0 });
   const [viewedOrder, setViewedOrder] = useState(null);
   const [selectedKOTOrder, setSelectedKOTOrder] = useState(null);
   const [samplePreview, setSamplePreview] = useState(false);
@@ -138,6 +126,30 @@ export default function Orders({
       return date.toISOString();
     })()
     : "";
+
+  useEffect(() => {
+    let active = true;
+    getScopedOrderStatusCounts({
+      merchantId: selectedMerchant,
+      storeId: selectedStore,
+      search: search.trim(),
+      author: authorFilter,
+      zone: zoneFilter,
+      createdAfter,
+      createdBefore,
+    }, cancelledStatusValues).then(({ counts, total }) => {
+      if (!active) return;
+      setSummaryTotal(total);
+      setStatusCounts({
+        completed: counts.Completed || 0,
+        cancelled: counts.Cancelled || 0,
+        refunded: counts.Refunded || 0,
+      });
+    }).catch(() => {
+      // Keep the last known full-result totals if an aggregate request fails.
+    });
+    return () => { active = false; };
+  }, [selectedMerchant, selectedStore, search, authorFilter, zoneFilter, createdAfter, createdBefore, pendingStatusValues, cancelledStatusValues]);
 
   useEffect(() => {
     if (scopedToMerchant) {
@@ -205,14 +217,15 @@ export default function Orders({
     setError("");
     setOrders([]);
     const loadOrders = pendingStoreRead(
-      `all-orders:${selectedMerchant || "all"}:${currentPage}:${pageSize}:${search}:${statusFilter}:${authorFilter}:${createdAfter}:${createdBefore}`,
+      `all-orders:${selectedMerchant || "all"}:${currentPage}:${pageSize}:${search}:${statusFilter}:${authorFilter}:${zoneFilter}:${createdAfter}:${createdBefore}`,
       () => listScopedOrders({
         merchantId: selectedMerchant,
         page: currentPage,
         perPage: pageSize,
         search: search.trim(),
-        status: statusFilter,
+        status: orderStatusFilterValue(statusFilter, pendingStatusValues),
         author: authorFilter,
+        zone: zoneFilter,
         createdAfter,
         createdBefore,
       }),
@@ -227,6 +240,8 @@ export default function Orders({
         }
         if (!active) return;
         setOrders(ordersWithCurrencies);
+        setPendingStatusValues([...new Set(ordersWithCurrencies.filter((order) => order.status === "Pending Payment").map((order) => order.sourceStatus).filter(Boolean))]);
+        setCancelledStatusValues([...new Set(ordersWithCurrencies.filter((order) => /cancel/i.test(order.status)).map((order) => order.sourceStatus).filter(Boolean))]);
         setOrderTotal(Number.isFinite(total) ? total : ordersWithCurrencies.length);
       })
       .catch((loadError) => {
@@ -236,7 +251,7 @@ export default function Orders({
       })
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
-  }, [embedded, selectedMerchant, selectedStore, currentPage, pageSize, search, statusFilter, authorFilter, createdAfter, createdBefore]);
+  }, [embedded, selectedMerchant, selectedStore, currentPage, pageSize, search, statusFilter, authorFilter, zoneFilter, createdAfter, createdBefore]);
 
   useEffect(() => {
     if (!selectedStore) return undefined;
@@ -246,8 +261,8 @@ export default function Orders({
     setOrders([]);
     setSamplePreview(false);
     pendingStoreRead(
-      `scoped-orders:${selectedMerchant || "all"}:${selectedStore || "all"}:${currentPage}:${pageSize}:${search}:${statusFilter}:${authorFilter}:${createdAfter}:${createdBefore}`,
-      () => listScopedOrders({ merchantId: selectedMerchant, storeId: selectedStore, page: currentPage, perPage: pageSize, search: search.trim(), status: statusFilter, author: authorFilter, createdAfter, createdBefore }),
+      `scoped-orders:${selectedMerchant || "all"}:${selectedStore || "all"}:${currentPage}:${pageSize}:${search}:${statusFilter}:${authorFilter}:${zoneFilter}:${createdAfter}:${createdBefore}`,
+      () => listScopedOrders({ merchantId: selectedMerchant, storeId: selectedStore, page: currentPage, perPage: pageSize, search: search.trim(), status: orderStatusFilterValue(statusFilter, pendingStatusValues), author: authorFilter, zone: zoneFilter, createdAfter, createdBefore }),
     )
       .then(async ({ orders: rows, total }) => {
         let ordersWithCurrencies = rows;
@@ -258,6 +273,8 @@ export default function Orders({
         }
         if (!active) return;
         setOrders(ordersWithCurrencies);
+        setPendingStatusValues([...new Set(ordersWithCurrencies.filter((order) => order.status === "Pending Payment").map((order) => order.sourceStatus).filter(Boolean))]);
+        setCancelledStatusValues([...new Set(ordersWithCurrencies.filter((order) => /cancel/i.test(order.status)).map((order) => order.sourceStatus).filter(Boolean))]);
         setOrderTotal(Number.isFinite(total) ? total : ordersWithCurrencies.length);
       })
       .catch((loadError) => {
@@ -271,38 +288,24 @@ export default function Orders({
     return () => {
       active = false;
     };
-  }, [selectedStore, selectedMerchant, embedded, currentPage, pageSize, search, statusFilter, authorFilter, createdAfter, createdBefore]);
+  }, [selectedStore, selectedMerchant, embedded, currentPage, pageSize, search, statusFilter, authorFilter, zoneFilter, createdAfter, createdBefore]);
 
   const authors = useMemo(
     () => [...new Set(orders.map((order) => order.author).filter(Boolean))],
     [orders],
   );
 
-  const filteredOrders = useMemo(() => {
-    const query = search.trim().toLowerCase();
-    return orders.filter((order) => {
-      const searchText = `${order.wooOrderId} ${order.offlineOrderId} ${order.author} ${order.status}`.toLowerCase();
-      return (
-        (!query || searchText.includes(query)) &&
-        (!statusFilter || order.status === statusFilter) &&
-        (!authorFilter || order.author === authorFilter) &&
-        matchesDate(order.createdAt, dateFilter, dateFrom, dateTo)
-      );
-    });
-  }, [orders, search, statusFilter, authorFilter, dateFilter, dateFrom, dateTo]);
-
-  // The API is paginated, so `orders.length` only represents the current page.
-  // Use the server total for the footer and page controls.
+  // Filtering and pagination are performed by the API; never filter just the
+  // current page again in the browser.
   const totalItems = orderTotal;
   const totalPages = Math.max(1, Math.ceil(totalItems / pageSize));
-  const paginatedOrders = filteredOrders;
+  const paginatedOrders = orders;
 
-  const completedCount = orders.filter((order) => statusClass(order.status) === "completed").length;
-  const pendingCount = orders.filter((order) => statusClass(order.status) === "pending").length;
-  const refundedCount = orders.filter((order) => statusClass(order.status) === "refunded").length;
+  const completedCount = statusCounts.completed;
+  const cancelledCount = statusCounts.cancelled;
+  const refundedCount = statusCounts.refunded;
   const totalOrderCount = orderTotal;
-  const completedPercentage = orders.length ? ((completedCount / orders.length) * 100).toFixed(1) : "0.0";
-  const pendingPercentage = orders.length ? ((pendingCount / orders.length) * 100).toFixed(1) : "0.0";
+  const completedPercentage = summaryTotal ? ((completedCount / summaryTotal) * 100).toFixed(1) : "0.0";
   function rememberFilters(nextMerchant, nextStore) {
     if (embedded || scopedToMerchant) return;
     const next = new URLSearchParams(searchParams);
@@ -421,16 +424,16 @@ export default function Orders({
           value: zoneFilter,
           options: [
             { label: "All Zones", value: "" },
-            ...[...new Set(orders.map((order) => order.zone).filter(Boolean))].map((zone) => ({ label: zone, value: zone })),
+            ...[...new Set([zoneFilter, ...orders.map((order) => order.zone)].filter(Boolean))].map((zone) => ({ label: zone, value: zone })),
           ],
-          onChange: setZoneFilter,
+          onChange: (value) => { setZoneFilter(value); setCurrentPage(1); },
         } : {
           key: "author",
           label: "Customer",
           value: authorFilter,
           options: [
             { label: "All Customers", value: "" },
-            ...authors.map((author) => ({ label: author, value: author })),
+            ...[...new Set([authorFilter, ...authors].filter(Boolean))].map((author) => ({ label: author, value: author })),
           ],
           onChange: (value) => { setAuthorFilter(value); setCurrentPage(1); },
         },
@@ -440,7 +443,7 @@ export default function Orders({
           value: statusFilter,
           options: [
             { label: "All Status", value: "" },
-            ...[...new Set(orders.map((order) => order.status).filter(Boolean))].map((status) => ({
+            ...["Pending Payment", "Completed", "Processing", "Refunded", "Cancelled", "Partially Refunded"].map((status) => ({
               label: status,
               value: status,
             })),
@@ -500,9 +503,9 @@ export default function Orders({
 
       <div className="orders-summary">
         <SummaryCard icon="bi-bag-fill" tone="purple" label="Total Orders" value={totalOrderCount} meta="Live Records" metaTone="positive" />
-        <SummaryCard icon="bi-check-circle-fill" tone="green" label="Completed" value={completedCount} meta={`${completedPercentage}% of page`} metaTone="success" />
-        <SummaryCard icon="bi-clock-fill" tone="orange" label="Pending Payment" value={pendingCount} meta={`${pendingPercentage}% of page`} metaTone="warning" />
+        <SummaryCard icon="bi-check-circle-fill" tone="green" label="Completed" value={completedCount} meta={`${completedPercentage}% of filtered orders`} metaTone="success" />
         <SummaryCard icon="bi-arrow-counterclockwise" tone="red" label="Refunded Orders" value={refundedCount} meta="Live Records" metaTone="info" />
+        <SummaryCard icon="bi-x-circle-fill" tone="orange" label="Cancelled" value={cancelledCount} meta="Live Records" metaTone="warning" />
       </div>
 
       <div className={`orders-card ${!embedded ? "orders-standalone-card" : ""} w-full max-w-full min-w-0 overflow-hidden`}>

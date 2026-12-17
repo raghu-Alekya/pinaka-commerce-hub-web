@@ -251,6 +251,8 @@ export function normalizeProduct(
     }
     const rawCategories = product?.categories ?? rawPayload?.categories ?? [];
     const categoryReferences = Array.isArray(rawCategories) ? rawCategories : [];
+    const rawCategoryIds = product?.category_ids ?? rawPayload?.category_ids ?? [];
+    const categoryIdReferences = Array.isArray(rawCategoryIds) ? rawCategoryIds : [];
     const category = categories.find((item) =>
         String(item?.id) === String(product?.categoryId ?? product?.category_id ?? rawPayload?.categoryId ?? rawPayload?.category_id ?? categoryReferences[0]?.id ?? "")
         || categoryReferences.some((reference) => String(typeof reference === "object" ? reference?.name : reference).toLowerCase() === String(item?.name ?? "").toLowerCase())
@@ -265,11 +267,25 @@ export function normalizeProduct(
         categoryPayload = { ...categoryPayload, ...categoryPayload.payload };
     }
     if (!categoryPayload || typeof categoryPayload !== "object") categoryPayload = {};
-    const resolvedCategories = categoryReferences.map((reference) => {
-        if (typeof reference !== "string") return reference;
-        const match = categories.find((item) => String(item?.name ?? "").toLowerCase() === reference.toLowerCase());
-        return match ? { id: match.id, name: match.name } : reference;
-    });
+    const resolvedCategories = [...categoryReferences, ...categoryIdReferences].map((reference) => {
+        const referenceId = reference && typeof reference === "object"
+            ? reference.id ?? reference.category_id ?? reference.categoryId
+            : reference;
+        const referenceName = reference && typeof reference === "object"
+            ? reference.name ?? reference.category_name ?? reference.categoryName
+            : "";
+        const match = categories.find((item) =>
+            (referenceId != null && String(item?.id ?? item?.category_id ?? item?.categoryId) === String(referenceId))
+            || (referenceName && String(item?.name ?? item?.category_name ?? item?.categoryName ?? "").toLowerCase() === String(referenceName).toLowerCase())
+            || (typeof reference === "string" && String(item?.name ?? item?.category_name ?? item?.categoryName ?? "").toLowerCase() === reference.toLowerCase())
+        );
+        if (match) return { ...match, id: match.id ?? match.category_id ?? match.categoryId, name: match.name ?? match.category_name ?? match.categoryName };
+        if (reference && typeof reference === "object") return reference;
+        return typeof reference === "string" ? { name: reference } : null;
+    }).filter(Boolean);
+    const categoryNames = [...new Set(resolvedCategories.map((item) =>
+        typeof item === "string" ? item : item?.name ?? item?.category_name ?? item?.categoryName
+    ).filter(Boolean).map(String))];
 
     // -----------------------------------------------------
     // BASIC PRODUCT DATA
@@ -464,6 +480,8 @@ export function normalizeProduct(
 
         categories:
             resolvedCategories,
+
+        categoryNames,
 
         parentId:
             product?.parentId ??
