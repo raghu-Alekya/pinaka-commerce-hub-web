@@ -197,6 +197,10 @@ const firstAmount = (...values) => {
   }
   return null;
 };
+const maxCount = (...values) => {
+  const counts = values.map(value => Array.isArray(value) ? value.length : amount(value)).filter(value => value != null && value >= 0);
+  return counts.length ? Math.max(...counts) : null;
+};
 
 export function normalizeShift(row) {
   row = { ...(row?.shift || row?.shiftData || row?.shift_data || row?.shift_summary || row?.summary || row?.totals || row?.statistics || row?.order_summary || row?.orderSummary || row?.summary_data || row?.data || row?.payload || {}), ...row };
@@ -263,7 +267,7 @@ export function normalizeShift(row) {
     orders: firstAmount(metaValue(row, "total_orders"), metaValue(row, "orders_count"), row.total_sales, row.totalSales, row.total_orders, row.totalOrders, row.order_count, row.orders_count, row.number_of_orders, row.numberOfOrders, row.total_order_count, row.totalOrderCount),
     cashback: firstAmount(transactionSum(row, "CASHBACK"), row.cashback_amount, row.cashbackAmount, row.total_cashback, row.totalCashback, row.total_cashback_amount, row.totalCashbackAmount, row.cashback),
     refund: firstAmount(transactionSum(row, "REFUND"), row.refund_total, row.refundTotal, row.total_refunds, row.total_refund, row.totalRefunds, row.total_refund_amount, row.totalRefundAmount, row.refund),
-    voidItems: firstAmount(
+    voidItems: maxCount(
       metaValue(row, "total_void_items"), metaValue(row, "void_items_count"), metaValue(row, "void_item_count"),
       metaValue(row, "total_voided_items"), metaValue(row, "voided_items_count"),
       row.void_items_count, row.voidItemsCount, row.void_item_count, row.voidItemCount,
@@ -271,7 +275,7 @@ export function normalizeShift(row) {
       row.total_voided_items, row.totalVoidedItems, row.void_items_total, row.voidItemsTotal,
       row.total_void_item_count, row.totalVoidItemCount, row.void_items, row.voidItems, row.voided_items, row.voidedItems,
     ),
-    cancelledOrders: firstAmount(
+    cancelledOrders: maxCount(
       metaValue(row, "total_cancelled_orders"), metaValue(row, "cancelled_orders_count"), metaValue(row, "cancelled_order_count"),
       metaValue(row, "total_cancelled_order_count"), metaValue(row, "total_canceled_orders"),
       metaValue(row, "canceled_orders_count"), metaValue(row, "canceled_order_count"),
@@ -281,6 +285,7 @@ export function normalizeShift(row) {
       row.canceled_orders_count, row.canceledOrdersCount, row.canceled_order_count, row.canceledOrderCount,
       row.cancelled_order_total, row.cancelledOrderTotal, row.canceled_order_total, row.canceledOrderTotal,
       row.total_cancelled_order_count, row.totalCancelledOrderCount, row.total_canceled_order_count, row.totalCanceledOrderCount,
+      row.cancelled_orders, row.cancelledOrders, row.canceled_orders, row.canceledOrders,
     ),
     paymentCounts: { Cash: null, Card: null, EBT: null, "Pay Later": null },
   };
