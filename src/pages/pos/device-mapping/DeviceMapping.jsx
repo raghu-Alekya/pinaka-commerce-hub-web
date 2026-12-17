@@ -10,6 +10,14 @@ import { createStoreDeviceMapping, deleteStoreDeviceMapping, getStoreDeviceMappi
 import "../../../styles/merchant-vendors.css";
 import { useConfigState, usePosSettings, useSaveAction } from "../shared";
 
+function displayDeviceId(device) {
+  const values = [device?.deviceIdentifier, device?.device_identifier, device?.deviceId, device?.device_id];
+  return values.find((value) => {
+    const normalized = String(value || "").trim();
+    return normalized && !/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(normalized);
+  }) || "";
+}
+
 function combineMappings(rows, devices) {
   const deviceById = new Map(devices.map((device) => [String(device.id), device]));
   return rows.map((mapping) => {
@@ -253,7 +261,7 @@ export function DeviceMapping({ onBack }) {
         <tbody>
           {pageRows.map((device) => { const selected = selection.includes(String(device.id)); return <tr key={device.id} className={selected ? "mv-row-selected" : ""} aria-selected={selected} onClick={(event) => { if (!event.target.closest("input,button,a,select")) toggleSelection(device.id); }}>
             <td><input type="checkbox" aria-label={`Select ${device.name}`} checked={selected} onChange={() => toggleSelection(device.id)} /></td>
-            <td>{device.deviceId || device.device_id || device.id || "—"}</td><td>{device.code || device.deviceCode || device.device_code || "—"}</td><td>{device.activationKey || device.device_active_code || device.authorization_code || device.activation_code || "—"}</td><td><strong>{device.name || "—"}</strong></td><td>{device.type || "—"}</td><td>{device.serial || "—"}</td><td><StatusBadge status={device.status || "Active"} /></td>
+            <td>{displayDeviceId(device) || "—"}</td><td>{device.code || device.deviceCode || device.device_code || "—"}</td><td>{device.activationKey || device.device_active_code || device.authorization_code || device.activation_code || "—"}</td><td><strong>{device.name || "—"}</strong></td><td>{device.type || "—"}</td><td>{device.serial || "—"}</td><td><StatusBadge status={device.status || "Active"} /></td>
             <td><ListActions onView={() => setViewingDevice(device)} viewLabel={`View ${device.name || "device"}`} viewDisabled={savingSelection} /></td>
           </tr>; })}
           {!loading && !pageRows.length && <tr><td colSpan="9">No unassigned devices found for this merchant.</td></tr>}
@@ -278,11 +286,11 @@ export function DeviceMapping({ onBack }) {
         title: viewingDevice.name || "Device",
         status: viewingDevice.status || "Active",
         metricLabel: "DEVICE ID",
-        metricValue: String(viewingDevice.deviceId || viewingDevice.device_id || viewingDevice.id || "—"),
+        metricValue: displayDeviceId(viewingDevice) || "-",
       } : null}
       compactSpacing
       fields={viewingDevice ? [
-        { label: "Device ID", value: viewingDevice.deviceId || viewingDevice.device_id || viewingDevice.id },
+        { label: "Device ID", value: displayDeviceId(viewingDevice) },
         { label: "Device Code", value: viewingDevice.code || viewingDevice.deviceCode || viewingDevice.device_code },
         { label: "Activation Key", value: viewingDevice.activationKey || viewingDevice.device_active_code || viewingDevice.authorization_code || viewingDevice.activation_code },
         { label: "Device Name", value: viewingDevice.name },
@@ -308,7 +316,7 @@ export function DeviceMapping({ onBack }) {
         onClear={() => { setMappedSearch(""); setMappedTypeFilter("all"); setMappedStatusFilter("all"); setMappedPage(1); }}
       />
       <div className="mv-scroll"><table><thead><tr><th>Device Code</th><th>Activation Key</th><th>Device ID</th><th>Device Name</th><th>Serial Number</th><th>Device Type</th><th>Actions</th></tr></thead><tbody>
-        {mappedRows.map((device) => <tr key={device.deviceId} style={{ cursor: "pointer" }} onClick={(event) => { if (event.target.closest('button, a, input, select, textarea, label, [role="button"], [contenteditable="true"]')) return; setViewingDevice(device); }}><td>{device.code || "—"}</td><td>{device.activationKey || "—"}</td><td>{device.deviceIdentifier || "—"}</td><td><strong>{device.name || "—"}</strong></td><td>{device.serial || "—"}</td><td>{device.type || "—"}</td><td><ListActions onView={() => setViewingDevice(device)} viewLabel={`View ${device.name || "device"} mapping`} onDelete={() => removeMapping(device)} deleteLabel={`Remove ${device.name || "device"} from this store`} deleteDisabled={deletingMappingId === String(device.deviceId)} /></td></tr>)}
+        {mappedRows.map((device) => <tr key={device.deviceId} style={{ cursor: "pointer" }} onClick={(event) => { if (event.target.closest('button, a, input, select, textarea, label, [role="button"], [contenteditable="true"]')) return; setViewingDevice(device); }}><td>{device.code || "—"}</td><td>{device.activationKey || "—"}</td><td>{displayDeviceId(device) || "—"}</td><td><strong>{device.name || "—"}</strong></td><td>{device.serial || "—"}</td><td>{device.type || "—"}</td><td><ListActions onView={() => setViewingDevice(device)} viewLabel={`View ${device.name || "device"} mapping`} onDelete={() => removeMapping(device)} deleteLabel={`Remove ${device.name || "device"} from this store`} deleteDisabled={deletingMappingId === String(device.deviceId)} /></td></tr>)}
         {!mappedRows.length && <tr><td colSpan="7">No mapped devices match. Use Add Existing Device to select from merchant devices.</td></tr>}
       </tbody></table></div>
       <Pagination currentPage={mappedPage} totalPages={mappedPageCount} totalItems={filteredMappings.length}
@@ -328,11 +336,11 @@ export function DeviceMapping({ onBack }) {
         title: viewingDevice.name || "Device",
         status: viewingDevice.status || "Active",
         metricLabel: "DEVICE ID",
-        metricValue: String(viewingDevice.deviceIdentifier || viewingDevice.deviceId || viewingDevice.device_id || viewingDevice.id || "—"),
+        metricValue: displayDeviceId(viewingDevice) || "-",
       } : null}
       compactSpacing
       fields={viewingDevice ? [
-        { label: "Device ID", value: viewingDevice.deviceIdentifier || viewingDevice.deviceId || viewingDevice.device_id || viewingDevice.id },
+        { label: "Device ID", value: displayDeviceId(viewingDevice) },
         { label: "Device Code", value: viewingDevice.code || viewingDevice.deviceCode || viewingDevice.device_code },
         { label: "Activation Key", value: viewingDevice.activationKey || viewingDevice.device_active_code || viewingDevice.authorization_code || viewingDevice.activation_code },
         { label: "Device Name", value: viewingDevice.name },

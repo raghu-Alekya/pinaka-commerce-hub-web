@@ -1121,6 +1121,29 @@ export default function Vendors({
           </label>
 
           {/* =================================================
+              PRODUCT / CATEGORY
+          ================================================= */}
+
+          <label>
+            <span>
+              Products Supplied <span className="text-red-500">*</span>
+            </span>
+
+            <input
+              type="text"
+              name="category"
+              value={form.category}
+              onChange={handleChange}
+              placeholder="Enter products or product categories"
+              autoComplete="off"
+              required
+              disabled={saving || viewingId !== null}
+              aria-invalid={Boolean(validationErrors.category)}
+            />
+            {validationErrors.category && <small className="vendors-field-error">Products Supplied is required.</small>}
+          </label>
+
+          {/* =================================================
               CONTACT PERSON
           ================================================= */}
 
@@ -1153,42 +1176,6 @@ export default function Vendors({
           )}
 
           {/* =================================================
-              PHONE
-          ================================================= */}
-
-          <label>
-            <span>
-              Phone Number <span className="text-red-500">*</span>
-            </span>
-
-              {viewingId !== null ? (
-                <input type="tel" name="phone" value={formatPhoneDisplay(form.phone, form.country)} disabled />
-              ) : (
-                <div className={`vendors-phone-field${validationErrors.phone ? " is-invalid" : ""}`}>
-                  <PhoneInput
-                    country={phoneCountry}
-                    enableSearch
-                    countryCodeEditable={false}
-                    autoFormat
-                    value={form.phone}
-                    onChange={(value, data) => {
-                      const nextPhoneCountry = data?.countryCode || phoneCountry;
-                      const dialCodeChanged = nextPhoneCountry.toLowerCase() !== phoneCountry.toLowerCase();
-                      const matched = locationOptions.locationRecords.find((country) => country.iso2?.toLowerCase() === nextPhoneCountry.toLowerCase());
-                      setPhoneCountry(nextPhoneCountry);
-                      setValidationErrors((current) => ({ ...current, phone: "", ...(matched && matched.name !== form.country ? { country: "", state: "" } : {}) }));
-                      setForm((current) => ({ ...current, phone: dialCodeChanged ? "" : value, ...(matched && matched.name !== current.country ? { country: matched.name, state: "" } : {}) }));
-                    }}
-                    inputProps={{ name: "phone", placeholder: "Enter phone number", required: true, autoComplete: "tel", "aria-invalid": Boolean(validationErrors.phone) }}
-                    disabled={saving}
-                  />
-                </div>
-              )}
-              {validationErrors.phone && <small className="vendors-field-error">{typeof validationErrors.phone === "string" ? validationErrors.phone : "Phone Number is required."}</small>}
-
-          </label>
-
-          {/* =================================================
               EMAIL
           ================================================= */}
 
@@ -1213,29 +1200,38 @@ export default function Vendors({
           </label>
 
           {/* =================================================
-              PRODUCT / CATEGORY
+              PHONE
           ================================================= */}
 
           <label>
             <span>
-              Products Supplied <span className="text-red-500">*</span>
+              Phone Number <span className="text-red-500">*</span>
             </span>
 
-            <input
-              type="text"
-              name="category"
-              value={
-                form.category
-              }
-              onChange={handleChange}
-              placeholder="Enter products or product categories"
-              autoComplete="off"
-              required
-              disabled={saving || viewingId !== null}
-              aria-invalid={Boolean(validationErrors.category)}
-            />
-            {validationErrors.category && <small className="vendors-field-error">Products Supplied is required.</small>}
-
+            {viewingId !== null ? (
+              <input type="tel" name="phone" value={formatPhoneDisplay(form.phone, form.country)} disabled />
+            ) : (
+              <div className={`vendors-phone-field${validationErrors.phone ? " is-invalid" : ""}`}>
+                <PhoneInput
+                  country={phoneCountry}
+                  enableSearch
+                  countryCodeEditable={false}
+                  autoFormat
+                  value={form.phone}
+                  onChange={(value, data) => {
+                    const nextPhoneCountry = data?.countryCode || phoneCountry;
+                    const dialCodeChanged = nextPhoneCountry.toLowerCase() !== phoneCountry.toLowerCase();
+                    const matched = locationOptions.locationRecords.find((country) => country.iso2?.toLowerCase() === nextPhoneCountry.toLowerCase());
+                    setPhoneCountry(nextPhoneCountry);
+                    setValidationErrors((current) => ({ ...current, phone: "", ...(matched && matched.name !== form.country ? { country: "", state: "" } : {}) }));
+                    setForm((current) => ({ ...current, phone: dialCodeChanged ? "" : value, ...(matched && matched.name !== current.country ? { country: matched.name, state: "" } : {}) }));
+                  }}
+                  inputProps={{ name: "phone", placeholder: "Enter phone number", required: true, autoComplete: "tel", "aria-invalid": Boolean(validationErrors.phone) }}
+                  disabled={saving}
+                />
+              </div>
+            )}
+            {validationErrors.phone && <small className="vendors-field-error">{typeof validationErrors.phone === "string" ? validationErrors.phone : "Phone Number is required."}</small>}
           </label>
 
           {/* =================================================
@@ -1439,11 +1435,11 @@ export default function Vendors({
 
       {formOnly ? (
         <PrimaryButton type="submit" form="vendor-form" disabled={saving || viewingId !== null || (editingId !== null && !isEditDirty)}>
-          {saving ? <><i className="bi bi-arrow-repeat vendors-loading-icon" />{editingId !== null ? "Saving..." : "Creating..."}</> : (editingId !== null ? "Save Changes" : "Create Vendor")}
+          {saving ? <><i className="bi bi-arrow-repeat vendors-loading-icon" />{editingId !== null ? "Saving..." : "Creating..."}</> : (editingId !== null ? "Save Changes" : "Save Vendor")}
         </PrimaryButton>
       ) : (
         <PrimaryButton type="submit" form="vendor-form" disabled={saving || viewingId !== null || (editingId !== null && !isEditDirty)}>
-          {saving ? <><i className="bi bi-arrow-repeat vendors-loading-icon" />{editingId !== null ? "Saving..." : "Creating..."}</> : (editingId !== null ? "Save Changes" : "Create Vendor")}
+          {saving ? <><i className="bi bi-arrow-repeat vendors-loading-icon" />{editingId !== null ? "Saving..." : "Creating..."}</> : (editingId !== null ? "Save Changes" : "Save Vendor")}
         </PrimaryButton>
       )}
     </div>

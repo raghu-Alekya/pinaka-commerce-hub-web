@@ -21,7 +21,7 @@ import { useNavigate, useSearchParams } from "react-router-dom";
 import { Download } from "lucide-react";
 import { listMerchants, getMerchant, updateMerchantStatus, deleteMerchant, isSubscriptionExpired } from "../api/merchants";
 import { storeTypesApi } from "../api/storeTypes";
-import { listMerchantEmployees, getEmployee, updateEmployeeStatus } from "../api/employees";
+import { listMerchantEmployees, getEmployee, getEmployeeImageUrl, updateEmployeeStatus } from "../api/employees";
 import { storeListFromResponse } from "../api/stores";
 import { endpoints } from "../api/endpoints";
 import { api, ApiError, pendingStoreRead } from "../api/http";
@@ -68,7 +68,11 @@ function MerchantReadOnly({ merchantId, merchant, onBack, onSaveEmployee, onSave
   const [createdEmployees, setCreatedEmployees] = useState([]);
   async function saveEmployeeAndRefresh(values) {
     if(typeof onSaveEmployee !== 'function') throw new Error('Connect onSaveEmployee to your employee creation API.');
-    const result=await onSaveEmployee(values);
+    const { profileImageFile } = values;
+    const employeeValues = { ...values };
+    delete employeeValues.profileImage;
+    delete employeeValues.profileImageFile;
+    const result=await onSaveEmployee(employeeValues, [], profileImageFile);
     if(result?.success===false)throw new Error(result.message || 'Employee creation failed.');
     const record=result?.employee || result?.data?.employee || result?.data || result;
     // Retain the requested login PIN for the merchant employee details view,
@@ -78,6 +82,8 @@ function MerchantReadOnly({ merchantId, merchant, onBack, onSaveEmployee, onSave
       name:source.name || source.employeeName || [values.firstName,values.lastName].filter(Boolean).join(' '),
       email:source.email || values.email,phone:source.phone || source.phoneNumber || values.phone,
       gender:source.gender || values.gender,username:source.username || values.username,
+      profileImage:source.profileImage || source.profileImageUrl || source.profile_image_url || source.avatarUrl || source.image || null,
+      profileImageUrl:source.profileImageUrl || source.profile_image_url || source.profileImage || source.avatarUrl || source.image || null,
       loginPin:source.loginPin || source.login_pin || source.employeeLoginPin || values.employeeLoginPin || '',
       status:source.status || 'Not provided',createdAt:source.createdAt || new Date().toISOString()};
     setCreatedEmployees(old=>[employee,...old.filter(item=>String(item.id)!==String(employee.id))]);
@@ -648,32 +654,44 @@ async function openEmployeeEdit(employee) {
         key={apiMerchantId}
         merchantId={apiMerchantId}
         initialMerchant={merchant}
+        merchantName={readValue(businessDisplayName || business)}
         onSave={saveEmployeeAndRefresh}
         onBack={() => setAddingEmployee(false)}
       />
       </div>
     </section>
   ) : editingEmployee ? (
-    <EditEmployee
-      key={editingEmployee.id || editingEmployee.employeeId}
-      employee={editingEmployee}
-      onBack={() => setEditingEmployee(null)}
-      onSave={async () => {
-        setEditingEmployee(null);
+    <section className="merchant-vendors mv-create-page merchant-employee-create-page">
+      <header className="mv-card mv-header">
+        <div>
+          <h2>Edit Employee</h2>
+          <p>Update the employee details.</p>
+        </div>
+        <BackButton onClick={() => setEditingEmployee(null)}>Back to Employees</BackButton>
+      </header>
+      <div className="mv-create-content">
+        <EditEmployee
+          key={editingEmployee.id || editingEmployee.employeeId}
+          employee={editingEmployee}
+          onBack={() => setEditingEmployee(null)}
+          onSave={async () => {
+            setEditingEmployee(null);
 
-        try {
-          setApiEmployees(
-            await listMerchantEmployees(apiMerchantId)
-          );
-          setEmployeesError("");
-        } catch (failure) {
-          setEmployeesError(
-            failure.message ||
-              "Employee was updated, but the list could not be refreshed."
-          );
-        }
-      }}
-    />
+            try {
+              setApiEmployees(
+                await listMerchantEmployees(apiMerchantId)
+              );
+              setEmployeesError("");
+            } catch (failure) {
+              setEmployeesError(
+                failure.message ||
+                  "Employee was updated, but the list could not be refreshed."
+              );
+            }
+          }}
+        />
+      </div>
+    </section>
   ) : (
     <MerchantEmployeeList
       onEdit={openEmployeeEdit}
@@ -1614,6 +1632,7 @@ function MerchantEmployeeList({employees,merchantName,onAdd,onRefresh,onEdit}) {
         view
           ? {
               icon: "bi-person",
+              image: getEmployeeImageUrl(view.profileImageUrl || view.profileImage || view.avatarUrl || view.image),
               title: employeeName(view),
               subtitle: roleNames(view).join(", ") || view.username || "Staff Member",
               status: view.status || "Active",

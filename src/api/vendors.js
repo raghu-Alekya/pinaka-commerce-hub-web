@@ -264,8 +264,11 @@ function normalizeVendor(vendor = {}) {
       ? vendor.stores.length
       : Number(
           vendor.assignedStoreCount ??
+            vendor.assigned_store_count ??
             vendor.assignedStoresCount ??
+            vendor.assigned_stores_count ??
             vendor.storeCount ??
+            vendor.store_count ??
             0,
         ),
   };

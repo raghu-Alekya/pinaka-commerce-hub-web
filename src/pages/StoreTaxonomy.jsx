@@ -203,7 +203,7 @@ export default function StoreTaxonomy({
     useState(1);
 
   const [attributePageSize, setAttributePageSize] =
-    useState(10);
+    useState(5);
   const [attributeTotalItems, setAttributeTotalItems] = useState(0);
   const [attributeTotalPages, setAttributeTotalPages] = useState(1);
 
@@ -929,7 +929,6 @@ export default function StoreTaxonomy({
 
     return [
       { label: "ATTRIBUTE NAME", value: selectedItem.name },
-      { label: "STATUS", value: selectedItem.status || "Active", isStatus: true },
       { label: "SLUG", value: selectedItem.slug || "—", mono: true },
       { label: "PRODUCT COUNT", value: `${selectedItem.productCount ?? 0} products` },
       {
@@ -1929,6 +1928,7 @@ export default function StoreTaxonomy({
             : ""
         }
         size="compact"
+        containerClassName="store-taxonomy-details-modal"
         hero={getCategoryHero()}
         fields={getCategoryFields()}
       />

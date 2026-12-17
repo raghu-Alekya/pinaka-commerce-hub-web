@@ -6,6 +6,19 @@ const PHONE_RULES = {
   Australia: { callingCode: "61", minDigits: 9, maxDigits: 9, trunkPrefix: "0" },
 };
 
+export function phoneDigitLimitForCountry(country, nationalDigits = "", callingCode = "", countryFormat = "") {
+  const rule = PHONE_RULES[country];
+  if (rule) {
+    const localTrunkDigit = rule.trunkPrefix && String(nationalDigits).startsWith(rule.trunkPrefix) ? 1 : 0;
+    return rule.maxDigits + localTrunkDigit;
+  }
+  const nationalFormat = String(countryFormat).replace(/^\+\s*(?:\d|\.)+\s*/, "");
+  const formatDigitLimit = (nationalFormat.match(/\./g) || []).length;
+  if (formatDigitLimit) return formatDigitLimit;
+  const dialCode = String(callingCode || "").replace(/\D/g, "");
+  return Math.max(0, 15 - dialCode.length);
+}
+
 export function validatePhoneForCountry(value, country, callingCode = "") {
   const phone = String(value || "").trim();
   if (!phone) return "";
@@ -36,8 +49,12 @@ export function validatePhoneForCountry(value, country, callingCode = "") {
   if (rule) {
     if (rule.trunkPrefix && digits.length > rule.maxDigits && digits.startsWith(rule.trunkPrefix))
       digits = digits.slice(rule.trunkPrefix.length);
-    if (digits.length < rule.minDigits || digits.length > rule.maxDigits)
-      return `Enter a valid ${country} phone number.`;
+    if (digits.length < rule.minDigits || digits.length > rule.maxDigits) {
+      const expectedLength = rule.minDigits === rule.maxDigits
+        ? `${rule.minDigits} digits`
+        : `${rule.minDigits}–${rule.maxDigits} digits`;
+      return `Enter a valid ${country} phone number using ${expectedLength}${expectedCallingCode ? ` after +${expectedCallingCode}` : ""}.`;
+    }
   } else if (digits.length < 7 || digits.length > 15) {
     return `Enter a valid ${country || "country"} phone number.`;
   }

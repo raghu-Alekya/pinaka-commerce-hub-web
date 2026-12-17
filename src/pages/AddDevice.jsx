@@ -225,6 +225,7 @@ export default function AddDevice({ merchantId: merchantIdProp = "", merchant: m
                 readOnly
                 aria-readonly="true"
                 placeholder="Assigned after device mapping"
+                className="device-code-readonly"
               />
             </FormField>
 
@@ -286,9 +287,7 @@ export default function AddDevice({ merchantId: merchantIdProp = "", merchant: m
                 required
               />
             </FormField>
-          </div>
 
-          <div className="device-additional-information">
             <FormField label="Notes">
               <textarea
                 name="notes"

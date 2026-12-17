@@ -453,11 +453,26 @@
   align-content: start;
 }
 .edit-employee-page .employee-form-grid { row-gap: 18px; align-items: start; }
+.edit-employee-page .employee-work-information-grid {
+  display: grid !important;
+  grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+}
+.edit-employee-page .employee-work-information-grid > * {
+  grid-column: auto;
+  min-width: 0;
+}
 .edit-employee-page .profile-photo-card .profile-upload-area > div:nth-child(2) {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 8px;
+}
+.edit-employee-page .profile-photo-card .profile-photo-actions {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 8px;
+  width: max-content;
 }
 .edit-employee-page .profile-photo-card .upload-help { flex-basis: 100%; margin-top: 0; }
 .edit-employee-page .profile-avatar {
@@ -513,4 +528,10 @@
 }
 .profile-photo-delete-btn:hover { background: #fff5f5; }
 .profile-photo-delete-btn:disabled { opacity: .55; cursor: wait; }
+
+@media (max-width: 600px) {
+  .edit-employee-page .employee-work-information-grid {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+}
 

@@ -243,7 +243,6 @@ export default function Orders({
     let active = true;
     setLoading(true);
     setError("");
-    setOrders([]);
     setSamplePreview(false);
     pendingStoreRead(
       `scoped-orders:${selectedMerchant || "all"}:${selectedStore || "all"}:${currentPage}:${pageSize}:${search}:${statusFilter}:${authorFilter}:${createdAfter}:${createdBefore}`,
@@ -296,6 +295,7 @@ export default function Orders({
   const totalItems = orderTotal;
   const totalPages = Math.max(1, Math.ceil(totalItems / pageSize));
   const paginatedOrders = filteredOrders;
+  const retainStoreOrdersWhileLoading = Boolean(selectedStore && loading && orders.length);
 
   const completedCount = orders.filter((order) => statusClass(order.status) === "completed").length;
   const pendingCount = orders.filter((order) => statusClass(order.status) === "pending").length;
@@ -505,7 +505,7 @@ export default function Orders({
         <SummaryCard icon="bi-arrow-counterclockwise" tone="red" label="Refunded Orders" value={refundedCount} meta="Live Records" metaTone="info" />
       </div>
 
-      <div className={`orders-card ${!embedded ? "orders-standalone-card" : ""} w-full max-w-full min-w-0 overflow-hidden`}>
+      <div className={`orders-card ${!embedded ? "orders-standalone-card" : ""} w-full max-w-full min-w-0 overflow-hidden`} aria-busy={loading}>
         {embedded && <div className="orders-list-heading"><div><h2>Orders</h2><p>{restaurantStore ? "Review restaurant orders, dining tables, and kitchen tickets." : "View orders and transaction information."}</p></div></div>}
         <div className="pch-date-range-anchor">
           {ordersToolbar}
@@ -521,13 +521,14 @@ export default function Orders({
 
 
         {error && <div className="orders-banner error">{error}</div>}
-        {loading && <div className="orders-banner">Loading orders...</div>}
+        {loading && !retainStoreOrdersWhileLoading && <div className="orders-banner" role="status">Loading orders...</div>}
 
-        {!loading && (
+        {(!loading || retainStoreOrdersWhileLoading) && (
           <>
             
 
             <div className={`orders-table-wrapper ${!embedded ? "orders-standalone-table-wrapper" : ""} w-full overflow-x-auto`}>
+              {retainStoreOrdersWhileLoading && <div className="orders-loading-overlay" role="status">Loading orders...</div>}
               <table className={`orders-table w-full ${restaurantStore ? "orders-restaurant-table min-w-[1020px]" : "min-w-[880px]"} text-left`} style={{ minWidth: !embedded ? restaurantStore ? 1120 : 980 : restaurantStore ? 1020 : 880 }}>
                 <thead>
                   <tr>
@@ -631,7 +632,7 @@ export default function Orders({
           </>
         )}
 
-        {!loading && (
+        {(!loading || retainStoreOrdersWhileLoading) && (
           <Pagination
             currentPage={currentPage}
             totalPages={totalPages}

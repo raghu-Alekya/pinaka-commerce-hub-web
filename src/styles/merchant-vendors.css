@@ -132,6 +132,7 @@
 
 /* Match the add-vendor page frame for the existing-vendor picker. */
 .merchant-vendors.mv-existing-page {
+    container-type: inline-size;
     padding: 10px !important;
     background: #f6f8fc;
     border: 1px solid #dfe4ee;
@@ -432,9 +433,8 @@
 
 .merchant-vendors th.mv-status-th,
 .merchant-vendors td.mv-status-cell {
-    width: 110px;
-    min-width: 110px;
-    max-width: 115px;
+    width: 120px;
+    min-width: 120px;
     padding-right: 8px;
     overflow: visible !important;
     text-overflow: clip !important;
@@ -444,9 +444,8 @@
 .merchant-vendors td:last-child,
 .merchant-vendors th:nth-child(8),
 .merchant-vendors td:nth-child(8) {
-    width: 90px;
-    min-width: 90px;
-    max-width: 95px;
+    width: 120px;
+    min-width: 120px;
     padding-right: 12px;
 }
 
@@ -601,6 +600,11 @@
     flex: 1 1 auto;
     min-height: 0;
     overflow-y: auto !important;
+}
+.bento-modal-container.size-compact.device-details-modal .bento-structured-fields {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
 }
 
 /* =========================================================
@@ -1980,5 +1984,30 @@
 
   .merchant-vendors.merchant-vendor-create-page.mv-existing-page > .mv-existing-footer {
     padding: 12px 12px 16px;
+  }
+}
+
+@container (max-width: 820px) {
+  .merchant-vendors.mv-existing-page .mv-existing-selection-card > .pagination-container {
+    height: auto;
+    min-height: 60px;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 10px;
+    padding: 12px 0;
+  }
+
+  .merchant-vendors.mv-existing-page .mv-existing-selection-card > .pagination-container .pagination-info {
+    width: 100%;
+    text-align: center;
+  }
+
+  .merchant-vendors.mv-existing-page .mv-existing-selection-card > .pagination-container .pagination-controls {
+    width: 100%;
+    justify-content: center;
+  }
+
+  .merchant-vendors.mv-existing-page > .mv-existing-footer {
+    margin-top: 8px;
   }
 }
