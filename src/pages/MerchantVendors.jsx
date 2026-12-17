@@ -92,9 +92,12 @@ const normalize = (value) => ({
         Array.isArray(value.stores)
             ? value.stores.length
             : Number(
-                  value.assignedStoreCount ??
+                      value.assignedStoreCount ??
+                      value.assigned_store_count ??
                       value.assignedStoresCount ??
+                      value.assigned_stores_count ??
                       value.storeCount ??
+                      value.store_count ??
                       0
               ),
 });
@@ -164,7 +167,7 @@ export default function MerchantVendors({
     const [page, setPage] = useState(1);
     const [pageSize, setPageSize] = useState(5);
     const [pickerPage, setPickerPage] = useState(1);
-    const [pickerPageSize, setPickerPageSize] = useState(storeScope ? 5 : 25);
+    const [pickerPageSize, setPickerPageSize] = useState(5);
 
     const [sort, setSort] = useState({
         key: "name",
@@ -338,12 +341,20 @@ useEffect(() => {
             }
     );
 
+    const assignedForDisplay = storeScope
+        ? assigned.map((vendor) => ({
+              ...vendor,
+              // Every vendor in a store-scoped list is assigned to that store.
+              assignedStoreCount: Math.max(1, Number(vendor.assignedStoreCount) || 0),
+          }))
+        : assigned;
+
 
     /* =========================================================
        FILTER + SORT
     ========================================================= */
 
-    const rows = assigned
+    const rows = assignedForDisplay
         .filter((vendor) =>
             matches(vendor, query)
         )
@@ -412,7 +423,7 @@ useEffect(() => {
         setMasterError("");
         setSelection([]);
         setPickerPage(1);
-        setPickerPageSize(storeScope ? 5 : 25);
+        setPickerPageSize(5);
         setSearch("");
         setCountryFilter("");
         setStateFilter("");
@@ -777,7 +788,6 @@ useEffect(() => {
                                             key={vendor.id}
                                             className={`${selected ? "mv-row-selected" : ""} ${!active(vendor) ? "mv-row-disabled" : ""}`}
                                             aria-selected={selected}
-                                            data-tooltip={active(vendor) ? "Click to select or deselect this vendor" : "Inactive vendors cannot be selected"}
                                             onClick={event => {
                                                 if (event.target.closest("input,button,a,select")) return;
                                                 toggleVendorSelection(vendor);
@@ -1324,7 +1334,7 @@ useEffect(() => {
 
                             <SecondaryButton
                                 disabled={busy}
-                                onClick={modal?.type === "view-existing" ? () => { setPickerPage(1); setPickerPageSize(25); setModal({ type: "select" }); } : close}
+                                onClick={modal?.type === "view-existing" ? () => { setPickerPage(1); setPickerPageSize(5); setModal({ type: "select" }); } : close}
                             >
                                 {modal?.type === "view-existing"
                                     ? "Back to list"

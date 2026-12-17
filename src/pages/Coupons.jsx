@@ -42,6 +42,10 @@ const emptyCoupon = {
 const listValues = (value) => Array.isArray(value) ? value : [];
 const couponExpiryDate = (coupon = {}) => coupon.date_expires || coupon.dateExpires || coupon.expiryDate
     || coupon.expiry_date || coupon.date_expires_gmt || coupon.dateExpiresGmt || "";
+const todayDateInputValue = () => {
+    const today = new Date();
+    return `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}`;
+};
 const formatCouponExpiryDate = (value) => {
     if (!value) return "";
     const datePart = String(value).slice(0, 10);
@@ -1008,7 +1012,7 @@ function CouponEditor({ mode, form, setForm, error, busy, products = [], categor
                     {options.select.map(([value, text]) => <option key={value} value={value}>{text}</option>)}
                 </FilterDropdown>
             ) : options.type === "date" ? (
-                <CalendarField label={label} value={form[name] || ""} showLabel={false} allowManualEntry openBeside="left" onChange={(value) => setForm((current) => ({ ...current, [name]: value }))} />
+                <CalendarField label={label} value={form[name] || ""} min={name === "date_expires" ? todayDateInputValue() : undefined} showLabel={false} allowManualEntry openBeside="left" onChange={(value) => setForm((current) => ({ ...current, [name]: value }))} />
             ) : (
                 <input
                     name={name === "code" ? "coupon_name_entry" : name}

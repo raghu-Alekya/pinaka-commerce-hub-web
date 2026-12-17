@@ -196,6 +196,16 @@
   align-items: stretch;
 }
 
+.merchant-employee-edit .add-employee-layout {
+  grid-template-columns: minmax(0, 1.55fr) minmax(0, 0.85fr);
+}
+
+.merchant-employee-edit.add-employee-page {
+  min-height: 0;
+  padding: 0;
+  background: transparent;
+}
+
 .add-employee-left,
 .add-employee-right {
   min-width: 0;
@@ -303,6 +313,11 @@
 .employee-login-pin-field {
   grid-column: 1 / -1;
   min-width: 0;
+}
+
+.employee-account-card .employee-form-grid > .employee-field:has(input[name="username"]),
+.employee-account-settings-card .employee-form-grid > .employee-field:has(input[name="username"]) {
+  grid-column: 1 / -1;
 }
 
 .employee-account-card .employee-form-grid > .employee-field > label {
