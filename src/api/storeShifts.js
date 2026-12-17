@@ -40,8 +40,10 @@ export async function getShiftById(shiftId, employeeId, { signal } = {}) {
 
 export async function listStoreShifts(merchantId, storeId, { signal, onEmployees, onEmployeeError, onDevices, onDeviceError } = {}) {
   if (!storeId) throw new Error("Store is required to load shifts.");
-  const base = (import.meta.env.VITE_POS_API_BASE_URL || "/connector/api/v1/pos").replace(/\/+$/, "");
-  const url = new URL(`${base}/stores/${encodeURIComponent(storeId)}/shifts`, window.location.origin);
+  // POS shift endpoints use the /api proxy, like getShiftById.
+  const base = (import.meta.env.VITE_POS_API_BASE_URL || "/api/v1/pos").replace(/\/+$/, "");
+  const url = new URL(`${base}/shifts/get-all-shifts`, window.location.origin);
+  url.searchParams.set("storeId", String(storeId));
   const response = await pendingStoreRead(`store-shifts:${storeId}`, () => api.get(url.toString()));
   if (response?.success === false) throw new Error(response.message || "Unable to load shifts.");
   const shifts = response?.shifts ?? response?.data?.shifts;
@@ -262,17 +264,23 @@ export function normalizeShift(row) {
     cashback: firstAmount(transactionSum(row, "CASHBACK"), row.cashback_amount, row.cashbackAmount, row.total_cashback, row.totalCashback, row.total_cashback_amount, row.totalCashbackAmount, row.cashback),
     refund: firstAmount(transactionSum(row, "REFUND"), row.refund_total, row.refundTotal, row.total_refunds, row.total_refund, row.totalRefunds, row.total_refund_amount, row.totalRefundAmount, row.refund),
     voidItems: firstAmount(
-      metaValue(row, "total_void_items"), metaValue(row, "void_items_count"), metaValue(row, "total_voided_items"),
+      metaValue(row, "total_void_items"), metaValue(row, "void_items_count"), metaValue(row, "void_item_count"),
+      metaValue(row, "total_voided_items"), metaValue(row, "voided_items_count"),
       row.void_items_count, row.voidItemsCount, row.void_item_count, row.voidItemCount,
       row.total_void_items, row.totalVoidItems, row.voided_items_count, row.voidedItemsCount,
-      row.total_voided_items, row.totalVoidedItems, row.void_items, row.voidItems, row.voided_items, row.voidedItems,
+      row.total_voided_items, row.totalVoidedItems, row.void_items_total, row.voidItemsTotal,
+      row.total_void_item_count, row.totalVoidItemCount, row.void_items, row.voidItems, row.voided_items, row.voidedItems,
     ),
     cancelledOrders: firstAmount(
-      metaValue(row, "total_cancelled_orders"), metaValue(row, "cancelled_orders_count"), metaValue(row, "total_canceled_orders"),
+      metaValue(row, "total_cancelled_orders"), metaValue(row, "cancelled_orders_count"), metaValue(row, "cancelled_order_count"),
+      metaValue(row, "total_cancelled_order_count"), metaValue(row, "total_canceled_orders"),
+      metaValue(row, "canceled_orders_count"), metaValue(row, "canceled_order_count"),
       row.total_cancelled_orders, row.totalCancelledOrders, row.cancelled_orders, row.cancelledOrders,
       row.cancelled_orders_count, row.cancelledOrdersCount, row.cancelled_order_count, row.cancelledOrderCount,
       row.total_canceled_orders, row.totalCanceledOrders, row.canceled_orders, row.canceledOrders,
       row.canceled_orders_count, row.canceledOrdersCount, row.canceled_order_count, row.canceledOrderCount,
+      row.cancelled_order_total, row.cancelledOrderTotal, row.canceled_order_total, row.canceledOrderTotal,
+      row.total_cancelled_order_count, row.totalCancelledOrderCount, row.total_canceled_order_count, row.totalCanceledOrderCount,
     ),
     paymentCounts: { Cash: null, Card: null, EBT: null, "Pay Later": null },
   };
