@@ -1,9 +1,11 @@
 import FilterDropdown from "../components/FilterDropdown";
+import { BackButton, PrimaryButton, SecondaryButton } from "../components/Buttons";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import Pagination from "../components/Pagination";
 import DeleteConfirmationDialog from "../components/DeleteConfirmationDialog";
 import ListActions from "../components/ListActions";
+import MoneyInput from "../components/MoneyInput";
 import { CalendarDays, ChevronLeft, ChevronRight } from "lucide-react";
 import { storeTypesApi } from "../api/storeTypes";
 import { createPlan, deletePlan, listPlans, updatePlan } from "../api/plans";
@@ -848,21 +850,19 @@ export default function CreatePlan() {
           </div>
 
           <div className="plan-actions plan-information-actions">
-            <button
+            <SecondaryButton
               type="button"
-              className="plan-cancel-button"
               onClick={resetCreationForm}
             >
               Cancel
-            </button>
-            <button
+            </SecondaryButton>
+            <PrimaryButton
               type="button"
-              className="plan-submit-button"
               disabled={!canContinueStepOne}
               onClick={() => setPlanStep(2)}
             >
               Save and Continue
-            </button>
+            </PrimaryButton>
           </div>
         </section>
       )}
@@ -941,10 +941,9 @@ export default function CreatePlan() {
                 Base Subscription Price <span className="text-red-500">*</span>
               </span>
               <div className="plan-price-input">
-                <input
+                <MoneyInput
                   {...textInputProps}
                   name="basePrice"
-                  type="number"
                   min="0"
                   value={form.basePrice}
                   onChange={updateField}
@@ -987,10 +986,9 @@ export default function CreatePlan() {
             <label className="plan-field">
               <span>Price per Additional POS Terminal</span>
               <div className="plan-price-input">
-                <input
+                <MoneyInput
                   {...textInputProps}
                   name="additionalTerminalPrice"
-                  type="number"
                   min="0"
                   value={form.additionalTerminalPrice}
                   onChange={updateField}
@@ -1003,10 +1001,9 @@ export default function CreatePlan() {
             <label className="plan-field">
               <span>Price per Additional Employee License</span>
               <div className="plan-price-input">
-                <input
+                <MoneyInput
                   {...textInputProps}
                   name="additionalUserPrice"
-                  type="number"
                   min="0"
                   value={form.additionalUserPrice}
                   onChange={updateField}
@@ -1061,22 +1058,20 @@ export default function CreatePlan() {
           </div>
 
           <div className="plan-actions">
-            <button
+            <BackButton
               type="button"
-              className="plan-cancel-button"
+              iconOnly
+              aria-label="Back to plan details"
               onClick={() => setPlanStep(1)}
-            >
-              Back
-            </button>
+            />
 
-            <button
+            <PrimaryButton
               type="button"
-              className="plan-submit-button"
               disabled={!canContinuePricing}
               onClick={() => setPlanStep(3)}
             >
               Save and Continue
-            </button>
+            </PrimaryButton>
           </div>
         </section>
       )}
@@ -1207,22 +1202,20 @@ export default function CreatePlan() {
           </div>
 
           <div className="plan-actions">
-            <button
+            <BackButton
               type="button"
-              className="plan-cancel-button"
+              iconOnly
+              aria-label="Back to pricing"
               onClick={() => setPlanStep(2)}
-            >
-              Back
-            </button>
+            />
 
-            <button
+            <PrimaryButton
               type="button"
-              className="plan-submit-button"
               disabled={includedFeatures.length === 0}
               onClick={() => setPlanStep(4)}
             >
               Save and Continue
-            </button>
+            </PrimaryButton>
           </div>
         </section>
       )}
@@ -1365,17 +1358,16 @@ export default function CreatePlan() {
           </div>
 
           <div className="plan-actions">
-            <button
+            <BackButton
               type="button"
-              className="plan-cancel-button"
+              iconOnly
+              aria-label="Back to features"
               onClick={() => setPlanStep(3)}
-            >
-              Back
-            </button>
+            />
 
-            <button
+            <PrimaryButton
               type="button"
-              className="plan-submit-button"
+            
               disabled={savingPlan}
               onClick={createOrUpdatePlan}
             >
@@ -1386,7 +1378,7 @@ export default function CreatePlan() {
                 : editingId
                   ? "Save Changes"
                   : "Create Plan"}
-            </button>
+            </PrimaryButton>
           </div>
         </section>
       )}

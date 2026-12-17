@@ -3,7 +3,7 @@ import { useAuth } from "../auth/AuthContext";
 import { isUnrestricted } from "../auth/permissions";
 import { getSalesReport, getShiftSalesReport } from "../api/reports";
 import FilterDropdown from "../components/FilterDropdown";
-import { CalendarField } from "./Merchants";
+import { CalendarField } from "../components/CustomDateRange";
 import { formatCurrency as formatFullCurrency } from "../utils/currency";
 import "../styles/reports.css";
 

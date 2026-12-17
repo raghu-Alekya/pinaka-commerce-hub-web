@@ -6,7 +6,8 @@ import BentoDetailModal from "../components/BentoDetailModal";
 import DeleteConfirmationDialog from "../components/DeleteConfirmationDialog";
 import ListActions from "../components/ListActions";
 import { BackButton, PrimaryButton, SecondaryButton } from "../components/Buttons";
-import { CalendarField } from "./Merchants";
+import { CalendarField } from "../components/CustomDateRange";
+import MoneyInput from "../components/MoneyInput";
 import { api, pendingStoreRead } from "../api/http";
 import { catalogProductId } from "./discountForm";
 import { formatCurrency } from "../utils/currency";
@@ -992,7 +993,9 @@ function CouponEditor({ mode, form, setForm, error, busy, products = [], categor
         ["issuing", "Issuing Coupon", "bi-wrench-adjustable"],
     ];
     const change = (event) => {
-        const { name, value, type, checked } = event.target;
+        const { value, type, checked } = event.target;
+        const name = event.target.dataset.formField || event.target.name;
+        if (name === "code" && value !== "" && !/^\d+$/.test(value)) return;
         setForm((current) => ({ ...current, [name]: type === "checkbox" ? checked : value }));
     };
     const field = (label, name, options = {}) => (
@@ -1007,7 +1010,23 @@ function CouponEditor({ mode, form, setForm, error, busy, products = [], categor
             ) : options.type === "date" ? (
                 <CalendarField label={label} value={form[name] || ""} showLabel={false} allowManualEntry openBeside="left" onChange={(value) => setForm((current) => ({ ...current, [name]: value }))} />
             ) : (
-                <input name={name} type={options.type || "text"} value={form[name] ?? ""} onChange={change} required={options.required} min={options.min} step={options.step} />
+                <input
+                    name={name === "code" ? "coupon_name_entry" : name}
+                    data-form-field={name === "code" ? "code" : undefined}
+                    type={options.type || "text"}
+                    inputMode={name === "code" ? "numeric" : undefined}
+                    autoComplete={name === "code" ? "off" : undefined}
+                    autoCapitalize={name === "code" ? "off" : undefined}
+                    spellCheck={name === "code" ? false : undefined}
+                    value={form[name] ?? ""}
+                    onChange={change}
+                    onKeyDown={event => {
+                        if (name === "code" && event.key.length === 1 && !/\d/.test(event.key)) event.preventDefault();
+                    }}
+                    required={options.required}
+                    min={options.min}
+                    step={options.step}
+                />
             )}
             {options.help && <small>{options.help}</small>}
         </label>

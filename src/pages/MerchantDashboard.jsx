@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
-import { ChevronRight } from "lucide-react";
+import { CalendarDays, ChevronLeft, ChevronRight } from "lucide-react";
 import FilterDropdown from "../components/FilterDropdown";
 import { getMerchant, listMerchants } from "../api/merchants";
 import { listMerchantDashboardStores, getMerchantDashboardOverview } from "../api/merchantDashboard";
@@ -45,6 +45,76 @@ const DEMO_STORES = [
   { value: "sample-store-2", label: "City Center" },
   { value: "sample-store-3", label: "North Market" },
 ];
+
+const isoDate = (date) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+const dateLabel = (value) => value ? new Date(`${value}T00:00:00`).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" }) : "Select date";
+
+function MerchantDateRangePicker({ range, startDate, endDate, onApply }) {
+  const [open, setOpen] = useState(false);
+  const [month, setMonth] = useState(() => startDate ? new Date(`${startDate}T00:00:00`) : new Date());
+  const [draftStart, setDraftStart] = useState(startDate);
+  const [draftEnd, setDraftEnd] = useState(endDate);
+  const firstDay = new Date(month.getFullYear(), month.getMonth(), 1).getDay();
+  const daysInMonth = new Date(month.getFullYear(), month.getMonth() + 1, 0).getDate();
+  const daysInPreviousMonth = new Date(month.getFullYear(), month.getMonth(), 0).getDate();
+  const dateCells = Array.from({ length: 42 }, (_, index) => {
+    const offset = index - firstDay + 1;
+    const date = offset < 1
+      ? new Date(month.getFullYear(), month.getMonth() - 1, daysInPreviousMonth + offset)
+      : offset > daysInMonth
+        ? new Date(month.getFullYear(), month.getMonth() + 1, offset - daysInMonth)
+        : new Date(month.getFullYear(), month.getMonth(), offset);
+    return { date, iso: isoDate(date), inMonth: date.getMonth() === month.getMonth() };
+  });
+  const label = range === "custom" && startDate && endDate
+    ? `${dateLabel(startDate)} – ${dateLabel(endDate)}`
+    : rangeOptions.find((option) => option.value === range)?.label || "Date range";
+  const chooseDate = (value) => {
+    if (!draftStart || draftEnd) {
+      setDraftStart(value);
+      setDraftEnd("");
+    } else if (value < draftStart) {
+      setDraftEnd(draftStart);
+      setDraftStart(value);
+    } else {
+      setDraftEnd(value);
+    }
+  };
+  const choosePreset = (value) => {
+    onApply(value, "", "");
+    setOpen(false);
+  };
+
+  return <div className="merchant-dashboard-date-picker">
+    <button type="button" className="merchant-dashboard-date-trigger" aria-expanded={open} aria-haspopup="dialog" onClick={() => {
+      setDraftStart(startDate);
+      setDraftEnd(endDate);
+      if (startDate) setMonth(new Date(`${startDate}T00:00:00`));
+      setOpen((current) => !current);
+    }}><CalendarDays size={16} aria-hidden="true" /><span>{label}</span><i className="bi bi-chevron-down" aria-hidden="true" /></button>
+    {open && <div className="merchant-dashboard-date-popover" role="dialog" aria-label="Choose sales date range">
+      <div className="merchant-dashboard-date-presets">
+        {rangeOptions.map((option) => <button type="button" key={option.value} onClick={() => choosePreset(option.value)}>{option.label}</button>)}
+      </div>
+      <div className="merchant-dashboard-calendar-heading">
+        <strong>{month.toLocaleDateString(undefined, { month: "long", year: "numeric" })}</strong>
+        <div>
+          <button type="button" aria-label="Previous month" onClick={() => setMonth((current) => new Date(current.getFullYear(), current.getMonth() - 1, 1))}><ChevronLeft size={17} /></button>
+          <button type="button" aria-label="Next month" onClick={() => setMonth((current) => new Date(current.getFullYear(), current.getMonth() + 1, 1))}><ChevronRight size={17} /></button>
+        </div>
+      </div>
+      <div className="merchant-dashboard-calendar-grid is-weekdays" aria-hidden="true">{"Su Mo Tu We Th Fr Sa".split(" ").map((day) => <span key={day}>{day}</span>)}</div>
+      <div className="merchant-dashboard-calendar-grid">
+        {dateCells.map(({ date, iso, inMonth }) => <button type="button" key={iso} className={`${inMonth ? "" : "outside-month"}${iso === draftStart || iso === draftEnd ? " selected" : ""}${draftStart && draftEnd && iso > draftStart && iso < draftEnd ? " in-range" : ""}`} aria-pressed={iso === draftStart || iso === draftEnd} onClick={() => chooseDate(iso)}>{date.getDate()}</button>)}
+      </div>
+      <div className="merchant-dashboard-date-selection"><span>{dateLabel(draftStart)}</span><span>to</span><span>{dateLabel(draftEnd)}</span></div>
+      <div className="merchant-dashboard-calendar-actions">
+        <button type="button" className="is-clear" onClick={() => { setDraftStart(""); setDraftEnd(""); }}>Clear</button>
+        <button type="button" className="is-apply" disabled={!draftStart || !draftEnd} onClick={() => { onApply("custom", draftStart, draftEnd); setOpen(false); }}>Apply range</button>
+      </div>
+    </div>}
+  </div>;
+}
 
 function merchantIdFromUser(user) {
   const merchant = user?.merchant || user?.merchantDetails || user?.merchant_details || {};
@@ -125,6 +195,14 @@ function localDate(value) {
   });
 }
 
+function renewalDateLabel(value) {
+  if (!value) return "—";
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? String(value) : date.toLocaleString(undefined, {
+    month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit",
+  });
+}
+
 function orderDateParts(value) {
   if (!value) return { date: "—", time: "—" };
   const date = new Date(value);
@@ -149,6 +227,8 @@ export default function MerchantDashboard() {
   const [merchantDetails, setMerchantDetails] = useState({ merchant: user?.merchant || user || null, subscription: null, raw: null });
   const [storeId, setStoreId] = useState("all");
   const [range, setRange] = useState("today");
+  const [startDate, setStartDate] = useState("");
+  const [endDate, setEndDate] = useState("");
   const [orders, setOrders] = useState([]);
   const [orderTotal, setOrderTotal] = useState(0);
   const [employeeCount, setEmployeeCount] = useState(null);
@@ -230,7 +310,7 @@ export default function MerchantDashboard() {
     setOrderTotal(0);
     setEmployeeCount(null);
     setShifts([]);
-    getMerchantDashboardOverview({ storeId, period: range }).then((data) => {
+    getMerchantDashboardOverview({ storeId, period: range, startDate: range === "custom" ? startDate : "", endDate: range === "custom" ? endDate : "" }).then((data) => {
       if (!active) return;
       setOverview(data);
       const metric = data.metrics || {};
@@ -256,7 +336,7 @@ export default function MerchantDashboard() {
       if (active) setLoadingData(false);
     });
     return () => { active = false; };
-  }, [merchantId, storeId, range, stores]);
+  }, [merchantId, storeId, range, startDate, endDate, stores]);
 
   useEffect(() => {
     const targetStoreId = storeId === "all" ? shiftStoreId : storeId;
@@ -386,7 +466,7 @@ export default function MerchantDashboard() {
   const metrics = [
     { label: "Stores", value: loadingSetup ? "…" : Number(dashboardMetrics.stores ?? stores.length ?? (isDemo ? 3 : 0)).toLocaleString(), note: "Stores on this account", icon: "bi-shop", tone: "blue", leftValue: isDemo ? "3" : String(stores.length), leftLabel: "enrolled", rightValue: displayedStoreAllowance == null ? "—" : String(displayedStoreAllowance), rightLabel: "allowed" },
     { label: "Employees", value: loadingData ? "…" : Number(displayedEmployees).toLocaleString() === "NaN" ? displayedEmployees : Number(displayedEmployees).toLocaleString(), note: "Selected store", icon: "bi-people", tone: "green", leftValue: isDemo ? "12" : String(displayedEmployees), leftLabel: "assigned", rightValue: "Store", rightLabel: "staff" },
-    { label: "Sales", value: loadingData ? "…" : isDemo ? "₹24,850.50" : money(salesInLoadedOrders, orders[0]?.currency), note: isDemo ? "Today" : rangeOptions.find((item) => item.value === range)?.label, icon: "bi-currency-dollar", tone: "orange", leftValue: isDemo ? "4" : String(completedOrders.length), leftLabel: "completed", rightValue: isDemo ? "86" : String(orderTotal), rightLabel: "orders" },
+    { label: "Sales", value: loadingData ? "…" : isDemo ? "₹24,850.50" : money(salesInLoadedOrders, orders[0]?.currency), note: isDemo ? "Today" : range === "custom" ? `${dateLabel(startDate)} – ${dateLabel(endDate)}` : rangeOptions.find((item) => item.value === range)?.label, icon: "bi-currency-dollar", tone: "orange", leftValue: isDemo ? "4" : String(completedOrders.length), leftLabel: "completed", rightValue: isDemo ? "86" : String(orderTotal), rightLabel: "orders" },
     { label: "Orders", value: loadingData ? "…" : isDemo ? "86" : Number(dashboardMetrics.orders ?? orderTotal).toLocaleString(), note: isDemo ? "Today" : "Selected period", icon: "bi-receipt", tone: "violet", leftValue: isDemo ? "4" : String(completedOrders.length), leftLabel: "completed", rightValue: isDemo ? "1" : String(pendingOrderCount), rightLabel: "pending" },
   ];
 
@@ -402,9 +482,7 @@ export default function MerchantDashboard() {
           <option value="all">All stores</option>
           {storeOptions.map((store) => <option key={store.value} value={store.value}>{store.label}</option>)}
         </FilterDropdown></label>}
-        <div className="merchant-dashboard-range" role="group" aria-label="Sales date range">
-          {rangeOptions.map((option) => <button type="button" key={option.value} className={range === option.value ? "active" : ""} onClick={() => setRange(option.value)}>{option.label}</button>)}
-        </div>
+        <MerchantDateRangePicker range={range} startDate={startDate} endDate={endDate} onApply={(nextRange, from, to) => { setRange(nextRange); setStartDate(from); setEndDate(to); }} />
       </div>}
     </header>
 
@@ -422,12 +500,12 @@ export default function MerchantDashboard() {
         <article className="merchant-dashboard-card merchant-information-card">
           <div className="merchant-dashboard-card-heading">
             <div className="merchant-information-title"><span><i className="bi bi-credit-card-2-front" /></span><div><h2>Subscription plan</h2><p>Plan allowance and current store usage</p></div></div>
-            <div className="merchant-subscription-actions"><span className={`merchant-subscription-status ${String(subscriptionStatus).toLowerCase()}`}>{subscriptionStatus}</span><Link to="/subscriptions">Manage Plans</Link></div>
+            <div className="merchant-subscription-actions"><span className={`merchant-subscription-status ${String(subscriptionStatus).toLowerCase()}`}>{subscriptionStatus}</span></div>
           </div>
           <div className="merchant-plan-name">{displayedPlanName}</div>
           <div className="merchant-store-usage-heading"><strong>Stores</strong><span>{displayedEnrolledStores} enrolled {displayedStoreAllowance != null ? `of ${displayedStoreAllowance} allowed` : ""}</span></div>
           <div className="merchant-store-usage-track"><span style={{ width: `${storeUsagePercent}%` }} /></div>
-          <div className="merchant-plan-details"><div><span>Plan limit</span><strong>{displayedStoreAllowance == null ? "—" : `${displayedStoreAllowance} stores`}</strong></div><div><span>Enrolled</span><strong>{displayedEnrolledStores} {displayedEnrolledStores === 1 ? "store" : "stores"}</strong></div><div><span>Renewal</span><strong>{renewalDate ? localDate(renewalDate) : isDemo ? "Dec 23, 2026" : "—"}</strong></div></div>
+          <div className="merchant-plan-details"><div><span>Plan limit</span><strong>{displayedStoreAllowance == null ? "—" : `${displayedStoreAllowance} stores`}</strong></div><div><span>Enrolled</span><strong>{displayedEnrolledStores} {displayedEnrolledStores === 1 ? "store" : "stores"}</strong></div><div><span>Renewal</span><strong>{renewalDate ? renewalDateLabel(renewalDate) : isDemo ? "Dec 23, 2026" : "—"}</strong></div></div>
         </article>
         <article className="merchant-dashboard-card merchant-information-card">
           <div className="merchant-dashboard-card-heading">
@@ -488,7 +566,7 @@ export default function MerchantDashboard() {
         </article>
       </section>
 
-      <section className="merchant-dashboard-card merchant-quick-actions">
+      {storeId !== "all" && <section className="merchant-dashboard-card merchant-quick-actions">
         <div className="merchant-dashboard-card-heading"><div className="merchant-information-title"><span><i className="bi bi-lightning-charge" /></span><div><h2>Quick links</h2><p>Common actions for this store</p></div></div></div>
         <div className="merchant-quick-links">
           <Link to={employeesHref}><i className="bi bi-person-badge" /><span><strong>Employees</strong><small>Manage store employees</small></span><ChevronRight className="merchant-dashboard-chevron" size={16} strokeWidth={2} aria-hidden="true" /></Link>
@@ -496,7 +574,7 @@ export default function MerchantDashboard() {
           <Link to={couponsHref}><i className="bi bi-ticket-perforated" /><span><strong>Coupons</strong><small>Manage coupons</small></span><ChevronRight className="merchant-dashboard-chevron" size={16} strokeWidth={2} aria-hidden="true" /></Link>
           <Link to={discountsHref}><i className="bi bi-percent" /><span><strong>Discounts</strong><small>Manage store discounts</small></span><ChevronRight className="merchant-dashboard-chevron" size={16} strokeWidth={2} aria-hidden="true" /></Link>
         </div>
-      </section>
+      </section>}
 
     </>}
   </div>;

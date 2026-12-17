@@ -6,9 +6,11 @@ import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import Pagination from "../components/Pagination";
 import ListActions from "../components/ListActions";
 import BentoDetailModal from "../components/BentoDetailModal";
+import DeleteConfirmationDialog from "../components/DeleteConfirmationDialog";
 import { BackButton, PrimaryButton, SecondaryButton } from "../components/Buttons";
 import StatusBadge from "../components/StatusBadge";
 import ProductManager from "./ProductManager";
+import MoneyInput from "../components/MoneyInput";
 import MenuProductPicker from "./MenuProductPicker";
 import {
     productsApi,
@@ -173,6 +175,8 @@ export default function Products({
 }) {
     const location = useLocation();
     const [search, setSearch] = useState("");
+    const [submittedSearch, setSubmittedSearch] = useState("");
+    const [apiFilteredCategory, setApiFilteredCategory] = useState("");
     const [category, setCategory] = useState(() => new URLSearchParams(location.search).get("category") || "");
     const [tag, setTag] = useState(() => new URLSearchParams(location.search).get("tag") || "");
     const [type, setType] = useState("");
@@ -199,6 +203,9 @@ export default function Products({
     const [productManagerMode, setProductManagerMode] = useState("form");
     const [actionProduct, setActionProduct] = useState(null);
     const [productAction, setProductAction] = useState("edit");
+    const [deleteProductTarget, setDeleteProductTarget] = useState(null);
+    const [deleteProductBusy, setDeleteProductBusy] = useState(false);
+    const [deleteProductError, setDeleteProductError] = useState("");
     const [expandedProductIds, setExpandedProductIds] = useState(() => new Set());
     const [selectedBulkProductIds, setSelectedBulkProductIds] = useState(() => new Set());
     const [bulkAction, setBulkAction] = useState("");
@@ -268,6 +275,8 @@ export default function Products({
 
     const [loadError, setLoadError] = useState("");
     const catalogRequestId = useRef(0);
+    const baseCatalogProducts = useRef([]);
+    const taxonomyRows = useRef({ categories: [], tags: [] });
 
     // =========================================================
     // VIEW PRODUCT MODAL
@@ -828,7 +837,7 @@ export default function Products({
             const [response, categoryRows, tagRows] = await Promise.all([
                 pendingStoreRead(`store-products:${storeId}:all:${showMenuManagement}`, () => showMenuManagement
                     ? menusApi.menuCatalog(storeId).catch(() => productsApi.getCatalog(storeId))
-                    : productsApi.getCatalog(storeId)),
+                    : productsApi.getAllCatalog(storeId)),
                 showMenuManagement ? Promise.resolve([]) : getStoreCategories(storeId).catch(() => null),
                 showMenuManagement ? Promise.resolve([]) : getStoreTags(storeId).catch(() => null),
             ]);
@@ -850,6 +859,14 @@ export default function Products({
             }
             if (showMenuManagement && loadedProducts.length === 0) {
                 throw new Error(`No products are available for this store. Add a product in Products, then reopen the menu.`);
+            }
+            if (!showMenuManagement) {
+                baseCatalogProducts.current = loadedProducts;
+                setApiFilteredCategory("");
+                taxonomyRows.current = {
+                    categories: catalog.categories || [],
+                    tags: tagRows || [],
+                };
             }
             if (requestId !== catalogRequestId.current) return;
             setProductCategoryRows(catalog.categories || []);
@@ -884,6 +901,46 @@ export default function Products({
         loadProducts();
     }, [storeId, showMenuManagement]);
 
+    const requestedCategory = submittedSearch.trim() ? "" : category;
+    useEffect(() => {
+        const term = submittedSearch.trim();
+        if (!storeId || showMenuManagement) return undefined;
+        if (!term && !requestedCategory) {
+            setApiFilteredCategory("");
+            setProducts(baseCatalogProducts.current);
+            return undefined;
+        }
+
+        let active = true;
+        const controller = new AbortController();
+        const requestId = ++catalogRequestId.current;
+        const runSearch = async () => {
+            setLoading(true);
+            setLoadError("");
+            try {
+                const response = term
+                    ? await productsApi.getAllCatalog(storeId, { search: term, signal: controller.signal })
+                    : await productsApi.getByCategory(storeId, requestedCategory, { signal: controller.signal });
+                if (!active || requestId !== catalogRequestId.current) return;
+                const result = normalizeCatalog(response, taxonomyRows.current.categories, taxonomyRows.current.tags);
+                setApiFilteredCategory(term ? "" : String(requestedCategory));
+                setProducts(result.products);
+            } catch (error) {
+                if (active && error?.name !== "AbortError") {
+                    setLoadError(error?.message || "Unable to search products.");
+                }
+            } finally {
+                if (active && requestId === catalogRequestId.current) setLoading(false);
+            }
+        };
+        runSearch();
+
+        return () => {
+            active = false;
+            controller.abort();
+        };
+    }, [submittedSearch, requestedCategory, storeId, showMenuManagement]);
+
     // =========================================================
     // CATEGORIES
     // =========================================================
@@ -910,15 +967,31 @@ export default function Products({
         const name = item.name || item.title || String(item.id);
         const sortPath = path.map((part) => part.name || part.title).filter(Boolean).join(" / ") || name;
         const depth = Math.max(0, path.length - 1);
-        const count = productGroups.filter(({ product, variants }) => [product, ...variants].some((entry) => {
+        const loadedCount = productGroups.filter(({ product, variants }) => [product, ...variants].some((entry) => {
             const ids = [...(entry.categoryIds || []), ...(Array.isArray(entry.categories) ? entry.categories.map((ref) => typeof ref === "object" ? ref?.id : ref) : [])].filter((value) => value != null).map(String);
             const entryId = entry.categoryId ?? entry.category_id;
             if (entryId != null && entryId !== "") ids.push(String(entryId));
             if (ids.includes(id)) return true;
             return !ids.length && String(entry.category || "").toLowerCase() === name.toLowerCase() && categories.filter((row) => String(row.name || row.title || "").toLowerCase() === name.toLowerCase()).length === 1;
         })).length;
+        const reportedCount = Number(item.productCount ?? item.product_count ?? item.count ?? 0) || 0;
+        const count = Math.max(loadedCount, reportedCount);
         return { id, label: `${"\u00a0\u00a0\u00a0\u00a0".repeat(depth)}${name} (${count})`, name, depth, sortPath };
     }).sort((a, b) => a.sortPath.localeCompare(b.sortPath)), [categories, productGroups]);
+    const tagFilterOptions = useMemo(() => {
+        const names = new Set();
+        productTagRows.forEach((item) => {
+            const payload = readTagPayload(item);
+            const name = item.name || item.tag_name || item.tagName || payload.tag_name || payload.tagName || payload.name;
+            if (name) names.add(String(name));
+        });
+        products.forEach((product) => {
+            (Array.isArray(product.tags) ? product.tags : []).forEach((name) => {
+                if (typeof name === "string" && name.trim()) names.add(name.trim());
+            });
+        });
+        return [...names].sort((a, b) => a.localeCompare(b));
+    }, [productTagRows, products]);
 
     // =========================================================
     // TYPES
@@ -960,7 +1033,7 @@ export default function Products({
                     search.toLowerCase()
                 );
 
-            const matchesCategory = !category || searchableProducts.some((item) => {
+            const matchesCategory = !category || apiFilteredCategory === String(category) || searchableProducts.some((item) => {
                 const ids = [...(item.categoryIds || []), ...(Array.isArray(item.categories) ? item.categories.map((ref) => typeof ref === "object" ? ref?.id : ref) : [])].map(String);
                 const itemId = item.categoryId ?? item.category_id;
                 if (itemId != null && itemId !== "") ids.push(String(itemId));
@@ -978,7 +1051,9 @@ export default function Products({
 
             const matchesType =
                 !type ||
-                searchableProducts.some((item) => item.type === type);
+                (type === "__variants__"
+                    ? variants.length > 0
+                    : searchableProducts.some((item) => item.type === type));
 
             const selectedStock =
                 normalizeStock(stockStatus);
@@ -1001,6 +1076,7 @@ export default function Products({
         productGroups,
         search,
         category,
+        apiFilteredCategory,
         tag,
         menuDiet,
         type,
@@ -1073,6 +1149,26 @@ export default function Products({
         showMenuManagement,
         activeMenuTaxonomyRows,
     ]);
+
+    const confirmDeleteProduct = async () => {
+        if (!deleteProductTarget || deleteProductBusy) return;
+        setDeleteProductBusy(true);
+        setDeleteProductError("");
+        try {
+            await productsApi.deleteProduct(storeId, deleteProductTarget.id);
+            setDeleteProductTarget(null);
+            setSelectedBulkProductIds((current) => {
+                const next = new Set(current);
+                next.delete(String(deleteProductTarget.id));
+                return next;
+            });
+            await loadProducts();
+        } catch (error) {
+            setDeleteProductError(error?.message || "Could not delete product.");
+        } finally {
+            setDeleteProductBusy(false);
+        }
+    };
 
     const applyBulkAction = async () => {
         const selectedProducts = productGroups.map(({ product }) => product).filter((product) => selectedBulkProductIds.has(String(product.id)));
@@ -1177,6 +1273,7 @@ export default function Products({
 
     const clearFilters = () => {
         setSearch("");
+        setSubmittedSearch("");
         setCategory("");
         setTag("");
         setMenuDiet("");
@@ -1414,7 +1511,7 @@ export default function Products({
                     </div>
                 </div>
                 <div className="products-header-actions">
-                    {!showMenuManagement && <a className="pch-button pch-button--secondary" href={sampleInventorySheetUrl} download="PCH_Inventory_Sample_Sheet.csv"><i className="bi bi-download" aria-hidden="true" /> Download sample inventory sheet</a>}
+                    {!showMenuManagement && <a className="pch-button pch-button--secondary" href={sampleInventorySheetUrl} download="PCH_Inventory_Sample_Sheet.csv"><i className="bi bi-download" aria-hidden="true" /> Inventory template</a>}
                     {showMenuManagement && menuView === "items" && (
                         <PrimaryButton
                             onClick={() => {
@@ -1730,6 +1827,7 @@ export default function Products({
             {!showMenuManagement && <>
             <FiltersBar
                 className="products-toolbar"
+                leadingActionBeforeSearch
                 leadingAction={!showMenuManagement && <div className="products-bulk-toolbar">
                     <FilterDropdown aria-label="Bulk actions" value={bulkAction} onChange={(event) => setBulkAction(event.target.value)}>
                         <option value="">Bulk actions</option>
@@ -1743,8 +1841,12 @@ export default function Products({
                     setSearch(value);
                     setCurrentPage(1);
                 }}
-                searchPlaceholder={showMenuManagement ? "Search menu items, category..." : "Search products, SKU, category..."}
-                searchAriaLabel={showMenuManagement ? "Search menu items or category" : "Search products, SKU, or category"}
+                onSearchSubmit={(value) => {
+                    setSubmittedSearch(String(value || "").trim());
+                    setCurrentPage(1);
+                }}
+                searchPlaceholder={showMenuManagement ? "Search menu items, category..." : "Search products, SKU, or slug, then press Enter..."}
+                searchAriaLabel={showMenuManagement ? "Search menu items or category" : "Search products, SKU, or slug"}
                 filters={[
                     ...(showMenuManagement ? [{
                         key: "diet",
@@ -1765,6 +1867,7 @@ export default function Products({
                         label: "Filter products by category",
                         value: category,
                         searchable: true,
+                        placement: "below",
                         onChange: (value) => { setCategory(value); setCurrentPage(1); },
                         options: [
                             { label: "All Categories", value: "" },
@@ -1782,6 +1885,21 @@ export default function Products({
                         options: [
                             { label: "All Types", value: "" },
                             ...types.map((item) => ({ label: item, value: item })),
+                            { label: "Variants", value: "__variants__" },
+                        ],
+                    },
+                    {
+                        key: "tag",
+                        label: "Filter products by tag",
+                        value: tag,
+                        searchable: true,
+                        onChange: (value) => {
+                            setTag(value);
+                            setCurrentPage(1);
+                        },
+                        options: [
+                            { label: "All Tags", value: "" },
+                            ...tagFilterOptions.map((name) => ({ label: name, value: name })),
                         ],
                     },
                     {
@@ -1860,11 +1978,11 @@ export default function Products({
                                 {!showMenuManagement && bulkEditOpen && <tr className="products-bulk-edit-row"><td colSpan="8">
                                     <div className="products-bulk-edit-panel">
                                         <section className="products-bulk-selected"><h3>Bulk edit · {selectedBulkProductIds.size} products</h3><div className="products-bulk-selected-list">{productGroups.filter(({ product }) => selectedBulkProductIds.has(String(product.id))).map(({ product }) => <div key={product.id}><span>{product.name}</span><button type="button" aria-label={`Remove ${product.name} from bulk edit`} onClick={() => setSelectedBulkProductIds((current) => { const next = new Set(current); next.delete(String(product.id)); return next; })}>×</button></div>)}</div></section>
-                                        <section className="products-bulk-taxonomy"><label className="products-bulk-field">Product brands<select value={bulkEditValues.brand} onChange={(event) => setBulkEditValues((current) => ({ ...current, brand: event.target.value }))}><option value="">No change</option>{[...new Set(productGroups.map(({ product }) => String(product.brand || "").trim()).filter(Boolean))].sort().map((brand) => <option key={brand} value={brand}>{brand}</option>)}</select></label><label className="products-bulk-section-label">Product categories</label><div className="products-bulk-category-list">{categoryFilterOptions.map((option) => <label key={option.id} style={{ paddingLeft: `${8 + option.depth * 16}px` }}><input type="checkbox" checked={bulkEditValues.categoryIds.includes(option.id)} onChange={(event) => setBulkEditValues((current) => ({ ...current, categoryIds: event.target.checked ? [...new Set([...current.categoryIds, option.id])] : current.categoryIds.filter((id) => id !== option.id) }))} /><span>{option.name}</span></label>)}</div><span className="products-bulk-section-label">Product tags</span><div className="products-bulk-category-list products-bulk-tags">{productTagRows.map((tagRow) => { const id = String(tagRow.id ?? tagRow.tag_id ?? ""); const payload = readTagPayload(tagRow); const name = tagRow.name || tagRow.tag_name || tagRow.tagName || payload.tag_name || payload.tagName || payload.name || "Unnamed tag"; return id && <label key={id}><input type="checkbox" checked={bulkEditValues.tagIds.includes(id)} onChange={(event) => setBulkEditValues((current) => ({ ...current, tagIds: event.target.checked ? [...new Set([...current.tagIds, id])] : current.tagIds.filter((tagId) => tagId !== id) }))} /><span>{name}</span></label>; })}{!productTagRows.length && <span className="products-bulk-empty-tags">No product tags configured for this store.</span>}</div></section>
+                                        <section className="products-bulk-taxonomy"><label className="products-bulk-field">Product brands<FilterDropdown aria-label="Product brands" value={bulkEditValues.brand} onChange={(event) => setBulkEditValues((current) => ({ ...current, brand: event.target.value }))}><option value="">No change</option>{[...new Set(productGroups.map(({ product }) => String(product.brand || "").trim()).filter(Boolean))].sort().map((brand) => <option key={brand} value={brand}>{brand}</option>)}</FilterDropdown></label><label className="products-bulk-section-label">Product categories</label><div className="products-bulk-category-list">{categoryFilterOptions.map((option) => <label key={option.id} style={{ paddingLeft: `${8 + option.depth * 16}px` }}><input type="checkbox" checked={bulkEditValues.categoryIds.includes(option.id)} onChange={(event) => setBulkEditValues((current) => ({ ...current, categoryIds: event.target.checked ? [...new Set([...current.categoryIds, option.id])] : current.categoryIds.filter((id) => id !== option.id) }))} /><span>{option.name}</span></label>)}</div><span className="products-bulk-section-label">Product tags</span><div className="products-bulk-category-list products-bulk-tags">{productTagRows.map((tagRow) => { const id = String(tagRow.id ?? tagRow.tag_id ?? ""); const payload = readTagPayload(tagRow); const name = tagRow.name || tagRow.tag_name || tagRow.tagName || payload.tag_name || payload.tagName || payload.name || "Unnamed tag"; return id && <label key={id}><input type="checkbox" checked={bulkEditValues.tagIds.includes(id)} onChange={(event) => setBulkEditValues((current) => ({ ...current, tagIds: event.target.checked ? [...new Set([...current.tagIds, id])] : current.tagIds.filter((tagId) => tagId !== id) }))} /><span>{name}</span></label>; })}{!productTagRows.length && <span className="products-bulk-empty-tags">No product tags configured for this store.</span>}</div></section>
                                         <section className="products-bulk-data">
                                             <h3>Product data</h3>
-                                            <div className="products-bulk-price-controls"><label>Price action<select value={bulkEditValues.priceAction} onChange={(event) => setBulkEditValues((current) => ({ ...current, priceAction: event.target.value }))}><option value="">No change</option><option value="increase-amount">Increase by amount</option><option value="increase-percent">Increase by percentage</option><option value="decrease-amount">Decrease by amount</option><option value="decrease-percent">Decrease by percentage</option></select></label><input aria-label="Price change amount" type="number" min="0" step="0.01" value={bulkEditValues.price} onChange={(event) => setBulkEditValues((current) => ({ ...current, price: event.target.value }))} placeholder={bulkEditValues.priceAction ? "Amount" : "No change"} disabled={!bulkEditValues.priceAction} /></div>
-                                            <label>Sale price<input type="number" min="0" step="0.01" value={bulkEditValues.salePrice} onChange={(event) => setBulkEditValues((current) => ({ ...current, salePrice: event.target.value }))} placeholder="No change" /></label>
+                                            <div className="products-bulk-price-controls"><label>Price action<select value={bulkEditValues.priceAction} onChange={(event) => setBulkEditValues((current) => ({ ...current, priceAction: event.target.value }))}><option value="">No change</option><option value="increase-amount">Increase by amount</option><option value="increase-percent">Increase by percentage</option><option value="decrease-amount">Decrease by amount</option><option value="decrease-percent">Decrease by percentage</option></select></label><MoneyInput aria-label="Price change amount" min="0" step="0.01" value={bulkEditValues.price} onChange={(event) => setBulkEditValues((current) => ({ ...current, price: event.target.value }))} disabled={!bulkEditValues.priceAction} /></div>
+                                            <label>Sale price<MoneyInput min="0" step="0.01" value={bulkEditValues.salePrice} onChange={(event) => setBulkEditValues((current) => ({ ...current, salePrice: event.target.value }))} /></label>
                                             <div className="products-bulk-price-controls"><label>Stock quantity<select value={bulkEditValues.quantityAction} onChange={(event) => setBulkEditValues((current) => ({ ...current, quantityAction: event.target.value }))}><option value="">No change</option><option value="increase">Increase existing stock by</option><option value="decrease">Decrease existing stock by</option></select></label><input aria-label="Stock quantity change amount" type="number" min="0" step="1" value={bulkEditValues.quantity} onChange={(event) => setBulkEditValues((current) => ({ ...current, quantity: event.target.value }))} placeholder={bulkEditValues.quantityAction ? "Quantity" : "No change"} disabled={!bulkEditValues.quantityAction} /></div>
                                             {[["Tax status", "taxStatus", [["", "No change"], ["taxable", "Taxable"], ["shipping", "Shipping only"], ["none", "None"]]], ["In stock?", "inStock", [["", "No change"], ["yes", "In stock"], ["no", "Out of stock"]]], ["Manage stock?", "manageStock", [["", "No change"], ["yes", "Yes"], ["no", "No"]]]].map(([label, key, options]) => <label key={key}>{label}<select value={bulkEditValues[key]} onChange={(event) => setBulkEditValues((current) => ({ ...current, [key]: event.target.value }))}>{options.map(([value, text], index) => <option key={`${value}-${index}`} value={value}>{text}</option>)}</select></label>)}
                                             <label>Tax class<select value={bulkEditValues.taxClass} onChange={(event) => setBulkEditValues((current) => ({ ...current, taxClass: event.target.value }))}><option value="">No change</option><option value="__default__">Store default</option>{storeTaxClasses.map((taxClass) => <option key={taxClass.id ?? taxClass.name} value={taxClass.name}>{taxClass.name}{taxClass.rate !== undefined ? ` (${taxClass.rate}%)` : ""}</option>)}</select>{!storeTaxClasses.length && <small>No tax classes are configured for this store.</small>}</label>
@@ -1912,7 +2030,7 @@ export default function Products({
                                                 const dietType = getMenuDietType({ tags: [tag] });
                                                 return <span key={`${tag}-${index}`}>{index > 0 && " · "}<span className={dietType ? `restaurant-menu-diet-tag ${dietType}` : undefined}>{tag}</span></span>;
                                             })}</small>}</div></td>
-                                            <td>{menuEditMode ? <div className="restaurant-menu-price-editor"><small className="restaurant-menu-original-price">Original price: {formatCurrency(sourcePrice, store?.currency, store?.currencySymbol)}</small><label className="restaurant-menu-input"><span>{store?.currencySymbol || "₹"}</span><input aria-label={`Edited ${activeMenuLabel} price for ${product.name}`} type="number" min="0" step="0.01" value={price} onChange={(event) => updateMenuItem(product, "price", event.target.value)} /></label></div> : formatCurrency(price, store?.currency, store?.currencySymbol)}</td>
+                                            <td>{menuEditMode ? <div className="restaurant-menu-price-editor"><small className="restaurant-menu-original-price">Original price: {formatCurrency(sourcePrice, store?.currency, store?.currencySymbol)}</small><label className="restaurant-menu-input"><span>{store?.currencySymbol || "₹"}</span><MoneyInput aria-label={`Edited ${activeMenuLabel} price for ${product.name}`} min="0" step="0.01" value={price} onChange={(event) => updateMenuItem(product, "price", event.target.value)} /></label></div> : formatCurrency(price, store?.currency, store?.currencySymbol)}</td>
                                             <td>{menuEditMode ? <input className="restaurant-menu-quantity" aria-label={`${activeMenuLabel} quantity for ${product.name}`} type="number" min="0" value={quantity} onChange={(event) => updateMenuItem(product, "quantity", event.target.value)} /> : quantity}</td>
                                             <td><StatusBadge status={available ? "Available" : "Unavailable"} /></td>
                                             {isDigitalMenuChannel && menuEditMode && <td><button type="button" className={`restaurant-menu-toggle ${available ? "on" : "off"}`} role="switch" aria-checked={available} aria-label={`${available ? "Disable" : "Enable"} ${activeMenuLabel} availability for ${product.name}`} onClick={() => updateMenuItem(product, "available", !available)}><span /></button></td>}
@@ -1935,7 +2053,7 @@ export default function Products({
                                             })}
                                             onSelect={setSelectedProduct}
                                             onEdit={(item) => { setActionProduct(item); setProductAction("edit"); }}
-                                            onDelete={(item) => { setActionProduct(item); setProductAction("delete"); }}
+                                            onDelete={(item) => { setDeleteProductError(""); setDeleteProductTarget(item); }}
                                             selected={selectedBulkProductIds.has(String(product.id))}
                                             onToggleSelected={() => setSelectedBulkProductIds((current) => { const next = new Set(current); const id = String(product.id); if (next.has(id)) next.delete(id); else next.add(id); return next; })}
                                         />
@@ -2085,6 +2203,16 @@ export default function Products({
             />
 
             </>}
+
+            <DeleteConfirmationDialog
+                isOpen={Boolean(deleteProductTarget)}
+                title="Delete product?"
+                message={deleteProductTarget ? `Delete “${deleteProductTarget.name || "this product"}” from this store catalog?` : ""}
+                busy={deleteProductBusy}
+                error={deleteProductError}
+                onCancel={() => { if (!deleteProductBusy) { setDeleteProductTarget(null); setDeleteProductError(""); } }}
+                onConfirm={confirmDeleteProduct}
+            />
 
         </div>
     );

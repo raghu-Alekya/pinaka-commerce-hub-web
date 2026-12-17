@@ -3,7 +3,7 @@
   align-content: start;
   gap: 12px !important;
   min-height: 0 !important;
-  padding: 16px 24px 20px !important;
+  padding: 10px !important;
   background: transparent !important;
   color: #15284c;
   font-family: Inter, "Segoe UI", sans-serif;
@@ -11,7 +11,12 @@
 }
 
 
-.reports-page-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.reports-page-header { 
+  display: flex; 
+  align-items: center; 
+  justify-content: space-between; 
+  gap: 12px; 
+}
 .reports-heading-main { display: flex; min-width: 0; align-items: center; }
 .reports-heading-main h1 { margin: 0; color: #17233e; font-size: 18px; line-height: 1.2; font-weight: 600; }
 .reports-heading-main p { 

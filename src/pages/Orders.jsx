@@ -6,6 +6,7 @@ import Pagination from "../components/Pagination";
 import BentoDetailModal from "../components/BentoDetailModal";
 import FiltersBar from "../components/FiltersBar";
 import ListActions from "../components/ListActions";
+import CustomDateRange from "../components/CustomDateRange";
 import { listMerchants } from "../api/merchants";
 import { listMerchantStores, listStores } from "../api/stores";
 import { listScopedOrders, normalizeOrder } from "../api/orders";
@@ -59,10 +60,15 @@ function statusClass(status) {
   return "processing";
 }
 
-function matchesDate(createdAt, dateFilter) {
+function matchesDate(createdAt, dateFilter, startDate, endDate) {
   if (!dateFilter) return true;
   const orderDate = new Date(createdAt);
   if (Number.isNaN(orderDate.getTime())) return false;
+  if (dateFilter === "custom") {
+    if (!startDate || !endDate) return true;
+    const orderDateKey = `${orderDate.getFullYear()}-${String(orderDate.getMonth() + 1).padStart(2, "0")}-${String(orderDate.getDate()).padStart(2, "0")}`;
+    return orderDateKey >= startDate && orderDateKey <= endDate;
+  }
   const today = new Date();
   if (dateFilter === "today") return orderDate.toDateString() === today.toDateString();
   const from = new Date(today);
@@ -104,17 +110,31 @@ export default function Orders({
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("");
   const [dateFilter, setDateFilter] = useState("");
+  const [dateFrom, setDateFrom] = useState("");
+  const [dateTo, setDateTo] = useState("");
+  const [draftDateFrom, setDraftDateFrom] = useState("");
+  const [draftDateTo, setDraftDateTo] = useState("");
+  const [customDateRangeOpen, setCustomDateRangeOpen] = useState(false);
   const [authorFilter, setAuthorFilter] = useState("");
   const [zoneFilter, setZoneFilter] = useState("");
   const [currentPage, setCurrentPage] = useState(1);
   const [pageSize, setPageSize] = useState(5);
   const selectedStoreDetails = stores.find((item) => String(item.value) === String(selectedStore));
   const restaurantStore = isRestaurantStore(store || selectedStoreDetails || {});
-  const createdAfter = dateFilter
+  const createdAfter = dateFilter === "custom"
+    ? dateFrom ? new Date(`${dateFrom}T00:00:00`).toISOString() : ""
+    : dateFilter
     ? (() => {
       const date = new Date();
       date.setDate(date.getDate() - (dateFilter === "today" ? 0 : dateFilter === "7days" ? 7 : 30));
       date.setHours(0, 0, 0, 0);
+      return date.toISOString();
+    })()
+    : "";
+  const createdBefore = dateFilter === "custom" && dateTo
+    ? (() => {
+      const date = new Date(`${dateTo}T00:00:00`);
+      date.setDate(date.getDate() + 1);
       return date.toISOString();
     })()
     : "";
@@ -168,9 +188,6 @@ export default function Orders({
         setStores(rows);
         if (scopedToMerchant) {
           setSelectedStore((current) => current && !rows.some((row) => row.value === current) ? "" : current);
-        } else if (rows.length === 1) {
-          setSelectedStore(rows[0].value);
-          setCurrentPage(1);
         }
       })
       .catch(() => {
@@ -182,21 +199,25 @@ export default function Orders({
   }, [selectedMerchant, embedded, scopedToMerchant]);
 
   useEffect(() => {
-    if (embedded || selectedMerchant || selectedStore) return undefined;
+    if (embedded || selectedStore) return undefined;
     let active = true;
     setLoading(true);
     setError("");
     setOrders([]);
-    pendingStoreRead(`all-orders:database-rows:${currentPage}:${pageSize}:${search}:${statusFilter}:${authorFilter}:${createdAfter}`, () =>
-      listScopedOrders({
+    const loadOrders = pendingStoreRead(
+      `all-orders:${selectedMerchant || "all"}:${currentPage}:${pageSize}:${search}:${statusFilter}:${authorFilter}:${createdAfter}:${createdBefore}`,
+      () => listScopedOrders({
+        merchantId: selectedMerchant,
         page: currentPage,
         perPage: pageSize,
         search: search.trim(),
         status: statusFilter,
         author: authorFilter,
         createdAfter,
+        createdBefore,
       }),
-    )
+    );
+    loadOrders
       .then(async ({ orders: rows, total }) => {
         let ordersWithCurrencies = rows;
         try {
@@ -215,25 +236,18 @@ export default function Orders({
       })
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
-  }, [embedded, selectedMerchant, selectedStore, currentPage, pageSize, search, statusFilter, authorFilter, createdAfter]);
+  }, [embedded, selectedMerchant, selectedStore, currentPage, pageSize, search, statusFilter, authorFilter, createdAfter, createdBefore]);
 
   useEffect(() => {
-    if (!selectedStore) {
-      if (embedded || selectedMerchant) {
-        setOrders([]);
-        setError("");
-        setLoading(false);
-      }
-      return undefined;
-    }
+    if (!selectedStore) return undefined;
     let active = true;
     setLoading(true);
     setError("");
     setOrders([]);
     setSamplePreview(false);
     pendingStoreRead(
-      `scoped-orders:${selectedMerchant || "all"}:${selectedStore || "all"}:${currentPage}:${pageSize}:${search}:${statusFilter}:${authorFilter}:${createdAfter}`,
-      () => listScopedOrders({ merchantId: selectedMerchant, storeId: selectedStore, page: currentPage, perPage: pageSize, search: search.trim(), status: statusFilter, author: authorFilter, createdAfter }),
+      `scoped-orders:${selectedMerchant || "all"}:${selectedStore || "all"}:${currentPage}:${pageSize}:${search}:${statusFilter}:${authorFilter}:${createdAfter}:${createdBefore}`,
+      () => listScopedOrders({ merchantId: selectedMerchant, storeId: selectedStore, page: currentPage, perPage: pageSize, search: search.trim(), status: statusFilter, author: authorFilter, createdAfter, createdBefore }),
     )
       .then(async ({ orders: rows, total }) => {
         let ordersWithCurrencies = rows;
@@ -257,7 +271,7 @@ export default function Orders({
     return () => {
       active = false;
     };
-  }, [selectedStore, selectedMerchant, embedded, currentPage, pageSize, search, statusFilter, authorFilter, createdAfter]);
+  }, [selectedStore, selectedMerchant, embedded, currentPage, pageSize, search, statusFilter, authorFilter, createdAfter, createdBefore]);
 
   const authors = useMemo(
     () => [...new Set(orders.map((order) => order.author).filter(Boolean))],
@@ -272,10 +286,10 @@ export default function Orders({
         (!query || searchText.includes(query)) &&
         (!statusFilter || order.status === statusFilter) &&
         (!authorFilter || order.author === authorFilter) &&
-        matchesDate(order.createdAt, dateFilter)
+        matchesDate(order.createdAt, dateFilter, dateFrom, dateTo)
       );
     });
-  }, [orders, search, statusFilter, authorFilter, dateFilter]);
+  }, [orders, search, statusFilter, authorFilter, dateFilter, dateFrom, dateTo]);
 
   // The API is paginated, so `orders.length` only represents the current page.
   // Use the server total for the footer and page controls.
@@ -303,6 +317,11 @@ export default function Orders({
     setSearch("");
     setStatusFilter("");
     setDateFilter("");
+    setDateFrom("");
+    setDateTo("");
+    setDraftDateFrom("");
+    setDraftDateTo("");
+    setCustomDateRangeOpen(false);
     setAuthorFilter("");
     setZoneFilter("");
     if (!embedded) {
@@ -315,10 +334,27 @@ export default function Orders({
     setCurrentPage(1);
   }
 
+  function changeDateFilter(value) {
+    setDateFilter(value);
+    setCurrentPage(1);
+    if (value === "custom") {
+      setDraftDateFrom(dateFrom);
+      setDraftDateTo(dateTo);
+      setCustomDateRangeOpen(true);
+    } else {
+      setDateFrom("");
+      setDateTo("");
+      setCustomDateRangeOpen(false);
+    }
+  }
+
   const ordersToolbar = (
     <FiltersBar
       searchValue={search}
-      onSearchChange={setSearch}
+      onSearchChange={(value) => {
+        setSearch(value);
+        setCurrentPage(1);
+      }}
       searchPlaceholder="Search order ID, client order ID, customer..."
       filters={[
         ...(!embedded && !scopedToMerchant ? [
@@ -375,8 +411,9 @@ export default function Orders({
             { label: "Today", value: "today" },
             { label: "Last 7 Days", value: "7days" },
             { label: "Last 30 Days", value: "30days" },
+            { label: "Custom Range", value: "custom" },
           ],
-          onChange: (value) => { setDateFilter(value); setCurrentPage(1); },
+          onChange: changeDateFilter,
         },
         restaurantStore ? {
           key: "zone",
@@ -463,14 +500,24 @@ export default function Orders({
 
       <div className="orders-summary">
         <SummaryCard icon="bi-bag-fill" tone="purple" label="Total Orders" value={totalOrderCount} meta="Live Records" metaTone="positive" />
-        <SummaryCard icon="bi-check-circle-fill" tone="green" label="Completed" value={completedCount} meta={`${completedPercentage}% of total`} metaTone="success" />
-        <SummaryCard icon="bi-clock-fill" tone="orange" label="Pending Payment" value={pendingCount} meta={`${pendingPercentage}% of total`} metaTone="warning" />
+        <SummaryCard icon="bi-check-circle-fill" tone="green" label="Completed" value={completedCount} meta={`${completedPercentage}% of page`} metaTone="success" />
+        <SummaryCard icon="bi-clock-fill" tone="orange" label="Pending Payment" value={pendingCount} meta={`${pendingPercentage}% of page`} metaTone="warning" />
         <SummaryCard icon="bi-arrow-counterclockwise" tone="red" label="Refunded Orders" value={refundedCount} meta="Live Records" metaTone="info" />
       </div>
 
       <div className={`orders-card ${!embedded ? "orders-standalone-card" : ""} w-full max-w-full min-w-0 overflow-hidden`}>
         {embedded && <div className="orders-list-heading"><div><h2>Orders</h2><p>{restaurantStore ? "Review restaurant orders, dining tables, and kitchen tickets." : "View orders and transaction information."}</p></div></div>}
-        {ordersToolbar}
+        <div className="pch-date-range-anchor">
+          {ordersToolbar}
+          {customDateRangeOpen && <CustomDateRange
+            startDate={draftDateFrom}
+            endDate={draftDateTo}
+            onStartDateChange={setDraftDateFrom}
+            onEndDateChange={setDraftDateTo}
+            onApply={(from, to) => { setDateFrom(from); setDateTo(to); setCustomDateRangeOpen(false); setCurrentPage(1); }}
+            onClear={() => { setDateFilter(""); setDateFrom(""); setDateTo(""); setCustomDateRangeOpen(false); setCurrentPage(1); }}
+          />}
+        </div>
 
 
         {error && <div className="orders-banner error">{error}</div>}
@@ -481,11 +528,12 @@ export default function Orders({
             
 
             <div className={`orders-table-wrapper ${!embedded ? "orders-standalone-table-wrapper" : ""} w-full overflow-x-auto`}>
-              <table className={`orders-table w-full ${restaurantStore ? "orders-restaurant-table min-w-[1020px]" : "min-w-[880px]"} text-left`}>
+              <table className={`orders-table w-full ${restaurantStore ? "orders-restaurant-table min-w-[1020px]" : "min-w-[880px]"} text-left`} style={{ minWidth: !embedded ? restaurantStore ? 1120 : 980 : restaurantStore ? 1020 : 880 }}>
                 <thead>
                   <tr>
                     <th>Order ID</th>
                     <th>Client Order ID</th>
+                    {!embedded && <th>Store Name</th>}
                     {restaurantStore ? <><th>Zone</th><th>Table No.</th></> : <th>Customer</th>}
                     <th>Total</th>
                     <th>Date</th>
@@ -515,6 +563,7 @@ export default function Orders({
                         </div>
                       </td>
                       <td title={order.offlineOrderId || "No client order ID"}><span className="offline-order-id">{order.offlineOrderId || "—"}</span></td>
+                      {!embedded && <td>{order.storeName || stores.find((item) => String(item.value) === String(order.storeId))?.label || (String(selectedStore) === String(order.storeId) ? selectedStoreDetails?.label : "") || order.storeId || "—"}</td>}
                       {restaurantStore ? <>
                       <td><span className="order-dining-location">{order.zone || "—"}</span></td>
                       <td><span className="order-table-number">{order.tableNumber || "—"}</span></td>
@@ -563,7 +612,7 @@ export default function Orders({
                     </tr>
                   )) : (
                     <tr>
-                      <td className="orders-table-empty" colSpan={restaurantStore ? 9 : 7}>
+                      <td className="orders-table-empty" colSpan={(restaurantStore ? 9 : 7) + (!embedded ? 1 : 0)}>
                         <div className="products-table-empty-state">
                           <span>
                             {!selectedStore && embedded

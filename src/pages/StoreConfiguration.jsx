@@ -5,8 +5,9 @@ import { NavLink, useLocation, useNavigate, useParams } from "react-router-dom";
 import { getMerchant } from "../api/merchants";
 import { getStoreCoupons } from "../api/storeCoupons";
 import AddStore from "./AddStore";
-import { BackButton } from "../components/Buttons";
+import { BackButton, PrimaryButton } from "../components/Buttons";
 import { getActiveSubscriptions, extractActiveSubscription } from "../api/subscriptions_stores";
+import { listSubscriptions } from "../api/subscriptions";
 
 import PosConfiguration from "./pos/PosConfiguration";
 import Zones from "./pos/restaurant/Zones";
@@ -40,6 +41,7 @@ import { getCurrencySymbol } from "../utils/currency";
 import { formatPhoneDisplay } from "../utils/formatPhoneDisplay";
 import { isGroceryStore } from "../utils/storeType";
 import { getStoreType } from "../api/storeTypes";
+import { useAuth } from "../auth/AuthContext";
 
 
 /* =========================================================
@@ -275,7 +277,10 @@ function StoreSubscriptionSummary({ merchantId }) {
     async function load() {
       try {
         if (!merchantId) throw new Error("Merchant information is unavailable for this store.");
-        const result = await pendingStoreRead(`merchant-active-subscriptions:${merchantId}`, () => getActiveSubscriptions(merchantId));
+        // The connector active-subscriptions endpoint rejects merchant sessions
+        // when a merchant_id is supplied. Use the same scoped subscriptions
+        // resource as the Subscriptions page, then select this store's merchant.
+        const result = await pendingStoreRead("subscription-list", () => listSubscriptions());
         if (active) setSubscription(extractMerchantSubscription(result, merchantId));
       } catch (err) {
         if (active) setError(err.message || "Unable to load subscription.");
@@ -304,7 +309,10 @@ function StoreSubscriptionSummary({ merchantId }) {
 }
 
 function extractMerchantSubscription(response, merchantId) {
-  const list = response?.subscriptions ?? response?.data?.subscriptions ?? response?.data?.data?.subscriptions;
+  const list = Array.isArray(response)
+    ? response
+    : response?.subscriptions ?? response?.data?.subscriptions ?? response?.data?.data?.subscriptions ??
+      (Array.isArray(response?.data) ? response.data : null);
   if (!Array.isArray(list)) return extractActiveSubscription(response);
 
   const target = String(merchantId || "").trim().toLowerCase();
@@ -342,6 +350,7 @@ function StoreCouponOverview({ merchantId, storeId }) {
 }
 
 export default function StoreConfiguration() {
+  const { user } = useAuth();
   const {
     merchantId,
     storeId,
@@ -509,6 +518,10 @@ export default function StoreConfiguration() {
   const headerStatusClass = isWebsiteConnection
     ? "active"
     : statusClass;
+  const scopedToMerchant = ["merchant", "employee"].includes(String(user?.accountType || "").toLowerCase());
+  const authenticatedMerchantId = scopedToMerchant
+    ? user?.merchantId || user?.merchant_id || user?.merchantUUID || user?.merchantUuid || user?.merchant_uuid || user?.merchant?.id || user?.merchant?.uuid || user?.merchant?.merchantId || user?.merchant?.merchant_id
+    : "";
 
   const displayStoreCode = store?.storeCode || (String(store?.id || "").startsWith("STR-") ? store.id : "");
   const displayStoreName = [store?.storeName, store?.store_name, store?.name]
@@ -692,7 +705,7 @@ export default function StoreConfiguration() {
               ) : section === "details" ? (
                 <StoreDetailsSummary store={store} merchant={merchant} />
               ) : section === "subscription" ? (
-                <StoreSubscriptionSummary merchantId={merchantId || store.merchantId || merchant?.id} />
+                <StoreSubscriptionSummary merchantId={store.merchantId || store.merchant_id || store.merchant?.id || store.merchant?.uuid || store.merchant?.merchantId || store.merchant?.merchant_id || store.merchant_uuid || authenticatedMerchantId || merchant?.id || merchantId} />
               ) : ["features", "roles", "users"].includes(section) ? (
                 <div>
                   <AddStore existingStore={storeResponse} merchantContext={merchant} key={section + ":" + revision + ":" + editingSection} embeddedStep={{features:2,roles:3,users:4}[section]} readOnly={!editingSection} onEdit={() => setEditingSection(true)} onDone={() => {setEditingSection(false);setRevision(v => v + 1);}} />
@@ -1101,9 +1114,9 @@ function OrderOutStorePublish({ merchantId, storeId, store = {}, storeResponse =
         {field("OrderOut Account Manager Phone", "managerPhone", "tel")}
         {field("Store Info", "storeInfo")}
         <div className="orderout-settings-actions">
-          <button type="button" className="store-config-btn" onClick={publishStore} disabled={publishing || !merchantId || !storeId}>
+          <PrimaryButton type="butto" onClick={publishStore} disabled={publishing || !merchantId || !storeId}>
             {publishing ? "Publishing…" : fields.restaurantId ? "Update store in OrderOut" : "Publish store to OrderOut"}
-          </button>
+          </PrimaryButton>
         </div>
         {status && <div className={`store-message orderout-publish-status ${status.type}`} role="status">{status.text}</div>}
       </div>

@@ -100,13 +100,12 @@ export default function TenderDetails() {
     <section className="tender-details-page">
       <div className="tender-details-top">
         <BackButton
+          iconOnly
           className="tender-details-back"
           onClick={() => navigate("/tenders")}
           aria-label="Back to Tenders"
           data-tooltip="Back to Tenders"
-        >
-          Back to Tenders
-        </BackButton>
+        />
 
         <div className="tender-details-heading">
           <div className="tender-title-line">

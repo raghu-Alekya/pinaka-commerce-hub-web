@@ -15,7 +15,7 @@ export function updatePosSafeDrop(storeId, payload) {
   return saveStorePosConfiguration(storeId, NAME, payload);
 }
 
-export async function syncPosSafeDropEnabled(storeId, enabled) {
+export async function syncPosSafeDropEnabled(storeId, safeEnabled, dropEnabled = safeEnabled) {
   let record;
   try {
     record = await getPosSafeDrop(storeId);
@@ -25,10 +25,12 @@ export async function syncPosSafeDropEnabled(storeId, enabled) {
   }
   if (!record || !record.id) return;
   const { id, ...configuration } = record;
-  await updatePosSafeDrop(storeId, { ...configuration, enabled: Boolean(enabled), dropEnabled: Boolean(enabled) });
+  const enabled = Boolean(safeEnabled || dropEnabled);
+  const safeDropEnabled = Boolean(dropEnabled) && enabled;
+  await updatePosSafeDrop(storeId, { ...configuration, enabled, dropEnabled: safeDropEnabled });
 }
 
-export async function syncSafeDropFeatureEnabled(storeId, enabled) {
+export async function syncSafeDropFeatureEnabled(storeId, safeEnabled, dropEnabled = safeEnabled) {
   let record = {};
   try {
     record = await loadStorePosConfiguration(storeId, "functionality_settings") || {};
@@ -36,8 +38,15 @@ export async function syncSafeDropFeatureEnabled(storeId, enabled) {
     if (!(error instanceof ApiError && error.status === 404)) throw error;
   }
   const { id, ...configuration } = record;
+  const enabled = Boolean(safeEnabled || dropEnabled);
+  const safeDropEnabled = Boolean(dropEnabled) && enabled;
   await saveStorePosConfiguration(storeId, "functionality_settings", {
     ...configuration,
-    features: { ...(record.features || {}), safeAndSafeDrop: Boolean(enabled) },
+    features: {
+      ...(record.features || {}),
+      safe: enabled,
+      safeDrop: safeDropEnabled,
+      safeAndSafeDrop: enabled && safeDropEnabled,
+    },
   });
 }

@@ -8,6 +8,7 @@ import DeleteConfirmationDialog from "../components/DeleteConfirmationDialog";
 import { useNavigate, useLocation } from "react-router-dom";
 import { getEmployeeList, updateEmployeeStatus } from "../api/employees";
 import { formatPhoneDisplay } from "../utils/formatPhoneDisplay";
+import { useAuth } from "../auth/AuthContext";
 
 import {
   Search,
@@ -214,6 +215,8 @@ function FilterSelect({ value, options, onChange }) {
    EMPLOYEES PAGE
 ========================================================= */
 export default function Employees() {
+  const { user } = useAuth();
+  const scopedToMerchant = ["merchant", "employee"].includes(String(user?.accountType || "").toLowerCase());
   /* SEARCH */
   const navigate = useNavigate();
   const openView = (employee) => navigate(`/employees/${encodeURIComponent(employee.employeeId || employee.id)}`);
@@ -591,7 +594,7 @@ const handlePageSizeChange = (size) => {
 
                 <th>Login PIN</th>
 
-                <th>Merchant</th>
+                {!scopedToMerchant && <th>Merchant</th>}
 
                 <th>Status</th>
 
@@ -605,7 +608,7 @@ const handlePageSizeChange = (size) => {
             <tbody>
               {loadError ? (
                 <tr>
-                  <td colSpan="8" className="employees-no-results">
+                  <td colSpan={scopedToMerchant ? 7 : 8} className="employees-no-results">
                     {loadError}
                   </td>
                 </tr>
@@ -652,7 +655,7 @@ const handlePageSizeChange = (size) => {
                     {/* ROLE */}
 
                     {/* MERCHANT */}
-                    <td className="employee-merchant-cell"><span className="employee-merchant-name">{employee.merchant}</span></td>
+                    {!scopedToMerchant && <td className="employee-merchant-cell"><span className="employee-merchant-name">{employee.merchant}</span></td>}
                     {/* STORE */}
 
                     {/* STATUS */}
@@ -698,7 +701,7 @@ const handlePageSizeChange = (size) => {
                 ))
               ) : (
                 <tr>
-                  <td colSpan="8" className="employees-no-results">
+                  <td colSpan={scopedToMerchant ? 7 : 8} className="employees-no-results">
                     No employees found
                   </td>
                 </tr>

@@ -1,5 +1,6 @@
 import { createContext, useContext, useEffect, useRef, useState } from "react";
 import { BackButton, PrimaryButton, SecondaryButton } from "../../components/Buttons";
+import MoneyInput from "../../components/MoneyInput";
 import ListActions from "../../components/ListActions";
 import { posImageUrl } from "./storePosConfiguration";
 import ImageSourcePicker from "../../components/ImageSourcePicker";
@@ -56,11 +57,11 @@ export function SettingsChangeDialog({ busy, onSave, onDiscard, onStay }) {
     return <dialog className="pos-change-dialog" ref={dialog} aria-labelledby="pos-change-title"
         aria-describedby="pos-change-description" onCancel={(event) => { event.preventDefault(); if (!busy) onStay(); }}>
         <h2 id="pos-change-title">Unsaved changes</h2>
-        <p id="pos-change-description">Save or discard your changes. You will stay on this screen.</p>
+        <p id="pos-change-description">Save or discard your changes before leaving this setting.</p>
         <div className="pos-change-actions">
             <SecondaryButton type="button" disabled={busy} onClick={onStay}>Keep Editing</SecondaryButton>
-            <SecondaryButton type="button" disabled={busy} onClick={onDiscard}>Discard Changes</SecondaryButton>
-            <PrimaryButton type="button" disabled={busy} onClick={onSave}>{busy ? "Saving…" : "Save Changes"}</PrimaryButton>
+            <SecondaryButton type="button" disabled={busy} onClick={onDiscard}>Discard & Leave</SecondaryButton>
+            <PrimaryButton type="button" disabled={busy} onClick={onSave}>{busy ? "Saving…" : "Save & Leave"}</PrimaryButton>
         </div>
     </dialog>;
 }
@@ -178,8 +179,7 @@ export function DenominationRow({
             <div className="denomination-amount-field">
                 <label>Amount ({currency})</label>
 
-                <input
-                    type="number"
+                <MoneyInput
                     min="0"
                     step="0.01"
                     value={item.amount}

@@ -3,7 +3,7 @@
 ================================ */
 
 .vendor-screen {
-  padding: 24px;
+  padding: 10px !important;
   color: #17233e;
 }
 

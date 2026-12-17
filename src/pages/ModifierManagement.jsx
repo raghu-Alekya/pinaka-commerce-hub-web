@@ -2,11 +2,14 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import FiltersBar from "../components/FiltersBar";
 import FilterDropdown from "../components/FilterDropdown";
 import ListActions from "../components/ListActions";
+import DeleteConfirmationDialog from "../components/DeleteConfirmationDialog";
 import Pagination from "../components/Pagination";
+import StatusBadge from "../components/StatusBadge";
 import { BackButton, PrimaryButton, SecondaryButton } from "../components/Buttons";
 import { pendingStoreRead } from "../api/http";
 import { normalizeCatalog, productsApi } from "../api/products";
 import { formatCurrency } from "../utils/currency";
+import MoneyInput from "../components/MoneyInput";
 import { modifierGroupsApi, modifiersApi, modifierData, menusApi } from "../api/storeModifiers";
 import "../styles/modifier-management.css";
 
@@ -44,7 +47,6 @@ export default function ModifierManagement({ storeId, store }) {
   const [modifierOrigin, setModifierOrigin] = useState(null);
   const [search, setSearch] = useState("");
   const [typeFilter, setTypeFilter] = useState("");
-  const [statusFilter, setStatusFilter] = useState("");
   const [productSearch, setProductSearch] = useState("");
   const [productDropdownOpen, setProductDropdownOpen] = useState(false);
   const productPickerRef = useRef(null);
@@ -53,6 +55,9 @@ export default function ModifierManagement({ storeId, store }) {
   const [formError, setFormError] = useState("");
   const [saving, setSaving] = useState(false);
   const [viewingRecord, setViewingRecord] = useState(null);
+  const [deactivationTarget, setDeactivationTarget] = useState(null);
+  const [deactivationError, setDeactivationError] = useState("");
+  const [deactivating, setDeactivating] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -146,27 +151,23 @@ export default function ModifierManagement({ storeId, store }) {
     const query = search.trim().toLowerCase();
     return (groups || []).filter((group) => {
       const searchable = [group.name, ...(Array.isArray(group.options) ? group.options : [])];
-      const status = group.inactive ? "inactive" : group.available === false ? "unavailable" : "available";
       return (!query || searchable.some((value) => String(value).toLowerCase().includes(query)))
-        && (!typeFilter || String(group.kind || "").toLowerCase() === typeFilter.toLowerCase())
-        && (!statusFilter || status === statusFilter);
+        && (!typeFilter || String(group.kind || "").toLowerCase() === typeFilter.toLowerCase());
     });
-  }, [groups, search, typeFilter, statusFilter]);
+  }, [groups, search, typeFilter]);
 
   const filteredModifiers = useMemo(() => {
     const query = search.trim().toLowerCase();
     return modifierRows.filter((row) => {
-      const status = row.inactive ? "inactive" : row.available ? "available" : "unavailable";
       return (!query || row.name.toLowerCase().includes(query) || row.groups.some((group) => group.name.toLowerCase().includes(query)))
-        && (!typeFilter || row.groups.some((group) => String(group.kind || "").toLowerCase() === typeFilter.toLowerCase()))
-        && (!statusFilter || status === statusFilter);
+        && (!typeFilter || row.groups.some((group) => String(group.kind || "").toLowerCase() === typeFilter.toLowerCase()));
     });
-  }, [modifierRows, search, typeFilter, statusFilter]);
+  }, [modifierRows, search, typeFilter]);
 
   const activeRows = tab === "groups" ? filteredGroups : filteredModifiers;
   const pageRows = activeRows.slice((page - 1) * pageSize, page * pageSize);
 
-  const clearFilters = () => { setSearch(""); setTypeFilter(""); setStatusFilter(""); setPage(1); };
+  const clearFilters = () => { setSearch(""); setTypeFilter(""); setPage(1); };
   const goToList = (nextTab = tab) => {
     setTab(nextTab);
     setPageMode("list");
@@ -216,8 +217,8 @@ export default function ModifierManagement({ storeId, store }) {
     goToList("groups");
   };
   const deleteGroup = async (id) => {
-    try { await modifierGroupsApi.remove(storeId, id); setGroups((current) => current.map((group) => group.id === id ? { ...group, inactive: true } : group)); }
-    catch (error) { setFormError(error.message || "Could not delete modifier group."); }
+    await modifierGroupsApi.remove(storeId, id);
+    setGroups((current) => current.map((group) => group.id === id ? { ...group, inactive: true } : group));
   };
   const reactivateGroup = async (id) => {
     try { await modifierGroupsApi.reactivate(storeId, id); setGroups((current) => current.map((group) => group.id === id ? { ...group, inactive: false } : group)); }
@@ -265,8 +266,7 @@ export default function ModifierManagement({ storeId, store }) {
     finally { setSaving(false); }
   };
   const deleteModifier = async (row) => {
-    try { await modifiersApi.remove(storeId, row.recordId); }
-    catch (error) { setFormError(error.message || "Could not delete modifier."); return; }
+    await modifiersApi.remove(storeId, row.recordId);
     setModifierRecords((current) => current.map((item) => item.id === row.recordId ? { ...item, isDeleted: true } : item));
     setGroups((current) => current.map((group) => ({
       ...group,
@@ -280,6 +280,28 @@ export default function ModifierManagement({ storeId, store }) {
       setModifierRecords((current) => current.map((item) => item.id === row.recordId ? record : item));
       setGroups((current) => current.map((group) => row.groupIds.includes(group.id) && !group.options.includes(row.raw) ? { ...group, options: [...group.options, row.raw] } : group));
     } catch (error) { setFormError(error.message || "Could not reactivate modifier."); }
+  };
+  const requestDeactivation = (kind, row) => {
+    setDeactivationTarget({ kind, row });
+    setDeactivationError("");
+  };
+  const confirmDeactivation = async () => {
+    if (!deactivationTarget || deactivating) return;
+    setDeactivating(true);
+    setDeactivationError("");
+    try {
+      if (deactivationTarget.kind === "group") {
+        await deleteGroup(deactivationTarget.row.id);
+      } else {
+        await deleteModifier(deactivationTarget.row);
+      }
+      setDeactivationTarget(null);
+    } catch (error) {
+      const label = deactivationTarget.kind === "group" ? "modifier group" : "modifier";
+      setDeactivationError(error.message || `Could not deactivate this ${label}.`);
+    } finally {
+      setDeactivating(false);
+    }
   };
 
   const heading = pageMode === "group-form"
@@ -365,7 +387,7 @@ export default function ModifierManagement({ storeId, store }) {
           <h2>Modifier Details</h2><p>Set the modifier name, price, and the groups where it is available.</p>
           <div className="modifier-management-modifier-fields">
             <label className="modifier-management-field"><span className="modifier-management-field-label">Modifier name <b>*</b></span><input autoFocus value={modifierDraft.name} onChange={(event) => { setModifierDraft((current) => ({ ...current, name: event.target.value })); setFormError(""); }} placeholder="Enter modifier name" maxLength={80} /></label>
-            <label className="modifier-management-field">Price<input type="number" min="0" step="0.01" value={modifierDraft.price} onChange={(event) => { setModifierDraft((current) => ({ ...current, price: event.target.value })); setFormError(""); }} placeholder="0.00" /></label>
+            <label className="modifier-management-field">Price<MoneyInput min="0" step="0.01" value={modifierDraft.price} onChange={(event) => { setModifierDraft((current) => ({ ...current, price: event.target.value })); setFormError(""); }} placeholder="0.00" /></label>
             <div className="modifier-management-availability"><span className="modifier-management-field-label">Availability</span><button type="button" role="switch" aria-checked={modifierDraft.available} className={`modifier-management-switch${modifierDraft.available ? " is-on" : ""}`} onClick={() => setModifierDraft((current) => ({ ...current, available: !current.available }))}><span className="modifier-management-switch-thumb" /><span>{modifierDraft.available ? "Available" : "Unavailable"}</span></button></div>
           </div>
           {formError && <p className="modifier-management-error" role="alert">{formError}</p>}
@@ -392,7 +414,6 @@ export default function ModifierManagement({ storeId, store }) {
           searchAriaLabel={tab === "groups" ? "Search modifier groups" : "Search modifiers"}
           filters={[
             { key: "type", label: "Type", value: typeFilter, onChange: (value) => { setTypeFilter(value); setPage(1); }, options: [{ label: "All Types", value: "" }, ...[...new Set(groups.map((group) => group.kind))].map((kind) => ({ label: kind, value: kind }))] },
-            { key: "status", label: "Status", value: statusFilter, onChange: (value) => { setStatusFilter(value); setPage(1); }, options: [{ label: "All Statuses", value: "" }, { label: "Available", value: "available" }, { label: "Unavailable", value: "unavailable" }, { label: "Inactive", value: "inactive" }] },
           ]}
           onClear={clearFilters}
           clearLabel="Reset"
@@ -401,15 +422,99 @@ export default function ModifierManagement({ storeId, store }) {
           <thead><tr><th>Modifier Group</th><th>Products</th><th>Modifiers</th><th>Status</th><th>Actions</th></tr></thead>
           <tbody>{pageRows.map((group) => {
             const openView = () => setViewingRecord({ kind: "group", row: group });
-            return <tr key={group.id} className={`modifier-management-selectable-row${viewingRecord?.row.id === group.id ? " is-selected" : ""}`} tabIndex={0} onClick={openView} onKeyDown={(event) => { if (event.target.closest("button, a, input, select, textarea, [role=\'button\']")) return; if (event.key === "Enter" || event.key === " ") { event.preventDefault(); openView(); } }}><td><span>{group.name || "Untitled group"}</span></td><td>{new Set(group.assignedItemIds.map(String)).size}</td><td>{group.options.length}</td><td><span className={`modifier-management-status ${group.inactive || group.available === false ? "unavailable" : "available"}`}>{group.inactive ? "Inactive" : group.available === false ? "Unavailable" : "Available"}</span></td><td><ListActions onView={openView} onEdit={group.inactive ? undefined : () => beginGroupEdit(group)} onDelete={group.inactive ? undefined : () => deleteGroup(group.id)} onActivate={group.inactive ? () => reactivateGroup(group.id) : undefined} activateLabel={`Reactivate ${group.name} group`} viewLabel={`View ${group.name} group`} editLabel={`Edit ${group.name} group`} deleteLabel={`Deactivate ${group.name} group`} /></td></tr>;
+            return (
+              <tr
+                key={group.id}
+                className={`modifier-management-selectable-row${viewingRecord?.row.id === group.id ? " is-selected" : ""}`}
+                tabIndex={0}
+                onClick={openView}
+                onKeyDown={(event) => {
+                  if (event.target.closest("button, a, input, select, textarea, [role='button']")) return;
+                  if (event.key === "Enter" || event.key === " ") {
+                    event.preventDefault();
+                    openView();
+                  }
+                }}
+              >
+                <td><span>{group.name || "Untitled group"}</span></td>
+                <td>{new Set(group.assignedItemIds.map(String)).size}</td>
+                <td>{group.options.length}</td>
+                <td><StatusBadge status={group.inactive ? "Inactive" : "Active"} /></td>
+                <td>
+                  <ListActions
+                    onView={openView}
+                    onEdit={group.inactive ? undefined : () => beginGroupEdit(group)}
+                    onDelete={group.inactive ? undefined : () => requestDeactivation("group", group)}
+                    onActivate={group.inactive ? () => reactivateGroup(group.id) : undefined}
+                    activateLabel={`Reactivate ${group.name} group`}
+                    viewLabel={`View ${group.name} group`}
+                    editLabel={`Edit ${group.name} group`}
+                    deleteLabel={`Deactivate ${group.name} group`}
+                  />
+                </td>
+              </tr>
+            );
           })}</tbody>
         </table></div> : filteredModifiers.length === 0 ? <div className="modifier-management-empty">{modifierRows.length ? "No matching modifiers. Try changing your search or filters." : "No modifiers yet. Add a modifier group first, then add modifiers to it."}</div> : <div className="modifier-management-table-wrap"><table className="modifier-management-table modifier-items-table">
           <thead><tr><th>Modifier</th><th>Modifier Groups</th><th>Price</th><th>Status</th><th>Actions</th></tr></thead>
-          <tbody>{pageRows.map((row) => { const openView = () => setViewingRecord({ kind: "modifier", row }); return <tr key={row.id} className={`modifier-management-selectable-row${viewingRecord?.row.id === row.id ? " is-selected" : ""}`} tabIndex={0} onClick={openView} onKeyDown={(event) => { if (event.target.closest("button, a, input, select, textarea, [role='button']")) return; if (event.key === "Enter" || event.key === " ") { event.preventDefault(); openView(); } }}><td><span>{row.name}</span></td><td>{row.groups.map((group) => group.name).join(", ")}</td><td>{formatCurrency(row.price, store?.currency, store?.currencySymbol)}</td><td><span className={`modifier-management-status ${row.inactive || !row.available ? "unavailable" : "available"}`}>{row.inactive ? "Inactive" : row.available ? "Available" : "Unavailable"}</span></td><td><ListActions onView={openView} onEdit={row.inactive ? undefined : () => beginModifierEdit(row)} onDelete={row.inactive ? undefined : () => deleteModifier(row)} onActivate={row.inactive ? () => reactivateModifier(row) : undefined} activateLabel={`Reactivate ${row.name}`} viewLabel={`View ${row.name}`} editLabel={`Edit ${row.name}`} deleteLabel={`Deactivate ${row.name}`} /></td></tr>; })}</tbody>
+          <tbody>{pageRows.map((row) => {
+            const openView = () => setViewingRecord({ kind: "modifier", row });
+            return (
+              <tr
+                key={row.id}
+                className={`modifier-management-selectable-row${viewingRecord?.row.id === row.id ? " is-selected" : ""}`}
+                tabIndex={0}
+                onClick={openView}
+                onKeyDown={(event) => {
+                  if (event.target.closest("button, a, input, select, textarea, [role='button']")) return;
+                  if (event.key === "Enter" || event.key === " ") {
+                    event.preventDefault();
+                    openView();
+                  }
+                }}
+              >
+                <td><span>{row.name}</span></td>
+                <td>{row.groups.map((group) => group.name).join(", ")}</td>
+                <td>{formatCurrency(row.price, store?.currency, store?.currencySymbol)}</td>
+                <td><StatusBadge status={row.inactive ? "Inactive" : "Active"} /></td>
+                <td>
+                  <ListActions
+                    onView={openView}
+                    onEdit={row.inactive ? undefined : () => beginModifierEdit(row)}
+                    onDelete={row.inactive ? undefined : () => requestDeactivation("modifier", row)}
+                    onActivate={row.inactive ? () => reactivateModifier(row) : undefined}
+                    activateLabel={`Reactivate ${row.name}`}
+                    viewLabel={`View ${row.name}`}
+                    editLabel={`Edit ${row.name}`}
+                    deleteLabel={`Deactivate ${row.name}`}
+                  />
+                </td>
+              </tr>
+            );
+          })}</tbody>
         </table></div>}
         <div className="modifier-management-pagination"><Pagination currentPage={page} totalPages={Math.max(1, Math.ceil(activeRows.length / pageSize))} totalItems={activeRows.length} pageSize={pageSize} itemLabel={tab === "groups" ? "modifier groups" : "modifiers"} showWhenEmpty onPageChange={setPage} onPageSizeChange={(size) => { setPageSize(size); setPage(1); }} /></div>
       </>}
     </>}
+
+    <DeleteConfirmationDialog
+        isOpen={Boolean(deactivationTarget)}
+        title={`Deactivate ${deactivationTarget?.kind === "group" ? "modifier group" : "modifier"}?`}
+        message={deactivationTarget ? `"${deactivationTarget.row.name}" will become inactive. You can reactivate it later.` : ""}
+        cancelLabel="Cancel"
+        confirmLabel="Deactivate"
+        busyLabel="Deactivating..."
+        busy={deactivating}
+        error={deactivationError}
+        iconClassName="bi bi-slash-circle"
+        onCancel={() => {
+          if (!deactivating) {
+            setDeactivationTarget(null);
+            setDeactivationError("");
+          }
+        }}
+        onConfirm={confirmDeactivation}
+    />
 
   </div>;
 }

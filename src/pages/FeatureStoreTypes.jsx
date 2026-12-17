@@ -1,4 +1,5 @@
 import { pendingStoreRead } from "../api/http";
+import { BackButton, PrimaryButton, SecondaryButton } from "../components/Buttons";
 import React, { useEffect, useMemo, useState } from 'react';
  
 import { useNavigate, useParams, useLocation } from 'react-router-dom';
@@ -755,7 +756,8 @@ useEffect(() => {
  
         <div className="feature-detail-top">
  
-          <button
+          <BackButton
+             iconOnly
  
             type="button"
  
@@ -767,11 +769,7 @@ useEffect(() => {
  
             data-tooltip="Back to Features"
  
-          >
- 
-            <i className="bi bi-arrow-left" />
- 
-          </button>
+          />
  
           <div className="feature-detail-copy">
  
@@ -920,11 +918,9 @@ useEffect(() => {
  
             </div>
  
-            <button
+            <PrimaryButton
  
               type="button"
- 
-              className="st-add-button"
  
               onClick={() =>
  
@@ -940,7 +936,7 @@ useEffect(() => {
                 Assign Store Type
               </span>
  
-            </button>
+            </PrimaryButton>
  
           </div>
  

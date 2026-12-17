@@ -4,18 +4,26 @@ import { getDevice, listAllDevicesByMerchantId } from "./devices";
 
 import { getStoreDeviceMappings } from "./storeDeviceMappings";
 
+const validIdentifier = (...values) => {
+  const value = values.find(candidate => {
+    if (candidate == null) return false;
+    const text = String(candidate).trim();
+    return text && !/^(undefined|null|nan)$/i.test(text);
+  });
+  return value == null ? "" : String(value).trim();
+};
+
 export async function getShiftById(shiftId, employeeId, { signal } = {}) {
   if (!shiftId || shiftId === "—") {
     throw new Error("Shift ID is required.");
   }
 
-  if (!employeeId) {
-    throw new Error("Employee ID is required.");
-  }
+  const normalizedEmployeeId = validIdentifier(employeeId);
+  if (!normalizedEmployeeId) throw new Error("A valid Employee ID is required to load shift details.");
 
   const params = new URLSearchParams({
     shiftId: String(shiftId),
-    employeeId: String(employeeId),
+    employeeId: normalizedEmployeeId,
   });
 
   const response = await api.get(
@@ -32,8 +40,10 @@ export async function getShiftById(shiftId, employeeId, { signal } = {}) {
 
 export async function listStoreShifts(merchantId, storeId, { signal, onEmployees, onEmployeeError, onDevices, onDeviceError } = {}) {
   if (!storeId) throw new Error("Store is required to load shifts.");
-  const base = (import.meta.env.VITE_POS_API_BASE_URL || "/connector/api/v1/pos").replace(/\/+$/, "");
-  const url = new URL(`${base}/stores/${encodeURIComponent(storeId)}/shifts`, window.location.origin);
+  // POS shift endpoints use the /api proxy, like getShiftById.
+  const base = (import.meta.env.VITE_POS_API_BASE_URL || "/api/v1/pos").replace(/\/+$/, "");
+  const url = new URL(`${base}/shifts/get-all-shifts`, window.location.origin);
+  url.searchParams.set("storeId", String(storeId));
   const response = await pendingStoreRead(`store-shifts:${storeId}`, () => api.get(url.toString()));
   if (response?.success === false) throw new Error(response.message || "Unable to load shifts.");
   const shifts = response?.shifts ?? response?.data?.shifts;
@@ -124,8 +134,8 @@ const firstValue = (...values) => values.find(value => value !== undefined && va
 
 export function resolveShiftNames(shift, employeeNames, deviceNames, employeeCodes = new Map()) {
   const deviceName = (...ids) => ids.map(id => id && deviceNames.get(String(id))).find(Boolean) || "";
-  const openedByEmployeeId = firstValue(shift.openedByEmployeeId, shift.opened_by_employee_id, shift.started_by_employee_id, shift.employee_id, shift.created_by, shift.opened_by_id, "");
-  const closedByEmployeeId = firstValue(shift.closedByEmployeeId, shift.closed_by_employee_id, shift.closed_by_user_id, shift.closedByUserId, shift.closed_by, "");
+  const openedByEmployeeId = validIdentifier(shift.openedByEmployeeId, shift.opened_by_employee_id, shift.openedByUserId, shift.opened_by_user_id, shift.startedByEmployeeId, shift.started_by_employee_id, shift.employeeId, shift.employee_id, shift.userId, shift.user_id, shift.createdBy, shift.created_by, shift.opened_by_id);
+  const closedByEmployeeId = validIdentifier(shift.closedByEmployeeId, shift.closed_by_employee_id, shift.closed_by_user_id, shift.closedByUserId, shift.closed_by);
   const openingDeviceId = firstValue(shift.openingDeviceId, shift.opening_device_id, shift.opened_device_id, shift.device_id, shift.terminal_id, "");
   const closingDeviceId = firstValue(shift.closingDeviceId, shift.closing_device_id, shift.closedDeviceId, shift.closed_device_id, shift.closedByDeviceId, shift.closed_by_device_id, shift.closing_device_uuid, shift.closed_by_device_uuid, shift.device_id, shift.terminal_id, "");
   const registerId = shift.registerId || textMeta(shift, "register_id");
@@ -217,8 +227,8 @@ export function normalizeShift(row) {
     date: opened ? `${opened.getFullYear()}-${pad(opened.getMonth() + 1)}-${pad(opened.getDate())}` : firstValue(row.shift_date, row.shiftDate, row.date, ""),
     openedBy: firstValue(row.openedByName, row.opened_by_name, row.cashierName, row.cashier_name, row.user_name, row.userName, ""),
     openedCode: row.openedByCode || "",
-    openedByEmployeeId: String(firstValue(row.openedByEmployeeId, row.opened_by_employee_id, row.started_by_employee_id, row.employee_id, row.user_id, row.created_by, "")),
-    closedByEmployeeId: String(firstValue(row.closedByEmployeeId, row.closed_by_employee_id, row.closed_by_user_id, row.closedByUserId, row.closed_by, "")),
+    openedByEmployeeId: validIdentifier(row.openedByEmployeeId, row.opened_by_employee_id, row.openedByUserId, row.opened_by_user_id, row.startedByEmployeeId, row.started_by_employee_id, row.employeeId, row.employee_id, row.userId, row.user_id, row.createdBy, row.created_by, row.opened_by_id),
+    closedByEmployeeId: validIdentifier(row.closedByEmployeeId, row.closed_by_employee_id, row.closed_by_user_id, row.closedByUserId, row.closed_by),
     closedBy: firstValue(row.closedByName, row.closed_by_name, row.closedByEmployeeName, row.closed_by_employee_name, row.closed_by_user_name, row.closedByUserName, ""),
     closedCode: row.closedByCode || "",
     deviceIds: [row.openingDeviceId, row.opening_device_id, row.opened_device_id, row.device_id, row.terminalId, row.terminal_id, row.registerId, textMeta(row, "register_id"), row.closed_by_device_id, row.closingDeviceId, row.closing_device_id, row.closed_device_id].filter(Boolean).map(String),
@@ -253,8 +263,25 @@ export function normalizeShift(row) {
     orders: firstAmount(metaValue(row, "total_orders"), metaValue(row, "orders_count"), row.total_sales, row.totalSales, row.total_orders, row.totalOrders, row.order_count, row.orders_count, row.number_of_orders, row.numberOfOrders, row.total_order_count, row.totalOrderCount),
     cashback: firstAmount(transactionSum(row, "CASHBACK"), row.cashback_amount, row.cashbackAmount, row.total_cashback, row.totalCashback, row.total_cashback_amount, row.totalCashbackAmount, row.cashback),
     refund: firstAmount(transactionSum(row, "REFUND"), row.refund_total, row.refundTotal, row.total_refunds, row.total_refund, row.totalRefunds, row.total_refund_amount, row.totalRefundAmount, row.refund),
-    voidItems: firstAmount(metaValue(row, "total_void_items"), row.void_items_count, row.voidItemsCount, row.total_void_items, row.totalVoidItems, row.void_items, row.voidItems),
-    cancelledOrders: firstAmount(metaValue(row, "total_cancelled_orders"), row.total_cancelled_orders, row.totalCancelledOrders, row.cancelled_orders, row.cancelledOrders, row.cancelled_orders_count),
+    voidItems: firstAmount(
+      metaValue(row, "total_void_items"), metaValue(row, "void_items_count"), metaValue(row, "void_item_count"),
+      metaValue(row, "total_voided_items"), metaValue(row, "voided_items_count"),
+      row.void_items_count, row.voidItemsCount, row.void_item_count, row.voidItemCount,
+      row.total_void_items, row.totalVoidItems, row.voided_items_count, row.voidedItemsCount,
+      row.total_voided_items, row.totalVoidedItems, row.void_items_total, row.voidItemsTotal,
+      row.total_void_item_count, row.totalVoidItemCount, row.void_items, row.voidItems, row.voided_items, row.voidedItems,
+    ),
+    cancelledOrders: firstAmount(
+      metaValue(row, "total_cancelled_orders"), metaValue(row, "cancelled_orders_count"), metaValue(row, "cancelled_order_count"),
+      metaValue(row, "total_cancelled_order_count"), metaValue(row, "total_canceled_orders"),
+      metaValue(row, "canceled_orders_count"), metaValue(row, "canceled_order_count"),
+      row.total_cancelled_orders, row.totalCancelledOrders, row.cancelled_orders, row.cancelledOrders,
+      row.cancelled_orders_count, row.cancelledOrdersCount, row.cancelled_order_count, row.cancelledOrderCount,
+      row.total_canceled_orders, row.totalCanceledOrders, row.canceled_orders, row.canceledOrders,
+      row.canceled_orders_count, row.canceledOrdersCount, row.canceled_order_count, row.canceledOrderCount,
+      row.cancelled_order_total, row.cancelledOrderTotal, row.canceled_order_total, row.canceledOrderTotal,
+      row.total_cancelled_order_count, row.totalCancelledOrderCount, row.total_canceled_order_count, row.totalCanceledOrderCount,
+    ),
     paymentCounts: { Cash: null, Card: null, EBT: null, "Pay Later": null },
   };
 }

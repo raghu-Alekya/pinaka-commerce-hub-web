@@ -351,7 +351,7 @@ body:has(.store-workspace-page),
 .orderout-connection-heading h2 {
   margin: 0;
   color: #17233e;
-  font-size: 20px;
+  font-size: 19px;
   font-weight: 600;
 }
 
@@ -376,7 +376,7 @@ body:has(.store-workspace-page),
 .orderout-settings-panel h2 {
   margin: 0 0 22px;
   color: #17233e;
-  font-size: 19px;
+  font-size: 16px;
   font-weight: 600;
 }
 
@@ -883,7 +883,7 @@ body:has(.store-workspace-page),
    ========================================================= */
 
 .fast-keys-panel {
-  padding: 24px;
+  padding: 10px !important;
   min-width: 0;
 }
 
@@ -2735,6 +2735,22 @@ body:has(.store-workspace-page),
     width: max-content;
     max-width: 100%;
     white-space: nowrap;
+  }
+}
+@container permissions-panel (max-width: 600px) {
+  .store-section-editor .sf-permissions-panel > .pagination-container {
+    height: auto !important;
+    flex-wrap: wrap !important;
+    gap: 12px !important;
+  }
+  .store-section-editor .sf-permissions-panel > .pagination-container > .pagination-info {
+    flex: 1 1 100%;
+  }
+  .store-section-editor .sf-permissions-panel > .pagination-container > .pagination-controls {
+    box-sizing: border-box;
+    width: 100%;
+    flex: 0 0 100%;
+    justify-content: flex-end;
   }
 }
 /* Store sub-screen spacing follows Customers: 24px, or 16px on mobile. */
@@ -4845,12 +4861,10 @@ body:has(.store-workspace-page),
 .store-workspace-page .store-section-editor .sf-feature-table th:nth-child(2),
 .store-workspace-page .store-section-editor .sf-feature-table td:nth-child(2) { width: 23%; }
 .store-workspace-page .store-section-editor .sf-feature-table th:nth-child(3),
-.store-workspace-page .store-section-editor .sf-feature-table td:nth-child(3) { width: 34%; }
+.store-workspace-page .store-section-editor .sf-feature-table td:nth-child(3) { width: 46%; }
 .store-workspace-page .store-section-editor .sf-feature-table th:nth-child(4),
-.store-workspace-page .store-section-editor .sf-feature-table td:nth-child(4) { width: 16%; }
-.store-workspace-page .store-section-editor .sf-feature-table th:nth-child(5),
-.store-workspace-page .store-section-editor .sf-feature-table td:nth-child(5) { width: 21%; }
-.store-workspace-page .store-section-editor .sf-feature-table-wrap { overflow-x: hidden; }
+.store-workspace-page .store-section-editor .sf-feature-table td:nth-child(4) { width: 26%; }
+.store-workspace-page .store-section-editor .sf-feature-table-wrap { overflow-x: auto; }
 .store-workspace-page .store-section-editor .sf-feature-tools {
   padding: 0 0 12px;
   border-bottom: 0;
@@ -5012,7 +5026,7 @@ body:has(.store-workspace-page),
 }
 
 /* Payment Records uses the same search field treatment as the other Store lists. */
-.store-workspace-page .store-workspace-card .store-payment-records-toolbar > .store-payment-records-search {
+.store-workspace-page .store-workspace-card .store-payment-records-toolbar > .store-payment-records-search-reset > .store-payment-records-search {
   box-sizing: border-box;
   display: flex;
   flex: 1 1 280px;
@@ -5028,12 +5042,12 @@ body:has(.store-workspace-page),
   background: #fff;
   color: #9aa2b3;
 }
-.store-workspace-page .store-workspace-card .store-payment-records-toolbar > .store-payment-records-search > i {
+.store-workspace-page .store-workspace-card .store-payment-records-toolbar > .store-payment-records-search-reset > .store-payment-records-search > i {
   flex: 0 0 auto;
   font-size: 13px;
 }
-.store-workspace-page .store-workspace-card .store-payment-records-toolbar > .store-payment-records-search input,
-.store-workspace-page .store-workspace-card .store-payment-records-toolbar > .store-payment-records-search input:focus {
+.store-workspace-page .store-workspace-card .store-payment-records-toolbar > .store-payment-records-search-reset > .store-payment-records-search input,
+.store-workspace-page .store-workspace-card .store-payment-records-toolbar > .store-payment-records-search-reset > .store-payment-records-search input:focus {
   box-sizing: border-box;
   flex: 1 1 auto;
   width: 100%;
@@ -5047,11 +5061,11 @@ body:has(.store-workspace-page),
   color: #3c465a;
   box-shadow: none !important;
 }
-.store-workspace-page .store-workspace-card .store-payment-records-toolbar > .store-payment-records-search:focus-within {
+.store-workspace-page .store-workspace-card .store-payment-records-toolbar > .store-payment-records-search-reset > .store-payment-records-search:focus-within {
   border-color: #c8c1f2;
   box-shadow: 0 0 0 2px rgba(81, 67, 188, 0.08);
 }
-.store-workspace-page .store-workspace-card .store-payment-records-toolbar > .store-payment-reset-btn {
+.store-workspace-page .store-workspace-card .store-payment-records-toolbar > .store-payment-records-search-reset > .store-payment-reset-btn {
   box-sizing: border-box;
   display: inline-flex;
   flex: 0 0 auto;
@@ -5060,7 +5074,7 @@ body:has(.store-workspace-page),
   gap: 7px;
   height: 40px;
   min-height: 40px;
-  margin-left: auto;
+  margin-left: 0;
   padding: 0 14px;
   border: 1px solid #d9dee8;
   border-radius: 6px;
@@ -5068,7 +5082,7 @@ body:has(.store-workspace-page),
   color: #59647a;
   font-size: 12px;
 }
-.store-workspace-page .store-workspace-card .store-payment-records-toolbar > .store-payment-reset-btn:hover:not(:disabled) {
+.store-workspace-page .store-workspace-card .store-payment-records-toolbar > .store-payment-records-search-reset > .store-payment-reset-btn:hover:not(:disabled) {
   border-color: #c8c1f2;
   background: #f8f7ff;
   color: #5143bc;
@@ -5081,18 +5095,46 @@ body:has(.store-workspace-page),
 }
 .store-workspace-page .store-workspace-card .store-payment-records-toolbar {
   box-sizing: border-box;
+  align-items: flex-start;
+  flex-wrap: wrap !important;
   gap: 10px;
   width: calc(100% - 24px);
   margin: 0 12px;
   padding: 12px 0 16px;
   border: 0;
 }
-.store-workspace-page .store-workspace-card .store-payment-records-toolbar > .pch-filter-dropdown {
-  flex: 0 0 180px;
-  width: 180px;
+.store-workspace-page .store-workspace-card .store-payment-records-toolbar > .store-payment-records-search-reset {
+  box-sizing: border-box;
+  display: flex;
+  flex: 1 1 220px;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  min-width: min(180px, 100%);
 }
-.store-workspace-page .store-workspace-card .store-payment-records-toolbar > .store-payment-reset-btn {
+.store-workspace-page .store-workspace-card .store-payment-records-toolbar > .store-payment-records-search-reset > .store-payment-records-search {
+  width: 100%;
+  flex: 0 0 auto;
+}
+.store-workspace-page .store-workspace-card .store-payment-records-toolbar > .store-payment-records-search-reset > .store-payment-reset-btn {
   margin-left: 0;
+  align-self: flex-start;
+}
+.store-workspace-page .store-workspace-card .store-payment-records-toolbar > .pch-filter-dropdown {
+  flex: 1 1 120px;
+  width: auto;
+  max-width: 180px;
+  min-width: 0;
+}
+.store-workspace-page .store-workspace-card .store-payment-records-toolbar > .pch-filter-dropdown,
+.store-workspace-page .store-workspace-card .store-payment-records-toolbar > .pch-filter-dropdown > .pch-filter-sizing,
+.store-workspace-page .store-workspace-card .store-payment-records-toolbar > .pch-filter-dropdown > .pch-filter-trigger,
+.store-workspace-page .store-workspace-card .store-payment-records-toolbar > .store-payment-records-search-reset > .store-payment-records-search,
+.store-workspace-page .store-workspace-card .store-payment-records-toolbar > .store-payment-records-search-reset > .store-payment-reset-btn {
+  box-sizing: border-box;
+  height: 40px !important;
+  min-height: 40px !important;
+  max-height: 40px;
 }
 .store-workspace-page .store-workspace-card .store-payment-records-table-wrapper {
   box-sizing: border-box;
@@ -5110,7 +5152,7 @@ body:has(.store-workspace-page),
   padding: 16px 0 0;
 }
 @media (max-width: 600px) {
-  .store-workspace-page .store-workspace-card .store-payment-records-toolbar > .store-payment-records-search {
+  .store-workspace-page .store-workspace-card .store-payment-records-toolbar > .store-payment-records-search-reset > .store-payment-records-search {
     flex-basis: 100%;
   }
 }
@@ -5845,7 +5887,7 @@ body:has(.store-workspace-page),
   padding: 16px 24px 0 !important;
 }
 .store-workspace-page .store-workspace-card > .orders-embedded-page {
-  padding: 8px 24px 24px !important;
+  padding: 10 !important;
   text-align: left !important;
 }
 .store-workspace-page .store-workspace-card:has(.sf-permissions-layout) {
@@ -5868,56 +5910,6 @@ body:has(.store-workspace-page),
   grid-template-columns: minmax(0, 1fr) auto !important;
 }
 
-.store-workspace-page .store-workspace-card .restaurant-listing-card {
-  border: 0 !important;
-  border-radius: 0 !important;
-  background: transparent !important;
-  box-shadow: none !important;
-  overflow: visible !important;
-}
-.store-workspace-page .store-workspace-card .restaurant-listing-card .table-responsive {
-  box-sizing: border-box;
-  width: 100%;
-  max-width: 100%;
-  margin: 0;
-}
-.store-workspace-page .store-workspace-card .restaurant-zones-listing-card .table-responsive {
-  overflow-x: hidden;
-}
-.store-workspace-page .store-workspace-card .restaurant-zones-listing-card .stores-table {
-  width: 100%;
-  min-width: 0;
-  table-layout: fixed;
-}
-.store-workspace-page .store-workspace-card .restaurant-zones-listing-card .stores-table th,
-.store-workspace-page .store-workspace-card .restaurant-zones-listing-card .stores-table td {
-  min-width: 0;
-  white-space: normal;
-}
-.store-workspace-page .store-workspace-card .restaurant-zones-listing-card .stores-table th:nth-child(1),
-.store-workspace-page .store-workspace-card .restaurant-zones-listing-card .stores-table td:nth-child(1) { width: 24%; }
-.store-workspace-page .store-workspace-card .restaurant-zones-listing-card .stores-table th:nth-child(2),
-.store-workspace-page .store-workspace-card .restaurant-zones-listing-card .stores-table td:nth-child(2) { width: 15%; }
-.store-workspace-page .store-workspace-card .restaurant-zones-listing-card .stores-table th:nth-child(3),
-.store-workspace-page .store-workspace-card .restaurant-zones-listing-card .stores-table td:nth-child(3),
-.store-workspace-page .store-workspace-card .restaurant-zones-listing-card .stores-table th:nth-child(4),
-.store-workspace-page .store-workspace-card .restaurant-zones-listing-card .stores-table td:nth-child(4) { width: 22%; }
-.store-workspace-page .store-workspace-card .restaurant-zones-listing-card .stores-table th:nth-child(5),
-.store-workspace-page .store-workspace-card .restaurant-zones-listing-card .stores-table td:nth-child(5) { width: 17%; }
-.store-workspace-page .store-workspace-card .restaurant-listing-card .status-badge--occupied {
-  background: #fff0df !important;
-  color: #bd640d !important;
-}
-.store-workspace-page .store-workspace-card .restaurant-listing-card .status-badge--occupied .status-badge__dot {
-  background: #bd640d !important;
-}
-.store-workspace-page .store-workspace-card .restaurant-listing-card .status-badge--reserved {
-  background: #eeeaff !important;
-  color: #5143bc !important;
-}
-.store-workspace-page .store-workspace-card .restaurant-listing-card .status-badge--reserved .status-badge__dot {
-  background: #5143bc !important;
-}
 
 /* The search wrapper owns the focus border; keep its text input borderless. */
 .store-workspace-page .store-workspace-card .filters-bar .filter-search input:focus,

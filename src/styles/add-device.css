@@ -12,8 +12,22 @@
 }
 
 /* Merchant embedded form shares the existing-vendor create screen spacing. */
+.merchant-device-create-page {
+  background: #fff;
+  border: 1px solid #dfe4ee;
+  border-radius: 12px;
+  overflow: hidden;
+}
+
+.merchant-device-create-page > .mv-header {
+  background: transparent;
+  border-bottom: 1px solid #e5eaf2;
+  border-radius: 0;
+  padding: 20px 24px;
+}
+
 .merchant-device-create-page .mv-create-content {
-  padding: 32px 24px;
+  padding: 20px 24px 24px;
 }
 
 .merchant-device-create-page .add-device-page {

@@ -1,4 +1,8 @@
-.modifier-management-page { box-sizing: border-box; min-width: 0; padding: 22px 24px 24px; }
+.modifier-management-page { 
+  box-sizing: border-box; 
+  min-width: 0; 
+  padding:10px; 
+}
 .modifier-management-header { margin-bottom: 18px; }
 .modifier-management-create { 
   display: inline-flex; 
@@ -35,10 +39,13 @@
 .modifier-group-table :is(th, td):nth-child(1) { width: 220px; min-width: 190px; }
 .modifier-group-table :is(th, td):nth-child(2) { min-width: 260px; }
 .modifier-group-table :is(th, td):nth-child(3) { width: 110px; min-width: 100px; }
-.modifier-group-table :is(th, td):nth-child(4) { width: 140px; min-width: 125px; }
+.modifier-group-table :is(th, td):nth-child(4) { width: 110px; min-width: 100px; }
 .modifier-group-table :is(th, td):nth-child(5) { width: 100px; min-width: 100px; }
 .modifier-items-table { min-width: 850px; }
-.modifier-items-table :is(th, td):nth-child(n+2) { min-width: 130px; }
+.modifier-items-table :is(th, td):nth-child(2) { min-width: 220px; }
+.modifier-items-table :is(th, td):nth-child(3) { width: 130px; min-width: 120px; }
+.modifier-items-table :is(th, td):nth-child(4) { width: 110px; min-width: 100px; }
+.modifier-items-table :is(th, td):nth-child(5) { width: 100px; min-width: 100px; }
 .modifier-management-status { display: inline-flex; min-height: 32px; align-items: center; gap: 7px; padding: 0 12px; border-radius: 16px; font-size: 12px; font-weight: 500; white-space: nowrap; }
 .modifier-management-status::before { content: ""; width: 8px; height: 8px; flex: 0 0 8px; border-radius: 50%; background: currentColor; }
 .modifier-management-status.available { background: #e8f8ef; color: #087d4e; }

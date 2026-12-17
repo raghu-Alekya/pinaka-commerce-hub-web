@@ -7,6 +7,7 @@ import { listStoreEmployees } from "../api/employees";
 import { isUuid } from "../api/storeDetails";
 import BentoDetailModal from "../components/BentoDetailModal";
 import ListActions from "../components/ListActions";
+import CustomDateRange from "../components/CustomDateRange";
 import "../styles/safe-drops.css";
 
 const dateParts = (value) => {
@@ -66,7 +67,6 @@ export default function SafeDrops({ store, storeId: storeIdProp, merchantId }) {
   const [draftFrom, setDraftFrom] = useState("");
   const [draftTo, setDraftTo] = useState("");
   const [showCustomDate, setShowCustomDate] = useState(false);
-  const [dateError, setDateError] = useState("");
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(5);
   const [selected, setSelected] = useState(null);
@@ -126,27 +126,31 @@ export default function SafeDrops({ store, storeId: storeIdProp, merchantId }) {
   ), [safeDrops, employee, datePreset, dateFrom, dateTo, search, todayIso, weekStartIso, monthStartIso]);
   const visibleRows = rows.slice((page - 1) * pageSize, page * pageSize);
 
-  const reset = () => { setSearch(""); setEmployee(""); setDatePreset(""); setDateFrom(""); setDateTo(""); setDraftFrom(""); setDraftTo(""); setShowCustomDate(false); setDateError(""); setPage(1); };
+  const reset = () => { setSearch(""); setEmployee(""); setDatePreset(""); setDateFrom(""); setDateTo(""); setDraftFrom(""); setDraftTo(""); setShowCustomDate(false); setPage(1); };
   const changeDatePreset = (value) => {
-    setDateError("");
     if (value === "custom") {
       setDraftFrom(dateFrom); setDraftTo(dateTo); setShowCustomDate(true); setDatePreset("custom");
     } else {
       setDatePreset(value); setDateFrom(""); setDateTo(""); setShowCustomDate(false); setPage(1);
     }
   };
-  const applyCustomDate = () => {
-    if (!draftFrom || !draftTo || draftFrom > draftTo) { setDateError("Select a valid from and to date."); return; }
-    setDateFrom(draftFrom); setDateTo(draftTo); setDatePreset("custom"); setShowCustomDate(false); setDateError(""); setPage(1);
-  };
   return <main className="sd-screen pb-4">
     <header className="sd-heading"><div><h1>Safe Drops</h1><p>View and manage store safe drop records.</p></div></header>
     <section className="sd-card merchant-table-card pb-4" aria-label="Safe drop records">
-      <FiltersBar searchValue={search} onSearchChange={(value) => { setSearch(value); setPage(1); }} searchPlaceholder="Search safe drop, shift or employee..." filters={[
-        { key: "employee", label: "Employee", value: employee, options: [{ label: "All Employees", value: "" }, ...employees.map((name) => ({ label: name, value: name }))], onChange: (value) => { setEmployee(value); setPage(1); } },
-        { key: "date", label: "Date Range", value: datePreset, options: [{ label: "Any Date", value: "" }, { label: "Today", value: "today" }, { label: "This Week", value: "week" }, { label: "This Month", value: "month" }, { label: "Custom Date", value: "custom" }], onChange: changeDatePreset },
-      ]} onClear={reset} />
-      {showCustomDate && <div className="sd-custom-date"><label>From<input type="date" value={draftFrom} max={draftTo || undefined} onChange={(event) => { setDraftFrom(event.target.value); setDateError(""); }} /></label><label>To<input type="date" value={draftTo} min={draftFrom || undefined} onChange={(event) => { setDraftTo(event.target.value); setDateError(""); }} /></label><button type="button" onClick={applyCustomDate}>Apply date range</button><button className="sd-cancel-date" type="button" onClick={() => { setShowCustomDate(false); setDateError(""); }}>Cancel</button>{dateError && <p role="alert">{dateError}</p>}</div>}
+      <div className="pch-date-range-anchor sd-date-range-anchor">
+        <FiltersBar searchValue={search} onSearchChange={(value) => { setSearch(value); setPage(1); }} searchPlaceholder="Search safe drop, shift or employee..." filters={[
+          { key: "employee", label: "Employee", value: employee, options: [{ label: "All Employees", value: "" }, ...employees.map((name) => ({ label: name, value: name }))], onChange: (value) => { setEmployee(value); setPage(1); } },
+          { key: "date", label: "Date Range", value: datePreset, options: [{ label: "Any Date", value: "" }, { label: "Today", value: "today" }, { label: "This Week", value: "week" }, { label: "This Month", value: "month" }, { label: "Custom Date", value: "custom" }], onChange: changeDatePreset },
+        ]} onClear={reset} />
+        {showCustomDate && <CustomDateRange
+          startDate={draftFrom}
+          endDate={draftTo}
+          onStartDateChange={setDraftFrom}
+          onEndDateChange={setDraftTo}
+          onApply={(from, to) => { setDateFrom(from); setDateTo(to); setDatePreset("custom"); setShowCustomDate(false); setPage(1); }}
+          onClear={() => { setDatePreset(""); setDateFrom(""); setDateTo(""); setShowCustomDate(false); setPage(1); }}
+        />}
+      </div>
       <div className="sd-table-wrap mb-0"><table className="sd-table"><thead><tr><th>Safe Drop / Shift</th><th>Employee</th><th>Denominations</th><th>Total Amount</th><th>Created At</th><th>Updated At</th><th>Actions</th></tr></thead>
         <tbody>{!loading && !error && visibleRows.map((row, index) => { const created = dateParts(row.created); const updated = dateParts(row.updated); return <tr key={row.id || index} style={{ cursor: "pointer" }} onClick={(event) => { if (event.target.closest('button, a, input, select, textarea, label, [role="button"], [contenteditable="true"]')) return; setSelected(row); }}>
           <td><strong className="sd-record-name">Safe Drop – Shift {row.shift}</strong></td>

@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { useNavigate, useParams, useLocation } from "react-router-dom";
 import Pagination from "../components/Pagination";
 import { getPlan } from "../api/plans";
+import { BackButton } from "../components/Buttons";
 function displayText(value, fallback = "—") {
   if (typeof value === "string" || typeof value === "number") {
     return String(value).trim() || fallback;
@@ -173,16 +174,13 @@ useEffect(() => {
           {/* ================================================= PAGE HEADING ================================================= */}{" "}
           <div className="plan-details-heading">
             <div className="plan-details-details-top">
-              <button
+              <BackButton
                 type="button"
+                iconOnly
                 className="plan-details-back"
                 onClick={() => navigate("/plans/new")}
                 aria-label="Back to Plans"
-              >
-                <span className="plan-details-back-icon">
-                  <i className="bi bi-arrow-left" />
-                </span>
-              </button>
+              />
                 <div className="plan-details-heading">
                      <div className="plan-details-title-line">
                            <h1> {plan.name || "Unnamed plan"} </h1>

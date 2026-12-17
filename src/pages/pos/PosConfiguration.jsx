@@ -238,11 +238,11 @@ export default function PosConfiguration({ merchantId, storeId, store, onCurrenc
     const isDirty = () => snapshotKey(session.draft) !== snapshotKey(session.baseline) || !!session.editorDirty?.();
     const leave = (target) => { setPendingLeave(null); setNotice(""); setSelectedConfig(target); };
     const discardChanges = () => {
+        const target = pendingLeave?.target ?? null;
         session.draft = { ...session.baseline };
         Object.values(session.resets).forEach((reset) => reset());
         session.resetEditor?.();
-        setPendingLeave(null);
-        setNotice("Unsaved changes discarded.");
+        leave(target);
     };
     const requestLeave = (target = null) => {
         if (saveLock.current) return;
@@ -251,6 +251,8 @@ export default function PosConfiguration({ merchantId, storeId, store, onCurrenc
     };
     const saveChanges = async () => {
         if (saveLock.current || !session.save) return;
+        const leaveAfterSave = pendingLeave !== null;
+        const target = pendingLeave?.target ?? null;
         saveLock.current = true; setBusy(true);
         try {
             if (await session.save() !== true) { setPendingLeave(null); return; }
@@ -261,8 +263,11 @@ export default function PosConfiguration({ merchantId, storeId, store, onCurrenc
                 onCurrencyChange?.(session.draft.currency);
             }
             session.baseline = { ...session.draft };
-            setPendingLeave(null);
-            setNotice("Changes are updated.");
+            if (leaveAfterSave) leave(target);
+            else {
+                setPendingLeave(null);
+                setNotice("Changes are updated.");
+            }
         } catch (error) {
             setPendingLeave(null);
             alert(error?.message || "Unable to save changes. Please try again.");

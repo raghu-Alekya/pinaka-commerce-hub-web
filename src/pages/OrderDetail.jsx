@@ -4,9 +4,10 @@ import DeviceNavigation from "../components/DeviceNavigation";
 import { useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { ShoppingBag, CreditCard, CircleDollarSign, Package, ReceiptText, Award } from "lucide-react";
 import { formatMoney, getOrder, normalizeOrderStatus } from "../api/orders";
+import { productsApi } from "../api/products";
 import { listStorePosPayments } from "../api/storePosPayments";
 import { getCurrencySymbol } from "../utils/currency";
-import { pendingStoreRead } from "../api/http";
+import { apiRequest, pendingStoreRead } from "../api/http";
 import "../styles/orders.css";
 import "../styles/employee-view.css";
 
@@ -102,14 +103,39 @@ function lineItemSku(item) {
   const metadataSku = metadata.find((entry) =>
     ["sku", "product_sku", "productsku"].includes(String(entry?.key || "").toLowerCase()),
   )?.value;
-  return item.sku
-    || item.productSku
-    || item.product_sku
-    || item.product?.sku
-    || item.productDetails?.sku
-    || item.product_details?.sku
-    || metadataSku
-    || "";
+  const candidates = [
+    item.sku, item.productSku, item.product_sku,
+    item.product?.sku, item.productDetails?.sku, item.product_details?.sku,
+    metadataSku,
+  ];
+  return candidates.find((value) => value != null && String(value).trim() && !["not provided", "—", "–", "-"].includes(String(value).trim().toLowerCase())) || "";
+}
+
+function productCatalogMap(response) {
+  const root = asObject(response);
+  const rows = [response, root.data, root.products, root.items, root.results,
+    root.data?.products, root.data?.items, root.data?.results]
+    .find(Array.isArray) || [];
+  const map = new Map();
+  const nameCounts = new Map();
+  const getKeys = (product) => [
+    product.id, product.uuid, product.productId, product.product_id,
+    product.productUuid, product.product_uuid, product.storeProductId,
+    product.store_product_id, product.wordpressId, product.wordpress_id,
+    product.sku, product.name,
+  ].filter((key) => key !== undefined && key !== null && String(key).trim());
+  for (const product of rows) {
+    if (!product || typeof product !== "object") continue;
+    for (const key of getKeys(product)) map.set(String(key).trim().toLowerCase(), product);
+    const name = String(product.name || "").trim().toLowerCase();
+    if (name) nameCounts.set(name, (nameCounts.get(name) || 0) + 1);
+  }
+  // Name fallback is safe only when the catalog has one exact match.
+  for (const product of rows) {
+    const name = String(product?.name || "").trim().toLowerCase();
+    if (name && nameCounts.get(name) === 1) map.set(`name:${name}`, product);
+  }
+  return map;
 }
 
 function displayPlacedBy(value) {
@@ -144,6 +170,7 @@ function buildPreviewOrderView(summary, fallbackCurrency, fallbackCurrencySymbol
     discount: formatMoney(0, currency, currencySymbol),
     tax: formatMoney(0, currency, currencySymbol),
     total: formatMoney(totalValue, currency, currencySymbol),
+    changeAmount: formatMoney(Number(summary.changeAmount ?? summary.change_amount) || 0, currency, currencySymbol),
     refundedAmount: null,
     refundedItemIds: new Set(),
     lineItems: Array.isArray(summary.lineItems) ? summary.lineItems : [],
@@ -210,7 +237,11 @@ function catalogProductForLineItem(item, productByKey) {
     }
   }
   const sku = lineItemSku(item);
-  return sku ? productByKey.get(String(sku).trim().toLowerCase()) : undefined;
+  if (sku && productByKey.has(String(sku).trim().toLowerCase())) {
+    return productByKey.get(String(sku).trim().toLowerCase());
+  }
+  const name = String(item.name || item.productName || item.product_name || item.title || "").trim().toLowerCase();
+  return name ? productByKey.get(`name:${name}`) : undefined;
 }
 
 function numericPrice(...values) {
@@ -453,6 +484,22 @@ function buildView(payload, fallbackCurrency = "USD", fallbackCurrencySymbol) {
   const shownTotal = total ?? (payments.length
     ? payments.reduce((sum, payment) => sum + (Number(payment.amount) || 0), 0)
     : lineItems.reduce((sum, item) => sum + (Number(item.total) || 0), 0));
+  const cashReceived = numericAmount(
+    storeOrder.cashReceived, storeOrder.cash_received, storeOrder.cashReceivedAmount, storeOrder.cash_received_amount,
+    order.cashReceived, order.cash_received, order.cashReceivedAmount, order.cash_received_amount,
+    request.cashReceived, request.cash_received,
+    metaValueFrom(metadata, ["pos_cash_received", "_pos_cash_received", "cash_received"]),
+  );
+  const explicitChangeAmount = numericAmount(
+    storeOrder.changeAmount, storeOrder.change_amount,
+    order.changeAmount, order.change_amount,
+    request.changeAmount, request.change_amount,
+    metaValueFrom(metadata, ["pos_change_returned", "_pos_change_returned", "change_amount"]),
+  );
+  const inferredChangeAmount = cashReceived != null ? cashReceived - Number(shownTotal || 0) : undefined;
+  const changeAmount = Math.max(0, explicitChangeAmount > 0
+    ? explicitChangeAmount
+    : inferredChangeAmount ?? explicitChangeAmount ?? 0);
   const currentStatus = response.status || order.status || storeOrder.status || order.orderStatus || order.order_status;
   const inferredPaymentStatus = String(currentStatus || "").toLowerCase().includes("complete")
     ? "Paid"
@@ -494,6 +541,7 @@ function buildView(payload, fallbackCurrency = "USD", fallbackCurrencySymbol) {
     discount: formatMoney(shownDiscount, currency, currencySymbol),
     tax: formatMoney(tax, currency, currencySymbol),
     total: formatMoney(shownTotal, currency, currencySymbol),
+    changeAmount: formatMoney(changeAmount, currency, currencySymbol),
     refundedAmount: isPartialRefund ? formatMoney(refundedAmount, currency, currencySymbol) : null,
     refundedItemIds,
     lineItems,
@@ -586,11 +634,8 @@ export default function OrderDetail({ embedded = false, orderId: providedOrderId
       setLoading(false);
       return () => { active = false; };
     }
-    Promise.all([
-      getOrder(orderId, storeId),
-      storeId ? listStorePosPayments(storeId).catch(() => null) : Promise.resolve(null),
-    ])
-      .then(async ([payload, paymentPayload]) => {
+    getOrder(orderId, storeId)
+      .then(async (payload) => {
         if (!active) return;
         let nextView = buildView(payload, providedCurrency || searchParams.get("currency") || "USD", providedCurrencySymbol || searchParams.get("currencySymbol"));
         if (isRestaurantOrder) {
@@ -606,7 +651,11 @@ export default function OrderDetail({ embedded = false, orderId: providedOrderId
           orderId, orderNumber, nextView.number, nextView.clientOrderId,
           payload?.id, payload?.order?.id, payload?.woo_order_id, payload?.order?.woo_order_id,
         ].filter(Boolean).map((value) => String(value).trim().replace(/^#/, "").toLowerCase()));
-        const totalOrder = nextView.loyalty.redeemedValue > 0 && nextView.loyalty.redeemedPoints > 0
+        const hasCustomerIdentity = nextView.customer !== "Walk-in Customer"
+          || (nextView.phone !== "—" && Boolean(nextView.phone))
+          || (nextView.email !== "—" && Boolean(nextView.email));
+        const totalOrder = !hasCustomerIdentity
+          || (nextView.loyalty.redeemedValue > 0 && nextView.loyalty.redeemedPoints > 0)
           ? null
           : await getTotalOrderByKeys(orderKeys, storeId).catch(() => null);
         if (totalOrder) {
@@ -621,7 +670,7 @@ export default function OrderDetail({ embedded = false, orderId: providedOrderId
             },
           };
         }
-        if (employeeMerchantId && storeId) {
+        if (employeeMerchantId && storeId && hasCustomerIdentity) {
           try {
             const loyaltyResponse = await apiRequest("/connector/api/v1/loyalty/get-all-customers", {
               headers: { "x-merchant-id": employeeMerchantId, "x-store-id": storeId },
@@ -684,7 +733,8 @@ export default function OrderDetail({ embedded = false, orderId: providedOrderId
             // Keep the order-local loyalty metadata as a fallback.
           }
         }
-        if (!nextView.payments.length) {
+        if (!nextView.payments.length && storeId) {
+          const paymentPayload = await listStorePosPayments(storeId).catch(() => null);
           const paymentRows = Array.isArray(paymentPayload?.payments)
             ? paymentPayload.payments
             : Array.isArray(paymentPayload?.data?.payments) ? paymentPayload.data.payments : [];
@@ -782,7 +832,7 @@ export default function OrderDetail({ embedded = false, orderId: providedOrderId
                 }
                 return {
                   ...item,
-                  sku: item.sku || catalogProduct?.sku || "",
+                  sku: lineItemSku(item) || catalogProduct?.sku || "",
                   originalUnitPrice,
                   discountedUnitPrice,
                 };
@@ -842,7 +892,7 @@ export default function OrderDetail({ embedded = false, orderId: providedOrderId
           </DetailBlock>
 
           <DetailBlock title="Totals">
-            <Fields items={[["Subtotal", view.subtotal], ["Discount", view.discount], ["Tax", view.tax], ["Total", view.total], ...(view.refundedAmount ? [["Refunded amount", view.refundedAmount]] : [])]} />
+            <Fields items={[["Subtotal", view.subtotal], ["Discount", view.discount], ["Tax", view.tax], ["Total", view.total], ["Change amount", view.changeAmount], ...(view.refundedAmount ? [["Refunded amount", view.refundedAmount]] : [])]} />
           </DetailBlock>
 
           {!isRestaurantOrder && <DetailBlock title="Loyalty points">

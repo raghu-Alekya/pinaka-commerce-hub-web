@@ -7,7 +7,8 @@ import Pagination from "../components/Pagination";
 import DeleteConfirmationDialog from "../components/DeleteConfirmationDialog";
 import ListActions from "../components/ListActions";
 import { BackButton, PrimaryButton, SecondaryButton } from "../components/Buttons";
-import { CalendarField } from "./Merchants";
+import { CalendarField } from "../components/CustomDateRange";
+import MoneyInput from "../components/MoneyInput";
 import { buildDiscountPayload, catalogProductId, catalogProductIds, catalogProductNames, storedProductId, validateDiscountForm } from "./discountForm";
 import { normalizeCatalog, normalizeProduct, productsApi } from "../api/products";
 import { formatCurrency } from "../utils/currency";
@@ -169,6 +170,7 @@ export default function Discounts({ embedded = false, storeId: storeIdProp, stor
   const [retry, setRetry] = useState(0);
   const [pagination, setPagination] = useState({});
   const catalogCache = useRef({});
+  const recentlyCreated = useRef({});
   const [catalogProducts, setCatalogProducts] = useState([]);
   const [saving, setSaving] = useState(false);
   const saveLock = useRef(false);
@@ -332,11 +334,15 @@ export default function Discounts({ embedded = false, storeId: storeIdProp, stor
           date_starts: inputDate(item.date_starts ?? item.start_date),
           date_expires: inputDate(item.date_expires ?? item.expiry_date),
         }));
-        setDiscounts(normalizedDiscounts);
+        const pending = recentlyCreated.current[storeId] || [];
+        const loadedIds = new Set(normalizedDiscounts.map(item => String(item.id)));
+        recentlyCreated.current[storeId] = pending.filter(item => !loadedIds.has(String(item.id)));
+        const visibleRows = [...recentlyCreated.current[storeId], ...normalizedDiscounts];
+        setDiscounts(visibleRows);
         setSummaryDiscounts(previous => {
           const discountKey = item => `${item.type}-${item.id ?? item.code}`;
           const byId = new Map((previous[storeId] || []).map(item => [discountKey(item), item]));
-          normalizedDiscounts.forEach(item => byId.set(discountKey(item), item));
+          visibleRows.forEach(item => byId.set(discountKey(item), item));
           return { ...previous, [storeId]: [...byId.values()] };
         });
         const responseTotal = Number(
@@ -356,7 +362,7 @@ export default function Discounts({ embedded = false, storeId: storeIdProp, stor
           ...previous,
           [storeId]: Math.max(
             previous[storeId] || 0,
-            rows.length,
+            visibleRows.length,
             Number.isFinite(responseTotal) && responseTotal >= 0 ? responseTotal : 0
           ),
         }));
@@ -465,7 +471,7 @@ export default function Discounts({ embedded = false, storeId: storeIdProp, stor
       setFormError(validation.message);
       return;
     }
-    if (form.discount_type !== "percent") {
+    if (!orderLevel && form.discount_type !== "percent") {
       const productPrice = Number.parseFloat(String(selectedProductPrice).replace(/[^\d.-]/g, ""));
       if (!Number.isFinite(productPrice) || productPrice <= 0) {
         setFormError(form.type === "mix_match"
@@ -490,6 +496,10 @@ export default function Discounts({ embedded = false, storeId: storeIdProp, stor
           ? await api.put(`${basePath}/${encodeURIComponent(form.type)}/${encodeURIComponent(form.id)}`, payload)
           : await api.post(basePath, payload);
         if (response?.success === false || ["error", "failed"].includes(response?.status)) throw new Error(response.message || "Unable to save discount.");
+        if (mode === "create") {
+          const created = { ...payload, id: response?.id ?? response?.discount_id, product: orderLevel ? "Entire order" : selectedProduct?.name || form.product };
+          if (created.id) recentlyCreated.current[storeId] = [...(recentlyCreated.current[storeId] || []), created];
+        }
         setNotice(response?.message || (mode === "edit" ? "Discount updated successfully." : "Discount created successfully."));
         setMode("");
         setCurrentPage(1);
@@ -593,24 +603,25 @@ export default function Discounts({ embedded = false, storeId: storeIdProp, stor
                   </label>}
                   {(orderLevel || form.product) && <>
                   <label className="coupon-form-field"><span className="discount-field-label">Discount type <span className="discount-required text-red-500" data-tooltip="Required" aria-label="Required">*</span></span>
-                    <select value={form.discount_type} onChange={(event) => updateForm("discount_type", event.target.value)} required>
+                    <FilterDropdown aria-label="Discount type" value={form.discount_type} onChange={(event) => updateForm("discount_type", event.target.value)} required>
                       {(orderLevel ? orderLevelDiscountOptions : typeOptions[form.type]).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-                    </select>
+                    </FilterDropdown>
                   </label>
                   <label className="coupon-form-field"><span className="discount-field-label">Amount {form.discount_type === "percent" ? "(%)" : ""} <span className="discount-required text-red-500" data-tooltip="Required" aria-label="Required">*</span></span>
-                    <input type="number" min="0.01" max={form.discount_type === "percent" ? 100 : undefined} step="0.01" value={form.amount} aria-invalid={amountExceedsProductPrice || amountPriceUnavailable} onChange={(event) => { updateForm("amount", event.target.value); setFormError(""); }} placeholder="0.00" required />
+                    <MoneyInput min="0.01" max={form.discount_type === "percent" ? 100 : undefined} step="0.01" value={form.amount} aria-invalid={amountExceedsProductPrice || amountPriceUnavailable} onChange={(event) => { updateForm("amount", event.target.value); setFormError(""); }} placeholder="0.00" required />
                     <small>{form.discount_type === "percent" ? "Enter a percentage from 0 to 100." : "Enter the fixed discount amount."}</small>
                     {amountExceedsProductPrice && <small className="discount-amount-error" role="alert">The discount amount must be less than the selected product price.</small>}
                   </label>
                   {orderLevel && <>
                     <label className="coupon-form-field">Minimum order amount
-                      <input type="number" min="0" step="0.01" value={form.minimum_amount} onChange={(event) => updateForm("minimum_amount", event.target.value)} placeholder="No minimum" />
+                      <MoneyInput min="0" step="0.01" value={form.minimum_amount} onChange={(event) => updateForm("minimum_amount", event.target.value)} />
                     </label>
                     <label className="coupon-form-field">Maximum order amount
-                      <input type="number" min="0" step="0.01" value={form.maximum_amount} onChange={(event) => updateForm("maximum_amount", event.target.value)} placeholder="No maximum" />
+                      <MoneyInput min="0" step="0.01" value={form.maximum_amount} onChange={(event) => updateForm("maximum_amount", event.target.value)} />
                     </label>
                   </>}
                   {form.type === "auto" && <label className="coupon-form-toggle discount-auto-toggle">
+                    <input type="checkbox" checked={Boolean(form.auto_apply)} onChange={(event) => updateForm("auto_apply", event.target.checked)} />
                     <span>Apply automatically when conditions match</span>
                   </label>}
                   </>}

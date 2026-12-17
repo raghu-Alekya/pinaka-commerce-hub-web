@@ -1,18 +1,26 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { api } from "../api/http";
+import { normalizeCatalog, productsApi } from "../api/products";
 import { getStoreCategories, readCategoryPayload } from "../api/categories";
 import { formatCurrency } from "../utils/currency";
 import ListActions from "../components/ListActions";
+import StatusBadge from "../components/StatusBadge";
+import DeleteConfirmationDialog from "../components/DeleteConfirmationDialog";
+import BentoDetailModal from "../components/BentoDetailModal";
 import {BackButton, PrimaryButton, SecondaryButton } from "../components/Buttons";
 import FiltersBar from "../components/FiltersBar";
 import Pagination from "../components/Pagination";
 import FilterDropdown from "../components/FilterDropdown";
+import MoneyInput from "../components/MoneyInput";
+import { CalendarField } from "../components/CustomDateRange";
 import "../styles/dynamic-pricing.css";
 
 const blank = () => ({ targetType: "product", targetId: "", scheduleType: "", typeRules: [], dateRules: [] });
 const newTypeRule = () => ({ day: "Monday", startTime: "09:00", endTime: "17:00", priceType: "fixed", changeDirection: "increase", dynamicPrice: "", enabled: true });
 const newDateRule = () => ({ startDay: "", endDay: "", startTime: "09:00", endTime: "17:00", priceType: "fixed", changeDirection: "increase", dynamicPrice: "", enabled: true });
 const days = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
+const ruleHours = Array.from({ length: 12 }, (_, index) => String(index + 1).padStart(2, "0"));
+const ruleMinutes = Array.from({ length: 60 }, (_, index) => String(index).padStart(2, "0"));
 const pricingPath = (storeId) => `/api/v1/store/${encodeURIComponent(storeId)}/dynamic-pricing`;
 const fromApi = (record, catalog) => {
   const targetType = record.product_id ? "product" : "category";
@@ -133,7 +141,16 @@ function DynamicPricing({ storeId: storeIdProp, store, embedded = false }) {
   const [catalogError, setCatalogError] = useState("");
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
+  const [deactivationTarget, setDeactivationTarget] = useState(null);
+  const [deactivationError, setDeactivationError] = useState("");
+  const [viewingRule, setViewingRule] = useState(null);
   const editorOpen = Boolean(form._creating || editingId || form.targetId || form.typeRules.length || form.dateRules.length);
+
+  useEffect(() => {
+    if (!notice) return undefined;
+    const timeoutId = window.setTimeout(() => setNotice(""), 2000);
+    return () => window.clearTimeout(timeoutId);
+  }, [notice]);
 
   useEffect(() => {
     if (!storeId) return;
@@ -152,8 +169,8 @@ function DynamicPricing({ storeId: storeIdProp, store, embedded = false }) {
     let active = true;
     setProductLoading(true);
     const timer = setTimeout(() => {
-      api.get(`${pricingPath(storeId)}/products?search=${encodeURIComponent(targetSearch)}`)
-        .then((items) => { if (active) { setProductOptions(Array.isArray(items) ? items : []); setCatalogError(""); } })
+      productsApi.getAllCatalog(storeId, { search: targetSearch })
+        .then((response) => { if (active) { setProductOptions(normalizeCatalog(response).products); setCatalogError(""); } })
         .catch((error) => { if (active) setCatalogError(error.message || "Unable to search products."); })
         .finally(() => { if (active) setProductLoading(false); });
     }, targetSearch ? 250 : 0);
@@ -177,7 +194,7 @@ function DynamicPricing({ storeId: storeIdProp, store, embedded = false }) {
   }, [editorOpen, storeId, form.targetType]);
 
   const targets = useMemo(() => form.targetType === "product" ? productOptions : flattenCategories(catalog.categories), [catalog, form.targetType, productOptions]);
-  const visibleTargets = useMemo(() => form.targetType === "product" ? targets.slice(0, 10) : targets.filter((item) => item.name?.toLowerCase().includes(targetSearch.toLowerCase())).slice(0, 10), [form.targetType, targets, targetSearch]);
+  const visibleTargets = useMemo(() => form.targetType === "product" ? targets : targets.filter((item) => item.name?.toLowerCase().includes(targetSearch.toLowerCase())).slice(0, 10), [form.targetType, targets, targetSearch]);
   const selectedTarget = targets.find((item) => String(item.id) === String(form.targetId)) || (form.targetId && form.targetName ? { id: form.targetId, name: form.targetName, price: form.targetPrice } : null);
   const startCreate = () => { setEditingId(null); setForm(blank()); setSearch(""); setTargetSearch(""); setNotice(""); };
   const startEdit = (item) => {
@@ -197,6 +214,10 @@ function DynamicPricing({ storeId: storeIdProp, store, embedded = false }) {
   const save = async (event) => {
     event.preventDefault();
     if (!storeId || !selectedTarget || busy) return;
+    if (form.scheduleType === "date" && form.dateRules.some((row) => !row.startDay || !row.endDay)) {
+      setNotice("Start Day and End Day are required for every rule.");
+      return;
+    }
     const invalidPrice = (form.scheduleType === "date" ? form.dateRules : form.typeRules)
       .map((row) => priceError(selectedTarget.price, row, form.targetType)).find(Boolean);
     if (invalidPrice) { setNotice(invalidPrice); return; }
@@ -218,12 +239,22 @@ function DynamicPricing({ storeId: storeIdProp, store, embedded = false }) {
   const setStatus = async (id, active) => {
     if (busy) return;
     setBusy(true); setNotice("");
+    if (!active) setDeactivationError("");
     try {
       await api.patch(`${pricingPath(storeId)}/${encodeURIComponent(id)}/status`, { active });
       setRules((previous) => previous.map((item) => item.id === id ? { ...item, isDeleted: !active, updatedAt: new Date().toISOString() } : item));
       setNotice(active ? "Dynamic price activated." : "Dynamic price deactivated.");
-    } catch (error) { setNotice(error.message || "Unable to change dynamic price status."); }
+      if (!active) setDeactivationTarget(null);
+    } catch (error) {
+      const message = error.message || "Unable to change dynamic price status.";
+      if (active) setNotice(message);
+      else setDeactivationError(message);
+    }
     finally { setBusy(false); }
+  };
+  const requestDeactivation = (item) => {
+    setDeactivationError("");
+    setDeactivationTarget(item);
   };
   const filteredRules = rules.filter((item) => {
     const matchesSearch = `${item.targetName || ""} ${item.targetType || ""} ${item.scheduleType || ""}`.toLowerCase().includes(search.toLowerCase());
@@ -236,6 +267,40 @@ function DynamicPricing({ storeId: storeIdProp, store, embedded = false }) {
   useEffect(() => setCurrentPage(1), [search, statusFilter, scheduleFilter, pageSize]);
   const currency = store?.currency || "USD";
   const currencySymbol = store?.currencySymbol;
+  const viewingRuleFields = viewingRule
+    ? (viewingRule.scheduleType === "date" ? viewingRule.dateRules : viewingRule.typeRules).map((rule, index) => {
+      const isPercentage = viewingRule.targetType === "category" || rule.priceType === "percentage";
+      const change = isPercentage
+        ? `${rule.changeDirection === "decrease" ? "Decrease" : "Increase"} ${rule.dynamicPrice}%`
+        : `New price ${price(rule.dynamicPrice, currency, currencySymbol)}`;
+      const label = viewingRule.scheduleType === "date"
+        ? `Date rule ${index + 1}`
+        : rule.day || `Rule ${index + 1}`;
+      const dateRange = viewingRule.scheduleType === "date"
+        ? `${rule.startDay || "—"} to ${rule.endDay || "—"} - `
+        : "";
+      return {
+        label,
+        value: `${dateRange}${rule.startTime || "—"}-${rule.endTime || "—"} - ${change} - ${rule.enabled ? "Enabled" : "Disabled"}`,
+      };
+    })
+    : [];
+  const viewingSections = viewingRule ? [
+    {
+      title: "Configuration",
+      fields: [
+        { label: "Target type", value: viewingRule.targetType === "category" ? "Category" : "Product" },
+        { label: "Schedule", value: viewingRule.scheduleType === "date" ? "Date range based" : "Day wise" },
+        { label: "Status", value: pricingStatus(viewingRule), render: (value) => <StatusBadge status={value} /> },
+        { label: "Created at", value: viewingRule.createdAt, render: (value) => <PricingTimestamp value={value} /> },
+        { label: "Updated at", value: viewingRule.updatedAt, render: (value) => <PricingTimestamp value={value} /> },
+      ],
+    },
+    {
+      title: "Pricing rules",
+      fields: viewingRuleFields.length ? viewingRuleFields : [{ label: "Rules", value: "No pricing rules" }],
+    },
+  ] : [];
 
   if (editorOpen) {
     return <div className={`dynamic-pricing-page${embedded ? " is-embedded" : ""}`}>
@@ -259,6 +324,8 @@ function DynamicPricing({ storeId: storeIdProp, store, embedded = false }) {
               value={form.targetId}
               placeholder="Select product"
               searchable
+              placement="below"
+              maxMenuHeight={400}
               searchPlaceholder="Search products..."
               emptyMessage={productLoading ? "Loading products..." : "No products found."}
               onSearch={setTargetSearch}
@@ -300,12 +367,44 @@ function DynamicPricing({ storeId: storeIdProp, store, embedded = false }) {
       onClear={() => { setSearch(""); setStatusFilter("all"); setScheduleFilter("all"); setCurrentPage(1); }}
     />
       <div className="dynamic-pricing-table-wrapper"><table className="dynamic-pricing-table"><thead><tr><th>Applies to</th><th>Schedule</th><th>Rules</th><th>Status</th><th>Created At</th><th>Updated At</th><th>Actions</th></tr></thead><tbody>
-        {paginatedRules.map((item) => <tr key={item.id}><td>{item.targetType === "category" ? "Category" : "Product"}: {item.targetName}</td><td>{item.scheduleType === "date" ? "Date range based" : "Day wise"}</td><td>{item.scheduleType === "date" ? item.dateRules?.length || 0 : item.typeRules?.length || 0}</td><td><span className={`dynamic-pricing-status ${pricingStatus(item).toLowerCase()}`}>{pricingStatus(item)}</span></td><td><PricingTimestamp value={item.createdAt} /></td><td><PricingTimestamp value={item.updatedAt} /></td><td className="dynamic-row-actions"><ListActions onEdit={item.isDeleted ? undefined : () => startEdit(item)} onActivate={item.isDeleted ? () => setStatus(item.id, true) : undefined} onDelete={item.isDeleted ? undefined : () => setStatus(item.id, false)} editLabel="Edit dynamic price" activateLabel="Activate dynamic price" deleteLabel="Deactivate dynamic price" /></td></tr>)}
+        {paginatedRules.map((item) => <tr key={item.id}><td> {item.targetName}</td><td>{item.scheduleType === "date" ? "Date range based" : "Day wise"}</td><td>{item.scheduleType === "date" ? item.dateRules?.length || 0 : item.typeRules?.length || 0}</td><td><StatusBadge status={pricingStatus(item)} /></td><td><PricingTimestamp value={item.createdAt} /></td><td><PricingTimestamp value={item.updatedAt} /></td><td className="dynamic-row-actions"><ListActions onView={() => setViewingRule(item)} onEdit={item.isDeleted ? undefined : () => startEdit(item)} onActivate={item.isDeleted ? () => setStatus(item.id, true) : undefined} onDelete={item.isDeleted ? undefined : () => requestDeactivation(item)} viewLabel={`View ${item.targetName || "dynamic price"}`} editLabel="Edit dynamic price" activateLabel="Activate dynamic price" deleteLabel="Deactivate dynamic price" /></td></tr>)}
         {!filteredRules.length && <tr><td className="dynamic-pricing-empty" colSpan="7"><strong>{rules.length ? "No matching dynamic prices" : "No dynamic prices yet"}</strong><p>{rules.length ? "Try another status or search term." : "Create a dynamic price to configure product or category schedules."}</p></td></tr>}
       </tbody></table></div>
       <Pagination currentPage={currentPage} totalPages={totalPages} totalItems={filteredRules.length} pageSize={pageSize}
         onPageChange={setCurrentPage} onPageSizeChange={(size) => { setPageSize(size); setCurrentPage(1); }} itemLabel="dynamic prices" showWhenEmpty />
     </div>
+    <DeleteConfirmationDialog
+      isOpen={Boolean(deactivationTarget)}
+      title="Deactivate dynamic price?"
+      message={deactivationTarget ? `"${deactivationTarget.targetName}" will become inactive. You can reactivate it later.` : ""}
+      cancelLabel="Cancel"
+      confirmLabel="Deactivate"
+      busyLabel="Deactivating..."
+      busy={busy}
+      error={deactivationError}
+      iconClassName="bi bi-slash-circle"
+      onCancel={() => {
+        if (!busy) {
+          setDeactivationTarget(null);
+          setDeactivationError("");
+        }
+      }}
+      onConfirm={() => deactivationTarget && setStatus(deactivationTarget.id, false)}
+    />
+    <BentoDetailModal
+      open={Boolean(viewingRule)}
+      onClose={() => setViewingRule(null)}
+      headerIcon="bi-graph-up-arrow"
+      title="Dynamic price details"
+      code={viewingRule?.id}
+      hero={viewingRule ? {
+        title: viewingRule.targetName || "Dynamic price",
+        subtitle: viewingRule.targetType === "category" ? "Category pricing" : "Product pricing",
+        icon: "bi-graph-up-arrow",
+      } : null}
+      layout="bento-2"
+      sections={viewingSections}
+    />
   </div>;
 }
 
@@ -313,21 +412,49 @@ function RuleSection({ rows, kind, onChange, onAdd, onRemove, currency, symbol, 
   return <div className="dynamic-inline-rule-list">{rows.map((row, index) => <div className="dynamic-inline-rule" key={index}>
       {index > 0 && <button className="dynamic-remove-rule" type="button" onClick={() => onRemove(index)}><i className="bi bi-trash" /> Remove rule</button>}
       <div className="dynamic-pricing-rule-fields">
-        {kind === "typeRules" ? <label className="dynamic-pricing-field"><span>Type (day) <b>*</b></span><select value={row.day} onChange={(e) => onChange(kind, index, "day", e.target.value)}>{days.map((day) => <option key={day}>{day}</option>)}</select></label> : <>
-          <label className="dynamic-pricing-field"><span>Start Day <b>*</b></span><input type="date" value={row.startDay} onChange={(e) => onChange(kind, index, "startDay", e.target.value)} required /></label>
-          <label className="dynamic-pricing-field"><span>End Day <b>*</b></span><input type="date" value={row.endDay} onChange={(e) => onChange(kind, index, "endDay", e.target.value)} required /></label>
+        {kind === "typeRules" ? <label className="dynamic-pricing-field"><span>Type (day) <b>*</b></span><FilterDropdown aria-label="Type (day)" required value={row.day} onChange={(e) => onChange(kind, index, "day", e.target.value)}>{days.map((day) => <option key={day} value={day}>{day}</option>)}</FilterDropdown></label> : <>
+          <div className="dynamic-pricing-field"><span>Start Day <b>*</b></span><CalendarField label="Start Day" value={row.startDay} showLabel={false} onChange={(value) => onChange(kind, index, "startDay", value)} /></div>
+          <div className="dynamic-pricing-field"><span>End Day <b>*</b></span><CalendarField label="End Day" value={row.endDay} showLabel={false} onChange={(value) => onChange(kind, index, "endDay", value)} /></div>
         </>}
-        <label className="dynamic-pricing-field"><span>Start Time <b>*</b></span><input type="time" step="60" required value={row.startTime} onChange={(e) => onChange(kind, index, "startTime", e.target.value)} /></label>
-        <label className="dynamic-pricing-field"><span>End Time <b>*</b></span><input type="time" step="60" required value={row.endTime} onChange={(e) => onChange(kind, index, "endTime", e.target.value)} /></label>
+        <label className="dynamic-pricing-field"><span>Start Time <b>*</b></span><PricingTimePicker value={row.startTime} onChange={(value) => onChange(kind, index, "startTime", value)} label="Start Time" /></label>
+        <label className="dynamic-pricing-field"><span>End Time <b>*</b></span><PricingTimePicker value={row.endTime} onChange={(value) => onChange(kind, index, "endTime", value)} label="End Time" /></label>
         {targetType === "product" && <label className="dynamic-pricing-field"><span>Price (Existing)</span><input value={price(existingPrice, currency, symbol)} disabled readOnly /></label>}
-        {targetType === "product" && <label className="dynamic-pricing-field"><span>Dynamic price type <b>*</b></span><select value={row.priceType || "fixed"} onChange={(e) => onChange(kind, index, "priceType", e.target.value)}><option value="fixed">Fixed</option><option value="percentage">Percentage</option></select></label>}
+        {targetType === "product" && <label className="dynamic-pricing-field"><span>Dynamic price type <b>*</b></span><FilterDropdown aria-label="Dynamic price type" required value={row.priceType || "fixed"} onChange={(e) => onChange(kind, index, "priceType", e.target.value)}><option value="fixed">Fixed</option><option value="percentage">Percentage</option></FilterDropdown></label>}
         {(targetType === "category" || (row.priceType || "fixed") === "percentage") && <label className="dynamic-pricing-field"><span>Change direction <b>*</b></span><select value={row.changeDirection || "increase"} onChange={(e) => onChange(kind, index, "changeDirection", e.target.value)}><option value="increase">Increase</option><option value="decrease">Decrease</option></select></label>}
-        <label className="dynamic-pricing-field"><span>{targetType === "category" || (row.priceType || "fixed") === "percentage" ? "Change (%)" : "New price"} <b>*</b></span><input type="number" min="0" max={(targetType === "category" || (row.priceType || "fixed") === "percentage") && row.changeDirection === "decrease" ? "100" : undefined} step="0.01" required value={row.dynamicPrice} onChange={(e) => onChange(kind, index, "dynamicPrice", e.target.value)} placeholder="0.00" />{priceError(existingPrice, row, targetType) && <small className="dynamic-price-error" role="alert">{priceError(existingPrice, row, targetType)}</small>}</label>
+        <label className="dynamic-pricing-field"><span>{targetType === "category" || (row.priceType || "fixed") === "percentage" ? "Change (%)" : "New price"} <b>*</b></span><MoneyInput min="0" max={(targetType === "category" || (row.priceType || "fixed") === "percentage") && row.changeDirection === "decrease" ? "100" : undefined} step="0.01" required value={row.dynamicPrice} onChange={(e) => onChange(kind, index, "dynamicPrice", e.target.value)} placeholder="0.00" />{priceError(existingPrice, row, targetType) && <small className="dynamic-price-error" role="alert">{priceError(existingPrice, row, targetType)}</small>}</label>
         {targetType === "product" && (row.priceType || "fixed") === "percentage" && <label className="dynamic-pricing-field"><span>New price</span><input value={effectiveRulePrice(existingPrice, row, currency, symbol)} disabled readOnly /></label>}
         {targetType === "product" && <label className="dynamic-pricing-field"><span>Changed amount</span><input value={changedRuleAmount(existingPrice, row, currency, symbol)} disabled readOnly /></label>}
       </div>
       <label className="dynamic-pricing-toggle dynamic-status-toggle"><input type="checkbox" checked={row.enabled} onChange={(e) => onChange(kind, index, "enabled", e.target.checked)} /><span>{row.enabled ? "Active" : "Inactive"}</span></label>
     </div>)}<SecondaryButton className="dynamic-add-rule" onClick={onAdd}><i className="bi bi-plus-lg" /> Add another rule</SecondaryButton></div>;
+}
+
+function PricingTimePicker({ value, onChange, label }) {
+  const [storedHour, minute = "00"] = (value || "09:00").split(":");
+  const hourNumber = Number(storedHour);
+  const parts = {
+    hour: String(hourNumber % 12 || 12).padStart(2, "0"),
+    minute,
+    period: hourNumber >= 12 ? "PM" : "AM",
+  };
+  const update = (key, nextValue) => {
+    const updated = { ...parts, [key]: nextValue };
+    const hour = Number(updated.hour) % 12 + (updated.period === "PM" ? 12 : 0);
+    onChange(`${String(hour).padStart(2, "0")}:${updated.minute}`);
+  };
+
+  return <div className="dynamic-pricing-time-picker">
+    <FilterDropdown aria-label={`${label} hour`} required value={parts.hour} onChange={(event) => update("hour", event.target.value)}>
+      {ruleHours.map((hour) => <option key={hour} value={hour}>{hour}</option>)}
+    </FilterDropdown>
+    <FilterDropdown aria-label={`${label} minute`} value={parts.minute} onChange={(event) => update("minute", event.target.value)}>
+      {ruleMinutes.map((minuteOption) => <option key={minuteOption} value={minuteOption}>{minuteOption}</option>)}
+    </FilterDropdown>
+    <FilterDropdown aria-label={`${label} AM or PM`} value={parts.period} onChange={(event) => update("period", event.target.value)}>
+      <option value="AM">AM</option>
+      <option value="PM">PM</option>
+    </FilterDropdown>
+  </div>;
 }
 
 function TargetPicker({ type, selected, options, search, onSearch, onSelect, loading, currency, symbol }) {

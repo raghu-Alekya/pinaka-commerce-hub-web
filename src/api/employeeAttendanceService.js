@@ -159,6 +159,31 @@ export async function getAttendanceRecords({
   ]).map(normalizeAttendance);
 }
 
+export async function getAllAttendanceRecords({ merchantId, storeId, employeeCode, limit = 100 } = {}) {
+  const allRecords = [];
+  const seenIds = new Set();
+
+  for (let page = 1; ; page += 1) {
+    const records = await getAttendanceRecords({ merchantId, storeId, employeeCode, page, limit });
+    if (!records.length) break;
+
+    let addedCount = 0;
+    for (const record of records) {
+      if (seenIds.has(record.id)) continue;
+      seenIds.add(record.id);
+      allRecords.push(record);
+      addedCount += 1;
+    }
+
+    if (addedCount === 0) {
+      throw new Error("The attendance service returned a repeated page while loading all records.");
+    }
+    if (records.length < limit) break;
+  }
+
+  return allRecords;
+}
+
 // Fetch one attendance record by ID, scoped to the selected merchant and store.
 export async function getAttendanceRecordById({ id, merchantId, storeId } = {}) {
   if (!id || !merchantId || !storeId) {

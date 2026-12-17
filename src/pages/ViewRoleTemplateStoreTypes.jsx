@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
 import { roleTemplatesApi } from "../api/roleTemplatesApi";
+import { BackButton, PrimaryButton, SecondaryButton } from "../components/Buttons";
 
 function readStoreTypes(response) {
   const candidates = [
@@ -319,14 +320,13 @@ export default function ViewRoleTemplateStoreTypes() {
     <>
       <section className="role-details-page">
         <div className="role-details-top">
-          <button
+          <BackButton
             type="button"
+            iconOnly
             className="role-details-back"
             onClick={handleBack}
             aria-label="Back to role template"
-          >
-            <i className="bi bi-arrow-left" />
-          </button>
+          />
 
           <div className="role-details-heading">
             <div>
@@ -423,15 +423,14 @@ export default function ViewRoleTemplateStoreTypes() {
           </div>
 
           <div className="role-details-actions">
-            <button
+            <PrimaryButton
               type="button"
-              className="role-details-primary-btn"
               onClick={handleSaveAndContinue}
               disabled={saving}
             >
               {saving ? "Saving..." : "Save & Continue"}
               
-            </button>
+            </PrimaryButton>
           </div>
         </section>
       </section>
@@ -456,14 +455,14 @@ export default function ViewRoleTemplateStoreTypes() {
             </p>
 
             <div className="role-leave-actions">
-              <button
+              <SecondaryButton
                 type="button"
                 className="role-leave-cancel-btn"
                 onClick={closeLeavePopup}
                 disabled={saving}
               >
                 Cancel
-              </button>
+              </SecondaryButton>
 
               <button
                 type="button"
@@ -474,14 +473,14 @@ export default function ViewRoleTemplateStoreTypes() {
                 Leave Without Saving
               </button>
 
-              <button
+              <PrimaryButton
                 type="button"
                 className="role-leave-save-btn"
                 onClick={saveAndExit}
                 disabled={saving}
               >
                 {saving ? "Saving..." : "Save & Exit"}
-              </button>
+              </PrimaryButton>
             </div>
           </div>
         </div>

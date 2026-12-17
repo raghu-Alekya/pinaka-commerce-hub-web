@@ -5,6 +5,8 @@ import { isUuid } from "../api/storeDetails";
 import FiltersBar from "../components/FiltersBar";
 import Pagination from "../components/Pagination";
 import ListActions from "../components/ListActions";
+import MoneyInput from "../components/MoneyInput";
+import CustomDateRange from "../components/CustomDateRange";
 import "../styles/orders.css";
 import "../styles/employee-view.css";
 import "../styles/tickets.css";
@@ -114,6 +116,9 @@ export default function Tickets({ embedded = false, merchantId, storeId, store }
   const [fromDate, setFromDate] = useState("");
   const [toDate, setToDate] = useState("");
   const [appliedDates, setAppliedDates] = useState({ from: "", to: "" });
+  const [draftFromDate, setDraftFromDate] = useState("");
+  const [draftToDate, setDraftToDate] = useState("");
+  const [customDateRangeOpen, setCustomDateRangeOpen] = useState(false);
   const [paymentAmount, setPaymentAmount] = useState("");
   const [paymentMethod, setPaymentMethod] = useState("Cash");
   const [customerSearch, setCustomerSearch] = useState("");
@@ -184,6 +189,32 @@ export default function Tickets({ embedded = false, merchantId, storeId, store }
     setFromDate("");
     setToDate("");
     setAppliedDates({ from: "", to: "" });
+    setDraftFromDate("");
+    setDraftToDate("");
+    setCustomDateRangeOpen(false);
+  };
+
+  const handleQuickFilterChange = (value) => {
+    setQuickFilter(value);
+    if (value === "all") {
+      setFromDate("");
+      setToDate("");
+      setAppliedDates({ from: "", to: "" });
+      setCustomDateRangeOpen(false);
+    } else if (value === "today") {
+      const today = new Date();
+      const localToday = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}`;
+      setFromDate(localToday);
+      setToDate(localToday);
+      setAppliedDates({ from: localToday, to: localToday });
+      setCustomDateRangeOpen(false);
+    } else if (value === "custom") {
+      setDraftFromDate(fromDate || appliedDates.from);
+      setDraftToDate(toDate || appliedDates.to);
+      setCustomDateRangeOpen(true);
+    } else {
+      setCustomDateRangeOpen(false);
+    }
   };
 
   const openCustomer = async (customer) => {
@@ -314,7 +345,7 @@ export default function Tickets({ embedded = false, merchantId, storeId, store }
         </section>
         <section className="employee-view-card order-detail-block tickets-receive-payment"><div className="employee-view-card-header"><h2>Receive Payment</h2></div>
           <form className="tickets-payment-form" onSubmit={completePayment}>
-            <label>Amount<div className="tickets-payment-amount"><input type="number" min="0.01" max={paymentSummary.balance} step="0.01" value={paymentAmount} onChange={(event) => setPaymentAmount(event.target.value)} disabled={Number(paymentSummary.balance) <= 0 || paymentSaving} /><small>Remaining Balance: <strong>{money(paymentSummary.balance)}</strong></small></div></label>
+            <label>Amount<div className="tickets-payment-amount"><MoneyInput min="0.01" max={paymentSummary.balance} step="0.01" value={paymentAmount} onChange={(event) => setPaymentAmount(event.target.value)} disabled={Number(paymentSummary.balance) <= 0 || paymentSaving} /><small>Remaining Balance: <strong>{money(paymentSummary.balance)}</strong></small></div></label>
             <label>Payment Method<select value={paymentMethod} onChange={(event) => setPaymentMethod(event.target.value)} disabled={paymentSaving}><option>Cash</option><option>Card</option><option>Bank Transfer</option><option>Other</option></select></label>
             {paymentError && <p role="alert" className="tickets-state">{paymentError}</p>}
             <button type="submit" disabled={!paymentAmount || Number(paymentSummary.balance) <= 0 || paymentSaving}>{paymentSaving ? "Recording…" : "Complete Payment"}</button>
@@ -332,23 +363,19 @@ export default function Tickets({ embedded = false, merchantId, storeId, store }
       </div>
       <div className="tickets-selected-customer"><strong>Selected Customer:</strong> {selectedCustomer.name}</div>
       {customerDetailError && <p className="tickets-state" role="alert">{customerDetailError}</p>}
-      <div className="tickets-filters">
-        <label>Quick Filter<select value={quickFilter} onChange={(event) => {
-          const value = event.target.value;
-          setQuickFilter(value);
-          if (value === "all") setAppliedDates({ from: "", to: "" });
-          if (value === "today") {
-            const today = new Date();
-            const localToday = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}`;
-            setFromDate(localToday);
-            setToDate(localToday);
-            setAppliedDates({ from: localToday, to: localToday });
-          }
-        }}><option value="">Select</option><option value="all">All</option><option value="today">Today</option></select></label>
-        <label>From Date<input type="date" value={fromDate} onChange={(event) => setFromDate(event.target.value)} /></label>
-        <label>To Date<input type="date" value={toDate} onChange={(event) => setToDate(event.target.value)} /></label>
-        <button className="tickets-filter-button" type="button" onClick={() => { setQuickFilter(""); setAppliedDates({ from: fromDate, to: toDate }); }}>Filter</button>
-        <button className="tickets-reset-button" type="button" onClick={resetFilters}>Reset</button>
+      <div className="pch-date-range-anchor">
+        <div className="tickets-filters">
+          <label>Quick Filter<select value={quickFilter} onChange={(event) => handleQuickFilterChange(event.target.value)}><option value="">Select</option><option value="all">All</option><option value="today">Today</option><option value="custom">Custom date range</option></select></label>
+          <button className="tickets-reset-button" type="button" onClick={resetFilters}>Reset</button>
+        </div>
+        {customDateRangeOpen && <CustomDateRange
+          startDate={draftFromDate}
+          endDate={draftToDate}
+          onStartDateChange={setDraftFromDate}
+          onEndDateChange={setDraftToDate}
+          onApply={(from, to) => { setFromDate(from); setToDate(to); setAppliedDates({ from, to }); setQuickFilter(""); setCustomDateRangeOpen(false); }}
+          onClear={() => { setFromDate(""); setToDate(""); setAppliedDates({ from: "", to: "" }); setQuickFilter(""); setCustomDateRangeOpen(false); }}
+        />}
       </div>
       <div className="tickets-cards">
         <button type="button" className="tickets-metric-card" onClick={() => setActiveCard(activeCard === "orders" ? "" : "orders")} aria-expanded={activeCard === "orders"}>

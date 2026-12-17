@@ -1,8 +1,9 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { listStoreShifts, normalizeShift, getShiftById } from "../api/storeShifts";
 import { listStoreSafeDrops } from "../api/storeSafeDrops";
 import FilterDropdown from "../components/FilterDropdown";
 import { BackButton } from "../components/Buttons";
+import CustomDateRange from "../components/CustomDateRange";
 import Pagination from "../components/Pagination";
 import ListActions from "../components/ListActions";
 import StatusBadge from "../components/StatusBadge";
@@ -106,6 +107,9 @@ export default function StoreShifts({ merchantId, storeId, store }) {
         const detail = normalizeShift(data);
         setShiftDetails({
           ...detail,
+          orders: detail.orders ?? selectedShift.orders,
+          voidItems: detail.voidItems ?? selectedShift.voidItems,
+          cancelledOrders: detail.cancelledOrders ?? selectedShift.cancelledOrders,
           openingSafeCash: detail.openingSafeCash ?? selectedShift.openingSafeCash,
           safeDrop: detail.safeDrop ?? selectedShift.safeDrop,
           safeDrops: detail.safeDrops?.length ? detail.safeDrops : selectedShift.safeDrops || [],
@@ -151,7 +155,6 @@ export default function StoreShifts({ merchantId, storeId, store }) {
   const [customStart, setCustomStart] = useState("");
   const [customEnd, setCustomEnd] = useState("");
   const [searchQuery, setSearchQuery] = useState("");
-  const datePresetBeforeCustom = useRef("any");
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(5);
 
@@ -176,7 +179,6 @@ export default function StoreShifts({ merchantId, storeId, store }) {
   const chooseDatePreset = (preset) => {
     setDatePreset(preset);
     if (preset === "custom") {
-      datePresetBeforeCustom.current = datePreset;
       setCustomStart(draft.from);
       setCustomEnd(draft.to);
       setShowDateRange(true);
@@ -186,14 +188,6 @@ export default function StoreShifts({ merchantId, storeId, store }) {
     setDraft((current) => ({ ...current, from, to }));
     setFilters((current) => ({ ...current, from, to }));
     setPage(1);
-    setShowDateRange(false);
-  };
-  const applyCustomRange = () => {
-    if (!customStart || !customEnd || customStart > customEnd) return;
-    setDraft((current) => ({ ...current, from: customStart, to: customEnd }));
-    setFilters((current) => ({ ...current, from: customStart, to: customEnd }));
-    setPage(1);
-    setDatePreset("custom");
     setShowDateRange(false);
   };
 
@@ -240,26 +234,30 @@ if (selectedShift) {
       <div><h1>Shift Management</h1><p>View and manage store-level shifts. A shift remains open until it is closed.</p></div>
     </header>
 
-    <div className="sm-filter-card">
-      <label className="sm-search-control"><i className="bi bi-search" aria-hidden="true" /><span className="sr-only">Search shifts</span><input aria-label="Search shifts" placeholder="Search shifts..." value={searchQuery} onChange={(event) => { setSearchQuery(event.target.value); setPage(1); }} /></label>
-      <FilterDropdown aria-label="Filter by date" value={datePreset} onChange={(event) => chooseDatePreset(event.target.value)}><option value="any">Any Date</option><option value="today">Today</option><option value="week">This Week</option><option value="month">This Month</option><option value="custom">Custom Date Range</option></FilterDropdown>
-      <FilterDropdown aria-label="Filter by status" value={draft.status} onChange={(event) => updateDraft("status", event.target.value)}><option value="">Status</option><option value="open">Open</option><option value="closed">Closed</option></FilterDropdown>
-      <FilterDropdown aria-label="Filter by started by" value={draft.startedBy} onChange={(event) => updateDraft("startedBy", event.target.value)}><option value="">Started By</option>{employees.map((employee) => <option key={employee.id} value={employee.id}>{employee.name}</option>)}</FilterDropdown>
-      <FilterDropdown aria-label="Filter by closed by" value={draft.closedBy} onChange={(event) => updateDraft("closedBy", event.target.value)}><option value="">Closed By</option>{employees.map((employee) => <option key={employee.id} value={employee.id}>{employee.name}</option>)}</FilterDropdown>
-      <FilterDropdown aria-label="Filter by device" value={draft.device} onChange={(event) => updateDraft("device", event.target.value)}><option value="">Device</option>{devices.map((device) => <option key={device.id} value={device.id}>{device.name}</option>)}</FilterDropdown>
-      <button type="button" className="sm-reset-button" onClick={reset}><i className="bi bi-arrow-counterclockwise" aria-hidden="true" /> Reset</button>
+    <div className="sm-filter-anchor pch-date-range-anchor">
+      <div className="sm-filter-card">
+        <label className="sm-search-control"><i className="bi bi-search" aria-hidden="true" /><span className="sr-only">Search shifts</span><input aria-label="Search shifts" placeholder="Search shifts..." value={searchQuery} onChange={(event) => { setSearchQuery(event.target.value); setPage(1); }} /></label>
+        <FilterDropdown aria-label="Filter by date" value={datePreset} onChange={(event) => chooseDatePreset(event.target.value)}><option value="any">Any Date</option><option value="today">Today</option><option value="week">This Week</option><option value="month">This Month</option><option value="custom">Custom Date Range</option></FilterDropdown>
+        <FilterDropdown aria-label="Filter by status" value={draft.status} onChange={(event) => updateDraft("status", event.target.value)}><option value="">Status</option><option value="open">Open</option><option value="closed">Closed</option></FilterDropdown>
+        <FilterDropdown aria-label="Filter by started by" value={draft.startedBy} onChange={(event) => updateDraft("startedBy", event.target.value)}><option value="">Started By</option>{employees.map((employee) => <option key={employee.id} value={employee.id}>{employee.name}</option>)}</FilterDropdown>
+        <FilterDropdown aria-label="Filter by closed by" value={draft.closedBy} onChange={(event) => updateDraft("closedBy", event.target.value)}><option value="">Closed By</option>{employees.map((employee) => <option key={employee.id} value={employee.id}>{employee.name}</option>)}</FilterDropdown>
+        <FilterDropdown aria-label="Filter by device" value={draft.device} onChange={(event) => updateDraft("device", event.target.value)}><option value="">Device</option>{devices.map((device) => <option key={device.id} value={device.id}>{device.name}</option>)}</FilterDropdown>
+        <button type="button" className="sm-reset-button" onClick={reset}><i className="bi bi-arrow-counterclockwise" aria-hidden="true" /> Reset</button>
+      </div>
+      {showDateRange && <CustomDateRange
+        startDate={customStart}
+        endDate={customEnd}
+        onStartDateChange={setCustomStart}
+        onEndDateChange={setCustomEnd}
+        openBelow
+        onApply={(from, to) => { setDraft((current) => ({ ...current, from, to })); setFilters((current) => ({ ...current, from, to })); setPage(1); setDatePreset("custom"); setShowDateRange(false); }}
+        onClear={() => { setDraft((current) => ({ ...current, from: "", to: "" })); setFilters((current) => ({ ...current, from: "", to: "" })); setDatePreset("any"); setShowDateRange(false); setPage(1); }}
+      />}
     </div>
 
     {deviceError && <div role="alert">{deviceError} <button type="button" className="sm-button-outline" onClick={() => setReload(value => value + 1)}>Retry</button></div>}
     {employeeError && <div role="alert">{employeeError} <button type="button" className="sm-button-outline" onClick={() => setReload(value => value + 1)}>Retry</button></div>}
     {error && <div role="alert">{error} <button type="button" className="sm-button-outline" onClick={() => setReload((value) => value + 1)}>Retry</button></div>}
-    {showDateRange ? <div className="sm-custom-range" role="group" aria-label="Custom date range">
-      <label>From date<input type="date" value={customStart} onChange={(event) => setCustomStart(event.target.value)} /></label>
-      <label>To date<input type="date" value={customEnd} onChange={(event) => setCustomEnd(event.target.value)} /></label>
-      <button type="button" className="sm-button-primary" disabled={!customStart || !customEnd || customStart > customEnd} onClick={applyCustomRange}>Apply date range</button>
-      <button type="button" className="sm-button-outline" onClick={() => { setShowDateRange(false); setDatePreset(datePresetBeforeCustom.current); }}>Cancel</button>
-      <button type="button" className="sm-text-button" onClick={() => { setCustomStart(""); setCustomEnd(""); setDraft((current) => ({ ...current, from: "", to: "" })); setFilters((current) => ({ ...current, from: "", to: "" })); setDatePreset("any"); setShowDateRange(false); }}>Clear dates</button>
-    </div> : null}
 
       <div className="sm-table-wrap mb-0"><table className="sm-table"><thead><tr><th>Opened By</th><th>Open Time</th><th>Closed By</th><th>Close Time</th><th>Duration</th><th>Opening Balance</th><th>Closing Balance</th><th>Status</th><th>Actions</th></tr></thead>
         <tbody>{visible.map((shift) => <tr key={shift.id} style={{ cursor: "pointer" }} onClick={(event) => { if (event.target.closest('button, a, input, select, textarea, label, [role="button"], [contenteditable="true"]')) return; setSelectedShift(shift); }}><td>{shift.openedBy || "—"}{shift.openedCode && <small>({shift.openedCode})</small>}</td><td>{tableTimeLabel(shift.openTime)}</td><td>{shift.closedBy ? <>{shift.closedBy}{shift.closedCode && <small>({shift.closedCode})</small>}</> : "—"}</td><td>{tableTimeLabel(shift.closeTime)}</td><td>{shift.duration}</td><td>{money(shift.openingBalance)}</td><td>{money(shift.closingBalance)}</td><td><StatusBadge status={shift.status === "Open" ? "Active" : "Inactive"}>{shift.status}</StatusBadge></td><td><ListActions onView={() => setSelectedShift(shift)} viewLabel={`View shift ${shift.id}`} /></td></tr>)}

@@ -63,7 +63,9 @@ export function normalizeOrder(order = {}) {
     currency,
     currencySymbol: savedCurrencySymbol,
     merchantId: order.merchantId || order.merchant_id || order.merchant?.id || order.merchant?.merchantId || "",
+    merchantName: order.merchantName || order.merchant_name || order.merchant?.name || order.merchant?.merchantName || "",
     storeId: order.storeId || order.store_id || order.storeUuid || order.storeUUID || order.store_uuid || order.store?.id || order.store?.storeId || order.storeCode || order.store_code || "",
+    storeName: order.storeName || order.store_name || order.store?.name || order.store?.storeName || "",
     kots,
     kotCount: Number.isFinite(Number(rawKotCount)) ? Math.max(0, Number(rawKotCount)) : kots.length,
     zone: typeof zone === "object" ? zone.name || "" : String(zone || ""),
@@ -76,7 +78,7 @@ export async function listOrders(storeId) {
   return result.orders;
 }
 
-export async function listScopedOrders({ merchantId, storeId, page = 1, perPage = 5, search, status, author, createdAfter } = {}) {
+export async function listScopedOrders({ merchantId, storeId, page = 1, perPage = 5, search, status, author, createdAfter, createdBefore } = {}) {
   const headers = {
     ...(merchantId ? { "x-merchant-id": String(merchantId) } : {}),
     ...(storeId ? { "x-store-id": String(storeId) } : {}),
@@ -87,6 +89,7 @@ export async function listScopedOrders({ merchantId, storeId, page = 1, perPage 
   if (status) query.set("status", status);
   if (author) query.set("author", author);
   if (createdAfter) query.set("created_after", createdAfter);
+  if (createdBefore) query.set("created_before", createdBefore);
   const response = await api.get(`${endpoints.allMerchantOrders}?${query}`, { headers });
   const payload = response?.data?.data && typeof response.data.data === "object"
     ? response.data.data

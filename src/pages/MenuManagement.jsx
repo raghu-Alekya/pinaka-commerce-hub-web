@@ -4,9 +4,11 @@ import FiltersBar from "../components/FiltersBar";
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import Pagination from "../components/Pagination";
 import ListActions from "../components/ListActions";
+import DeleteConfirmationDialog from "../components/DeleteConfirmationDialog";
 import BentoDetailModal from "../components/BentoDetailModal";
 import { BackButton, PrimaryButton, SecondaryButton } from "../components/Buttons";
 import StatusBadge from "../components/StatusBadge";
+import MoneyInput from "../components/MoneyInput";
 import ProductManager from "./ProductManager";
 import MenuProductPicker from "./MenuProductPicker";
 import {
@@ -142,6 +144,7 @@ export default function MenuManagement({
 }) {
     const storeId = [store?.uuid, store?.id, requestedStoreId].find(isUuid) || requestedStoreId;
     const [search, setSearch] = useState("");
+    const [submittedSearch, setSubmittedSearch] = useState("");
     const [category, setCategory] = useState("");
     const [tag, setTag] = useState("");
     const [type, setType] = useState("");
@@ -200,6 +203,9 @@ export default function MenuManagement({
     const channelMenusStorageKey = `restaurant-channel-menus:${store?.uuid || store?.id || storeId || "default"}`;
     const [menuView, setMenuView] = useState(menuManagementView);
     const [savedMenuRecords, setSavedMenuRecords] = useState([]);
+    const [savedMenuDeleteTarget, setSavedMenuDeleteTarget] = useState(null);
+    const [savedMenuDeleteError, setSavedMenuDeleteError] = useState("");
+    const [deletingSavedMenu, setDeletingSavedMenu] = useState(false);
     const [viewingSavedMenu, setViewingSavedMenu] = useState(null);
     const [savedMenuSearch, setSavedMenuSearch] = useState("");
     const [savedMenuPlatform, setSavedMenuPlatform] = useState("");
@@ -252,6 +258,7 @@ export default function MenuManagement({
 
     const [loadError, setLoadError] = useState("");
     const catalogRequestId = useRef(0);
+    const baseCatalogProducts = useRef([]);
 
     // =========================================================
     // VIEW PRODUCT MODAL
@@ -347,13 +354,28 @@ export default function MenuManagement({
         setMenuFormError(assignmentsChanged ? "Some saved menu categories or products are no longer in this store catalog. Review the selection before saving." : "");
         setShowMenuTypeForm(true);
     };
-    const removeSavedMenu = async (menu) => {
-        if (!window.confirm(`Delete ${menu.menuName} from ${menu.platform}?`)) return;
+    const requestRemoveSavedMenu = (menu) => {
+        setSavedMenuDeleteError("");
+        setSavedMenuDeleteTarget(menu);
+    };
+    const removeSavedMenu = async () => {
+        if (!savedMenuDeleteTarget || deletingSavedMenu) return;
+        if (savedMenuDeleteTarget.id == null || savedMenuDeleteTarget.id === "") {
+            setSavedMenuDeleteError("Menu ID is missing. Could not delete menu.");
+            return;
+        }
+        setDeletingSavedMenu(true);
+        setSavedMenuDeleteError("");
         try {
-            await menusApi.remove(store?.uuid || storeId, menu.id);
+            await menusApi.remove(store?.uuid || storeId, savedMenuDeleteTarget.id);
             const rows = await menusApi.list(store?.uuid || storeId);
             setSavedMenuRecords(Array.isArray(rows) ? rows : rows?.menus || []);
-        } catch (error) { setLoadError(error.message || "Could not delete menu."); }
+            setSavedMenuDeleteTarget(null);
+        } catch (error) {
+            setSavedMenuDeleteError(error.message || "Could not delete menu.");
+        } finally {
+            setDeletingSavedMenu(false);
+        }
     };
     useEffect(() => {
         if (!showMenuManagement) return;
@@ -848,9 +870,9 @@ export default function MenuManagement({
 
             setLoadError("");
             const [response, categoryRows, tagRows] = await Promise.all([
-                pendingStoreRead(`store-products:${storeId}`, () => showMenuManagement
+                pendingStoreRead(`store-products:${storeId}:${showMenuManagement ? "menu" : "all"}`, () => showMenuManagement
                     ? pendingStoreRead(`menu-catalog:${storeId}`, () => menusApi.menuCatalog(storeId)).catch(() => productsApi.getCatalog(storeId))
-                    : productsApi.getCatalog(storeId)),
+                    : productsApi.getAllCatalog(storeId)),
                 showMenuManagement ? Promise.resolve([]) : getStoreCategories(storeId).catch(() => []),
                 showMenuManagement ? Promise.resolve([]) : getStoreTags(storeId).catch(() => []),
             ]);
@@ -873,6 +895,7 @@ export default function MenuManagement({
             if (showMenuManagement && loadedProducts.length === 0) {
                 throw new Error(`No products are available for this store. Add a product in Products, then reopen the menu.`);
             }
+            if (!showMenuManagement) baseCatalogProducts.current = loadedProducts;
             if (requestId !== catalogRequestId.current) return;
             if (showMenuManagement) setMenuFullCategoryRows(catalog.categories || []);
             setProducts(loadedProducts);
@@ -902,6 +925,40 @@ export default function MenuManagement({
     useEffect(() => {
         loadProducts();
     }, [storeId, showMenuManagement]);
+
+    useEffect(() => {
+        const term = submittedSearch.trim();
+        if (!storeId || showMenuManagement) return undefined;
+        if (!term) {
+            setProducts(baseCatalogProducts.current);
+            return undefined;
+        }
+
+        let active = true;
+        const controller = new AbortController();
+        const requestId = ++catalogRequestId.current;
+        const runSearch = async () => {
+            setLoading(true);
+            setLoadError("");
+            try {
+                const response = await productsApi.getAllCatalog(storeId, { search: term, signal: controller.signal });
+                if (!active || requestId !== catalogRequestId.current) return;
+                setProducts(normalizeCatalog(response).products);
+            } catch (error) {
+                if (active && error?.name !== "AbortError") {
+                    setLoadError(error?.message || "Unable to search products.");
+                }
+            } finally {
+                if (active && requestId === catalogRequestId.current) setLoading(false);
+            }
+        };
+        runSearch();
+
+        return () => {
+            active = false;
+            controller.abort();
+        };
+    }, [submittedSearch, storeId, showMenuManagement]);
 
     // =========================================================
     // CATEGORIES
@@ -1106,6 +1163,7 @@ export default function MenuManagement({
 
     const clearFilters = () => {
         setSearch("");
+        setSubmittedSearch("");
         setCategory("");
         setTag("");
         setMenuDiet("");
@@ -1424,7 +1482,7 @@ export default function MenuManagement({
                                 {isInactive ? <button type="button" disabled={Boolean(reactivatingMenuId)} onClick={() => reactivateSavedMenu(menuId)} aria-label={"Reactivate " + menuName + " " + destination + " menu"}>
                                     <i className="bi bi-arrow-counterclockwise" aria-hidden="true" /> {reactivatingMenuId === menuId ? "Reactivating..." : "Reactivate"}
                                 </button> : <>
-                                    <ListActions onEdit={() => beginEditSavedMenu(menu)} onDelete={() => removeSavedMenu(menu)} editLabel={"Edit " + menuName + " " + destination + " menu"} deleteLabel={"Deactivate " + menuName + " " + destination + " menu"} />
+                                    <ListActions onEdit={() => beginEditSavedMenu(menu)} onDelete={() => requestRemoveSavedMenu(menu)} editLabel={"Edit " + menuName + " " + destination + " menu"} deleteLabel={"Deactivate " + menuName + " " + destination + " menu"} />
                                     <button type="button" disabled={Boolean(publishingMenuId) || isPublished} onClick={() => publishSavedMenu(menuId)}>
                                         {publishingMenuId === menuId ? "Publishing..." : isPublished ? "Active" : "Publish"}
                                     </button>
@@ -1639,7 +1697,11 @@ export default function MenuManagement({
                     setSearch(value);
                     setCurrentPage(1);
                 }}
-                searchPlaceholder={showMenuManagement ? "Search menu items, category..." : "Search products, SKU, category..."}
+                onSearchSubmit={(value) => {
+                    setSubmittedSearch(String(value || "").trim());
+                    setCurrentPage(1);
+                }}
+                searchPlaceholder={showMenuManagement ? "Search menu items, category..." : "Search products, SKU, category, then press Enter..."}
                 searchAriaLabel={showMenuManagement ? "Search menu items or category" : "Search products, SKU, or category"}
                 filters={[
                     ...(showMenuManagement ? [{
@@ -1804,7 +1866,7 @@ export default function MenuManagement({
                                                 const dietType = getMenuDietType({ tags: [tag] });
                                                 return <span key={`${tag}-${index}`}>{index > 0 && " / "}<span className={dietType ? `restaurant-menu-diet-tag ${dietType}` : undefined}>{tag}</span></span>;
                                             })}</small>}</div></td>
-                                            <td>{menuEditMode ? <div className="restaurant-menu-price-editor"><small className="restaurant-menu-original-price">Original price: {formatCurrency(sourcePrice, product.currency || store?.currency, product.currency_symbol || product.currencySymbol || store?.currencySymbol)}</small><label className="restaurant-menu-input"><span>{product.currency_symbol || product.currencySymbol || store?.currencySymbol || "?"}</span><input aria-label={`Edited ${activeMenuLabel} price for ${product.name}`} type="number" min="0" step="0.01" value={price} onChange={(event) => updateMenuItem(product, "price", event.target.value)} /></label></div> : formatCurrency(price, product.currency || store?.currency, product.currency_symbol || product.currencySymbol || store?.currencySymbol)}</td>
+                                            <td>{menuEditMode ? <div className="restaurant-menu-price-editor"><small className="restaurant-menu-original-price">Original price: {formatCurrency(sourcePrice, product.currency || store?.currency, product.currency_symbol || product.currencySymbol || store?.currencySymbol)}</small><label className="restaurant-menu-input"><span>{product.currency_symbol || product.currencySymbol || store?.currencySymbol || "?"}</span><MoneyInput aria-label={`Edited ${activeMenuLabel} price for ${product.name}`} min="0" step="0.01" value={price} onChange={(event) => updateMenuItem(product, "price", event.target.value)} /></label></div> : formatCurrency(price, product.currency || store?.currency, product.currency_symbol || product.currencySymbol || store?.currencySymbol)}</td>
                                             <td>{menuEditMode ? <input className="restaurant-menu-quantity" aria-label={`${activeMenuLabel} quantity for ${product.name}`} type="number" min="0" value={quantity} onChange={(event) => updateMenuItem(product, "quantity", event.target.value)} /> : quantity}</td>
                                             <td><StatusBadge status={available ? "Available" : "Unavailable"} /></td>
                                             {isDigitalMenuChannel && menuEditMode && <td><button type="button" className={`restaurant-menu-toggle ${available ? "on" : "off"}`} role="switch" aria-checked={available} aria-label={`${available ? "Disable" : "Enable"} ${activeMenuLabel} availability for ${product.name}`} onClick={() => updateMenuItem(product, "available", !available)}><span /></button></td>}
@@ -1975,6 +2037,23 @@ export default function MenuManagement({
             />
 
             </>}
+
+            <DeleteConfirmationDialog
+                isOpen={Boolean(savedMenuDeleteTarget)}
+                title="Delete menu?"
+                message={savedMenuDeleteTarget
+                    ? `Delete “${savedMenuDeleteTarget.menu_name || savedMenuDeleteTarget.menuName || "this menu"}” from ${menuTargetOptions.find((option) => option.id === (savedMenuDeleteTarget.platform === "ONLINE" ? "website" : savedMenuDeleteTarget.platform?.toLowerCase()))?.label || savedMenuDeleteTarget.platform || "this store"}?`
+                    : ""}
+                busy={deletingSavedMenu}
+                busyLabel="Deleting…"
+                error={savedMenuDeleteError}
+                onCancel={() => {
+                    if (deletingSavedMenu) return;
+                    setSavedMenuDeleteTarget(null);
+                    setSavedMenuDeleteError("");
+                }}
+                onConfirm={removeSavedMenu}
+            />
 
         </div>
     );
