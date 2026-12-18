@@ -8,6 +8,7 @@ export default function BentoDetailModal({
   headerIcon = "bi-shop",
   title = "Details",
   code = "",
+  secondaryCode = null,
   hero = null,
   layout = "bento-3",
   sections = [],
@@ -283,6 +284,12 @@ export default function BentoDetailModal({
               {code ? (
                 <p className="bento-header-code text-xs text-slate-400 font-mono">
                   Code: <span className="bento-header-code-val font-medium text-slate-600">{formatCode(code)}</span>
+                </p>
+              ) : null}
+              {secondaryCode?.value !== undefined && secondaryCode?.value !== null && String(secondaryCode.value).trim() !== "" ? (
+                <p className="bento-header-code text-xs text-slate-400 font-mono">
+                  {secondaryCode.label ? `${secondaryCode.label}: ` : ""}
+                  <span className="bento-header-code-val font-medium text-slate-600">{secondaryCode.value}</span>
                 </p>
               ) : null}
             </div>

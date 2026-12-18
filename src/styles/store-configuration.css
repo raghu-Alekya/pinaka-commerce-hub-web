@@ -5975,3 +5975,267 @@ body:has(.store-workspace-page),
   width: 120px;
   min-width: 120px;
 }
+
+/* Store Configuration -> POS Configuration -> Store Device Mapping
+   CSS alignment supporting both .pc-screen (.pos-device-*) and legacy .mv-device-* wrappers. */
+.store-workspace-page .store-workspace-card .pos-page-content .pos-config-device-mapping-card {
+  border: 0 !important;
+  border-radius: 8px !important;
+  background: #ffffff !important;
+  box-shadow: none !important;
+}
+.store-workspace-page .store-workspace-card .pos-page-content :is(.pos-device-mapping-screen, .pos-device-picker-screen, .mv-device-mapped-page, .mv-device-picker.mv-existing-page) {
+  display: block !important;
+  width: 100% !important;
+  margin: 0 !important;
+  padding: 24px !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: #ffffff !important;
+  box-shadow: none !important;
+  color: #17233e !important;
+  font-size: 12px !important;
+  line-height: 1.5 !important;
+}
+.store-workspace-page .store-workspace-card .pos-page-content :is(.mv-device-mapped-page, .mv-device-picker) > .mv-header {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  flex-wrap: wrap !important;
+  gap: 16px !important;
+  min-height: 0 !important;
+  margin: 0 0 24px 0 !important;
+  padding: 0 !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+}
+.store-workspace-page .store-workspace-card .pos-page-content :is(.mv-device-mapped-page, .mv-device-picker) > .mv-header > :first-child {
+  flex: 1 1 auto;
+  min-width: 220px;
+}
+.store-workspace-page .store-workspace-card .pos-page-content :is(.mv-device-mapped-page, .mv-device-picker) > .mv-header h2 {
+  margin: 0 !important;
+  padding: 0 !important;
+  color: #17233e !important;
+  font-size: 18px !important;
+  font-weight: 600 !important;
+  line-height: 1.4 !important;
+}
+.store-workspace-page .store-workspace-card .pos-page-content :is(.mv-device-mapped-page, .mv-device-picker) > .mv-header p {
+  margin: 5px 0 0 0 !important;
+  padding: 0 !important;
+  color: #7c8799 !important;
+  font-size: 12px !important;
+  font-weight: 400 !important;
+  line-height: 1.5 !important;
+}
+.store-workspace-page .store-workspace-card .pos-page-content .mv-device-mapped-page .mv-device-header-actions {
+  gap: 8px !important;
+}
+.store-workspace-page .store-workspace-card .pos-page-content :is(.mv-device-mapped-page, .mv-device-picker) :is(.mv-device-list-card, .mv-existing-content) {
+  margin: 0 !important;
+  padding: 0 !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+}
+.store-workspace-page .store-workspace-card .pos-page-content :is(.pos-device-mapping-screen, .pos-device-picker-screen, .mv-device-mapped-page, .mv-device-picker) :is(.mv-error, .pc-error) {
+  margin: 0 0 16px !important;
+  padding: 12px 16px !important;
+  border: 1px solid #f2c9c9 !important;
+  border-radius: 6px !important;
+  background: #fff4f4 !important;
+  color: #a12424 !important;
+  font-size: 12px !important;
+  line-height: 1.6 !important;
+}
+.store-workspace-page .store-workspace-card .pos-page-content .mv-device-picker .mv-picker-summary:empty {
+  display: none !important;
+  margin: 0 !important;
+  padding: 0 !important;
+}
+.store-workspace-page .store-workspace-card .pos-page-content :is(.pos-device-mapping-screen, .pos-device-picker-screen, .mv-device-mapped-page, .mv-device-picker) .filters-bar {
+  min-height: 0 !important;
+  margin: 0 0 16px 0 !important;
+  padding: 0 !important;
+  gap: 8px !important;
+  flex-wrap: wrap !important;
+}
+.store-workspace-page .store-workspace-card .pos-page-content :is(.pos-device-mapping-screen, .pos-device-picker-screen, .mv-device-mapped-page, .mv-device-picker) .filters-bar .filter-search {
+  flex: 1 1 230px !important;
+  width: auto !important;
+  min-width: min(230px, 100%) !important;
+  max-width: none !important;
+  height: 40px !important;
+  border-radius: 6px !important;
+}
+.store-workspace-page .store-workspace-card .pos-page-content :is(.pos-device-mapping-screen, .pos-device-picker-screen, .mv-device-mapped-page, .mv-device-picker) .filters-bar .filter-search input {
+  height: 100% !important;
+  min-height: 0 !important;
+  padding: 0 8px !important;
+  border: 0 !important;
+  font-size: 12px !important;
+}
+.store-workspace-page .store-workspace-card .pos-page-content :is(.pos-device-mapping-screen, .pos-device-picker-screen, .mv-device-mapped-page, .mv-device-picker) .filters-bar .filter-select-wrapper {
+  width: auto !important;
+  flex: 0 0 auto !important;
+  min-width: 130px !important;
+}
+.store-workspace-page .store-workspace-card .pos-page-content :is(.pos-device-mapping-screen, .pos-device-picker-screen, .mv-device-mapped-page, .mv-device-picker) .filters-bar .filter-select-wrapper select,
+.store-workspace-page .store-workspace-card .pos-page-content :is(.pos-device-mapping-screen, .pos-device-picker-screen, .mv-device-mapped-page, .mv-device-picker) .filters-bar .filter-select-wrapper .pch-filter-trigger,
+.store-workspace-page .store-workspace-card .pos-page-content :is(.pos-device-mapping-screen, .pos-device-picker-screen, .mv-device-mapped-page, .mv-device-picker) .filters-bar .filter-reset-btn {
+  height: 40px !important;
+  min-height: 40px !important;
+  font-size: 12px !important;
+}
+.store-workspace-page .store-workspace-card .pos-page-content :is(.pos-device-mapping-screen, .pos-device-picker-screen, .mv-device-mapped-page, .mv-device-picker) :is(.pc-table-wrap, .mv-scroll, .mv-existing-table-wrap) {
+  width: 100% !important;
+  max-width: 100% !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  overflow-x: auto !important;
+  overflow-y: hidden !important;
+  border: 1px solid #e0e7f1 !important;
+  border-radius: 7px !important;
+  background: #ffffff !important;
+}
+.store-workspace-page .store-workspace-card .pos-page-content :is(.pos-device-mapping-screen, .pos-device-picker-screen, .mv-device-mapped-page, .mv-device-picker) :is(.pc-table-wrap, .mv-scroll, .mv-existing-table-wrap) table {
+  width: 100% !important;
+  min-width: 680px !important;
+  table-layout: auto !important;
+  border-collapse: separate !important;
+  border-spacing: 0 !important;
+  background: #ffffff !important;
+  font-size: 12px !important;
+}
+.store-workspace-page .store-workspace-card .pos-page-content :is(.pos-device-picker-screen, .mv-device-picker) :is(.pc-table-wrap, .mv-existing-table-wrap) table {
+  min-width: 920px !important;
+}
+.store-workspace-page .store-workspace-card .pos-page-content :is(.pos-device-mapping-screen, .pos-device-picker-screen, .mv-device-mapped-page, .mv-device-picker) :is(.pc-table-wrap, .mv-scroll, .mv-existing-table-wrap) :is(th, td) {
+  width: auto !important;
+  min-width: 0 !important;
+  max-width: none !important;
+}
+.store-workspace-page .store-workspace-card .pos-page-content :is(.pos-device-mapping-screen, .pos-device-picker-screen, .mv-device-mapped-page, .mv-device-picker) :is(.pc-table-wrap, .mv-scroll, .mv-existing-table-wrap) thead th {
+  position: static !important;
+  height: 48px !important;
+  padding: 0 14px !important;
+  border-radius: 0 !important;
+  border-bottom: 1px solid #e8edf5 !important;
+  background: #f1f3fd !important;
+  color: #455a79 !important;
+  font-size: 12px !important;
+  font-weight: 600 !important;
+  line-height: 1.35 !important;
+  white-space: nowrap !important;
+  text-align: left !important;
+  vertical-align: middle !important;
+}
+.store-workspace-page .store-workspace-card .pos-page-content :is(.pos-device-mapping-screen, .pos-device-picker-screen, .mv-device-mapped-page, .mv-device-picker) :is(.pc-table-wrap, .mv-scroll, .mv-existing-table-wrap) tbody td {
+  height: auto !important;
+  min-height: 56px !important;
+  padding: 10px 16px !important;
+  border-bottom: 1px solid #e8edf5 !important;
+  background: #ffffff !important;
+  color: #17233e !important;
+  font-size: 12px !important;
+  line-height: 18px !important;
+  white-space: normal !important;
+  text-align: left !important;
+  vertical-align: middle !important;
+}
+.store-workspace-page .store-workspace-card .pos-page-content :is(.pos-device-mapping-screen, .pos-device-picker-screen, .mv-device-mapped-page, .mv-device-picker) :is(.pc-table-wrap, .mv-scroll, .mv-existing-table-wrap) tbody tr:last-child td {
+  border-bottom: 0 !important;
+}
+.store-workspace-page .store-workspace-card .pos-page-content :is(.pos-device-mapping-screen, .pos-device-picker-screen, .mv-device-mapped-page, .mv-device-picker) :is(.pc-table-wrap, .mv-scroll, .mv-existing-table-wrap) tbody tr:hover td {
+  background: #fbfcff !important;
+}
+.store-workspace-page .store-workspace-card .pos-page-content :is(.pos-device-picker-screen, .mv-device-picker) :is(.pc-table-wrap, .mv-existing-table-wrap) tbody tr.mv-row-selected td {
+  background: #f0edff !important;
+}
+.store-workspace-page .store-workspace-card .pos-page-content :is(.pos-device-picker-screen, .mv-device-picker) :is(.pc-table-wrap, .mv-existing-table-wrap) :is(th, td):first-child {
+  width: 64px !important;
+  min-width: 64px !important;
+  text-align: center !important;
+}
+.store-workspace-page .store-workspace-card .pos-page-content :is(.pos-device-picker-screen, .mv-device-picker) :is(.pc-table-wrap, .mv-existing-table-wrap) td:first-child input[type="checkbox"] {
+  accent-color: #5143bc;
+  cursor: pointer;
+}
+.store-workspace-page .store-workspace-card .pos-page-content :is(.pos-device-mapping-screen, .pos-device-picker-screen, .mv-device-mapped-page, .mv-device-picker) :is(.pc-table-wrap, .mv-scroll, .mv-existing-table-wrap) :is(thead th, tbody td):last-child {
+  text-align: center !important;
+  white-space: nowrap !important;
+}
+.store-workspace-page .store-workspace-card .pos-page-content :is(.pos-device-mapping-screen, .pos-device-picker-screen, .mv-device-mapped-page, .mv-device-picker) :is(.pc-table-wrap, .mv-scroll, .mv-existing-table-wrap) tbody td:last-child {
+  min-width: 116px !important;
+}
+.store-workspace-page .store-workspace-card .pos-page-content :is(.pos-device-mapping-screen, .pos-device-picker-screen, .mv-device-mapped-page, .mv-device-picker) table td:last-child .list-actions {
+  justify-content: center !important;
+}
+.store-workspace-page .store-workspace-card .pos-page-content :is(.pos-device-mapping-screen, .pos-device-picker-screen, .mv-device-mapped-page, .mv-device-picker) :is(.pc-table-wrap, .mv-scroll, .mv-existing-table-wrap) tbody td[colspan] {
+  padding: 30px 16px !important;
+  text-align: center !important;
+  color: #718198 !important;
+  font-size: 12px !important;
+}
+.store-workspace-page .store-workspace-card .pos-page-content :is(.pos-device-mapping-screen, .pos-device-picker-screen, .mv-device-mapped-page, .mv-device-picker) .pagination-container {
+  height: auto !important;
+  min-height: 40px !important;
+  margin: 16px 0 0 0 !important;
+  padding: 0 !important;
+  background: transparent !important;
+  font-size: 12px !important;
+}
+.store-workspace-page .store-workspace-card .pos-page-content :is(.pos-device-picker-screen, .mv-device-picker) > :is(.pc-footer, .mv-existing-footer) {
+  display: flex !important;
+  justify-content: flex-end !important;
+  align-items: center !important;
+  width: 100% !important;
+  box-sizing: border-box !important;
+  margin: 18px 0 0 0 !important;
+  padding: 20px 0 0 0 !important;
+  border: 0 !important;
+  border-top: 1px solid #e5ebf4 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+}
+.store-workspace-page .store-workspace-card .pos-page-content .mv-device-picker > .mv-existing-footer > .mv-popup-actions {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: flex-end !important;
+  gap: 12px !important;
+  margin: 0 !important;
+  padding: 0 !important;
+}
+@media (max-width: 700px) {
+  .store-workspace-page .store-workspace-card .pos-page-content :is(.pos-device-mapping-screen, .pos-device-picker-screen, .mv-device-mapped-page, .mv-device-picker.mv-existing-page) {
+    padding: 18px !important;
+  }
+  .store-workspace-page .store-workspace-card .pos-page-content .mv-device-mapped-page .mv-device-header-actions {
+    width: 100% !important;
+    flex-wrap: wrap !important;
+    justify-content: flex-start !important;
+  }
+  .store-workspace-page .store-workspace-card .pos-page-content .mv-device-mapped-page .mv-primary {
+    width: auto !important;
+  }
+  .store-workspace-page .store-workspace-card .pos-page-content :is(.pos-device-mapping-screen, .pos-device-picker-screen, .mv-device-mapped-page, .mv-device-picker) .filters-bar .filter-search {
+    flex-basis: 100% !important;
+  }
+  .store-workspace-page .store-workspace-card .pos-page-content :is(.pos-device-mapping-screen, .pos-device-picker-screen, .mv-device-mapped-page, .mv-device-picker) :is(.pc-table-wrap, .mv-scroll, .mv-existing-table-wrap) tbody td {
+    padding: 10px 12px !important;
+  }
+  .store-workspace-page .store-workspace-card .pos-page-content .mv-device-picker > .mv-existing-footer {
+    align-items: stretch !important;
+  }
+  .store-workspace-page .store-workspace-card .pos-page-content .mv-device-picker > .mv-existing-footer > .mv-popup-actions {
+    width: 100% !important;
+    justify-content: stretch !important;
+  }
+  .store-workspace-page .store-workspace-card .pos-page-content :is(.pos-device-picker-screen > .pc-footer > .pch-button, .mv-device-picker > .mv-existing-footer > .mv-popup-actions > button) {
+    flex: 1 1 0 !important;
+  }
+}
