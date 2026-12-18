@@ -19,7 +19,7 @@ export function getStoreCoupons(merchantId, storeId, { refresh = false } = {}) {
         page: String(page),
         perPage: String(perPage),
       });
-      const response = await api.get(`/coupons?${query}`);
+      const response = await api.get(`/coupons/get-all-coupons?${query}`);
       const data = response?.data || response;
       if (data?.success === false) throw new Error(data.message || "Unable to load coupons.");
       if (!Array.isArray(data?.coupons)) throw new Error("Coupons API did not return a coupons array.");

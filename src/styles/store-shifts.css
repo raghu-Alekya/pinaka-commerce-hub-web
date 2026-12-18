@@ -178,3 +178,33 @@
   .sm-detail-tables { grid-template-columns:1fr; }
   .sm-pagination { flex-wrap:wrap; justify-content:center; padding:12px 0; }
 }
+
+.sm-restaurant-attendance { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:16px; padding-top:16px; }
+.sm-attendance-card { min-width:0; padding:17px; border:1px solid #e3eaf2; border-radius:14px; background:linear-gradient(145deg,#fff 0%,#fbfcff 100%); box-shadow:0 5px 18px #17345b0b; }
+.sm-attendance-card-header { display:flex; align-items:center; gap:12px; margin-bottom:15px; }
+.sm-attendance-icon { display:grid; flex:0 0 42px; width:42px; height:42px; place-items:center; border-radius:13px; font-size:19px; }
+.sm-attendance-heading-copy { min-width:0; }
+.sm-attendance-heading-copy h3 { margin:0; color:#19305a; font-size:14px; font-weight:700; }
+.sm-attendance-heading-copy p { margin:4px 0 0; color:#7b8ba3; font-size:12px; }
+.sm-attendance-count { display:grid; min-width:32px; height:32px; margin-left:auto; padding:0 8px; place-items:center; border:1px solid #e9edf4; border-radius:10px; background:#fff; color:#314566; font-size:13px; font-weight:700; }
+.sm-attendance-card-present { border-color:#dcefe5; background:linear-gradient(145deg,#fff 0%,#f7fcf8 100%); }
+.sm-attendance-card-present .sm-attendance-icon { background:#e5f6eb; color:#198656; }
+.sm-attendance-card-present .sm-attendance-count { border-color:#d8eee1; background:#f2fbf5; color:#198656; }
+.sm-attendance-card-absent { border-color:#f1e4dd; background:linear-gradient(145deg,#fff 0%,#fffaf7 100%); }
+.sm-attendance-card-absent .sm-attendance-icon { background:#fff0e7; color:#c66b3d; }
+.sm-attendance-card-absent .sm-attendance-count { border-color:#f3e2d6; background:#fff7f1; color:#b9653a; }
+.sm-attendance-list { display:grid; gap:8px; margin:0; padding:0; list-style:none; }
+.sm-attendance-list li { display:flex; align-items:center; gap:10px; min-width:0; padding:9px 10px; border:1px solid #edf1f6; border-radius:10px; background:#fff; box-shadow:0 2px 6px #19305a08; }
+.sm-attendance-avatar { display:grid; flex:0 0 34px; width:34px; height:34px; place-items:center; border-radius:50%; background:#edf2f8; color:#435875; font-size:11px; font-weight:700; }
+.sm-attendance-card-present .sm-attendance-avatar { background:#e9f7ee; color:#198656; }
+.sm-attendance-card-absent .sm-attendance-avatar { background:#fff1e8; color:#b9653a; }
+.sm-attendance-employee { display:grid; min-width:0; gap:3px; }
+.sm-attendance-employee strong { overflow:hidden; color:#243957; font-size:12px; text-overflow:ellipsis; white-space:nowrap; }
+.sm-attendance-employee small { color:#8291a6; font-size:10px; }
+.sm-attendance-status-icon { margin-left:auto; color:#198656; font-size:15px; }
+.sm-attendance-card-absent .sm-attendance-status-icon { color:#c66b3d; }
+.sm-attendance-empty { display:flex; align-items:center; gap:10px; min-height:64px; padding:12px; border:1px dashed #dbe4ed; border-radius:10px; background:#ffffffa6; color:#8795a8; font-size:12px; }
+.sm-attendance-empty i { font-size:18px; }
+@media (max-width:760px) { .sm-restaurant-attendance { grid-template-columns:1fr; } }
+.sm-metric-grid.sm-metric-grid-restaurant { grid-template-columns:repeat(3,minmax(0,1fr)); }
+@media (max-width:760px) { .sm-metric-grid.sm-metric-grid-restaurant { grid-template-columns:1fr; } }

@@ -13,21 +13,12 @@ const validIdentifier = (...values) => {
   return value == null ? "" : String(value).trim();
 };
 
-export async function getShiftById(shiftId, employeeId, { signal } = {}) {
-  if (!shiftId || shiftId === "—") {
-    throw new Error("Shift ID is required.");
-  }
-
-  const normalizedEmployeeId = validIdentifier(employeeId);
-  if (!normalizedEmployeeId) throw new Error("A valid Employee ID is required to load shift details.");
-
-  const params = new URLSearchParams({
-    shiftId: String(shiftId),
-    employeeId: normalizedEmployeeId,
-  });
+export async function getShiftById(storeId, shiftId, { signal } = {}) {
+  if (!storeId || storeId === "—") throw new Error("Store ID is required.");
+  if (!shiftId || shiftId === "—") throw new Error("Shift ID is required.");
 
   const response = await api.get(
-    `/api/v1/pos/shifts/get-shift-by-id?${params.toString()}`,
+    `/api/v1/pos/shifts/get-shift-by-store/${encodeURIComponent(storeId)}/${encodeURIComponent(shiftId)}`,
     { signal }
   );
 
@@ -37,7 +28,6 @@ export async function getShiftById(shiftId, employeeId, { signal } = {}) {
 
   return response?.data ?? response;
 }
-
 export async function listStoreShifts(merchantId, storeId, { signal, onEmployees, onEmployeeError, onDevices, onDeviceError } = {}) {
   if (!storeId) throw new Error("Store is required to load shifts.");
   // POS shift endpoints use the /api proxy, like getShiftById.
@@ -250,6 +240,8 @@ export function normalizeShift(row) {
     actualClosing: firstAmount(row.closing_balance, row.closing_cash, row.closingCashActual, row.closingBalance, row.actual_closing_balance),
     cashDifference: firstAmount(row.over_short, row.cashDifference, row.discrepancy, row.cash_difference),
     title: firstValue(row.title, ""),
+    shiftEmp: Array.isArray(row.shift_emp) ? row.shift_emp : Array.isArray(row.shiftEmp) ? row.shiftEmp : [],
+    shiftAbsentEmp: Array.isArray(row.shift_absent_emp) ? row.shift_absent_emp : Array.isArray(row.shiftAbsentEmp) ? row.shiftAbsentEmp : [],
     assignedStaff: firstAmount(row.assigned_staff, row.assignedStaff),
     tillAmount: firstAmount(row.till_amount, row.tillAmount),
     openingSafeCash: firstAmount(row.opening_safe_cash, row.openingSafeCash, metaValue(row, "opening_safe_cash"), metaValue(row, "opening_safe_cash_amount"), metaValue(row, "safe_cash_opening")),
