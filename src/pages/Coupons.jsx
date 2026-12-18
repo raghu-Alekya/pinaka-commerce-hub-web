@@ -381,6 +381,13 @@ export default function Coupons({
             setFormError("Enter a valid discount amount.");
             return;
         }
+        if (
+            (couponForm.minimum_amount !== "" && (!Number.isFinite(Number(couponForm.minimum_amount)) || Number(couponForm.minimum_amount) < 0))
+            || (couponForm.maximum_amount !== "" && (!Number.isFinite(Number(couponForm.maximum_amount)) || Number(couponForm.maximum_amount) < 0))
+        ) {
+            setFormError("Enter a valid spend limit amount.");
+            return;
+        }
         if (couponSaveLock.current) return;
         if (editorMode === "edit" && !couponForm.id) { setFormError("Coupon ID is missing."); return; }
         if (!ownerId) { setFormError("Merchant ID is missing for this store."); return; }
@@ -1013,6 +1020,16 @@ function CouponEditor({ mode, form, setForm, error, busy, products = [], categor
                 </FilterDropdown>
             ) : options.type === "date" ? (
                 <CalendarField label={label} value={form[name] || ""} min={name === "date_expires" ? todayDateInputValue() : undefined} showLabel={false} allowManualEntry openBeside="left" onChange={(value) => setForm((current) => ({ ...current, [name]: value }))} />
+            ) : options.money ? (
+                <MoneyInput
+                    name={name}
+                    value={form[name] ?? ""}
+                    onChange={change}
+                    required={options.required}
+                    min={options.min}
+                    max={options.max}
+                    step={options.step}
+                />
             ) : (
                 <input
                     name={name === "code" ? "coupon_name_entry" : name}
@@ -1068,7 +1085,7 @@ function CouponEditor({ mode, form, setForm, error, busy, products = [], categor
                                 <div className="coupon-editor-grid">
                                     {field("Coupon name", "code", { required: true, help: "This is the coupon code customers enter at checkout." })}
                                     {field("Discount type", "discount_type", { required: true, select: [["", "Select discount type"], ["fixed_cart", "Fixed cart discount"], ["percent", "Percentage discount"], ["fixed_product", "Fixed product discount"]] })}
-                                    {field("Amount", "amount", { required: true, type: "number", min: "0", step: "0.01" })}
+                                    {field("Amount", "amount", { required: true, money: true, min: "0", step: "0.01" })}
                                     {field("Expiry date", "date_expires", { type: "date" })}
                                     {field("Description", "description", { textarea: true })}
                                 </div>
@@ -1076,8 +1093,8 @@ function CouponEditor({ mode, form, setForm, error, busy, products = [], categor
                             {activeTab === "restrictions" && <>
                                 <h2>Usage restriction</h2>
                                 <div className="coupon-editor-grid">
-                                    {field("Minimum spend", "minimum_amount", { type: "number", min: "0", step: "0.01" })}
-                                    {field("Maximum spend", "maximum_amount", { type: "number", min: "0", step: "0.01" })}
+                                    {field("Minimum spend", "minimum_amount", { money: true, min: "0", step: "0.01" })}
+                                    {field("Maximum spend", "maximum_amount", { money: true, min: "0", step: "0.01" })}
                                     <label className="coupon-form-field" key="product_ids">
                                         <span>Products</span>
                                         <CouponProductPicker label="Products" products={products} storeId={storeId} value={form.product_ids} onChange={value => setForm(current => ({ ...current, product_ids: value }))} />
@@ -1337,6 +1354,37 @@ function OrderList({ values }) {
 // =========================================================
 
 function Barcode({ value }) {
+    const downloadBarcode = () => {
+        const widths = Array.from({ length: 24 }, (_, index) => (
+            index % 4 === 0 ? 3 : index % 2 === 0 ? 2 : 1
+        ));
+        const barcodeWidth = widths.reduce((total, width) => total + width, 0) + widths.length - 1;
+        const label = String(value ?? "");
+        const imageWidth = Math.max(barcodeWidth + 16, label.length * 7 + 16);
+        const escapeXml = (text) => text.replace(/[<>&"']/g, (character) => ({
+            "<": "&lt;",
+            ">": "&gt;",
+            "&": "&amp;",
+            "\"": "&quot;",
+            "'": "&apos;",
+        })[character]);
+        let x = 8;
+        const bars = widths.map((width) => {
+            const bar = `<rect x="${x}" y="4" width="${width}" height="40" fill="#202733"/>`;
+            x += width + 1;
+            return bar;
+        }).join("");
+        const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${imageWidth}" height="64" viewBox="0 0 ${imageWidth} 64"><rect width="100%" height="100%" fill="#fff"/>${bars}<text x="${imageWidth / 2}" y="58" text-anchor="middle" font-family="Arial, sans-serif" font-size="10" fill="#536078">${escapeXml(label)}</text></svg>`;
+        const url = URL.createObjectURL(new Blob([svg], { type: "image/svg+xml;charset=utf-8" }));
+        const link = document.createElement("a");
+        const filename = label.trim().replace(/[<>:"/\\|?*\u0000-\u001F]/g, "-") || "coupon";
+        link.href = url;
+        link.download = `${filename}-barcode.svg`;
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    };
 
     return (
         <div className="coupon-barcode-cell">
@@ -1369,13 +1417,10 @@ function Barcode({ value }) {
             <button
                 type="button"
                 className="barcode-download"
-                onClick={() => {
-                    alert(
-                        `Barcode download will be connected to the backend for ${value}.`
-                    );
-                }}
+                aria-label={`Download barcode for ${value}`}
+                onClick={downloadBarcode}
             >
-                <i className="bi bi-download" />
+                <i className="bi bi-download" aria-hidden="true" />
                 Download
             </button>
 
