@@ -8,6 +8,8 @@ import { isUuid } from "../api/storeDetails";
 import "../styles/store-customers.css";
 import { isGroceryStore } from "../utils/storeType";
 
+const customerRequests = new Map();
+
 function formatCustomerDate(value) {
   if (!value || value === "—" || value === "â€”") return "—";
   const isoDate = String(value).match(/^(\d{4})-(\d{2})-(\d{2})/);
@@ -22,12 +24,13 @@ function formatCustomerDate(value) {
   });
 }
 
-function formatCustomerTimestamp(value) {
-  const formattedDate = formatCustomerDate(value);
-  if (formattedDate === "â€”") return formattedDate;
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return formattedDate;
-  return <span className="store-customer-timestamp"><span>{formattedDate}</span><small>{date.toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit", hour12: true })}</small></span>;
+function latestPointsActivity(transactions) {
+  if (!Array.isArray(transactions)) return null;
+  return transactions.reduce((latest, transaction) => {
+    const date = transaction?.points_created_date;
+    if (typeof date !== "string" || !/^\d{4}-\d{2}-\d{2}/.test(date) || Number.isNaN(Date.parse(date))) return latest;
+    return !latest || Date.parse(date) > Date.parse(latest) ? date : latest;
+  }, null);
 }
 
 function responseCustomers(response) {
@@ -61,14 +64,15 @@ function normalizeCustomers(rows, customerType) {
     return {
       ...customer,
       id: `${customerType}-${customer.id ?? customer.user_id ?? customer.mobile ?? customer.contact ?? index}`,
-      customer_type: customer.customer_type || customerType,
+      customer_type: customerType === "customers" ? "customers" : customer.customer_type || customerType,
       name: customer.name || customer.customer_name || "Unnamed Customer",
       contact: customer.contact ?? customer.mobile ?? customer.phone ?? customer.phone_number ?? "",
-      credited: isPayLater ? null : Number(customer.credited) || 0,
-      redeemed: isPayLater ? null : Number(customer.redeemed) || 0,
-      expired: isPayLater ? null : Number(customer.expired) || 0,
-      available: isPayLater ? null : Number(customer.available) || 0,
-      last_updated: isPayLater ? null : customer.last_updated || customer.updated_at || "—",
+      credited: customerType === "loyalty" ? Number(customer.credited) || 0 : null,
+      redeemed: customerType === "loyalty" ? Number(customer.redeemed) || 0 : null,
+      expired: customerType === "loyalty" ? Number(customer.expired) || 0 : null,
+      available: customerType === "loyalty" ? Number(customer.available) || 0 : null,
+      last_updated: customerType === "loyalty" ? customer.last_updated || customer.updated_at || "—" : null,
+      last_activity: customerType === "loyalty" ? latestPointsActivity(customer.transactions) : null,
       total_orders: isPayLater ? Number(customer.total_orders) || 0 : null,
       order_total: isPayLater ? Number(customer.order_total) || 0 : null,
       total_paid: isPayLater ? Number(customer.total_paid) || 0 : null,
@@ -77,26 +81,26 @@ function normalizeCustomers(rows, customerType) {
   });
 }
 
-async function fetchStoreCustomerType(merchantId, storeId, customerType) {
-  const requestKey = `store-customers:${customerType}:${merchantId}:${storeId}`;
-  const response = await pendingStoreRead(requestKey, () => customerType === "loyalty"
-    ? apiRequest("/connector/api/v1/loyalty/get-all-customers", {
-        headers: { "x-merchant-id": merchantId, "x-store-id": storeId },
-      })
-    : apiRequest(`/connector/api/v1/stores/${encodeURIComponent(storeId)}/pay-later/customers`, {
-        headers: { "x-merchant-id": merchantId },
-      }));
+async function fetchStoreCustomerType(merchantId, storeId, storeTypeId, customerType) {
+  const requestKey = `store-customers:${customerType}:${merchantId}:${storeId}:${storeTypeId}`;
+  const params = new URLSearchParams({
+    store_type_id: storeTypeId,
+    customer_type: customerType,
+    page: "1",
+    page_size: "100",
+  });
+  const response = await pendingStoreRead(requestKey, () => apiRequest(
+    `/api/v1/stores/${encodeURIComponent(storeId)}/customers?${params.toString()}`,
+    { headers: merchantId ? { "x-merchant-id": merchantId } : {} },
+  ));
   const responseRows = responseCustomers(response);
   const rows = customerType === "loyalty"
     ? responseRows.filter((customer) => customer.customer_type === "loyalty")
     : responseRows;
   const summary = response?.data && !Array.isArray(response.data) ? response.data : response;
-  const counts = customerType === "loyalty"
-    ? {
-        loyalty: summary?.total_loyalty_customers,
-        paylater: summary?.total_paylater_customers,
-      }
-    : { paylater: summary?.count };
+  const counts = summary?.counts || (customerType === "loyalty"
+    ? { loyalty: summary?.total_loyalty_customers, paylater: summary?.total_paylater_customers }
+    : customerType === "customers" ? { customers: summary?.count } : { paylater: summary?.count });
   return {
     customers: normalizeCustomers(rows, customerType),
     counts: Object.fromEntries(Object.entries(counts).filter(([, value]) => value !== undefined && value !== null).map(([type, value]) => [type, Number(value) || 0])),
@@ -117,15 +121,18 @@ export default function StoreCustomers({
 
   const [search, setSearch] = useState("");
   const [pointsFilter, setPointsFilter] = useState("");
-  const [selectedCustomerType, setSelectedCustomerType] = useState("");
+  // Stores without Pay Later show their loyalty customers directly.
+  const [selectedCustomerType, setSelectedCustomerType] = useState(allowPayLater ? "" : "loyalty");
   const [selectedCustomer, setSelectedCustomer] = useState(null);
+  const [transactionPage, setTransactionPage] = useState(1);
+  const [transactionPageSize, setTransactionPageSize] = useState(5);
   const [showCreateScreen, setShowCreateScreen] = useState(false);
   const [creatingCustomer, setCreatingCustomer] = useState(false);
   const [createError, setCreateError] = useState("");
   const [newCustomer, setNewCustomer] = useState({ name: "", contact: "", email: "", pay_later_enabled: false });
-  const [customerLists, setCustomerLists] = useState({ loyalty: [], paylater: [] });
-  const [customerCounts, setCustomerCounts] = useState({ loyalty: null, paylater: null });
-  const [loadedCustomerTypes, setLoadedCustomerTypes] = useState({ loyalty: false, paylater: false });
+  const [customerLists, setCustomerLists] = useState({ customers: [], loyalty: [], paylater: [] });
+  const [customerCounts, setCustomerCounts] = useState({ customers: null, loyalty: null, paylater: null });
+  const [loadedCustomerTypes, setLoadedCustomerTypes] = useState({ customers: false, loyalty: false, paylater: false });
   const [loadingCustomerTypes, setLoadingCustomerTypes] = useState({});
   const [customerTypeErrors, setCustomerTypeErrors] = useState({});
 
@@ -142,15 +149,16 @@ export default function StoreCustomers({
 
   const loyaltyMerchantId = merchantId || store?.merchantId || store?.merchant_id || store?.merchant?.id || store?.merchant?.merchantId || store?.merchant?.merchant_id || "";
   const loyaltyStoreId = [store?.uuid, store?.storeUUID, store?.storeUuid, store?.store_uuid, store?.id, storeId].find(isUuid) || "";
+  const loyaltyStoreTypeId = [store?.storeTypeId, store?.store_type_id, store?.storeType?.id, store?.storeType?.storeTypeId, store?.storeType?.store_type_id, store?.store_type?.id, store?.store_type?.storeTypeId, store?.store_type?.store_type_id].find(isUuid) || "";
 
   useEffect(() => {
-    setSelectedCustomerType("");
-    setCustomerLists({ loyalty: [], paylater: [] });
-    setCustomerCounts({ loyalty: null, paylater: null });
-    setLoadedCustomerTypes({ loyalty: false, paylater: false });
+    setSelectedCustomerType(allowPayLater ? "" : "loyalty");
+    setCustomerLists({ customers: [], loyalty: [], paylater: [] });
+    setCustomerCounts({ customers: null, loyalty: null, paylater: null });
+    setLoadedCustomerTypes({ customers: false, loyalty: false, paylater: false });
     setLoadingCustomerTypes({});
     setCustomerTypeErrors({});
-  }, [loyaltyMerchantId, loyaltyStoreId]);
+  }, [allowPayLater, loyaltyMerchantId, loyaltyStoreId, loyaltyStoreTypeId]);
 
   const customers = selectedCustomerType ? customerLists[selectedCustomerType] : [];
   const loading = selectedCustomerType ? Boolean(loadingCustomerTypes[selectedCustomerType]) : false;
@@ -160,14 +168,25 @@ export default function StoreCustomers({
     if (customerType === "paylater" && !allowPayLater) return;
     if (loadedCustomerTypes[customerType] && !force) return;
     if (loadingCustomerTypes[customerType] && !force) return;
-    if (!loyaltyMerchantId || !loyaltyStoreId) {
+    if ((!loyaltyMerchantId && customerType !== "customers") || !loyaltyStoreId) {
       setCustomerTypeErrors((current) => ({ ...current, [customerType]: "Merchant or store information is unavailable." }));
       return;
     }
     setLoadingCustomerTypes((current) => ({ ...current, [customerType]: true }));
     setCustomerTypeErrors((current) => ({ ...current, [customerType]: "" }));
     try {
-      const { customers: rows, counts } = await fetchStoreCustomerType(loyaltyMerchantId, loyaltyStoreId, customerType);
+      const requestKey = JSON.stringify([loyaltyMerchantId, loyaltyStoreId, loyaltyStoreTypeId, customerType]);
+      const cached = customerRequests.get(requestKey);
+      if (force || (cached && Date.now() - cached.createdAt > 30000)) customerRequests.delete(requestKey);
+      if (!customerRequests.has(requestKey)) {
+        const request = fetchStoreCustomerType(loyaltyMerchantId, loyaltyStoreId, loyaltyStoreTypeId, customerType)
+          .catch((error) => {
+            if (customerRequests.get(requestKey)?.request === request) customerRequests.delete(requestKey);
+            throw error;
+          });
+        customerRequests.set(requestKey, { request, createdAt: Date.now() });
+      }
+      const { customers: rows, counts } = await customerRequests.get(requestKey).request;
       setCustomerLists((current) => ({ ...current, [customerType]: rows }));
       setCustomerCounts((current) => ({ ...current, ...counts, [customerType]: counts[customerType] ?? rows.length }));
       setLoadedCustomerTypes((current) => ({ ...current, [customerType]: true }));
@@ -185,7 +204,6 @@ export default function StoreCustomers({
     setPointsFilter("");
     setCurrentPage(1);
     loadCustomerType(customerType);
-    if (customerType === "loyalty" && allowPayLater) loadCustomerType("paylater");
   };
 
   useEffect(() => {
@@ -197,11 +215,10 @@ export default function StoreCustomers({
   }, [allowPayLater, selectedCustomerType]);
 
   useEffect(() => {
-    if (selectedCustomerType || !loyaltyMerchantId || !loyaltyStoreId) return;
-    // The loyalty response includes both category totals, so preload it to
-    // populate the chooser counts and cache the filtered loyalty rows.
+    // The loyalty response also contains the chooser counts for both groups.
+    if ((allowPayLater && selectedCustomerType) || !loyaltyStoreId || !loyaltyStoreTypeId) return;
     loadCustomerType("loyalty");
-  }, [selectedCustomerType, loyaltyMerchantId, loyaltyStoreId]);
+  }, [allowPayLater, selectedCustomerType, loyaltyMerchantId, loyaltyStoreId, loyaltyStoreTypeId]);
 
   // =========================================================
   // =========================================================
@@ -289,6 +306,12 @@ export default function StoreCustomers({
   const selectedLoyaltyCustomer = selectedCustomer?.customer_type === "paylater"
     ? findLoyaltyMatch(selectedCustomer, loyaltyCustomers)
     : null;
+  const detailLoyaltyCustomer = selectedCustomer?.customer_type === "loyalty"
+    ? selectedCustomer
+    : selectedLoyaltyCustomer;
+  const transactions = Array.isArray(detailLoyaltyCustomer?.transactions) ? detailLoyaltyCustomer.transactions : [];
+  const transactionPages = Math.max(1, Math.ceil(transactions.length / transactionPageSize));
+  const visibleTransactions = transactions.slice((transactionPage - 1) * transactionPageSize, transactionPage * transactionPageSize);
 
   // =========================================================
   // CLEAR FILTERS
@@ -352,10 +375,10 @@ export default function StoreCustomers({
 
         <div className="store-customers-title-area">
           <div>
-            <h1>{showCreateScreen ? "Create Customer" : selectedCustomerType === "paylater" ? "Pay Later Customers" : selectedCustomerType === "loyalty" ? "Loyalty Customers" : "Customers"}</h1>
+            <h1>{showCreateScreen ? "Create Customer" : allowPayLater && selectedCustomerType === "paylater" ? "Pay Later Customers" : allowPayLater && selectedCustomerType === "loyalty" ? "Loyalty Customers" : "Customers"}</h1>
 
             <p>
-              {showCreateScreen ? "Add a customer to this store." : selectedCustomerType === "paylater" ? "Review Pay Later accounts and balances for this store." : selectedCustomerType === "loyalty" ? "Review loyalty points associated with this store." : "Choose a customer group to view its records."}
+              {showCreateScreen ? "Add a customer to this store." : allowPayLater && selectedCustomerType === "paylater" ? "Review Pay Later accounts and balances for this store." : allowPayLater && selectedCustomerType === "loyalty" ? "Review loyalty points associated with this store." : allowPayLater ? "Choose a customer group to view its records." : "Browse customer records for this store."}
             </p>
           </div>
 
@@ -365,7 +388,7 @@ export default function StoreCustomers({
           <div className="store-customers-header-actions">
             <BackButton onClick={closeCreateScreen} disabled={creatingCustomer}>Pay Later Customers</BackButton>
           </div>
-        ) : selectedCustomerType && (
+        ) : selectedCustomerType && allowPayLater && (
           <div className="store-customers-header-actions">
             <BackButton onClick={() => { setSelectedCustomerType(""); setSearch(""); setCurrentPage(1); }}>All customer types</BackButton>
             {selectedCustomerType === "paylater" && <PrimaryButton type="button" disabled={loading || creatingCustomer} onClick={() => { setCreateError(""); setShowCreateScreen(true); }}><i className="bi bi-plus-lg" aria-hidden="true" />Create Customer</PrimaryButton>}
@@ -388,7 +411,7 @@ export default function StoreCustomers({
               </div>
             </form>
         </section>
-      ) : !selectedCustomerType ? (
+      ) : allowPayLater && !selectedCustomerType ? (
 
         <section className="store-customer-type-chooser" aria-label="Customer types">
           {allowPayLater && <button type="button" className="store-customer-type-card paylater-card" onClick={() => openCustomerType("paylater")}>
@@ -416,7 +439,7 @@ export default function StoreCustomers({
               onChange={(event) => setSearch(event.target.value)}
             />
           </div>
-          {selectedCustomerType === "loyalty" && <div className="store-customer-points-filter">
+          {(selectedCustomerType === "loyalty" || selectedCustomerType === "customers") && <div className="store-customer-points-filter">
               <FilterDropdown aria-label="Filter loyalty customers by points" value={pointsFilter} onChange={(event) => setPointsFilter(event.target.value)}>
                 <option value="">All customers</option>
                 <option value="available">Available points</option>
@@ -448,7 +471,7 @@ export default function StoreCustomers({
                 <tr>
                   <th>Customer Name</th>
                   <th>{selectedCustomerType === "paylater" ? "Phone" : "Contact"}</th>
-                  {selectedCustomerType === "paylater" ? <><th>Total Orders</th><th>Order Total</th><th>Total Paid</th><th>Balance</th></> : <><th>Credited</th><th>Redeemed</th><th>Expired</th><th>Available</th><th>Last Updated</th></>}
+                  {selectedCustomerType === "paylater" ? <><th>Total Orders</th><th>Order Total</th><th>Total Paid</th><th>Balance</th></> : <><th>Credited</th><th>Redeemed</th><th>Expired</th><th>Available</th><th>Last Activity</th></>}
                 </tr>
               </thead>
 
@@ -460,7 +483,7 @@ export default function StoreCustomers({
                       customer={customer}
                       hasLoyalty={selectedCustomerType === "paylater" && Boolean(findLoyaltyMatch(customer, loyaltyCustomers))}
                       hasPayLater={selectedCustomerType === "loyalty" && Boolean(findPayLaterMatch(customer, payLaterCustomers))}
-                      onView={() => setSelectedCustomer(customer)}
+                      onView={() => { setTransactionPage(1); setSelectedCustomer(customer); }}
                     />
                   )
                 )}
@@ -509,6 +532,7 @@ export default function StoreCustomers({
         headerIcon="bi-person"
         title="Customer Details"
         compactSpacing
+        containerClassName="store-customer-detail-modal"
         hero={
           selectedCustomer
             ? {
@@ -519,14 +543,16 @@ export default function StoreCustomers({
                   "Customer",
                 subtitle: [
                   selectedCustomer.contact || "Phone number unavailable",
-                  selectedLoyaltyCustomer
+                  selectedCustomer.customer_type === "customers"
+                    ? selectedCustomer.store_name || "Store customer"
+                    : selectedLoyaltyCustomer
                     ? "Pay Later + Loyalty"
                     : selectedCustomer.customer_type === "paylater"
                       ? "Pay Later"
                       : "Loyalty",
                 ].join(" · "),
-                metricLabel: selectedCustomer.customer_type === "paylater" ? "BALANCE" : "AVAILABLE POINTS",
-                metricValue: selectedCustomer.customer_type === "paylater" ? selectedCustomer.balance_amount : selectedCustomer.available,
+                metricLabel: selectedCustomer.customer_type === "paylater" ? "BALANCE" : selectedCustomer.customer_type === "customers" ? "CUSTOMER ID" : "AVAILABLE POINTS",
+                metricValue: selectedCustomer.customer_type === "paylater" ? selectedCustomer.balance_amount : selectedCustomer.customer_type === "customers" ? selectedCustomer.id.replace(/^customers-/, "") : selectedCustomer.available,
               }
             : null
         }
@@ -550,9 +576,9 @@ export default function StoreCustomers({
                     { label: "REDEEMED", value: selectedLoyaltyCustomer.redeemed },
                     { label: "EXPIRED", value: selectedLoyaltyCustomer.expired },
                     { label: "AVAILABLE", value: selectedLoyaltyCustomer.available },
-                    { label: "LAST UPDATED", value: selectedLoyaltyCustomer.last_updated },
+                    { label: "LAST ACTIVITY", value: formatCustomerDate(selectedLoyaltyCustomer.last_activity) },
                   ],
-                }] : [])] : [{
+                }] : [])] : selectedCustomer.customer_type === "customers" ? [] : [{
                   title: "LOYALTY POINTS",
                   fields: [
                     { label: "CREDITED", value: selectedCustomer.credited },
@@ -565,13 +591,53 @@ export default function StoreCustomers({
                   title: "CUSTOMER DETAILS",
                   fields: [
                     { label: "PHONE NUMBER", value: selectedCustomer.contact },
-                    ...(selectedCustomer.customer_type === "paylater" ? [] : [{ label: "LAST UPDATED", value: selectedCustomer.last_updated }]),
+                    ...(selectedCustomer.customer_type === "paylater" || selectedCustomer.customer_type === "customers" ? [] : [{ label: "LAST ACTIVITY", value: formatCustomerDate(selectedCustomer.last_activity) }]),
                   ],
                 },
               ]
             : []
         }
-      />
+      >
+        {detailLoyaltyCustomer && (
+          <section className="store-customer-transactions">
+            <h3>Points Transactions</h3>
+            {transactions.length ? (
+              <>
+                <div className="store-customer-transactions-scroll">
+                  <table>
+                    <thead><tr>
+                      <th>Order ID</th><th>Order Amount</th><th>Credited</th><th>Redeemed</th><th>Expired</th><th>Order Redeem</th><th>Status</th><th>Created</th><th>Expiry</th>
+                    </tr></thead>
+                    <tbody>{visibleTransactions.map((transaction, index) => (
+                      <tr key={`${transaction.order_id ?? "order"}-${transactionPage}-${index}`}>
+                        <td>{transaction.order_id || "—"}</td>
+                        <td>{transaction.order_amount == null ? "—" : Number(transaction.order_amount).toFixed(2)}</td>
+                        <td>{transaction.credited_points ?? "—"}</td>
+                        <td>{transaction.redeemed_points ?? "—"}</td>
+                        <td>{transaction.expired_points ?? "—"}</td>
+                        <td>{transaction.order_redeem_points ?? "—"}</td>
+                        <td>{transaction.points_status || "—"}</td>
+                        <td>{formatCustomerDate(transaction.points_created_date)}</td>
+                        <td>{formatCustomerDate(transaction.points_expiry_date)}</td>
+                      </tr>
+                    ))}</tbody>
+                  </table>
+                </div>
+                <Pagination
+                  currentPage={transactionPage}
+                  totalPages={transactionPages}
+                  totalItems={transactions.length}
+                  pageSize={transactionPageSize}
+                  onPageChange={setTransactionPage}
+                  onPageSizeChange={(size) => { setTransactionPageSize(size); setTransactionPage(1); }}
+                  itemLabel="transactions"
+                  showWhenEmpty
+                />
+              </>
+            ) : <p>No points transactions for this customer.</p>}
+          </section>
+        )}
+      </BentoDetailModal>
     </div>
   );
 }
@@ -620,7 +686,7 @@ function CustomerRow({ customer, onView, hasLoyalty = false, hasPayLater = false
         <td>{customer.redeemed ?? "—"}</td>
         <td>{customer.expired ?? "—"}</td>
         <td><strong className="store-customer-spent">{customer.available ?? "—"}</strong></td>
-        <td>{formatCustomerTimestamp(customer.last_updated)}</td>
+        <td>{formatCustomerDate(customer.last_activity)}</td>
       </>}
     </tr>
   );
