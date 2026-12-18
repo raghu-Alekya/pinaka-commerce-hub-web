@@ -5076,7 +5076,7 @@
   line-height: 1;
 }.subscription-details-redesign .subscription-entitlements-list {
   flex: 1;
-  max-height: 480px;
+  max-height: 550px;
   min-height: 0;
   overflow-y: auto;
   padding-right: 4px;

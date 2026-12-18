@@ -15,6 +15,7 @@ import { MappingConfiguration } from "./terminal-mappings/MappingConfiguration";
 import { SafeConfiguration } from "./safe-drop/SafeConfiguration";
 import { PrinterSettings } from "./printer-settings/PrinterSettings";
 import { CustomerDisplayPromotionalImages } from "./customer-display-promotional-images/promotional_images";
+import { KioskImages } from "./kiosk-promotional-images/kioskimages";
 import { LoyaltySettings } from "./loyalty/LoyaltySettings";
 import { FunctionalitySettings } from "./pos/functionality-settings/FunctionalitySettings";
 import EmailSettings from "./email-settings/EmailSettings";
@@ -139,6 +140,15 @@ const configurationCards = [
         title: "Customer Display Promotional Images",
         description: "Manage promotional images shown on customer displays.",
         component: "customer-display-promotional-images",
+        enabled: true,
+    },
+    {
+        id: "kiosk-promotional-images",
+        icon: "images",
+        iconClass: "purple",
+        title: "Kiosk Promotional Images",
+        description: "Manage portrait, full-screen, and banner promotions for restaurant kiosks.",
+        component: "kiosk-promotional-images",
         enabled: true,
     },
     {
@@ -286,9 +296,16 @@ export default function PosConfiguration({ merchantId, storeId, store, onCurrenc
         store?.store_type?.name, store?.store_type?.code, store?.store_type?.title, store?.store_type?.label,
         typeof store?.storeType === "string" ? store.storeType : "", typeof store?.store_type === "string" ? store.store_type : "", typeof store?.type === "string" ? store.type : ""];
     const isRestaurant = typeCandidates.some((value) => /\brestaurants?\b/i.test(String(value || "").replace(/[_-]+/g, " ")));
+    const kioskFeatureLists = [store?.features, store?.enabledFeatures, store?.enabled_features, store?.onboardingSetup?.features, store?.onboarding_setup?.features].filter(Array.isArray);
+    const kioskEnabled = kioskFeatureLists.flat().some((feature) => {
+        const name = typeof feature === "string" ? feature : feature?.name || feature?.featureName || feature?.feature_name || feature?.featureLabel || feature?.feature_label || feature?.featureKey || feature?.feature_key || feature?.code || "";
+        const disabled = feature && typeof feature === "object" && (feature.enabled === false || feature.isEnabled === false || feature.is_enabled === false || feature.active === false || feature.selected === false || feature.isSelected === false || feature.is_selected === false);
+        return !disabled && /\bkiosk\b/i.test(String(name));
+    });
     const groceryStore = isGroceryStore(store);
     const filteredCards = configurationCards.filter((card) => {
         if (card.restaurantOnly && !isRestaurant) return false;
+        if (card.component === "kiosk-promotional-images" && (!isRestaurant || !kioskEnabled)) return false;
         if (isRestaurant && restaurantHiddenComponents.has(card.component)) return false;
         if (card.component === "pay-later" && !groceryStore) return false;
         if (card.component === "device-mapping" && !embedded) return false;
@@ -307,7 +324,8 @@ export default function PosConfiguration({ merchantId, storeId, store, onCurrenc
     useEffect(() => {
         if (isRestaurant && restaurantHiddenComponents.has(selectedConfig)) setSelectedConfig(null);
         if (selectedConfig === "pay-later" && !groceryStore) setSelectedConfig(null);
-    }, [groceryStore, isRestaurant, selectedConfig]);
+        if (selectedConfig === "kiosk-promotional-images" && (!isRestaurant || !kioskEnabled)) setSelectedConfig(null);
+    }, [groceryStore, isRestaurant, kioskEnabled, selectedConfig]);
  
     const renderSelectedContent = () => {
         switch (selectedConfig) {
@@ -348,6 +366,9 @@ export default function PosConfiguration({ merchantId, storeId, store, onCurrenc
  
             case "customer-display-promotional-images":
                 return <CustomerDisplayPromotionalImages onBack={() => requestLeave(null)} />;
+
+            case "kiosk-promotional-images":
+                return <KioskImages onBack={() => requestLeave(null)} />;
  
             case "loyalty-settings":
                 return <LoyaltySettings />;
@@ -374,7 +395,7 @@ export default function PosConfiguration({ merchantId, storeId, store, onCurrenc
         <PosSettingsContext.Provider value={settings}>
         <div className="page-content pos-page-content">
  
-            <div className={`pos-config-detail-card${selectedConfig === "device-mapping" ? " pos-config-device-mapping-card" : ""}`}>
+            <div className="pos-config-detail-card">
                 <fieldset className="pos-screen-lock" disabled={busy} aria-busy={busy}>{renderSelectedContent()}</fieldset>
             </div>
             {notice && <div className="pos-update-notice" role="status">{notice}</div>}

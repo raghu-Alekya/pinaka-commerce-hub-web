@@ -22,7 +22,7 @@ input {
     width: 100%;
     max-width: 100%;
     min-width: 0;
-    padding: 10px !important;
+    padding: 20px;
 }
 
 .page-content {
@@ -43,7 +43,7 @@ input {
     align-items: center;
     justify-content: space-between;
     gap: 12px;
-    margin-bottom: 12px;
+    margin-bottom: 18px;
 }
 
 .orders-title-area {
@@ -347,6 +347,7 @@ input {
 ========================================================= */
 
 .orders-table-wrapper {
+    position: relative;
     box-sizing: border-box;
     width: calc(100% - 24px);
     max-width: calc(100% - 24px);
@@ -486,6 +487,28 @@ input {
     padding: 10px 8px;
     vertical-align: middle;
 }
+
+/* Standalone tables include Store and Actions columns, so give all columns
+   explicit shares of the available width instead of pushing Actions offscreen. */
+.orders-standalone-table-wrapper .orders-table:not(.orders-restaurant-table) :is(th, td):nth-child(1) { width: 10%; min-width: 110px; }
+.orders-standalone-table-wrapper .orders-table:not(.orders-restaurant-table) :is(th, td):nth-child(2) { width: 13%; min-width: 130px; }
+.orders-standalone-table-wrapper .orders-table:not(.orders-restaurant-table) :is(th, td):nth-child(3) { width: 14%; min-width: 145px; }
+.orders-standalone-table-wrapper .orders-table:not(.orders-restaurant-table) :is(th, td):nth-child(4) { width: 14%; min-width: 125px; }
+.orders-standalone-table-wrapper .orders-table:not(.orders-restaurant-table) :is(th, td):nth-child(5) { width: 11%; min-width: 110px; }
+.orders-standalone-table-wrapper .orders-table:not(.orders-restaurant-table) :is(th, td):nth-child(6) { width: 14%; min-width: 140px; }
+.orders-standalone-table-wrapper .orders-table:not(.orders-restaurant-table) :is(th, td):nth-child(7) { width: 14%; min-width: 130px; }
+.orders-standalone-table-wrapper .orders-table:not(.orders-restaurant-table) :is(th, td):nth-child(8) { width: 10%; min-width: 90px; }
+
+.orders-standalone-table-wrapper .orders-table.orders-restaurant-table :is(th, td):nth-child(1) { width: 9%; min-width: 100px; }
+.orders-standalone-table-wrapper .orders-table.orders-restaurant-table :is(th, td):nth-child(2) { width: 11%; min-width: 115px; }
+.orders-standalone-table-wrapper .orders-table.orders-restaurant-table :is(th, td):nth-child(3) { width: 12%; min-width: 130px; }
+.orders-standalone-table-wrapper .orders-table.orders-restaurant-table :is(th, td):nth-child(4) { width: 10%; min-width: 100px; }
+.orders-standalone-table-wrapper .orders-table.orders-restaurant-table :is(th, td):nth-child(5) { width: 8%; min-width: 85px; }
+.orders-standalone-table-wrapper .orders-table.orders-restaurant-table :is(th, td):nth-child(6) { width: 10%; min-width: 105px; }
+.orders-standalone-table-wrapper .orders-table.orders-restaurant-table :is(th, td):nth-child(7) { width: 13%; min-width: 145px; }
+.orders-standalone-table-wrapper .orders-table.orders-restaurant-table :is(th, td):nth-child(8) { width: 10%; min-width: 135px; }
+.orders-standalone-table-wrapper .orders-table.orders-restaurant-table :is(th, td):nth-child(9) { width: 8%; min-width: 80px; }
+.orders-standalone-table-wrapper .orders-table.orders-restaurant-table :is(th, td):nth-child(10) { width: 9%; min-width: 90px; }
 
 .orders-view-action {
     display: inline-flex;
@@ -957,6 +980,19 @@ input {
 .orders-banner.error {
     background: #fdecec;
     color: #9a3b3b;
+}
+
+.orders-loading-overlay {
+    position: absolute;
+    inset: 0;
+    z-index: 2;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: rgba(255, 255, 255, 0.78);
+    color: #44516a;
+    font-size: 14px;
+    pointer-events: none;
 }
 
 .orders-kot-count {
@@ -1477,6 +1513,27 @@ input {
     overscroll-behavior-x: contain;
 }
 
+/* Standalone /orders renders an extra Store Name column (8 cols retail, 10 cols restaurant). */
+.orders-standalone-table-wrapper .orders-table:not(.orders-restaurant-table):not(.order-detail-table) :is(th, td):nth-child(1) { width: 11%; min-width: 96px; }
+.orders-standalone-table-wrapper .orders-table:not(.orders-restaurant-table):not(.order-detail-table) :is(th, td):nth-child(2) { width: 13%; min-width: 115px; }
+.orders-standalone-table-wrapper .orders-table:not(.orders-restaurant-table):not(.order-detail-table) :is(th, td):nth-child(3) { width: 15%; min-width: 135px; }
+.orders-standalone-table-wrapper .orders-table:not(.orders-restaurant-table):not(.order-detail-table) :is(th, td):nth-child(4) { width: 12%; min-width: 105px; }
+.orders-standalone-table-wrapper .orders-table:not(.orders-restaurant-table):not(.order-detail-table) :is(th, td):nth-child(5) { width: 10%; min-width: 95px; }
+.orders-standalone-table-wrapper .orders-table:not(.orders-restaurant-table):not(.order-detail-table) :is(th, td):nth-child(6) { width: 13%; min-width: 125px; overflow: hidden; }
+.orders-standalone-table-wrapper .orders-table:not(.orders-restaurant-table):not(.order-detail-table) :is(th, td):nth-child(7) { width: 18%; min-width: 172px; }
+.orders-standalone-table-wrapper .orders-table:not(.orders-restaurant-table):not(.order-detail-table) :is(th, td):nth-child(8) { width: 8%; min-width: 76px; }
+
+.orders-standalone-table-wrapper .orders-table.orders-restaurant-table:not(.order-detail-table) :is(th, td):nth-child(1) { width: 9%; min-width: 92px; }
+.orders-standalone-table-wrapper .orders-table.orders-restaurant-table:not(.order-detail-table) :is(th, td):nth-child(2) { width: 12%; min-width: 110px; }
+.orders-standalone-table-wrapper .orders-table.orders-restaurant-table:not(.order-detail-table) :is(th, td):nth-child(3) { width: 12%; min-width: 115px; }
+.orders-standalone-table-wrapper .orders-table.orders-restaurant-table:not(.order-detail-table) :is(th, td):nth-child(4) { width: 8%; min-width: 80px; }
+.orders-standalone-table-wrapper .orders-table.orders-restaurant-table:not(.order-detail-table) :is(th, td):nth-child(5) { width: 8%; min-width: 80px; }
+.orders-standalone-table-wrapper .orders-table.orders-restaurant-table:not(.order-detail-table) :is(th, td):nth-child(6) { width: 9%; min-width: 88px; overflow: hidden; }
+.orders-standalone-table-wrapper .orders-table.orders-restaurant-table:not(.order-detail-table) :is(th, td):nth-child(7) { width: 11%; min-width: 112px; padding-right: 14px; }
+.orders-standalone-table-wrapper .orders-table.orders-restaurant-table:not(.order-detail-table) :is(th, td):nth-child(8) { width: 16%; min-width: 172px; text-align: left; }
+.orders-standalone-table-wrapper .orders-table.orders-restaurant-table:not(.order-detail-table) :is(th, td):nth-child(9) { width: 7%; min-width: 76px; text-align: center; }
+.orders-standalone-table-wrapper .orders-table.orders-restaurant-table:not(.order-detail-table) :is(th, td):nth-child(10) { width: 8%; min-width: 84px; }
+
 /* Match Devices table bottom & pagination spacing (16px from table to pagination, 16px bottom padding) */
 .orders-standalone-card > .pagination-container {
     width: calc(100% - 24px) !important;
@@ -1494,6 +1551,10 @@ input {
 }
 
 @media (max-width: 600px) {
+    .orders-page.orders-standalone-page {
+        padding: 12px;
+    }
+
     .orders-standalone-card .orders-standalone-table-wrapper {
         width: calc(100% - 20px) !important;
         max-width: calc(100% - 20px) !important;

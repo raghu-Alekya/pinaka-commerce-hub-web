@@ -63,6 +63,10 @@ async function parseBody(response) {
   }
 }
 
+function isScopeAuthorizationError(data) {
+  const message = Array.isArray(data?.message) ? data.message.join(', ') : data?.message || data?.error || '';
+  return /\b(claims?|scope|not authorized for the requested|store-scoped)\b/i.test(String(message));
+}
 let refreshPromise = null;
 
 function tokenExpiresSoon(token, leewaySeconds = 30) {
@@ -168,6 +172,7 @@ export async function apiRequest(
 
   if (
     response.status === 401 &&
+    !isScopeAuthorizationError(data) &&
     !shouldSkipAuthRefresh &&
     path !== endpoints.login &&
     path !== endpoints.refresh

@@ -5414,3 +5414,39 @@
   color: var(--pos-primary, #5143bc);
 }
 .cash-settings-panel .pos-add-button:hover:not(:disabled) { background: #f4f2ff; }
+
+/* Store Device Mapping (mapped & picker views) aligned to POS screen tokens. */
+.pos-page-content :is(.pos-device-mapping-screen, .pos-device-picker-screen) > .pc-error {
+  margin: 0 0 16px;
+}
+.pos-page-content :is(.pos-device-mapping-screen, .pos-device-picker-screen) .pc-list-filters .filter-select-wrapper {
+  width: auto;
+  flex: 0 0 auto;
+  min-width: 130px;
+}
+.pos-page-content .pos-device-picker-table {
+  min-width: 920px;
+}
+.pos-page-content :is(.pos-device-mapping-table, .pos-device-picker-table) tbody tr {
+  cursor: pointer;
+  transition: background-color 0.12s ease;
+}
+.pos-page-content :is(.pos-device-mapping-table, .pos-device-picker-table) tbody tr:hover td {
+  background: #fbfcff;
+}
+.pos-page-content .pos-device-picker-table tbody tr.mv-row-selected td {
+  background: #f0edff;
+}
+.pos-page-content .pos-device-picker-table :is(th, td):first-child {
+  width: 64px;
+  text-align: center;
+}
+.pos-page-content .pos-device-picker-table td:first-child input[type="checkbox"] {
+  accent-color: var(--pos-primary, #5143bc);
+  cursor: pointer;
+}
+@media (max-width: 700px) {
+  .pos-page-content .pos-device-picker-screen .pc-footer > .pch-button {
+    flex: 1;
+  }
+}
