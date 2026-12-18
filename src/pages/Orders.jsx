@@ -558,7 +558,7 @@ export default function Orders({
                         handleViewOrder(order);
                       }}
                     >
-                      <td title={`Order ${order.wooOrderId}`}>
+                      <td>
                         <div className="order-id-cell">
                           <div>
                             <strong>{order.wooOrderId}</strong>
@@ -566,25 +566,25 @@ export default function Orders({
                           </div>
                         </div>
                       </td>
-                      <td title={order.offlineOrderId || "No client order ID"}><span className="offline-order-id">{order.offlineOrderId || "—"}</span></td>
+                      <td><span className="offline-order-id">{order.offlineOrderId || "—"}</span></td>
                       {!embedded && <td>{order.storeName || stores.find((item) => String(item.value) === String(order.storeId))?.label || (String(selectedStore) === String(order.storeId) ? selectedStoreDetails?.label : "") || order.storeId || "—"}</td>}
                       {restaurantStore ? <>
                       <td><span className="order-dining-location">{order.zone || "—"}</span></td>
                       <td><span className="order-table-number">{order.tableNumber || "—"}</span></td>
                       </> : <td>
                         <div className="order-author">
-                          <span title={embedded ? String(order.author || "").replace(/^\s*\.\s*/, "").trim() || "Walk-in Customer" : order.author}>{embedded ? String(order.author || "").replace(/^\s*\.\s*/, "").trim() || "Walk-in Customer" : order.author}</span>
+                          <span>{embedded ? String(order.author || "").replace(/^\s*\.\s*/, "").trim() || "Walk-in Customer" : order.author}</span>
                         </div>
                       </td>}
-                      <td title={formatCurrency(order.totalValue, order.currency || store?.currency, order.currencySymbol || store?.currencySymbol)}><strong className="order-total">{formatCurrency(order.totalValue, order.currency || store?.currency, order.currencySymbol || store?.currencySymbol)}</strong></td>
+                      <td><strong className="order-total">{formatCurrency(order.totalValue, order.currency || store?.currency, order.currencySymbol || store?.currencySymbol)}</strong></td>
                       <td>
                         <div className="order-date">
-                          <strong title={`${order.date}${order.time ? ` ${order.time}` : ""}`}>{order.date}</strong>
+                          <strong>{order.date}</strong>
                           {order.time && <small>{order.time}</small>}
                         </div>
                       </td>
                       <td>
-                        <span title={order.status} className={`order-status ${statusClass(order.status)}`}>
+                        <span className={`order-status ${statusClass(order.status)}`}>
                           <i className="bi bi-circle-fill" />
                           {order.status}
                         </span>

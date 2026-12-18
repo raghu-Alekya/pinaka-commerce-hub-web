@@ -17,6 +17,8 @@ import {
   Settings,
   Upload,
   ChevronDown,
+  Eye,
+  EyeOff,
 } from "lucide-react";
 
 import "../styles/add-employee.css";
@@ -103,6 +105,7 @@ export default function AddEmployee() {
   const [locations, setLocations] = useState([]);
   const [locationError, setLocationError] = useState("");
   const [locationsLoading, setLocationsLoading] = useState(true);
+  const [showPassword, setShowPassword] = useState(false);
   useEffect(() => {
     let active = true;
     loadLocations().then(data => { if (active) setLocations(data); })
@@ -136,6 +139,7 @@ export default function AddEmployee() {
     employeeLoginPin: "",
     manager: "",
     username: "",
+    password: "",
     sendCredentials: true,
   });
   const [phoneCountry, setPhoneCountry] = useState({
@@ -295,6 +299,15 @@ export default function AddEmployee() {
         }
         return "";
 
+      case "password":
+        if (!trimmed) return "Temporary Password is required.";
+        if (trimmed.length < 8) return "Password must be at least 8 characters.";
+        if (trimmed.length > 64) return "Password cannot exceed 64 characters.";
+        if (!/[A-Z]/.test(trimmed) || !/[a-z]/.test(trimmed) || !/\d/.test(trimmed) || !/[^A-Za-z0-9]/.test(trimmed)) {
+          return "Password must contain uppercase, lowercase, number and special character.";
+        }
+        return "";
+
       default:
         return "";
     }
@@ -317,6 +330,7 @@ export default function AddEmployee() {
       "country",
       "merchant",
       "username",
+      "password",
     ];
 
     requiredFields.forEach((name) => {
@@ -827,6 +841,27 @@ export default function AddEmployee() {
                   onChange={handleChange}
                   error={errors.username}
                 />
+
+                <div className="employee-field">
+                  <label>
+                    Temporary Password <span className="text-red-500">*</span>
+                  </label>
+                  <div className="password-input">
+                    <input
+                      type={showPassword ? "text" : "password"}
+                      name="password"
+                      placeholder="Enter temporary password"
+                      value={formData.password}
+                      onChange={handleChange}
+                      autoComplete="new-password"
+                      className={errors.password ? "field-invalid" : ""}
+                    />
+                    <button type="button" onClick={() => setShowPassword((visible) => !visible)} aria-label={showPassword ? "Hide temporary password" : "Show temporary password"}>
+                      {showPassword ? <EyeOff size={17} /> : <Eye size={17} />}
+                    </button>
+                  </div>
+                  {errors.password && <span className="field-error">{errors.password}</span>}
+                </div>
 
                 <div className="employee-login-pin-field">
                   <label htmlFor="create-employee-login-pin">Employee Login PIN</label>

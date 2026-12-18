@@ -232,10 +232,6 @@ export default function StorePaymentRecords({ store, storeId: storeIdProp, merch
                 onChange={(event) => setSearch(event.target.value)}
               />
             </label>
-            <button type="button" className="store-payment-reset-btn" onClick={clearFilters}>
-              <i className="bi bi-arrow-counterclockwise" aria-hidden="true" />
-              Reset
-            </button>
           </div>
           <FilterDropdown
             aria-label="Filter payments by date"
@@ -268,6 +264,10 @@ export default function StorePaymentRecords({ store, storeId: storeIdProp, merch
           <span className="store-payment-records-count">
             {filteredPayments.length} items
           </span>
+          <button type="button" className="store-payment-reset-btn" onClick={clearFilters}>
+            <i className="bi bi-arrow-counterclockwise" aria-hidden="true" />
+            Reset
+          </button>
         </div>
  
         {showDateRange && <CustomDateRange

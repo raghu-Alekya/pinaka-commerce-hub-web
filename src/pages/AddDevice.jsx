@@ -1,5 +1,6 @@
 import { pendingStoreRead } from "../api/http";
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import DeviceNavigation from "../components/DeviceNavigation";
 import { PrimaryButton, SecondaryButton } from "../components/Buttons";
 import { useNavigate } from "react-router-dom";
@@ -10,7 +11,7 @@ import { devicesApi } from "../api/devices";
 import { listMerchants } from "../api/merchants";
 import { useAuth } from "../auth/AuthContext";
 
-const deviceTypes = ["POS Terminal", "Kitchen Display", "Barcode Scanner", "Receipt Printer", "Customer Display"]
+const deviceTypes = ["POS Terminal", "Kiosk", "Kitchen Display", "Barcode Scanner", "Receipt Printer", "Customer Display"]
   .map((label) => ({ value: label, label }));
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -378,6 +379,9 @@ function SelectField({
 }) {
   const [open, setOpen] = useState(false);
   const wrapperRef = useRef(null);
+  const triggerRef = useRef(null);
+  const menuRef = useRef(null);
+  const [menuPosition, setMenuPosition] = useState(null);
   const normalizedOptions = options.map((option) =>
     typeof option === "string" ? { value: option, label: option } : option,
   );
@@ -386,7 +390,7 @@ function SelectField({
   useEffect(() => {
     if (!open) return undefined;
     const closeOnOutsideClick = (event) => {
-      if (!wrapperRef.current?.contains(event.target)) setOpen(false);
+      if (!wrapperRef.current?.contains(event.target) && !menuRef.current?.contains(event.target)) setOpen(false);
     };
     const closeOnEscape = (event) => {
       if (event.key === "Escape") setOpen(false);
@@ -396,6 +400,32 @@ function SelectField({
     return () => {
       document.removeEventListener("mousedown", closeOnOutsideClick);
       document.removeEventListener("keydown", closeOnEscape);
+    };
+  }, [open]);
+
+  useLayoutEffect(() => {
+    if (!open || !triggerRef.current) return undefined;
+    const placeMenu = () => {
+      const rect = triggerRef.current.getBoundingClientRect();
+      const spaceBelow = window.innerHeight - rect.bottom - 8;
+      const spaceAbove = rect.top - 8;
+      const opensAbove = spaceBelow < 240 && spaceAbove > spaceBelow;
+      const maxHeight = Math.max(80, Math.min(240, opensAbove ? spaceAbove : spaceBelow));
+      setMenuPosition({
+        position: "fixed",
+        zIndex: 10000,
+        left: `${Math.max(8, Math.min(rect.left, window.innerWidth - rect.width - 8))}px`,
+        width: `${Math.min(rect.width, window.innerWidth - 16)}px`,
+        maxHeight: `${maxHeight}px`,
+        ...(opensAbove ? { top: "auto", bottom: `${window.innerHeight - rect.top + 5}px` } : { top: `${rect.bottom + 5}px`, bottom: "auto" }),
+      });
+    };
+    placeMenu();
+    window.addEventListener("resize", placeMenu);
+    window.addEventListener("scroll", placeMenu, true);
+    return () => {
+      window.removeEventListener("resize", placeMenu);
+      window.removeEventListener("scroll", placeMenu, true);
     };
   }, [open]);
 
@@ -410,6 +440,7 @@ function SelectField({
         type="button"
         className="device-select-trigger"
         name={name}
+        ref={triggerRef}
         onClick={() => setOpen((current) => !current)}
         disabled={disabled}
         aria-haspopup="listbox"
@@ -422,8 +453,8 @@ function SelectField({
         </span>
         <ChevronDown size={16} className="device-select-arrow" aria-hidden="true" />
       </button>
-      {open && !disabled && (
-        <div className="device-select-menu" role="listbox" aria-label={placeholder || name}>
+      {open && !disabled && menuPosition && createPortal(
+        <div ref={menuRef} className="device-select-menu" style={menuPosition} role="listbox" aria-label={placeholder || name}>
           {placeholder && (
             <button
               type="button"
@@ -447,7 +478,8 @@ function SelectField({
               {option.label}
             </button>
           ))}
-        </div>
+        </div>,
+        document.body,
       )}
     </div>
   );

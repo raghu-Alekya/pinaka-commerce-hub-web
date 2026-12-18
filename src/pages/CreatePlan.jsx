@@ -1,5 +1,5 @@
 import FilterDropdown from "../components/FilterDropdown";
-import { BackButton, PrimaryButton, SecondaryButton } from "../components/Buttons";
+import { PrimaryButton, SecondaryButton } from "../components/Buttons";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import Pagination from "../components/Pagination";
@@ -1058,12 +1058,13 @@ export default function CreatePlan() {
           </div>
 
           <div className="plan-actions">
-            <BackButton
+            <SecondaryButton
               type="button"
-              iconOnly
               aria-label="Back to plan details"
               onClick={() => setPlanStep(1)}
-            />
+            >
+           Back
+            </SecondaryButton>
 
             <PrimaryButton
               type="button"
@@ -1202,12 +1203,13 @@ export default function CreatePlan() {
           </div>
 
           <div className="plan-actions">
-            <BackButton
+            <SecondaryButton
               type="button"
-              iconOnly
               aria-label="Back to pricing"
               onClick={() => setPlanStep(2)}
-            />
+            >
+             Back
+            </SecondaryButton>
 
             <PrimaryButton
               type="button"
@@ -1233,7 +1235,7 @@ export default function CreatePlan() {
           </div>
 
           <div className="plan-review-grid">
-            <section className="plan-review-section">
+            <section className="plan-review-section plan-review-details">
               <h3>
                 <i className="bi bi-file-earmark-text" />
                 Plan Details
@@ -1266,7 +1268,7 @@ export default function CreatePlan() {
               </dl>
             </section>
 
-            <section className="plan-review-section">
+            <section className="plan-review-section plan-review-pricing">
               <h3>
                 <i className="bi bi-currency-rupee" />
                 Pricing
@@ -1326,7 +1328,7 @@ export default function CreatePlan() {
               </dl>
             </section>
 
-            <section className="plan-review-section">
+            <section className="plan-review-section plan-review-included">
               <h3>
                 <i className="bi bi-boxes" />
                 Included Features
@@ -1350,20 +1352,16 @@ export default function CreatePlan() {
               </div>
             </section>
 
-            <aside className="plan-review-note">
-              <i className="bi bi-info-circle-fill" />
-              Once saved, the plan will be available for assignment
-              to merchants and stores.
-            </aside>
           </div>
 
           <div className="plan-actions">
-            <BackButton
+            <SecondaryButton
               type="button"
-              iconOnly
               aria-label="Back to features"
               onClick={() => setPlanStep(3)}
-            />
+            >
+              Back
+            </SecondaryButton>
 
             <PrimaryButton
               type="button"

@@ -1190,6 +1190,7 @@ const paginatedPermissions = filteredPermissions.slice(
           onChange={handleFeatureChange}
           aria-invalid={Boolean(errors.featureId)}
           aria-label="Feature"
+          maxMenuHeight={352}
           className={`${errors.featureId ? "field-invalid " : ""}${!form.featureId ? "fp-placeholder" : ""}`}
         >
           <option value="" disabled hidden>

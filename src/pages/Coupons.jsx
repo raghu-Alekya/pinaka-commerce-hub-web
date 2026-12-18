@@ -6,6 +6,7 @@ import BentoDetailModal from "../components/BentoDetailModal";
 import DeleteConfirmationDialog from "../components/DeleteConfirmationDialog";
 import ListActions from "../components/ListActions";
 import { BackButton, PrimaryButton, SecondaryButton } from "../components/Buttons";
+import StatusBadge from "../components/StatusBadge";
 import { CalendarField } from "../components/CustomDateRange";
 import MoneyInput from "../components/MoneyInput";
 import { api, pendingStoreRead } from "../api/http";
@@ -1235,9 +1236,9 @@ function CouponRow({ coupon, currency, currencySymbol, onView, onEdit, onDelete 
 
             <td>
 
-                <span className="coupon-type">
-                    {coupon.type}
-                </span>
+                <StatusBadge status="active" className="coupon-type">
+                    {String(coupon.type || "—").replace(/\s+discount\s*$/i, "")}
+                </StatusBadge>
 
             </td>
 

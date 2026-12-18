@@ -305,13 +305,7 @@
 }
 
 .employee-login-pin-field {
-  grid-column: 1 / -1;
   min-width: 0;
-}
-
-.employee-account-card .employee-form-grid > .employee-field:has(input[name="username"]),
-.employee-account-settings-card .employee-form-grid > .employee-field:has(input[name="username"]) {
-  grid-column: 1 / -1;
 }
 
 .employee-account-card .employee-form-grid > .employee-field > label {

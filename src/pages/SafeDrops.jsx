@@ -7,6 +7,7 @@ import { listStoreEmployees } from "../api/employees";
 import { isUuid } from "../api/storeDetails";
 import BentoDetailModal from "../components/BentoDetailModal";
 import ListActions from "../components/ListActions";
+import StatusBadge from "../components/StatusBadge";
 import CustomDateRange from "../components/CustomDateRange";
 import "../styles/safe-drops.css";
 
@@ -201,9 +202,7 @@ export default function SafeDrops({ store, storeId: storeIdProp, merchantId }) {
                   <h3 className="sd-modal-hero-title">
                     Safe Drop — Shift {selected.shift}
                   </h3>
-                  <span className="sd-modal-hero-pill">
-                    Completed
-                  </span>
+                  <StatusBadge status="active">Completed</StatusBadge>
                 </div>
                 <p className="sd-modal-hero-sub">
                   {selected.employee || "Staff"} • {dateParts(selected.created).date} {dateParts(selected.created).time}

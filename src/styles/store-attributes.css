@@ -20,7 +20,7 @@
 .configure-attribute-items li:last-child{border-bottom:0}
 .configure-attribute-term-row{display:flex;align-items:center;justify-content:space-between;gap:12px}
 .configure-attribute-term-actions,.configure-attribute-term-edit{display:flex;align-items:center;gap:8px}
-.configure-attribute-term-actions button,.configure-attribute-term-edit button{min-height:30px;padding:0 10px;border:1px solid #d7deea;border-radius:6px;background:#fff;color:#455975;font:inherit;font-size:12px;font-weight:600;cursor:pointer}
+.configure-attribute-term-actions button,.configure-attribute-term-edit button:not(.pch-button){min-height:30px;padding:0 10px;border:1px solid #d7deea;border-radius:6px;background:#fff;color:#455975;font:inherit;font-size:12px;font-weight:600;cursor:pointer}
 .configure-attribute-term-actions button.danger{color:#bd3c3c}
 .configure-attribute-term-actions button:disabled,.configure-attribute-term-edit button:disabled{opacity:.5;cursor:not-allowed}
 .configure-attribute-term-edit{flex:1}

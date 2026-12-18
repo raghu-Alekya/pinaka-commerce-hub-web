@@ -3,6 +3,8 @@ import { listStoreVendorPayments } from "../api/vendorPayments";
 import FilterDropdown from "../components/FilterDropdown";
 import Pagination from "../components/Pagination";
 import MoneyInput from "../components/MoneyInput";
+import ListActions from "../components/ListActions";
+import BentoDetailModal from "../components/BentoDetailModal";
 import { formatCurrency } from "../utils/currency";
 import "../styles/vendor-payments.css";
 
@@ -137,6 +139,7 @@ export default function VendorPayments({ viewMode, merchantId, storeId, store } 
 
   const [vendors, setVendors] = useState(initialVendors);
   const [payments, setPayments] = useState(storeId ? [] : initialPayments);
+  const [viewingPayment, setViewingPayment] = useState(null);
   const [samplePreview, setSamplePreview] = useState(false);
 
   const [loading, setLoading] = useState(false);
@@ -409,6 +412,7 @@ export default function VendorPayments({ viewMode, merchantId, storeId, store } 
               <th style={{ whiteSpace: "nowrap", padding: "12px 16px" }}>Updated By</th>
               <th style={{ whiteSpace: "nowrap", padding: "12px 16px" }}>Created At</th>
               <th style={{ whiteSpace: "nowrap", padding: "12px 16px" }}>Updated At</th>
+              {viewMode && <th style={{ whiteSpace: "nowrap", padding: "12px 16px" }}>Actions</th>}
             </tr>
           </thead>
 
@@ -470,8 +474,9 @@ export default function VendorPayments({ viewMode, merchantId, storeId, store } 
                 <td className="vendor-audit-date-cell">
                   {formatVendorTimestamp(payment.updatedAtValue, payment.updatedAt)}
                 </td>
+                {viewMode && <td><ListActions onView={() => setViewingPayment(payment)} viewLabel={`View vendor payment ${payment.title || payment.id}`} /></td>}
               </tr>
-            )) : <tr><td colSpan={9} className="vendor-empty-row">{loading ? "Loading vendor payments…" : loadError ? "Vendor payments could not be loaded." : payments.length ? "No vendor payments match these filters." : "No vendor payments found for this store."}</td></tr>}
+            )) : <tr><td colSpan={viewMode ? 10 : 9} className="vendor-empty-row">{loading ? "Loading vendor payments…" : loadError ? "Vendor payments could not be loaded." : payments.length ? "No vendor payments match these filters." : "No vendor payments found for this store."}</td></tr>}
 
           </tbody>
 
@@ -650,6 +655,37 @@ export default function VendorPayments({ viewMode, merchantId, storeId, store } 
 
         </div>
       )}
+
+      <BentoDetailModal
+        open={Boolean(viewingPayment)}
+        onClose={() => setViewingPayment(null)}
+        headerIcon="bi-receipt"
+        title="Vendor Payment Details"
+        code={viewingPayment?.id}
+        hero={viewingPayment ? {
+          title: viewingPayment.vendor || viewingPayment.title || "Vendor payment",
+          subtitle: viewingPayment.purpose || "Payment",
+          icon: "bi-cash-stack",
+          metricLabel: "Payment amount",
+          metricValue: formatCurrency(viewingPayment.amount, store?.currency, store?.currencySymbol),
+        } : null}
+        layout="bento-2"
+        maxWidth="max-w-4xl"
+        sections={viewingPayment ? [{
+          title: "Payment details",
+          fields: [
+            { label: "Title", value: viewingPayment.title },
+            { label: "Vendor name", value: viewingPayment.vendor },
+            { label: "Payment purpose", value: viewingPayment.purpose },
+            { label: "Payment method", value: viewingPayment.method },
+            { label: "Payment amount", value: formatCurrency(viewingPayment.amount, store?.currency, store?.currencySymbol) },
+            { label: "Created by", value: viewingPayment.createdBy },
+            { label: "Updated by", value: viewingPayment.updatedBy },
+            { label: "Created at", value: formatVendorTimestamp(viewingPayment.createdAtValue, viewingPayment.createdAt || viewingPayment.date) },
+            { label: "Updated at", value: formatVendorTimestamp(viewingPayment.updatedAtValue, viewingPayment.updatedAt) },
+          ],
+        }] : []}
+      />
 
     </div>
   );

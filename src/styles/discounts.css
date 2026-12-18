@@ -97,6 +97,120 @@
   white-space: nowrap;
 }
 
+.discount-view-page {
+  background: #fff;
+}
+
+.discount-view-heading {
+  align-items: center;
+}
+
+.discount-view-heading-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.discount-view-heading p,
+.discount-view-record-header p {
+  margin: 4px 0 0;
+  color: #5f789f;
+  font-size: 14px;
+}
+
+.discount-view-heading .discount-view-status {
+  min-width: 94px;
+  justify-content: center;
+}
+
+.discount-view-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 13px 12px;
+}
+
+.discount-view-section-header {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  margin-bottom: 22px;
+}
+
+.discount-view-field label {
+   margin-bottom: 6px;
+   color: #243e60;
+   font-size: 12px;
+   font-weight: 600;  
+
+}
+
+.discount-view-value{
+   margin: 0;
+   min-height: 35px;
+   box-sizing: border-box;
+   padding: 9px 10px;
+   border: 1px solid #d5e0ed;
+   border-radius: 5px;
+   background: #fbfcfe;
+   color: #294668;
+   font-size: 13px;
+   overflow-wrap: anywhere;
+}
+
+.discount-view-section-icon {
+  display: grid;
+  width: 36px;
+  height: 36px;
+  flex: 0 0 36px;
+  place-items: center;
+  border-radius: 8px;
+  background: #eeeaff;
+  color: #5d3ddd;
+  font-size: 16px;
+}
+
+.discount-view-section-header h2 {
+  margin: 0;
+  color: #102d59;
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.discount-view-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 8px 12px;
+  border-radius: 7px;
+  background: #e8f6ed;
+  color: #087b4e;
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.discount-view-status i {
+  font-size: 9px;
+}
+
+.discount-view-status.scheduled {
+  background: #eff6ff;
+  color: #1d4ed8;
+}
+
+.discount-view-status.expired {
+  background: #fef2f2;
+  color: #b91c1c;
+}
+
+@media (max-width: 640px) {
+  .discount-view-section-card {
+    padding: 18px 14px;
+  }
+
+}
+
 .discount-type-pill {
   display: inline-flex;
   align-items: center;

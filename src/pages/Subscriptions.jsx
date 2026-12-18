@@ -1705,8 +1705,8 @@ function ConfirmPlanChange({ merchant, plans, selectedPlan, onBack, onNext }) {
 
       <div className="confirm-plan-layout">
         <aside className="subscription-stepper confirm-stepper" aria-label="Subscription plan change progress">
-          <button type="button" className="subscription-step is-navigable" onClick={onBack} aria-label="Go back to Choose Subscription Plan">
-            <span className="step-number">1</span>
+          <button type="button" className="subscription-step completed is-navigable" onClick={onBack} aria-label="Go back to Choose Subscription Plan">
+            <span className="step-number"><i className="bi bi-check-lg" aria-hidden="true" /></span>
             <div><strong>Choose Subscription Plan</strong><p>Select a plan for your merchant.</p></div>
           </button>
           <div className="subscription-step active">
@@ -1892,8 +1892,8 @@ function PaymentScreen({
       </div>
       <div className="payment-layout">
         <aside className="subscription-stepper payment-stepper" aria-label="Subscription plan change progress">
-          <button type="button" className="subscription-step is-navigable" onClick={onChoosePlan} aria-label="Go back to Choose Subscription Plan"><span className="step-number">1</span><div><strong>Choose Subscription Plan</strong><p>Select a plan for your merchant.</p></div></button>
-          <button type="button" className="subscription-step is-navigable" onClick={onBack} aria-label="Go back to Confirm Plan Change"><span className="step-number">2</span><div><strong>Confirm Plan Change</strong><p>Review the plan details.</p></div></button>
+          <button type="button" className="subscription-step completed is-navigable" onClick={onChoosePlan} aria-label="Go back to Choose Subscription Plan"><span className="step-number"><i className="bi bi-check-lg" aria-hidden="true" /></span><div><strong>Choose Subscription Plan</strong><p>Select a plan for your merchant.</p></div></button>
+          <button type="button" className="subscription-step completed is-navigable" onClick={onBack} aria-label="Go back to Confirm Plan Change"><span className="step-number"><i className="bi bi-check-lg" aria-hidden="true" /></span><div><strong>Confirm Plan Change</strong><p>Review the plan details.</p></div></button>
           <div className="subscription-step active"><span className="step-number">3</span><div><strong>Payment</strong><p>Complete the payment.</p></div></div>
           <div className="subscription-step"><span className="step-number">4</span><div><strong>Confirmation</strong><p>Plan updated successfully.</p></div></div>
         </aside>
@@ -2202,6 +2202,12 @@ function PaymentSuccess({
 
   onBack,
 
+  onChoosePlan,
+
+  onConfirm,
+
+  onPayment,
+
 }) {
 
   const next = plans.find((plan) => planKey(plan) === selectedPlan) || {};
@@ -2209,22 +2215,22 @@ function PaymentSuccess({
   return (
     <section className="subscription-flow-page success-page success-page-redesign">
       <div className="success-back-strip">
-        <PageBack label="Back to Payment" onClick={() => {}} />
+          <PageBack label="Back to Payment" onClick={onPayment} />
       </div>
       <div className="success-layout">
         <aside className="subscription-stepper success-stepper" aria-label="Subscription plan change progress">
-          <div className="subscription-step">
-            <span className="step-number">1</span>
+          <button type="button" className="subscription-step completed is-navigable" onClick={onChoosePlan} aria-label="Go back to Choose Subscription Plan">
+            <span className="step-number"><i className="bi bi-check-lg" aria-hidden="true" /></span>
             <div><strong>Choose Subscription Plan</strong><p>Select a plan for your merchant.</p></div>
-          </div>
-          <div className="subscription-step">
-            <span className="step-number">2</span>
+          </button>
+          <button type="button" className="subscription-step completed is-navigable" onClick={onConfirm} aria-label="Go back to Confirm Plan Change">
+            <span className="step-number"><i className="bi bi-check-lg" aria-hidden="true" /></span>
             <div><strong>Confirm Plan Change</strong><p>Review the plan details.</p></div>
-          </div>
-          <div className="subscription-step">
-            <span className="step-number">3</span>
+          </button>
+          <button type="button" className="subscription-step completed is-navigable" onClick={onPayment} aria-label="Go back to Payment">
+            <span className="step-number"><i className="bi bi-check-lg" aria-hidden="true" /></span>
             <div><strong>Payment</strong><p>Complete the payment.</p></div>
-          </div>
+          </button>
           <div className="subscription-step active">
             <span className="step-number">4</span>
             <div><strong>Confirmation</strong><p>Plan updated successfully.</p></div>
@@ -3253,6 +3259,12 @@ export default function MerchantSubscriptions() {
         billingCycle={billingCycle}
 
         onBack={() => setScreen("details")}
+
+        onChoosePlan={() => setScreen("choose")}
+
+        onConfirm={() => setScreen("confirm")}
+
+        onPayment={() => setScreen("payment")}
 
       />
 

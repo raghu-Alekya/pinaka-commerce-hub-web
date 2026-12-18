@@ -1191,9 +1191,10 @@ input {
 }
 
 .order-detail-block h2 {
-    margin: 0 0 14px;
-    color: #273650;
-    font-size: 15px;
+    margin: 0px;
+    color: #10264d;
+    font-size: 16px;
+    font-weight: 600;
 }
 
 .order-detail-block h3 {

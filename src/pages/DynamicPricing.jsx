@@ -7,7 +7,7 @@ import ListActions from "../components/ListActions";
 import StatusBadge from "../components/StatusBadge";
 import DeleteConfirmationDialog from "../components/DeleteConfirmationDialog";
 import BentoDetailModal from "../components/BentoDetailModal";
-import {BackButton, PrimaryButton, SecondaryButton } from "../components/Buttons";
+import { BackButton, PrimaryButton, SecondaryButton } from "../components/Buttons";
 import FiltersBar from "../components/FiltersBar";
 import Pagination from "../components/Pagination";
 import FilterDropdown from "../components/FilterDropdown";
@@ -288,12 +288,13 @@ function DynamicPricing({ storeId: storeIdProp, store, embedded = false }) {
   const viewingSections = viewingRule ? [
     {
       title: "Configuration",
+      className: "dynamic-pricing-configuration",
       fields: [
         { label: "Target type", value: viewingRule.targetType === "category" ? "Category" : "Product" },
         { label: "Schedule", value: viewingRule.scheduleType === "date" ? "Date range based" : "Day wise" },
-        { label: "Status", value: pricingStatus(viewingRule), render: (value) => <StatusBadge status={value} /> },
-        { label: "Created at", value: viewingRule.createdAt, render: (value) => <PricingTimestamp value={value} /> },
-        { label: "Updated at", value: viewingRule.updatedAt, render: (value) => <PricingTimestamp value={value} /> },
+        { label: "Created at", value: viewingRule.createdAt, render: value => <PricingTimestamp value={value} /> },
+        { label: "Updated at", value: viewingRule.updatedAt, render: value => <PricingTimestamp value={value} /> },
+        { label: "Status", value: pricingStatus(viewingRule), render: value => value },
       ],
     },
     {
@@ -403,6 +404,7 @@ function DynamicPricing({ storeId: storeIdProp, store, embedded = false }) {
         icon: "bi-graph-up-arrow",
       } : null}
       layout="bento-2"
+      containerClassName="dynamic-pricing-details-modal"
       sections={viewingSections}
     />
   </div>;
