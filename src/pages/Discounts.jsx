@@ -9,6 +9,7 @@ import ListActions from "../components/ListActions";
 import { BackButton, PrimaryButton, SecondaryButton } from "../components/Buttons";
 import { CalendarField } from "../components/CustomDateRange";
 import MoneyInput from "../components/MoneyInput";
+import { formatMoneyInputValue } from "../utils/moneyInput";
 import { buildDiscountPayload, catalogProductId, catalogProductIds, catalogProductNames, storedProductId, validateDiscountForm } from "./discountForm";
 import { normalizeCatalog, normalizeProduct, productsApi } from "../api/products";
 import { formatCurrency } from "../utils/currency";
@@ -599,7 +600,7 @@ export default function Discounts({ embedded = false, storeId: storeIdProp, stor
                     <small>{catalogError || "Search products in this store to see their prices and configure a discount."}</small>
                   </div>}
                   {form.product && <label className="coupon-form-field"><span>Product price</span>
-                    <input value={selectedProductPrice === "" ? "Price unavailable" : selectedProductPrice} disabled readOnly aria-label="Product price" />
+                    <input value={selectedProductPrice === "" ? "Price unavailable" : (formatMoneyInputValue(selectedProductPrice, false) || selectedProductPrice)} disabled readOnly aria-label="Product price" />
                   </label>}
                   {(orderLevel || form.product) && <>
                   <label className="coupon-form-field"><span className="discount-field-label">Discount type <span className="discount-required text-red-500" data-tooltip="Required" aria-label="Required">*</span></span>

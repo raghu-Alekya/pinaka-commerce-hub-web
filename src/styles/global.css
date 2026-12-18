@@ -48,15 +48,17 @@ select {
     font: inherit;
 }
 
-input.money-input::-webkit-outer-spin-button,
-input.money-input::-webkit-inner-spin-button {
-    -webkit-appearance: none;
-    margin: 0;
+input[type="number"]::-webkit-outer-spin-button,
+input[type="number"]::-webkit-inner-spin-button {
+    -webkit-appearance: none !important;
+    appearance: none !important;
+    display: none !important;
+    margin: 0 !important;
 }
 
-input.money-input[type="number"] {
-    -moz-appearance: textfield;
-    appearance: textfield;
+input[type="number"] {
+    -moz-appearance: textfield !important;
+    appearance: textfield !important;
 }
 
 input.money-input::placeholder {
