@@ -1425,25 +1425,14 @@ export default function Vendors({
       </form>
   );
 
-  const standaloneFormActions = (
+  const standaloneFormActions = viewingId === null ? (
     <div className="vendors-form-actions">
-      {formOnly ? (
-        <SecondaryButton type="button" onClick={onCancel || resetForm} disabled={saving}>Cancel</SecondaryButton>
-      ) : (
-        <SecondaryButton type="button" onClick={onCancel || resetForm} disabled={saving}>Cancel</SecondaryButton>
-      )}
-
-      {formOnly ? (
-        <PrimaryButton type="submit" form="vendor-form" disabled={saving || viewingId !== null || (editingId !== null && !isEditDirty)}>
-          {saving ? <><i className="bi bi-arrow-repeat vendors-loading-icon" />{editingId !== null ? "Saving..." : "Creating..."}</> : (editingId !== null ? "Save Changes" : "Save Vendor")}
-        </PrimaryButton>
-      ) : (
-        <PrimaryButton type="submit" form="vendor-form" disabled={saving || viewingId !== null || (editingId !== null && !isEditDirty)}>
-          {saving ? <><i className="bi bi-arrow-repeat vendors-loading-icon" />{editingId !== null ? "Saving..." : "Creating..."}</> : (editingId !== null ? "Save Changes" : "Save Vendor")}
-        </PrimaryButton>
-      )}
+      <SecondaryButton type="button" onClick={onCancel || resetForm} disabled={saving}>Cancel</SecondaryButton>
+      <PrimaryButton type="submit" form="vendor-form" disabled={saving || (editingId !== null && !isEditDirty)}>
+        {saving ? <><i className="bi bi-arrow-repeat vendors-loading-icon" />{editingId !== null ? "Saving..." : "Creating..."}</> : (editingId !== null ? "Save Changes" : "Save Vendor")}
+      </PrimaryButton>
     </div>
-  );
+  ) : null;
 
   const activeVendorCount = vendors.filter((vendor) => String(vendor.status || "").toLowerCase() === "active").length;
   const supplierCount = vendors.filter((vendor) => getVendorTypeLabel(vendor.vendorType) === "Supplier").length;

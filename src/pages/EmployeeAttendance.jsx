@@ -257,11 +257,7 @@ export function AttendanceDetails({ record, store, onBack }) {
             </div>
             <div>
               <dt>Status</dt>
-              <dd>
-                <span className={`ea-profile-status ${String(profile.status || "").trim().toLowerCase() === "inactive" ? "inactive" : "active"}`}>
-                  {profile.status || "—"}
-                </span>
-              </dd>
+              <dd>{profile.status || "—"}</dd>
             </div>
           </dl>
         </div>
@@ -269,7 +265,7 @@ export function AttendanceDetails({ record, store, onBack }) {
 
       <section className="ea-details-card">
         <h3>
-          <i className="bi bi-calendar3" /> Attendance Record –{" "}
+          Attendance Record –{" "}
           {displayDate(selectedRecord?.date || selectedRecord?.clockIn)} <span>({weekday})</span>
         </h3>
 

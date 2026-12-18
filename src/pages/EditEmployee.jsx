@@ -29,6 +29,8 @@ import {
   Trash2,
   CalendarDays,
   ChevronDown,
+  Eye,
+  EyeOff,
 
   ArrowLeft,
 
@@ -428,6 +430,8 @@ export default function EditEmployee({ employee: employeeProp, onBack: onBackPro
 
     username: employee.username || employee.employeeCode || employee.id || "",
 
+    password: "",
+
 
     status: String(employee.status || "INACTIVE").toUpperCase() === "ACTIVE" ? "Active" : "Inactive",
 
@@ -602,6 +606,8 @@ export default function EditEmployee({ employee: employeeProp, onBack: onBackPro
 
 
   const [errors, setErrors] = useState({});
+
+  const [showPassword, setShowPassword] = useState(false);
 
 
 
@@ -812,6 +818,22 @@ export default function EditEmployee({ employee: employeeProp, onBack: onBackPro
 
 
 
+      case "password":
+
+        if (!trimmed) return "";
+
+        if (trimmed.length < 8) return "Password must be at least 8 characters.";
+
+        if (trimmed.length > 64) return "Password cannot exceed 64 characters.";
+
+        if (!/[A-Z]/.test(trimmed) || !/[a-z]/.test(trimmed) || !/\d/.test(trimmed) || !/[^A-Za-z0-9]/.test(trimmed)) {
+          return "Password must contain uppercase, lowercase, number and special character.";
+        }
+
+        return "";
+
+
+
       case "status":
 
         return ["Active", "Inactive"].includes(value) ? "" : "Select Active or Inactive.";
@@ -893,6 +915,14 @@ export default function EditEmployee({ employee: employeeProp, onBack: onBackPro
       const error = validateField("employeeLoginPin", formData.employeeLoginPin);
 
       if (error) nextErrors.employeeLoginPin = error;
+
+    }
+
+    if (formData.password) {
+
+      const error = validateField("password", formData.password);
+
+      if (error) nextErrors.password = error;
 
     }
 
@@ -1801,6 +1831,44 @@ export default function EditEmployee({ employee: employeeProp, onBack: onBackPro
                   error={errors.username}
 
                 />
+
+
+
+                <div className="employee-field">
+
+                  <label>Temporary Password</label>
+
+                  <div className="password-input">
+
+                    <input
+
+                      type={showPassword ? "text" : "password"}
+
+                      name="password"
+
+                      placeholder="Enter new temporary password"
+
+                      value={formData.password}
+
+                      onChange={handleChange}
+
+                      autoComplete="new-password"
+
+                      className={errors.password ? "field-invalid" : ""}
+
+                    />
+
+                    <button type="button" onClick={() => setShowPassword((visible) => !visible)} aria-label={showPassword ? "Hide temporary password" : "Show temporary password"}>
+
+                      {showPassword ? <EyeOff size={17} /> : <Eye size={17} />}
+
+                    </button>
+
+                  </div>
+
+                  {errors.password && <span className="field-error">{errors.password}</span>}
+
+                </div>
 
 
 

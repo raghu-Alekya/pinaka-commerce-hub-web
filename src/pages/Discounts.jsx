@@ -7,6 +7,7 @@ import Pagination from "../components/Pagination";
 import DeleteConfirmationDialog from "../components/DeleteConfirmationDialog";
 import ListActions from "../components/ListActions";
 import { BackButton, PrimaryButton, SecondaryButton } from "../components/Buttons";
+import StatusBadge from "../components/StatusBadge";
 import { CalendarField } from "../components/CustomDateRange";
 import MoneyInput from "../components/MoneyInput";
 import { formatMoneyInputValue } from "../utils/moneyInput";
@@ -182,6 +183,7 @@ export default function Discounts({ embedded = false, storeId: storeIdProp, stor
   const [form, setForm] = useState(emptyForm());
   const [formError, setFormError] = useState("");
   const [notice, setNotice] = useState("");
+  const [viewTarget, setViewTarget] = useState(null);
   const [deleteTarget, setDeleteTarget] = useState(null);
   const [deleteError, setDeleteError] = useState("");
   const [deleting, setDeleting] = useState(false);
@@ -569,6 +571,78 @@ export default function Discounts({ embedded = false, storeId: storeIdProp, stor
     && Number(form.amount) >= numericDiscountProductPrice;
   const amountPriceUnavailable = form.type === "mix_match" && form.discount_type !== "percent"
     && form.amount !== "" && selectedDiscountedProducts.length > 0 && !Number.isFinite(numericDiscountProductPrice);
+  const discountViewSections = viewTarget ? [
+    {
+      title: "Discount details",
+      fields: [
+        { key: "code", label: "Discount code" },
+        { key: "type", label: "Category", render: value => typeLabel(value) },
+        { key: "discount_type", label: "Discount type", render: (value, discount) => typeOptions[discount.type]?.find(([id]) => id === value)?.[1] || value || "—" },
+        { key: "amount", label: "Discount amount", render: (_value, discount) => amountLabel(discount, store?.currency, store?.currencySymbol) },
+        { key: "status", label: "Status", status: true },
+      ],
+    },
+    {
+      title: "Applies to",
+      fields: [
+        { key: "product", label: orderLevel ? "Discount scope" : "Trigger product", render: value => orderLevel ? "Entire order" : value },
+        ...(!orderLevel && viewTarget.type === "mix_match" ? [{ key: "discounted_products", label: "Discounted products" }] : []),
+        ...(viewTarget.type === "multipack" ? [{ key: "qty", label: "Pack quantity" }] : []),
+        ...(!orderLevel ? [
+          { key: "minimum_amount", label: "Minimum order amount", render: value => value ? formatCurrency(value, store?.currency, store?.currencySymbol) : "—" },
+          { key: "maximum_amount", label: "Maximum order amount", render: value => value ? formatCurrency(value, store?.currency, store?.currencySymbol) : "—" },
+          { key: "min_qty", label: "Minimum quantity" },
+          { key: "max_qty", label: "Maximum quantity" },
+          { key: "pinaka_discount_auto_apply", label: "Automatic application", render: (_value, discount) => [true, 1, "1", "yes", "true"].includes(discount.pinaka_discount_auto_apply ?? discount.auto_apply) ? "Yes" : "No" },
+        ] : []),
+      ],
+    },
+    {
+      title: "Usage and schedule",
+      fields: [
+        { key: "usage_count", label: "Times used", render: (_value, discount) => discount.usage_count ?? discount.usageCount ?? 0 },
+        { key: "usage_limit", label: "Usage limit", render: value => Number(value) > 0 ? value : "Unlimited" },
+        { key: "date_starts", label: "Start date", render: formatSystemDate },
+        { key: "date_expires", label: "Expiry date", render: formatSystemDate },
+      ],
+    },
+  ] : [];
+
+  if (viewTarget) {
+    const viewData = { ...viewTarget, status: discountStatus(viewTarget) };
+    return (
+      <div className={`device-view-page read-only-details-page discount-view-page ${embedded ? "discounts-embedded" : ""}`}>
+        <header className="device-view-header discount-view-heading">
+          <div>
+            <h1>{viewTarget.code}</h1>
+            <p>{typeLabel(viewTarget.type)}</p>
+          </div>
+          <div className="discount-view-heading-actions">
+            <span className={`discount-view-status ${viewData.status.toLowerCase()}`}><i className="bi bi-circle-fill" aria-hidden="true" />{viewData.status}</span>
+            <BackButton type="button" className="order-detail-back-button" onClick={() => setViewTarget(null)}>Back</BackButton>
+          </div>
+        </header>
+        {discountViewSections.map(section => (
+          <section className="device-view-card discount-view-section-card" key={section.title}>
+            <header className="discount-view-section-header">
+              <span className="discount-view-section-icon"><i className={`bi ${section.title === "Discount details" ? "bi-card-list" : section.title === "Applies to" ? "bi-box-seam" : "bi-calendar-week"}`} aria-hidden="true" /></span>
+              <h2>{section.title}</h2>
+            </header>
+            <div className="discount-view-grid">
+              {section.fields.map(field => {
+                const value = field.render ? field.render(viewData[field.key], viewData) : viewData[field.key];
+                const display = value == null || value === "" ? "—" : Array.isArray(value) ? (value.length ? value.join(", ") : "—") : typeof value === "boolean" ? (value ? "Yes" : "No") : typeof value === "object" ? JSON.stringify(value) : String(value);
+                return <div className="discount-view-field" key={field.key}>
+                  <label>{field.label}</label>
+                  <div className="discount-view-value">{display}</div>
+                </div>;
+              })}
+            </div>
+          </section>
+        ))}
+      </div>
+    );
+  }
 
   if (mode) {
     return (
@@ -578,7 +652,6 @@ export default function Discounts({ embedded = false, storeId: storeIdProp, stor
             <h1>{mode === "edit" ? "Edit discount" : "Create discount"}</h1>
             <p>{orderLevel ? "Order-level discount settings" : `${typeLabel(form.type)} settings`}</p>
           </div>
-          <BackButton onClick={closeEditor}>Back to Discounts</BackButton>
         </div>
         <form className="discount-editor-layout" onSubmit={saveDiscount} autoComplete="off">
           <div className="discount-editor-main">
@@ -636,7 +709,7 @@ export default function Discounts({ embedded = false, storeId: storeIdProp, stor
                     <input type="number" min="1" step="1" value={form.qty} onChange={(event) => updateForm("qty", event.target.value)} placeholder="e.g. 3" required />
                   </label>}
                   <div className="coupon-form-field"><span>Start date</span>
-                    <CalendarField label="Start date" value={form.date_starts} min={mode === "create" ? todayIso() : undefined} max={form.date_expires || undefined} showLabel={false} allowManualEntry openBeside="right" onChange={(value) => updateForm("date_starts", value)} />
+                    <CalendarField label="Start date" value={form.date_starts} min={mode === "create" ? todayIso() : undefined} showLabel={false} allowManualEntry openBeside="right" onChange={(value) => updateForm("date_starts", value)} />
                   </div>
                   <div className="coupon-form-field"><span>Expiry date</span>
                     <CalendarField label="Expiry date" value={form.date_expires} min={mode === "create" ? (form.date_starts && form.date_starts >= todayIso() ? form.date_starts : todayIso()) : (form.date_starts || undefined)} showLabel={false} allowManualEntry openBeside="left" onChange={(value) => updateForm("date_expires", value)} />
@@ -724,7 +797,7 @@ export default function Discounts({ embedded = false, storeId: storeIdProp, stor
               ) : visibleDiscounts.length ? visibleDiscounts.map((discount) => (
                 <tr key={`${discount.type}-${discount.id}`}>
                   <td><div className="discount-name-cell"><span>{discount.code}</span><small>{typeLabel(discount.type)}</small></div></td>
-                  <td><span className="discount-type-pill">{discount.type || "—"}</span></td>
+                  <td><StatusBadge status="active" className="discount-type-pill">{discount.type || "—"}</StatusBadge></td>
                   <td><strong className="discount-amount">{amountLabel(discount, store?.currency, store?.currencySymbol)}</strong></td>
                   <td><span className="discount-product-cell">{orderLevel ? "Entire order" : `${discount.product}${discount.type === "mix_match" && discount.discounted_products ? ` → ${discount.discounted_products}` : ""}${discount.type === "multipack" ? ` · ${discount.qty} items` : ""}`}</span></td>
                   <td>{(() => {
@@ -738,9 +811,11 @@ export default function Discounts({ embedded = false, storeId: storeIdProp, stor
                   <td>{formatSystemDate(discount.date_expires)}</td>
                   <td className="coupon-row-actions">
                     <ListActions
+                      onView={() => setViewTarget(discount)}
                       onEdit={() => openEdit(discount)}
                       onDelete={() => { setDeleteError(""); setDeleteTarget(discount); }}
                       editDisabled={orderLevel && discount.type !== "auto"}
+                      viewLabel={`View ${discount.code}`}
                       editLabel={`Edit ${discount.code}`}
                       deleteLabel={`Delete ${discount.code}`}
                     />

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import ListActions from "../components/ListActions";
-import { BackButton, PrimaryButton } from "../components/Buttons";
+import { BackButton, PrimaryButton, SecondaryButton } from "../components/Buttons";
 import DeleteConfirmationDialog from "../components/DeleteConfirmationDialog";
 import StoreTaxonomy from "./StoreTaxonomy";
 import "../styles/store-attributes.css";
@@ -105,7 +105,7 @@ function ConfigureAttributeTerms({ attribute, loadingTerms, onClose, onAddItem, 
       <form className="configure-attribute-add-form" onSubmit={submit}><label htmlFor="attribute-item-name">Item name</label><div><input id="attribute-item-name" value={itemName} onChange={(event) => setItemName(event.target.value)} placeholder="Enter item name" /><PrimaryButton type="submit" disabled={!itemName.trim() || saving}>{saving ? "Adding…" : "Add item"}</PrimaryButton></div></form>
       {error && <div className="configure-attribute-error" role="alert">{error}</div>}
       <div className="configure-attribute-items"><h4>Configured items <span>{terms.length}</span></h4>{loadingTerms ? <p className="configure-attribute-empty">Loading configured items…</p> : terms.length ? <ul>{terms.map((term, index) => <li className="configure-attribute-term-row" key={term.id || `${term.name}-${index}`}>
-        {editingTermId === term.id ? <form className="configure-attribute-term-edit" onSubmit={(event) => { event.preventDefault(); saveEdit(term); }}><input aria-label={`Edit ${term.name}`} value={editingName} onChange={(event) => setEditingName(event.target.value)} autoFocus /><button type="submit" disabled={!editingName.trim() || busyTermId === term.id}>{busyTermId === term.id ? "Saving…" : "Save"}</button><button type="button" onClick={() => { setEditingTermId(null); setEditingName(""); }} disabled={busyTermId === term.id}>Cancel</button></form> : <><span>{term.name || term.value || String(term)}</span><ListActions
+        {editingTermId === term.id ? <form className="configure-attribute-term-edit" onSubmit={(event) => { event.preventDefault(); saveEdit(term); }}><input aria-label={`Edit ${term.name}`} value={editingName} onChange={(event) => setEditingName(event.target.value)} autoFocus /><PrimaryButton type="submit" disabled={!editingName.trim() || busyTermId === term.id}>{busyTermId === term.id ? "Saving…" : "Save"}</PrimaryButton><SecondaryButton type="button" onClick={() => { setEditingTermId(null); setEditingName(""); }} disabled={busyTermId === term.id}>Cancel</SecondaryButton></form> : <><span>{term.name || term.value || String(term)}</span><ListActions
           onEdit={() => { setEditingTermId(term.id); setEditingName(term.name || term.value || String(term)); setError(""); }}
           onDelete={() => deleteTerm(term)}
           editLabel={`Edit ${term.name || "term"}`}

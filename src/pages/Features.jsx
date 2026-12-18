@@ -401,6 +401,7 @@ const confirmDeleteFeature = async () => {
                 value={form.category || ""}
                 onChange={updateField}
                 aria-label="Feature Category"
+                maxMenuHeight={352}
                 className={`${formErrors.category ? "feature-input-error " : ""}${!form.category ? "feature-placeholder" : ""}`}
               >
                 <option value="" disabled hidden>Select category</option>

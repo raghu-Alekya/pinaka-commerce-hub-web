@@ -1,4 +1,8 @@
 .dynamic-pricing-page { min-width: 0; }
+.dynamic-pricing-details-modal .bento-grid-2 { grid-template-columns: minmax(0, 1fr) !important; }
+.dynamic-pricing-details-modal .dynamic-pricing-configuration { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+.dynamic-pricing-details-modal .dynamic-pricing-configuration > * { margin-top: 0 !important; }
+.dynamic-pricing-details-modal .dynamic-pricing-configuration > .bento-card-header { grid-column: 1 / -1; }
 .dynamic-pricing-page .dynamic-pricing-header { align-items: flex-start; }
 .dynamic-pricing-page .dynamic-pricing-form { 
    display: grid; 
