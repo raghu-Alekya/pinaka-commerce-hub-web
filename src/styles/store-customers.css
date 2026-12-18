@@ -970,3 +970,49 @@
         padding: 12px 0;
     }
 }
+
+.store-customer-detail-modal .bento-modal-body {
+    overflow-y: auto !important;
+    min-height: 0;
+}
+
+.store-customer-detail-modal .bento-grid {
+    flex-shrink: 0;
+}
+
+.store-customer-transactions {
+    min-width: 0;
+    flex-shrink: 0;
+}
+
+.store-customer-transactions h3 {
+    color: #334155;
+    font-size: 1rem;
+    font-weight: 700;
+    margin: 0 0 12px;
+}
+
+.store-customer-transactions-scroll {
+    overflow-x: auto;
+    border: 1px solid #dbe3ee;
+    border-radius: 8px;
+}
+
+.store-customer-transactions table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.8rem;
+    white-space: nowrap;
+}
+
+.store-customer-transactions th,
+.store-customer-transactions td {
+    padding: 10px 12px;
+    text-align: left;
+    border-bottom: 1px solid #e2e8f0;
+}
+
+.store-customer-transactions th {
+    background: #eef2ff;
+    color: #334155;
+}
