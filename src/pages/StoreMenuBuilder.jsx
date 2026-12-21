@@ -4,21 +4,27 @@ import { flattenMenuCategories, modifierData, modifierGroupsApi, modifiersApi, m
 import "../styles/store-menu.css";
 
 const platforms = [
+  "pos-dine-in",
+  "pos-takeaway",
+  "kiosk-dine-in",
+  "kiosk-takeaway",
   "dine-in",
   "takeaway",
-  "kiosk",
   "orderout",
   "online",
   "mobile"
 ];
 
 const labels = {
+  "pos-dine-in": "POS Dine-in",
+  "pos-takeaway": "POS Takeaway",
+  "kiosk-dine-in": "Kiosk Dine-in",
+  "kiosk-takeaway": "Kiosk Takeaway",
+  "dine-in": "Dine-in",
+  takeaway: "Takeaway",
   orderout: "OrderOut",
   pos: "POS",
-  kiosk: "Kiosk",
   online: "Online",
-  "dine-in": "DINE-IN",
-  takeaway: "TAKEAWAY",
   mobile: "Mobile"
 };
 
