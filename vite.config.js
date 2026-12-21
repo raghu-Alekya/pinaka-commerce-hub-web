@@ -7,7 +7,10 @@ export default defineConfig(({ mode }) => {
   const authProxyTarget = env.VITE_AUTH_PROXY_TARGET || proxyTarget;
   const localServices = env.VITE_LOCAL_SERVICES === "true";
  
-  const proxy = {};
+  const proxy = {
+    "^/connector/api/v1/stores/[^/]+/(customers|pay-later)(?:/|$)": { target: orderProxyTarget, changeOrigin: true, secure: false },
+    "^/api/v1/stores/[^/]+/(customers|pay-later)(?:/|$)": { target: orderProxyTarget, changeOrigin: true, secure: false },
+  };
 
   if (localServices) {
     const service = (port, rewrite = true) => ({

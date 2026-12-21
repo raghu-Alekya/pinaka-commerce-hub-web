@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { api } from "../api/http";
-import { normalizeCatalog, productsApi } from "../api/products";
+import { normalizeCatalog, normalizeProduct, productsApi } from "../api/products";
 import { getStoreCategories, readCategoryPayload } from "../api/categories";
 import { formatCurrency } from "../utils/currency";
 import ListActions from "../components/ListActions";
@@ -22,6 +22,82 @@ const days = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"
 const ruleHours = Array.from({ length: 12 }, (_, index) => String(index + 1).padStart(2, "0"));
 const ruleMinutes = Array.from({ length: 60 }, (_, index) => String(index).padStart(2, "0"));
 const pricingPath = (storeId) => `/api/v1/store/${encodeURIComponent(storeId)}/dynamic-pricing`;
+const isVariable = (product) => String(product?.type || "").toLowerCase() === "variable";
+const variationLabel = (variation) => {
+  const name = String(variation.name || "").trim();
+  if (name && name !== String(variation.sku || "")) return name;
+  const attributes = (Array.isArray(variation.attributes) ? variation.attributes : [])
+    .map((attribute) => typeof attribute === "object" ? [attribute.name, attribute.option ?? attribute.value].filter(Boolean).join(": ") : attribute)
+    .filter(Boolean).join(" / ");
+  return attributes || `Variation ${variation.id}`;
+};
+const variationRows = (response) => {
+  if (Array.isArray(response)) return response;
+  for (const key of ["variations", "products", "items", "records", "results", "data", "result", "payload"]) {
+    if (response?.[key] && typeof response[key] === "object") {
+      const rows = variationRows(response[key]);
+      if (rows.length) return rows;
+    }
+  }
+  return [];
+};
+const catalogVariations = (parent, products) => {
+  if (!parent?.id) return [];
+  const parentId = String(parent.id);
+  const children = products.filter((item) => item.parentId && String(item.parentId) === parentId);
+  const embedded = (Array.isArray(parent.variations) ? parent.variations : [])
+    .filter((item) => item && typeof item === "object").map((item) => normalizeProduct(item));
+  return mergeVariations([...children, ...embedded]);
+};
+const mergeVariations = (rows) => {
+  const byId = new Map();
+  rows.forEach((row) => {
+    if (!row || typeof row !== "object") return;
+    const item = normalizeProduct(row);
+    if (!item.id) return;
+    const key = String(item.id);
+    const price = item.salePrice || item.price || "";
+    if (!byId.has(key)) byId.set(key, { ...item, price });
+    else {
+      const existing = byId.get(key);
+      byId.set(key, { ...existing, name: existing.name || item.name,
+        attributes: existing.attributes?.length ? existing.attributes : item.attributes,
+        price: existing.price === "" ? price : existing.price });
+    }
+  });
+  return [...byId.values()];
+};
+const productDisplayNames = (products) => {
+  const names = new Map();
+  const parents = new Map();
+  const ids = (item) => [item.id, item.productId, item.product_id, item.productUuid, item.product_uuid, item.wordpressId, item.wordpress_id]
+    .filter((id) => id != null && id !== "").map(String);
+  const add = (item, name) => {
+    if (name) ids(item).forEach((id) => names.set(id, name));
+  };
+  products.forEach((item) => ids(item).forEach((id) => parents.set(id, item)));
+  const childName = (parent, child) => {
+    const name = String(child.name || "").trim();
+    const attributes = (Array.isArray(child.attributes) ? child.attributes : [])
+      .map((attribute) => typeof attribute === "string" ? attribute : attribute?.option ?? attribute?.value)
+      .filter(Boolean).join(" / ");
+    const label = name && name !== String(child.sku || "") ? name : attributes;
+    if (!label) return "";
+    const parentName = String(parent?.name || "").trim();
+    return parentName && !label.toLowerCase().startsWith(parentName.toLowerCase()) ? `${parentName} — ${label}` : label;
+  };
+  products.forEach((item) => {
+    const parent = item.parentId && parents.get(String(item.parentId));
+    if (parent && parent !== item) add(item, childName(parent, item));
+    else if (item.name && String(item.name) !== String(item.sku || "")) add(item, item.name);
+    (Array.isArray(item.variations) ? item.variations : []).forEach((raw) => {
+      if (!raw || typeof raw !== "object") return;
+      const child = normalizeProduct(raw);
+      add(child, childName(item, child));
+    });
+  });
+  return names;
+};
 const fromApi = (record, catalog) => {
   const targetType = record.product_id ? "product" : "category";
   const targetId = String(record.product_id || record.category_id || "");
@@ -131,8 +207,12 @@ function DynamicPricing({ storeId: storeIdProp, store, embedded = false }) {
   const [editingId, setEditingId] = useState(null);
   const [catalog, setCatalog] = useState({ categories: [] });
   const [productOptions, setProductOptions] = useState([]);
+  const [nameCatalog, setNameCatalog] = useState([]);
   const [targetSearch, setTargetSearch] = useState("");
   const [productLoading, setProductLoading] = useState(false);
+  const [variations, setVariations] = useState([]);
+  const [variationLoading, setVariationLoading] = useState(false);
+  const [variationError, setVariationError] = useState("");
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
   const [scheduleFilter, setScheduleFilter] = useState("all");
@@ -151,6 +231,16 @@ function DynamicPricing({ storeId: storeIdProp, store, embedded = false }) {
     const timeoutId = window.setTimeout(() => setNotice(""), 2000);
     return () => window.clearTimeout(timeoutId);
   }, [notice]);
+
+  useEffect(() => {
+    if (!storeId) return;
+    let active = true;
+    setNameCatalog([]);
+    productsApi.getAllCatalog(storeId).then((response) => {
+      if (active) setNameCatalog(normalizeCatalog(response).products);
+    }).catch(() => { /* Saved target names remain available if the catalog cannot be loaded. */ });
+    return () => { active = false; };
+  }, [storeId]);
 
   useEffect(() => {
     if (!storeId) return;
@@ -196,11 +286,75 @@ function DynamicPricing({ storeId: storeIdProp, store, embedded = false }) {
   const targets = useMemo(() => form.targetType === "product" ? productOptions : flattenCategories(catalog.categories), [catalog, form.targetType, productOptions]);
   const visibleTargets = useMemo(() => form.targetType === "product" ? targets : targets.filter((item) => item.name?.toLowerCase().includes(targetSearch.toLowerCase())).slice(0, 10), [form.targetType, targets, targetSearch]);
   const selectedTarget = targets.find((item) => String(item.id) === String(form.targetId)) || (form.targetId && form.targetName ? { id: form.targetId, name: form.targetName, price: form.targetPrice } : null);
+  const productId = form.productId || "";
+  const variableProduct = form.targetType === "product" && form.variableProduct;
+  const selectedProduct = productOptions.find((item) => String(item.id) === String(productId)) ||
+    (productId ? { id: productId, name: form.productName, price: form.productPrice } : selectedTarget);
+  const productChoices = useMemo(() => {
+    const ids = new Set(productOptions.map((item) => String(item.id)));
+    const options = productOptions.filter((item) => !item.parentId || String(item.parentId) === "0" || !ids.has(String(item.parentId)));
+    return selectedProduct && !options.some((item) => String(item.id) === String(selectedProduct.id)) ? [selectedProduct, ...options] : options;
+  }, [productOptions, selectedProduct]);
+  const variableIds = useMemo(() => new Set(productOptions.filter((item) => item.parentId && String(item.parentId) !== "0").map((item) => String(item.parentId))), [productOptions]);
+  const catalogOptions = useMemo(() => catalogVariations(
+    productOptions.find((item) => String(item.id) === String(productId)), productOptions
+  ), [productOptions, productId]);
+  const selectedVariation = variations.find((item) => String(item.id) === String(form.targetId));
+  useEffect(() => {
+    setVariations(catalogOptions);
+    setVariationError("");
+    setVariationLoading(false);
+    if (!editorOpen || !storeId || !variableProduct || !productId) return;
+    let active = true;
+    setVariationLoading(true);
+    productsApi.getVariations(storeId, productId).then((response) => {
+      if (!active) return;
+      setVariations(mergeVariations([...catalogOptions, ...variationRows(response)]));
+    }).catch((error) => {
+      if (active && !catalogOptions.length) setVariationError(error.message || "Unable to load product variations.");
+    }).finally(() => { if (active) setVariationLoading(false); });
+    return () => { active = false; };
+  }, [editorOpen, storeId, variableProduct, productId, catalogOptions]);
+
+  useEffect(() => {
+    if (!editingId || form.targetType !== "product" || !form.targetId) return;
+    let active = true;
+    const targetId = form.targetId;
+    productsApi.getProduct(storeId, targetId).then((response) => {
+      if (!active) return;
+      const raw = response?.product ?? response?.data?.product ?? response?.data ?? response;
+      if (!raw || typeof raw !== "object") return;
+      const product = normalizeProduct(raw);
+      const parentId = product.parentId;
+      if (parentId && String(parentId) !== String(targetId)) {
+        setForm((previous) => String(previous.targetId) !== String(targetId) ? previous : {
+          ...previous, productId: String(parentId), productName: raw.parent_name || previous.targetName,
+          variableProduct: true, targetPrice: product.salePrice || product.price || previous.targetPrice,
+        });
+        productsApi.getProduct(storeId, parentId).then((parentResponse) => {
+          if (!active) return;
+          const parent = parentResponse?.product ?? parentResponse?.data?.product ?? parentResponse?.data ?? parentResponse;
+          const name = normalizeProduct(parent).name;
+          if (name) setForm((previous) => String(previous.productId) === String(parentId) ? { ...previous, productName: name } : previous);
+        }).catch(() => {});
+      } else if (isVariable(product)) {
+        setForm((previous) => ({ ...previous, productId: String(product.id), productName: product.name, variableProduct: true, targetId: "", targetName: "", targetPrice: "" }));
+      }
+    }).catch(() => { /* Keep the saved target available if product details cannot be loaded. */ });
+    return () => { active = false; };
+  }, [editingId, storeId, form.targetType]);
+  const selectProduct = (item) => {
+    const variable = isVariable(item) || catalogVariations(item, productOptions).length > 0;
+    setForm((previous) => ({ ...previous, productId: String(item.id), productName: item.name, productPrice: item.price,
+      variableProduct: variable, targetId: variable ? "" : String(item.id), targetName: variable ? "" : item.name,
+      targetPrice: variable ? "" : item.salePrice || item.price || "" }));
+    setTargetSearch("");
+  };
   const startCreate = () => { setEditingId(null); setForm(blank()); setSearch(""); setTargetSearch(""); setNotice(""); };
   const startEdit = (item) => {
     const scheduleType = item.scheduleType || (item.dateRules?.length ? "date" : "type");
     setEditingId(item.id);
-    setForm({ ...item, scheduleType, typeRules: (item.typeRules?.length ? item.typeRules : scheduleType === "type" ? [newTypeRule()] : []).map((rule) => item.targetType === "category" ? { ...rule, priceType: "percentage", dynamicPrice: rule.priceType === "fixed" ? "" : rule.dynamicPrice } : rule), dateRules: (item.dateRules?.length ? item.dateRules : scheduleType === "date" ? [newDateRule()] : []).map((rule) => item.targetType === "category" ? { ...rule, priceType: "percentage", dynamicPrice: rule.priceType === "fixed" ? "" : rule.dynamicPrice } : rule) });
+    setForm({ ...item, ...(item.targetType === "product" ? { productId: item.targetId, productName: item.targetName, productPrice: item.targetPrice } : {}), scheduleType, typeRules: (item.typeRules?.length ? item.typeRules : scheduleType === "type" ? [newTypeRule()] : []).map((rule) => item.targetType === "category" ? { ...rule, priceType: "percentage", dynamicPrice: rule.priceType === "fixed" ? "" : rule.dynamicPrice } : rule), dateRules: (item.dateRules?.length ? item.dateRules : scheduleType === "date" ? [newDateRule()] : []).map((rule) => item.targetType === "category" ? { ...rule, priceType: "percentage", dynamicPrice: rule.priceType === "fixed" ? "" : rule.dynamicPrice } : rule) });
     setSearch(""); setTargetSearch(""); setNotice("");
   };
   const update = (key, value) => setForm((previous) => ({ ...previous, [key]: value }));
@@ -256,7 +410,10 @@ function DynamicPricing({ storeId: storeIdProp, store, embedded = false }) {
     setDeactivationError("");
     setDeactivationTarget(item);
   };
-  const filteredRules = rules.filter((item) => {
+  const displayNames = useMemo(() => productDisplayNames(nameCatalog), [nameCatalog]);
+  const displayRules = useMemo(() => rules.map((item) => item.targetType === "product" && displayNames.has(item.targetId)
+    ? { ...item, targetName: displayNames.get(item.targetId) } : item), [rules, displayNames]);
+  const filteredRules = displayRules.filter((item) => {
     const matchesSearch = `${item.targetName || ""} ${item.targetType || ""} ${item.scheduleType || ""}`.toLowerCase().includes(search.toLowerCase());
     const matchesStatus = statusFilter === "all" || pricingStatus(item).toLowerCase() === statusFilter;
     const matchesSchedule = scheduleFilter === "all" || (item.scheduleType || "type") === scheduleFilter;
@@ -318,11 +475,11 @@ function DynamicPricing({ storeId: storeIdProp, store, embedded = false }) {
       <form className="dynamic-pricing-form" onSubmit={save} autoComplete="off"><section className="dynamic-pricing-form-card dynamic-price-form">
            <div className="dynamic-pricing-field-grid">
         
-          <div className="dynamic-target-row"><label className="dynamic-pricing-field"><span>Dynamic price for <b>*</b></span><FilterDropdown aria-label="Dynamic price for" value={form.targetType} onChange={(e) => { const targetType = e.target.value; setForm((previous) => ({ ...previous, targetType, targetId: "", targetName: "", targetPrice: "", typeRules: previous.typeRules.map((rule) => targetType === "category" ? { ...rule, priceType: "percentage", dynamicPrice: rule.priceType === "fixed" ? "" : rule.dynamicPrice } : rule), dateRules: previous.dateRules.map((rule) => targetType === "category" ? { ...rule, priceType: "percentage", dynamicPrice: rule.priceType === "fixed" ? "" : rule.dynamicPrice } : rule) })); setTargetSearch(""); }}><option value="product">Product</option><option value="category">Category</option></FilterDropdown></label>
+          <div className="dynamic-target-row"><label className="dynamic-pricing-field"><span>Dynamic price for <b>*</b></span><FilterDropdown aria-label="Dynamic price for" value={form.targetType} onChange={(e) => { const targetType = e.target.value; setForm((previous) => ({ ...previous, targetType, targetId: "", targetName: "", targetPrice: "", productId: "", productName: "", productPrice: "", variableProduct: false, typeRules: previous.typeRules.map((rule) => targetType === "category" ? { ...rule, priceType: "percentage", dynamicPrice: rule.priceType === "fixed" ? "" : rule.dynamicPrice } : rule), dateRules: previous.dateRules.map((rule) => targetType === "category" ? { ...rule, priceType: "percentage", dynamicPrice: rule.priceType === "fixed" ? "" : rule.dynamicPrice } : rule) })); setTargetSearch(""); }}><option value="product">Product</option><option value="category">Category</option></FilterDropdown></label>
           <div className="dynamic-pricing-field"><span>{form.targetType === "product" ? "Select product" : "Select category"} <b>*</b></span>
             {form.targetType === "product" ? <FilterDropdown
               aria-label="Select product"
-              value={form.targetId}
+              value={productId || form.targetId}
               placeholder="Select product"
               searchable
               placement="below"
@@ -332,22 +489,32 @@ function DynamicPricing({ storeId: storeIdProp, store, embedded = false }) {
               onSearch={setTargetSearch}
               onChange={(event) => {
                 const item = targets.find((option) => String(option.id) === event.target.value);
-                if (item) setForm((previous) => ({ ...previous, targetId: String(item.id), targetName: item.name, targetPrice: item.price ?? "" }));
-                setTargetSearch("");
+                if (item) selectProduct(item);
               }}
             >
-              {(selectedTarget && !visibleTargets.some((item) => String(item.id) === String(selectedTarget.id)) ? [selectedTarget, ...visibleTargets] : visibleTargets).map((item) => <option key={item.id} value={String(item.id)}>{`${item.name}${item.price !== "" && item.price != null ? ` — ${price(item.price, currency, currencySymbol)}` : ""}`}</option>)}
+              {productChoices.map((item) => <option key={item.id} value={String(item.id)}>{`${item.name || "Product"}${isVariable(item) || item.variations?.length || variableIds.has(String(item.id)) ? " (Variable)" : item.price !== "" && item.price != null ? ` — ${price(item.price, currency, currencySymbol)}` : ""}`}</option>)}
             </FilterDropdown> : <TargetPicker type="category" selected={selectedTarget} options={visibleTargets} search={targetSearch} onSearch={setTargetSearch}
               onSelect={(item) => setForm((previous) => ({ ...previous, targetId: String(item.id), targetName: item.name, targetPrice: item.price ?? "" }))}
               currency={currency} symbol={currencySymbol} />}
             <small>{catalogError || (form.targetType === "product" ? "" : "Search categories. Showing up to 10 results.")}</small>
           </div>
+          {variableProduct && <div className="dynamic-pricing-field"><span>Select variation <b>*</b></span>
+            <FilterDropdown aria-label="Select variation" required value={form.targetId} placeholder="Select variation"
+              disabled={variationLoading || !variations.length}
+              onChange={(event) => {
+                const item = variations.find((variation) => String(variation.id) === event.target.value);
+                if (item) setForm((previous) => ({ ...previous, targetId: String(item.id), targetName: `${previous.productName || "Product"} — ${variationLabel(item)}`, targetPrice: item.price ?? "" }));
+              }}>
+              {variations.map((item) => <option key={item.id} value={String(item.id)}>{`${variationLabel(item)}${item.price !== "" && item.price != null ? ` — ${price(item.price, currency, currencySymbol)}` : ""}`}</option>)}
+            </FilterDropdown>
+              <small>{variationError || (variationLoading && !variations.length ? "Loading variations..." : !variations.length ? "No variations found for this product." : `${variations.length} variations available.`)}</small>
+          </div>}
           <label className="dynamic-pricing-field"><span>Pricing schedule <b>*</b></span><FilterDropdown aria-label="Pricing schedule" required value={form.scheduleType} onChange={(e) => selectSchedule(e.target.value)} placeholder="Choose a schedule type"><option value="type">Day wise (day of week)</option><option value="date">Date range based</option></FilterDropdown></label></div>
         </div>
-        {form.scheduleType === "type" && <RuleSection rows={form.typeRules} kind="typeRules" onChange={updateRule} onAdd={() => update("typeRules", [...form.typeRules, { ...newTypeRule(), priceType: form.targetType === "category" ? "percentage" : "fixed" }])} onRemove={(index) => update("typeRules", form.typeRules.filter((_, rowIndex) => index !== rowIndex))} currency={currency} symbol={currencySymbol} existingPrice={form.targetType === "product" ? selectedTarget?.price : undefined} targetType={form.targetType} />}
-        {form.scheduleType === "date" && <RuleSection rows={form.dateRules} kind="dateRules" onChange={updateRule} onAdd={() => update("dateRules", [...form.dateRules, { ...newDateRule(), priceType: form.targetType === "category" ? "percentage" : "fixed" }])} onRemove={(index) => update("dateRules", form.dateRules.filter((_, rowIndex) => index !== rowIndex))} currency={currency} symbol={currencySymbol} existingPrice={form.targetType === "product" ? selectedTarget?.price : undefined} targetType={form.targetType} />}
+        {form.scheduleType === "type" && <RuleSection rows={form.typeRules} kind="typeRules" onChange={updateRule} onAdd={() => update("typeRules", [...form.typeRules, { ...newTypeRule(), priceType: form.targetType === "category" ? "percentage" : "fixed" }])} onRemove={(index) => update("typeRules", form.typeRules.filter((_, rowIndex) => index !== rowIndex))} currency={currency} symbol={currencySymbol} existingPrice={form.targetType === "product" ? form.targetPrice : undefined} targetType={form.targetType} />}
+        {form.scheduleType === "date" && <RuleSection rows={form.dateRules} kind="dateRules" onChange={updateRule} onAdd={() => update("dateRules", [...form.dateRules, { ...newDateRule(), priceType: form.targetType === "category" ? "percentage" : "fixed" }])} onRemove={(index) => update("dateRules", form.dateRules.filter((_, rowIndex) => index !== rowIndex))} currency={currency} symbol={currencySymbol} existingPrice={form.targetType === "product" ? form.targetPrice : undefined} targetType={form.targetType} />}
       </section>
-      <div className="dynamic-pricing-form-actions"><SecondaryButton className="dynamic-pricing-cancel" onClick={startCreate}>Cancel</SecondaryButton><PrimaryButton className="dynamic-pricing-save" type="submit" disabled={!selectedTarget || busy}>{busy ? "Saving..." : "Save dynamic price"}</PrimaryButton></div>
+      <div className="dynamic-pricing-form-actions"><SecondaryButton className="dynamic-pricing-cancel" onClick={startCreate}>Cancel</SecondaryButton><PrimaryButton className="dynamic-pricing-save" type="submit" disabled={!selectedTarget || (variableProduct && (variationLoading || !selectedVariation)) || busy}>{busy ? "Saving..." : "Save dynamic price"}</PrimaryButton></div>
       </form>
     </div>;
   }
