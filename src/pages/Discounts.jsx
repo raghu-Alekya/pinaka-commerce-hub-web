@@ -795,7 +795,14 @@ export default function Discounts({ embedded = false, storeId: storeIdProp, stor
               ) : loadError ? (
                 <tr><td className="discount-table-empty" colSpan="8"><div className="products-table-empty-state"><span>Unable to load discounts</span></div></td></tr>
               ) : visibleDiscounts.length ? visibleDiscounts.map((discount) => (
-                <tr key={`${discount.type}-${discount.id}`}>
+                <tr
+                  key={`${discount.type}-${discount.id}`}
+                  style={{ cursor: "pointer" }}
+                  onClick={(event) => {
+                    if (event.target.closest('button, a, input, select, textarea, label, [role="button"], [contenteditable="true"]')) return;
+                    setViewTarget(discount);
+                  }}
+                >
                   <td><div className="discount-name-cell"><span>{discount.code}</span><small>{typeLabel(discount.type)}</small></div></td>
                   <td><StatusBadge status="active" className="discount-type-pill">{discount.type || "—"}</StatusBadge></td>
                   <td><strong className="discount-amount">{amountLabel(discount, store?.currency, store?.currencySymbol)}</strong></td>

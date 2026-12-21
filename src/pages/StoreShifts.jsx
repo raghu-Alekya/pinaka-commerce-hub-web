@@ -302,6 +302,13 @@ if (selectedShift) {
   </section>;
 }
 
+function ReadOnlyShiftField({ label, value, status }) {
+  return <label className={`sm-readonly-field${status ? ` is-${String(status).toLowerCase()}` : ""}`}>
+    <span>{label}</span>
+    <input type="text" value={value == null || value === "" ? "—" : String(value)} readOnly aria-label={label} />
+  </label>;
+}
+
 function ShiftDetails({ shift, store, employees = [], onBack }) {
   const money = (value) => formatCurrency(value, store?.currency, store?.currencySymbol);
   const restaurantStore = isRestaurantStore(store);
@@ -324,9 +331,9 @@ function ShiftDetails({ shift, store, employees = [], onBack }) {
   return <section className="sm-screen sm-detail-screen" aria-label="Shift details">
     <header className="sm-detail-heading"><div><h1>Shift Details</h1><p>View complete information for the selected shift.</p></div><BackButton onClick={onBack}>Back to Shift Management</BackButton></header>
     <section className="sm-detail-overview">
-      <div className="sm-info-block"><h2><i className="bi bi-clock" /> Shift Information</h2><dl><div><dt>Shift ID</dt><dd>{shift.id}</dd></div><div><dt>Title</dt><dd>{shift.title || "—"}</dd></div><div><dt>Shift Date</dt><dd>{dateLabel(shift.date)} {shift.date && `(${new Date(`${shift.date}T12:00:00`).toLocaleDateString("en-GB", { weekday: "long" })})`}</dd></div><div><dt>Status</dt><dd><span className={`sm-status ${shift.status.toLowerCase()}`}>{shift.status}</span></dd></div><div><dt>Duration</dt><dd>{shift.duration}</dd></div><div><dt>Store</dt><dd>{store?.name || store?.storeName || "—"}</dd></div></dl></div>
-      <div className="sm-info-block"><h2><i className="bi bi-person-circle" /> Opened By</h2><dl><div><dt>Employee</dt><dd>{shift.openedBy || "—"}{shift.openedCode ? ` (${shift.openedCode})` : ""}</dd></div><div><dt>Device</dt><dd>{shift.openDevice || "—"}</dd></div><div><dt>Open Time</dt><dd>{timeLabel(shift.openTime)}</dd></div><div><dt>Opening Balance</dt><dd>{money(shift.openingBalance)}</dd></div></dl></div>
-      <div className="sm-info-block"><h2><i className="bi bi-person-circle" /> Closed By</h2><dl><div><dt>Employee</dt><dd>{shift.closedBy ? `${shift.closedBy}${shift.closedCode ? ` (${shift.closedCode})` : ""}` : "—"}</dd></div><div><dt>Device</dt><dd>{shift.closeDevice || "—"}</dd></div><div><dt>Close Time</dt><dd>{timeLabel(shift.closeTime)}</dd></div><div><dt>Closing Balance</dt><dd>{money(shift.closingBalance)}</dd></div></dl></div>
+      <div className="sm-info-block"><h2><i className="bi bi-clock" /> Shift Information</h2><div className="sm-readonly-fields"><ReadOnlyShiftField label="Shift ID" value={shift.id} /><ReadOnlyShiftField label="Title" value={shift.title} /><ReadOnlyShiftField label="Shift Date" value={`${dateLabel(shift.date)} ${shift.date ? `(${new Date(`${shift.date}T12:00:00`).toLocaleDateString("en-GB", { weekday: "long" })})` : ""}`} /><ReadOnlyShiftField label="Status" value={shift.status} status={shift.status} /><ReadOnlyShiftField label="Duration" value={shift.duration} /><ReadOnlyShiftField label="Store" value={store?.name || store?.storeName} /></div></div>
+      <div className="sm-info-block"><h2><i className="bi bi-person-circle" /> Opened By</h2><div className="sm-readonly-fields"><ReadOnlyShiftField label="Employee" value={`${shift.openedBy || "—"}${shift.openedCode ? ` (${shift.openedCode})` : ""}`} /><ReadOnlyShiftField label="Device" value={shift.openDevice} /><ReadOnlyShiftField label="Open Time" value={timeLabel(shift.openTime)} /><ReadOnlyShiftField label="Opening Balance" value={money(shift.openingBalance)} /></div></div>
+      <div className="sm-info-block"><h2><i className="bi bi-person-circle" /> Closed By</h2><div className="sm-readonly-fields"><ReadOnlyShiftField label="Employee" value={shift.closedBy ? `${shift.closedBy}${shift.closedCode ? ` (${shift.closedCode})` : ""}` : "—"} /><ReadOnlyShiftField label="Device" value={shift.closeDevice} /><ReadOnlyShiftField label="Close Time" value={timeLabel(shift.closeTime)} /><ReadOnlyShiftField label="Closing Balance" value={money(shift.closingBalance)} /></div></div>
     </section>
     <section className="sm-detail-data-card"><div className={`sm-metric-grid ${restaurantStore ? "sm-metric-grid-restaurant" : ""}`}>{metrics.map(([label, value, icon]) => <div className="sm-metric" key={label}><span className="sm-metric-icon"><i className={`bi ${icon}`} aria-hidden="true" /></span><span className="sm-metric-copy"><span>{label}</span><strong>{value == null ? "—" : ["Total Orders", "Void Items", "Cancelled Orders", "Assigned Staff"].includes(label) ? count(value) : money(value)}</strong></span></div>)}</div>
       {restaurantStore && <div className="sm-restaurant-attendance">

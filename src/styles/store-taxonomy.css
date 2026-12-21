@@ -4,6 +4,10 @@
   gap: 12px;
 }
 
+.store-taxonomy-horizontal-details-modal .bento-structured-fields {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
 /* =========================================================
    HEADER
 ========================================================= */

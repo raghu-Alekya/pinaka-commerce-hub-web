@@ -559,32 +559,6 @@
   padding: 13px 18px;
 }
 
-.add-features-modal-actions button {
-  height: 34px;
-  padding: 0 15px;
-  border-radius: 6px;
-  font-size: 12px;
-  font-weight: 600;
-  cursor: pointer;
-}
-
-.add-features-cancel {
-  border: 1px solid #d4e2f5;
-  color: #3764a5;
-  background: #fff;
-}
-
-.add-features-confirm {
-  border: 0;
-  color: #fff;
-  background: #684ee3;
-}
-
-.add-features-confirm:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
-}
-
 @media (max-width: 700px) {
   .store-features-page {
     padding: 18px 16px;

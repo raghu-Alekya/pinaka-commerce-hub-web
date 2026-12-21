@@ -104,7 +104,6 @@ export default function TenderDetails() {
           className="tender-details-back"
           onClick={() => navigate("/tenders")}
           aria-label="Back to Tenders"
-          data-tooltip="Back to Tenders"
         />
 
         <div className="tender-details-heading">

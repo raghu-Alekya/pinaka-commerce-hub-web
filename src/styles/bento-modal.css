@@ -430,6 +430,10 @@ body:has(.sidebar-collapsed) .bento-modal-overlay,
   box-sizing: border-box;
 }
 
+.bento-structured-fields {
+  gap: 12px !important;
+}
+
 /* Field Label: block text-[10px] font-bold text-slate-400 uppercase tracking-wider */
 .bento-field-label {
   display: block;

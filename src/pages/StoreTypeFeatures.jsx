@@ -420,7 +420,6 @@ async function confirmDeleteFeature() {
           className="store-features-back"
           onClick={() => navigate("/store-types/new")}
           aria-label="Back to Store Types"
-          data-tooltip="Back to Store Types"
         />
 
         <div className="store-features-title">
@@ -648,7 +647,6 @@ async function confirmDeleteFeature() {
             <div className="add-features-modal-actions">
               <SecondaryButton
                 type="button"
-                className="add-features-cancel"
                 onClick={() => setShowAddModal(false)}
               >
                 Cancel
@@ -656,7 +654,6 @@ async function confirmDeleteFeature() {
 
               <PrimaryButton
                 type="button"
-                className="add-features-confirm"
                 onClick={addSelectedFeatures}
                 disabled={selectedFeatures.length === 0 || saving}
               >

@@ -387,8 +387,8 @@
 
 .merchant-stores-embedded .store-table th:nth-child(5),
 .merchant-stores-embedded .store-table td:nth-child(5) {
-    width: 13%;
-    min-width: 120px;
+    width: 17%;
+    min-width: 150px;
     white-space: nowrap;
 }
 

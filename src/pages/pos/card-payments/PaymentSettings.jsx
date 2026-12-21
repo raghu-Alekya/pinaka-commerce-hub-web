@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { PrimaryButton, SecondaryButton } from "../../../components/Buttons";
+import ListActions from "../../../components/ListActions";
 import { ApiError } from "../../../api/http";
 import { devicesApi } from "../../../api/devices";
 import { getStoreDeviceMappings } from "../../../api/storeDeviceMappings";
@@ -288,7 +289,7 @@ export function PaymentSettings() {
         </div>
         <div className="card-payment-provider-fields">
           {payment.provider === "Payroc" && <div className="card-payment-device-mapping">
-            <div className="card-payment-device-mapping-heading"><div><strong>Terminal device mapping</strong><span>Pair each card terminal Device ID with a device mapped to this store.</span></div><button type="button" className="card-payment-add-mapping" onClick={() => addDeviceMapping(payment.provider)}>＋ Add mapping</button></div>
+            <div className="card-payment-device-mapping-heading"><div><strong>Terminal device mapping</strong><span>Pair each card terminal Device ID with a device mapped to this store.</span></div><PrimaryButton className="card-payment-add-mapping" onClick={() => addDeviceMapping(payment.provider)}><i className="bi bi-plus-lg" aria-hidden="true" /> Add mapping</PrimaryButton></div>
             {payment.deviceMappings.length > 0 && <div className="card-payment-mapping-list">
               <div className="card-payment-mapping-columns"><span>Card terminal Device ID</span><span>Store device</span><span aria-hidden="true" /></div>
               {payment.deviceMappings.map((mapping, index) => <div className="card-payment-mapping-row" key={`${payment.provider}-${index}`}>
@@ -315,7 +316,7 @@ export function PaymentSettings() {
                     return <option key={device.id} value={device.id} disabled={assignedElsewhere}>{device.code ? `${device.code} · ` : ""}{device.name}{assignedElsewhere ? " · already assigned" : ""}</option>;
                   })}
                 </FilterDropdown>
-                <button type="button" className="card-payment-remove-mapping" onClick={() => removeDeviceMapping(payment.provider, index)} aria-label={`Remove mapping ${index + 1}`}><i className="bi bi-trash3" /></button>
+                <ListActions onDelete={() => removeDeviceMapping(payment.provider, index)} deleteLabel={`Remove mapping ${index + 1}`} />
               </div>)}
             </div>}
             {!storeDevices.length && !storeDevicesLoading && <p className="card-payment-device-empty">No devices are mapped to this store yet. Add devices in Device Mapping.</p>}

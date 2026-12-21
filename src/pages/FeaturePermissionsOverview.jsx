@@ -206,7 +206,6 @@ export default function FeaturePermissionsOverview() {
           className="fpo-back-button"
           onClick={goBack}
           aria-label="Back to Feature Permissions"
-          data-tooltip="Back to Feature Permissions"
         />
 
         <div className="fpo-heading">

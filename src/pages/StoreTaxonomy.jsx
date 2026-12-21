@@ -852,7 +852,7 @@ export default function StoreTaxonomy({
     return {
       icon: isCat ? "bi-folder2-open" : isTag ? "bi-tag" : "bi-sliders",
       title: selectedItem.name || (isCat ? "Category" : isTag ? "Tag" : "Attribute"),
-      status: selectedItem.status || "Active",
+      status: isTag || selectedItemType === "attribute" ? undefined : selectedItem.status || "Active",
       metricLabel: "TOTAL PRODUCTS",
       metricValue: String(selectedItem.productCount ?? 0),
     };
@@ -929,6 +929,7 @@ export default function StoreTaxonomy({
 
     return [
       { label: "ATTRIBUTE NAME", value: selectedItem.name },
+      { label: "STATUS", value: selectedItem.status || "Active", isStatus: true },
       { label: "SLUG", value: selectedItem.slug || "—", mono: true },
       { label: "PRODUCT COUNT", value: `${selectedItem.productCount ?? 0} products` },
       {
@@ -1744,7 +1745,7 @@ export default function StoreTaxonomy({
   return (
 
     <div
-      className={`store-categories-page ${
+      className={`store-categories-page ${activeTab === "tags" ? "store-tags-page" : ""} ${
         embedded
           ? "store-categories-embedded"
           : ""
@@ -1928,7 +1929,7 @@ export default function StoreTaxonomy({
             : ""
         }
         size="compact"
-        containerClassName="store-taxonomy-details-modal"
+        containerClassName={`store-taxonomy-details-modal${selectedItemType === "tag" || selectedItemType === "attribute" ? " store-taxonomy-horizontal-details-modal" : ""}`}
         hero={getCategoryHero()}
         fields={getCategoryFields()}
       />

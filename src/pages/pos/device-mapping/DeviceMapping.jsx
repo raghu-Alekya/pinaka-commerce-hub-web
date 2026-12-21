@@ -288,7 +288,6 @@ export function DeviceMapping({ onBack }) {
       hero={viewingDevice ? {
         icon: "bi-pc-display",
         title: viewingDevice.name || "Device",
-        status: viewingDevice.status || "Active",
         metricLabel: "DEVICE ID",
         metricValue: displayDeviceId(viewingDevice) || "-",
       } : null}
@@ -338,7 +337,6 @@ export function DeviceMapping({ onBack }) {
       hero={viewingDevice ? {
         icon: "bi-pc-display",
         title: viewingDevice.name || "Device",
-        status: viewingDevice.status || "Active",
         metricLabel: "DEVICE ID",
         metricValue: displayDeviceId(viewingDevice) || "-",
       } : null}

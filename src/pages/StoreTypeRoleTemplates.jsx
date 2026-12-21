@@ -276,7 +276,6 @@ async function confirmDeleteRole() {
     className="role-templates-back"
     onClick={() => navigate("/store-types/new")}
     aria-label="Back to Store Types"
-    data-tooltip="Back to Store Types"
   />
 
   <div className="role-templates-title">
@@ -488,7 +487,6 @@ async function confirmDeleteRole() {
             <div className="role-template-modal-actions">
               <SecondaryButton
                 type="button"
-                className="role-template-cancel-button"
                 onClick={() => setShowModal(false)}
                 disabled={savingRoles}
               >
@@ -497,7 +495,6 @@ async function confirmDeleteRole() {
 
               <PrimaryButton
                 type="button"
-                className="role-template-create-button"
                 onClick={addSelectedRoles}
                 disabled={selectedRoles.length === 0 || savingRoles}
               >

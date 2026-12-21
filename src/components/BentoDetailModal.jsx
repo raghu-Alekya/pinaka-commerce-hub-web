@@ -99,16 +99,6 @@ export default function BentoDetailModal({
     if (!statusStr) return "active";
     const s = String(statusStr).toLowerCase().replace(/[\s_-]+/g, "");
     if (
-      s.includes("active") ||
-      s.includes("operational") ||
-      s.includes("completed") ||
-      s.includes("verified") ||
-      s.includes("paid") ||
-      s.includes("instock")
-    ) {
-      return "active";
-    }
-    if (
       s.includes("inactive") ||
       s.includes("deactivated") ||
       s.includes("expired") ||
@@ -117,6 +107,16 @@ export default function BentoDetailModal({
       s.includes("outofstock")
     ) {
       return "inactive";
+    }
+    if (
+      s.includes("active") ||
+      s.includes("operational") ||
+      s.includes("completed") ||
+      s.includes("verified") ||
+      s.includes("paid") ||
+      s.includes("instock")
+    ) {
+      return "active";
     }
     if (s.includes("pending") || s.includes("created") || s.includes("lowstock")) {
       return "pending";
@@ -178,6 +178,7 @@ export default function BentoDetailModal({
     return (
       <div
         key={field.key || field.label || idx}
+        style={structured ? { marginBottom: "12px" } : undefined}
         className={
           structured
             ? `bento-field-card bg-slate-50/60 rounded-xl p-3 border border-slate-100 flex flex-col gap-1 ${
@@ -400,7 +401,7 @@ export default function BentoDetailModal({
 
           {/* Structured Background Cards for Compact Key-Values (Image 2) */}
           {(!sections || sections.length === 0) && fields && fields.length > 0 && (
-            <div className="bento-structured-fields grid grid-cols-2 gap-3">
+            <div className="bento-structured-fields grid grid-cols-2 gap-3" style={{ gap: "12px" }}>
               {fields.map((field, idx) => renderField(field, idx, true))}
             </div>
           )}

@@ -451,7 +451,6 @@ export default function MerchantStores({
                             <button
                               type="button"
                               className="store-name-cell store-name-link"
-                              data-tooltip={`View ${storeName}`}
                               onClick={(e) => {
                                 e.stopPropagation();
                                 handleStoreOverview(store);
@@ -494,6 +493,8 @@ export default function MerchantStores({
                           {/* ACTIONS */}
                           <td>
                             <ListActions
+                              onView={() => handleStoreOverview(store)}
+                              viewLabel={`View ${storeName}`}
                               onEdit={() => handleEdit(store)}
                               editLabel={`Edit ${storeName}`}
                               onActivate={

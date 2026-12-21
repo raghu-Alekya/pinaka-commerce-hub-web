@@ -3,6 +3,7 @@ import { uploadStoreMedia } from "../api/media";
 import { allocateId } from "../api/ids";
 import { useLocationOptions } from "../data/useLocationOptions";
 import { phoneDigitLimitForCountry, validatePhoneForCountry } from "../utils/phoneValidation";
+import { formatPhoneDisplay } from "../utils/formatPhoneDisplay";
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
@@ -4277,7 +4278,7 @@ export default function AddStore({ embeddedStep = null, readOnly = false, onEdit
                           `${employee.firstName || ""} ${employee.lastName || ""}`.trim()}
                       </td>
                       <td>{employee.employeeCode || employeeId}</td>
-                      <td>{employee.phone || "—"}</td>
+                      <td>{formatPhoneDisplay(employee.phone || employee.phoneNumber || employee.phone_number || employee.contactNo || employee.contact_no, employee.country || employee.address?.country || store.country) || "—"}</td>
                       <td>{employee.email || "—"}</td>
                       <td>
                         <FilterDropdown

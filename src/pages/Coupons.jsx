@@ -757,7 +757,6 @@ export default function Coupons({
                               icon: "bi-ticket-detailed",
                               title: selectedCoupon.code || "Coupon",
                               subtitle: selectedCoupon.type || "Store Discount",
-                              status: selectedCoupon.status || "Active",
                               metricLabel: "DISCOUNT VALUE",
                               metricValue: selectedCoupon.amount
                                   ? (String(selectedCoupon.type || "").toLowerCase().includes("percent")

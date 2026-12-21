@@ -929,8 +929,6 @@ const paginatedStoreTypes = filteredStoreTypes.slice(
                 <div
 
                   className="store-type-date-cell"
-
-                  data-tooltip={`${item.createdDate}, ${item.createdTime}`}
                 >
                   <strong>{item.createdDate}</strong>
                   <span>{item.createdTime}</span>
@@ -939,8 +937,6 @@ const paginatedStoreTypes = filteredStoreTypes.slice(
                 <div
 
                   className="store-type-date-cell"
-
-                  data-tooltip={`${item.updatedDate}, ${item.updatedTime}`}
                 >
                   <strong>{item.updatedDate}</strong>
                   <span>{item.updatedTime}</span>

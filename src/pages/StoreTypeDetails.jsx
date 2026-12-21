@@ -75,7 +75,6 @@ export default function StoreTypeDetails() {
     className="store-type-details-back"
     onClick={() => navigate("/store-types/new")}
     aria-label="Back to Store Types"
-    data-tooltip="Back to Store Types"
   />
 
   <div className="store-type-details-heading">

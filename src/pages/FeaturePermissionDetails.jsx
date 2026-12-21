@@ -236,7 +236,6 @@ const confirmDeletePermission = async () => {
             className="feature-detail-back"
             onClick={() => navigate("/features")}
             aria-label="Back to Features"
-            data-tooltip="Back to Features"
           />
 
           <div className="feature-detail-copy">
