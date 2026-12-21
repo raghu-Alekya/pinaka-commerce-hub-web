@@ -22,6 +22,7 @@ export const modifierData = (record) => record?.jsonData ?? record?.json_data ??
 
 export const menusApi = {
   list: (storeId) => api.get(`/stores/${encodeURIComponent(storeId)}/menus?include_all=true`),
+  deviceTypes: (storeId) => api.get(`${base(storeId, "menus")}/device-types`),
   save: (storeId, data) => api.post(`/stores/${encodeURIComponent(storeId)}/menus`, data),
   update: (storeId, menuId, data) => api.put(`/stores/${encodeURIComponent(storeId)}/menus/${encodeURIComponent(menuId)}`, data),
   menuCatalog: (storeId) => api.get(`/api/v1/stores/${encodeURIComponent(storeId)}/menu-catalog`),

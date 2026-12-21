@@ -140,9 +140,13 @@ const restaurantMenuChannels = [
 ];
 
 const menuTargetOptions = [
-    { id: "dine-in", label: "DINE-IN" },
-    { id: "takeaway", label: "TAKEAWAY" },
-    { id: "kiosk", label: "Kiosk" },
+    { id: "pos-dine-in", label: "POS Dine-in" },
+    { id: "pos-takeaway", label: "POS Takeaway" },
+    { id: "kiosk-dine-in", label: "Kiosk Dine-in" },
+    { id: "kiosk-takeaway", label: "Kiosk Takeaway" },
+    { id: "dine-in", label: "Dine-in" },
+    { id: "takeaway", label: "Takeaway" },
+    { id: "online", label: "Online" },
     { id: "orderout", label: "OrderOut" },
     { id: "website", label: "Website" },
     { id: "mobile", label: "Mobile" },
@@ -239,6 +243,7 @@ export default function Products({
     const [menuFullCategoryRows, setMenuFullCategoryRows] = useState([]);
     const [menuCategoriesLoading, setMenuCategoriesLoading] = useState(false);
     const [menuTargetChannels, setMenuTargetChannels] = useState([]);
+    const [mappedDeviceTypes, setMappedDeviceTypes] = useState([]);
     const [menuAssignments, setMenuAssignments] = useState({});
     const [menuCategoryAssignments, setMenuCategoryAssignments] = useState({});
     const [channelMenuDetails, setChannelMenuDetails] = useState({});
@@ -305,6 +310,9 @@ export default function Products({
         menusApi.list(store?.uuid || storeId)
             .then((rows) => { if (active) setSavedMenuRecords(Array.isArray(rows) ? rows : rows?.menus || []); })
             .catch((error) => { if (active) setLoadError(error.message || "Could not load saved menus."); });
+        menusApi.deviceTypes(store?.uuid || storeId)
+            .then((result) => { if (active) setMappedDeviceTypes(Array.isArray(result?.device_types) ? result.device_types : []); })
+            .catch(() => { if (active) setMappedDeviceTypes([]); });
         return () => { active = false; };
     }, [showMenuManagement, storeId, store?.uuid]);
     const publishSavedMenu = async (menuId) => {
@@ -542,18 +550,15 @@ export default function Products({
     const platforms = [
         ...new Set(
             menuTargetChannels
-                .map((channel) =>
-                    channel === "website" ? "online" : channel
-                )
+                .map((channel) => channel === "website" ? "online" : channel)
                 .filter((channel) =>
                     [
-                        "pos",
-                        "dine-in",
-                        "takeaway",
-                        "kiosk",
                         "orderout",
                         "online",
-                        "mobile"
+                        "dine-in",
+                        "takeaway",
+                        "mobile",
+                        "pos-dine-in", "pos-takeaway", "kiosk-dine-in", "kiosk-takeaway",
                     ].includes(channel)
                 )
         )
@@ -1451,7 +1456,7 @@ export default function Products({
                         <div className="restaurant-menu-create-fields">
                             <label>Menu name <b>*</b><input autoFocus required value={menuTypeName} onChange={(event) => { setMenuTypeName(event.target.value); setMenuFormError(""); }} placeholder="Enter menu name" maxLength={60} /></label>
                             <label className="restaurant-menu-description-field">Description<textarea value={menuDescription} onChange={(event) => setMenuDescription(event.target.value)} placeholder="Add a short description" maxLength={240} /></label>
-                            <div className="restaurant-menu-target-field"><span className="restaurant-menu-field-label">Show this menu on <b>*</b></span><details className="restaurant-menu-target-picker"><summary>{menuTargetChannels.length ? `${menuTargetChannels.length} destination${menuTargetChannels.length === 1 ? "" : "s"} selected` : "Select destinations"}</summary><div>{menuTargetOptions.map((option) => <label key={option.id}><input type="checkbox" checked={menuTargetChannels.includes(option.id)} disabled={Boolean(editingSavedMenuId)} onChange={(event) => setMenuTargetChannels((current) => event.target.checked ? [...current, option.id] : current.filter((item) => item !== option.id))} /><span>{option.label}</span></label>)}</div></details></div>
+                            <div className="restaurant-menu-target-field"><span className="restaurant-menu-field-label">Show this menu on <b>*</b></span><details className="restaurant-menu-target-picker"><summary>{menuTargetChannels.length ? `${menuTargetChannels.length} destination${menuTargetChannels.length === 1 ? "" : "s"} selected` : "Select destinations"}</summary><div>{menuTargetOptions.map((option) => <label key={option.id}><input type="checkbox" checked={menuTargetChannels.includes(option.id)} disabled={Boolean(editingSavedMenuId)} onChange={(event) => setMenuTargetChannels((current) => event.target.checked ? [...current, option.id] : current.filter((item) => item !== option.id))} /><span>{option.label}</span></label>)}</div></details>{mappedDeviceTypes.length > 0 && <small>Mapped device types: {mappedDeviceTypes.join(", ")}</small>}</div>
                         </div>
                     </section>
                     <section className="restaurant-menu-create-products" aria-label="Choose menu categories and products">
