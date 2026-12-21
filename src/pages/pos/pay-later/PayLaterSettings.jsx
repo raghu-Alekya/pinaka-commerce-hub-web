@@ -1,6 +1,6 @@
-import { useEffect } from "react";
-import { api, ApiError } from "../../../api/http";
-import { endpoints } from "../../../api/endpoints";
+import { useEffect, useState } from "react";
+import { ApiError } from "../../../api/http";
+import { loadStorePosConfiguration, saveStorePosConfiguration } from "../storePosConfiguration";
 import { ConfigHeader, ConfigSwitch, useConfigState, usePosSettings, useSaveAction } from "../shared";
 
 function readEnabled(response) {
@@ -18,6 +18,10 @@ function readEnabled(response) {
       return undefined;
     }
     if (!value || typeof value !== "object") return undefined;
+
+    if (typeof value.enabled === "boolean" && !value.name && !value.configurationName && !value.configuration_name) {
+      return value.enabled;
+    }
 
     if (String(value.name || "").toLowerCase() === "pay_later" && typeof value.enabled === "boolean") {
       return value.enabled;
@@ -53,23 +57,28 @@ function readEnabled(response) {
 export function PayLaterSettings() {
   const settings = usePosSettings();
   const [enabled, setEnabled] = useConfigState("payLaterEnabled", false);
+  const [loading, setLoading] = useState(Boolean(settings.storeId));
+  const [loadFailed, setLoadFailed] = useState(false);
 
   useEffect(() => {
     if (!settings.storeId) return undefined;
     let active = true;
-    api.get(endpoints.storePosConfigurationBootstrap(settings.storeId))
+    setLoading(true);
+    setLoadFailed(false);
+    loadStorePosConfiguration(settings.storeId, "pay_later")
       .then((record) => {
         if (!active || !record) return;
         setEnabled(readEnabled(record));
         settings.session.baseline = { ...settings.session.draft };
       })
       .catch((error) => {
-        const missingBootstrap = error instanceof ApiError &&
-          (error.status === 404 || /configuration\s+"?bootstrap"?\s+not found/i.test(error.message));
-        if (!missingBootstrap && active) {
+        const missingConfiguration = error instanceof ApiError && error.status === 404;
+        if (!missingConfiguration && active) {
+          setLoadFailed(true);
           alert(error?.message || "Unable to load Pay Later settings.");
         }
-      });
+      })
+      .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
   }, [settings.storeId]);
 
@@ -78,7 +87,8 @@ export function PayLaterSettings() {
       alert("Open Pay Later Settings from a store before saving.");
       return;
     }
-    await api.patch(endpoints.storePosConfigurationBootstrap(settings.storeId), { name: "pay_later", enabled });
+    if (loading || loadFailed) return;
+    await saveStorePosConfiguration(settings.storeId, "pay_later", { enabled });
     return true;
   });
 
@@ -87,12 +97,12 @@ export function PayLaterSettings() {
     <section className="pc-card functionality-settings-card">
    
       <div className="functionality-settings-list">
-        <ConfigSwitch label="Pay Later Enable" checked={enabled} onChange={setEnabled} />
+        <ConfigSwitch label="Pay Later Enable" checked={enabled} disabled={loading || loadFailed} onChange={setEnabled} />
       </div>
     </section>
     <div className="pos-form-actions">
       <button type="button" className="pc-button" onClick={() => settings.requestLeave(null)}>Cancel</button>
-      <button type="button" className="pc-button pc-primary" onClick={saveSettings}>Save Changes</button>
+      <button type="button" className="pc-button pc-primary" disabled={loading || loadFailed} onClick={saveSettings}>Save Changes</button>
     </div>
   </div>;
 }
