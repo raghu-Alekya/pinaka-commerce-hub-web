@@ -3,11 +3,31 @@ import react from "@vitejs/plugin-react";
  
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), "");
-  const proxyTarget = env.VITE_API_PROXY_TARGET || "https://pch.alektasolutions.com";
-  const authProxyTarget = env.VITE_AUTH_PROXY_TARGET || proxyTarget;
+  const proxyTarget = env.VITE_API_PROXY_TARGET?.replace(
+    "http://localhost:",
+    "http://127.0.0.1:",
+  );
+  const authProxyTarget =
+    env.VITE_AUTH_PROXY_TARGET?.replace(
+      "http://localhost:",
+      "http://127.0.0.1:",
+    ) || proxyTarget;
   const localServices = env.VITE_LOCAL_SERVICES === "true";
- 
-  const proxy = {};
+  const orderProxyTarget =
+    env.VITE_ORDER_API_PROXY_TARGET?.replace(
+      "http://localhost:",
+      "http://127.0.0.1:",
+    ) || "http://127.0.0.1:3002";
+  const posProxyTarget =
+    env.VITE_POS_API_PROXY_TARGET?.replace(
+      "http://localhost:",
+      "http://127.0.0.1:",
+    ) || "http://127.0.0.1:3007";
+
+  const proxy = {
+    "^/connector/api/v1/stores/[^/]+/(customers|pay-later)(?:/|$)": { target: orderProxyTarget, changeOrigin: true, secure: false },
+    "^/api/v1/stores/[^/]+/(customers|pay-later)(?:/|$)": { target: orderProxyTarget, changeOrigin: true, secure: false },
+  };
 
   if (localServices) {
     const service = (port, rewrite = true) => ({
