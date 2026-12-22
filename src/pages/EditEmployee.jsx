@@ -513,12 +513,17 @@ export default function EditEmployee({ employee: employeeProp, onBack: onBackPro
           employee.contactNumber,
         );
 
-        const savedPhoneCountryRecord = (internationalPhone
-          ? findPhoneCountry(internationalPhone, locationOptions.locationRecords, true)
-          : null) || savedCountryRecord;
+        // Only infer the phone country from a number when the API marks it as
+        // international with + or 00. Bare digits can be a national number and
+        // otherwise get misread as another country's calling code on each edit.
+        const savedPhoneCountryRecord = (internationalPhone && (/^\s*\+|^\s*00/.test(internationalPhone)
+          ? findPhoneCountry(internationalPhone, locationOptions.locationRecords)
+          : null)) || savedCountryRecord;
         const savedDialCode = String(savedPhoneCountryRecord?.phoneCode || "").replace(/\D/g, "");
 
         setPhoneCountryIso2(savedPhoneCountryRecord?.iso2?.toLowerCase() || "");
+        setPhoneDialCode(savedDialCode);
+        setPhoneCountryName(savedPhoneCountryRecord?.name || savedCountry || "");
         setProfileImage(savedEmployee.profileImageUrl || savedEmployee.profile_image_url || savedEmployee.profileImage || null);
 
         setFormData((current) => ({

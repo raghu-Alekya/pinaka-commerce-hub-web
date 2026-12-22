@@ -61,7 +61,7 @@ function ViewFields({ items }) {
 function ViewTable({ headings, rows }) {
   return rows.length ? <div className="table-wrapper"><table className="merchant-table"><thead><tr>{headings.map(title => <th key={title}>{title}</th>)}</tr></thead><tbody>{rows.map((row, index) => <tr key={index}>{row.map((cell, column) => <td key={column}>{readValue(cell)}</td>)}</tr>)}</tbody></table></div> : <p className="merchant-view-empty">No records provided.</p>;
 }
-function MerchantReadOnly({ merchantId, merchant, onBack, onSaveEmployee, onSaveDevice, masterVendors, vendorAssignments, onSaveVendorAssignments, vendorsLoading, vendorsError, masterTenders, tenderAssignments, onSaveTenderAssignments, tendersLoading, tendersError }) {
+function MerchantReadOnly({ merchantId, merchant, countryRecords = [], onBack, onSaveEmployee, onSaveDevice, masterVendors, vendorAssignments, onSaveVendorAssignments, vendorsLoading, vendorsError, masterTenders, tenderAssignments, onSaveTenderAssignments, tendersLoading, tendersError }) {
  const [editingEmployee, setEditingEmployee] = useState(null);
   const [addingEmployee, setAddingEmployee] = useState(false);
   const [editingEmployeeLoading, setEditingEmployeeLoading] = useState(false);
@@ -138,6 +138,17 @@ function MerchantReadOnly({ merchantId, merchant, onBack, onSaveEmployee, onSave
     setApiDevices((current) => current.map((item) => String(item.id || item.deviceId) === String(deviceId) ? updated : item));
     setEditingDevice(null);
     return result;
+  }
+  async function restoreMerchantDevice(device) {
+    const deviceId = device?.id || device?.uuid || device?.deviceUuid || device?.device_id || device?.deviceId;
+    if (!deviceId) throw new Error("Device ID is required to restore this device.");
+    const result = await devicesApi.update(deviceId, { status: "Active" });
+    if (result?.success === false) throw new Error(result.message || "Device restore failed.");
+    const returned = result?.device || result?.data?.device || result?.data || result;
+    const record = returned && typeof returned === "object" && !Array.isArray(returned) ? returned : {};
+    const restored = { ...device, ...record, id: record.id || record.uuid || record.deviceUuid || deviceId, status: record.status || record.connectionStatus || "Active" };
+    setCreatedDevices((current) => [restored, ...current.filter((item) => String(item.id || item.deviceId) !== String(deviceId))]);
+    setApiDevices((current) => current.map((item) => String(item.id || item.deviceId) === String(deviceId) ? restored : item));
   }
   async function confirmDeleteMerchantDevice() {
     if (!deviceToDelete || deviceDeleteBusy) return;
@@ -591,7 +602,7 @@ async function openEmployeeEdit(employee) {
         <ViewSection title="Primary Contact" subtitle="Contact details and the merchant's location."><ViewFields items={[
           ['Merchant Name', contact.name || raw.merchantName || raw.ownerName || [firstName, lastName].filter(Boolean).join(' ')],
           ['Email', contact.email || raw.merchantEmail || summary.email], ['Phone', formatPhoneDisplay(contact.phone || raw.merchantPhoneNumber || summary.phone, contact.country || raw.country || address.country || summary.country)],
-          ['Country', contact.country || raw.country || address.country || summary.country], ['City', contact.city || raw.city || address.city],
+          ['Country', countryNameFor(contact.country || raw.country || address.country || summary.country, countryRecords)], ['City', contact.city || raw.city || address.city],
           ['State / Province', contact.state || raw.state || address.state || summary.state],
           ['Address', typeof address === 'string' ? address : fullAddress],
           ['Zip / Postal Code', contact.postal || contact.postalCode || contact.postal_code || raw.postalCode || raw.postal_code || address.postalCode || address.postal_code || address.zipCode],
@@ -728,7 +739,7 @@ async function openEmployeeEdit(employee) {
               />
             </div>
           </section>
-        ) : <MerchantDeviceList devices={devices} storeName={storeName} onAdd={()=>setAddingDevice(true)} onEdit={setEditingDevice} onDelete={(device)=>{setDeviceDeleteError("");setDeviceToDelete(device);}} loading={devicesLoading} error={devicesError}/>}
+        ) : <MerchantDeviceList devices={devices} storeName={storeName} onAdd={()=>setAddingDevice(true)} onEdit={setEditingDevice} onRestore={restoreMerchantDevice} onDelete={(device)=>{setDeviceDeleteError("");setDeviceToDelete(device);}} loading={devicesLoading} error={devicesError}/>}
         <DeleteConfirmationDialog
           isOpen={Boolean(deviceToDelete)}
           title="Delete Device"
@@ -1080,7 +1091,7 @@ const [statusFilter, setStatusFilter] = useState("");
   const storeTypes = [...new Set(merchants.flatMap(merchantStoreTypes))].sort((a, b) => a.localeCompare(b));
 
   const scopedMerchantIds = [user?.merchantId, user?.merchant_id, user?.merchantUUID, user?.merchantUuid, user?.merchant_uuid, user?.merchantID, user?.merchant?.uuid, user?.merchant?.id, user?.merchant?.merchantId, user?.merchant?.merchant_id].filter(Boolean).map(String);
-  if (viewedId && (!scopedToMerchant || scopedMerchantIds.includes(viewedId) || merchants.some(item => [item.id, item.merchantId, item.merchantCode].some(value => String(value) === viewedId)))) return <MerchantReadOnly masterTenders={masterTenders} tenderAssignments={tenderAssignments} onSaveTenderAssignments={onSaveTenderAssignments} tendersLoading={tendersLoading} tendersError={tendersError} masterVendors={masterVendors} vendorAssignments={vendorAssignments} onSaveVendorAssignments={onSaveVendorAssignments} vendorsLoading={vendorsLoading} vendorsError={vendorsError} key={viewedId} merchantId={viewedId} onSaveEmployee={onSaveEmployee} onSaveDevice={onSaveDevice}
+  if (viewedId && (!scopedToMerchant || scopedMerchantIds.includes(viewedId) || merchants.some(item => [item.id, item.merchantId, item.merchantCode].some(value => String(value) === viewedId)))) return <MerchantReadOnly masterTenders={masterTenders} tenderAssignments={tenderAssignments} onSaveTenderAssignments={onSaveTenderAssignments} tendersLoading={tendersLoading} tendersError={tendersError} masterVendors={masterVendors} vendorAssignments={vendorAssignments} onSaveVendorAssignments={onSaveVendorAssignments} vendorsLoading={vendorsLoading} vendorsError={vendorsError} countryRecords={countryRecords} key={viewedId} merchantId={viewedId} onSaveEmployee={onSaveEmployee} onSaveDevice={onSaveDevice}
     merchant={merchants.find(item => String(item.id) === viewedId || String(item.merchantId) === viewedId || String(item.merchantCode) === viewedId)} onBack={closeView}
     />;
 
@@ -1727,7 +1738,7 @@ function MerchantEmployeeList({employees,merchantName,country,onAdd,onRefresh,on
   </div>;
 }
 
-function MerchantDeviceList({devices,storeName,onAdd,onEdit,onDelete,loading=false,error=''}) {
+function MerchantDeviceList({devices,storeName,onAdd,onEdit,onRestore,onDelete,loading=false,error=''}) {
   const [query, setQuery] = useState("");
 const [statusFilter, setStatusFilter] = useState("");
 const [page, setPage] = useState(1);
@@ -1925,7 +1936,9 @@ return (
                         }}
                         onEdit={() => onEdit?.(d)}
                         editLabel={'Edit ' + d.name}
-                        onDelete={() => onDelete?.(d)}
+                        onActivate={String(d.status || '').trim().toLowerCase() === 'inactive' ? () => onRestore?.(d) : undefined}
+                        activateLabel={'Restore ' + d.name}
+                        onDelete={String(d.status || '').trim().toLowerCase() === 'inactive' ? undefined : () => onDelete?.(d)}
                         deleteLabel={'Delete ' + d.name}
                       />
                     </td>

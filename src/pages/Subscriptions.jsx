@@ -2214,9 +2214,6 @@ function PaymentSuccess({
 
   return (
     <section className="subscription-flow-page success-page success-page-redesign">
-      <div className="success-back-strip">
-          <PageBack label="Back to Payment" onClick={onPayment} />
-      </div>
       <div className="success-layout">
         <aside className="subscription-stepper success-stepper" aria-label="Subscription plan change progress">
           <button type="button" className="subscription-step completed is-navigable" onClick={onChoosePlan} aria-label="Go back to Choose Subscription Plan">
