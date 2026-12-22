@@ -50,16 +50,21 @@ function isTruncatedByCSS(element) {
 function getOverflowingText(target) {
   if (!(target instanceof Element)) return null;
 
-  // Ignore form controls, action buttons/bars/icons/menus, status pills, and items explicitly marked no-tooltip
+  const truncatedStoreName = target.closest(".store-name-info strong");
   if (
-    target.closest(
-      "input, select, textarea, button, a, [role='button'], .list-actions, [class*='actions'], [class*='action-btn'], [class*='table-action'], [class*='btn-action'], button[class*='action'], .pagination-container button, .pch-filter-menu, .pch-filter-dropdown, .pch-filter-trigger, .device-select-wrapper, .device-select-trigger, .device-select-menu, .device-select-option, .role-multi-select-wrapper, .role-multi-select, .role-dropdown, .discount-product-picker, .discount-product-menu, .status-badge, [class*='status-pill'], [class*='badge'], [data-no-tooltip='true']"
-    )
+    truncatedStoreName &&
+    isTruncatedByCSS(truncatedStoreName) &&
+    truncatedStoreName.scrollWidth > truncatedStoreName.clientWidth + 2
   ) {
-    return null;
+    return {
+      element: truncatedStoreName,
+      text: truncatedStoreName.innerText?.trim() || "",
+    };
   }
 
-  // Check for explicit data-tooltip attribute
+  // Explicit tooltips opt in even when the text sits inside a button (such as
+  // the clickable, ellipsized store name). Generic overflow detection still
+  // ignores interactive controls below.
   const tooltipTarget = target.hasAttribute("data-tooltip")
     ? target
     : target.closest("[data-tooltip]");
@@ -71,6 +76,15 @@ function getOverflowingText(target) {
         text: tooltipText,
       };
     }
+  }
+
+  // Ignore form controls, action buttons/bars/icons/menus, status pills, and items explicitly marked no-tooltip
+  if (
+    target.closest(
+      "input, select, textarea, button, a, [role='button'], .list-actions, [class*='actions'], [class*='action-btn'], [class*='table-action'], [class*='btn-action'], button[class*='action'], .pagination-container button, .pch-filter-menu, .pch-filter-dropdown, .pch-filter-trigger, .device-select-wrapper, .device-select-trigger, .device-select-menu, .device-select-option, .role-multi-select-wrapper, .role-multi-select, .role-dropdown, .discount-product-picker, .discount-product-menu, .status-badge, [class*='status-pill'], [class*='badge'], [data-no-tooltip='true']"
+    )
+  ) {
+    return null;
   }
 
   const cell = target.closest(TABLE_CELL_SELECTOR) || target;

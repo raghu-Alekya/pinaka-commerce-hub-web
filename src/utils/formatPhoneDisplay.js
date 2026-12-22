@@ -9,6 +9,9 @@ export function formatPhoneDisplay(value, country = "") {
   if (!raw.startsWith("+")) {
     if (raw.startsWith("00")) return formatPhoneDisplay(`+${digits.slice(2)}`, country);
     const callingCode = countryCallingCode(country);
+    if (callingCode && digits.startsWith(callingCode) && digits.length > callingCode.length + 7) {
+      return formatPhoneDisplay(`+${digits}`, country);
+    }
     if (callingCode) return formatPhoneDisplay(`+${callingCode}${digits}`, country);
   }
   if (raw.startsWith("+")) {

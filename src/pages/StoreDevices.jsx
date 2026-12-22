@@ -816,7 +816,6 @@ export default function StoreDevices({
             ? {
                 icon: "bi-tablet",
                 title: viewingDevice.name,
-                status: viewingDevice.status || "Active",
                 metricLabel: "DEVICE TYPE",
                 metricValue: viewingDevice.type || "POS Terminal",
               }
@@ -838,11 +837,6 @@ export default function StoreDevices({
                 {
                   label: "STATUS",
                   value: viewingDevice.status || "Operational",
-                  render: (val) => (
-                    <span className="bento-field-value status-text-success">
-                      {val || "Operational"}
-                    </span>
-                  ),
                 },
                 {
                   label: "LAST UPDATED",

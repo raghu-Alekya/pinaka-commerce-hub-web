@@ -845,6 +845,26 @@
 }
 
 /* Store Tags specific styles */
+.store-tags-page .categories-table-wrap {
+  overflow-x: hidden;
+}
+
+.store-tags-page .categories-table {
+  width: 100%;
+  min-width: 0;
+  table-layout: fixed;
+}
+
+.store-tags-page .categories-table th,
+.store-tags-page .categories-table td {
+  overflow-wrap: anywhere;
+}
+
+.store-tags-page .categories-table th:nth-child(1) { width: 34%; }
+.store-tags-page .categories-table th:nth-child(2) { width: 32%; }
+.store-tags-page .categories-table th:nth-child(3) { width: 18%; }
+.store-tags-page .categories-table th:nth-child(4) { width: 16%; }
+
 .tag-info strong {
   display: block;
   overflow: hidden;

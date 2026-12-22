@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { ApiError } from "../../../api/http";
 import { getAccessToken } from "../../../auth/tokenStore";
 import ImageSourcePicker from "../../../components/ImageSourcePicker";
+import { SecondaryButton } from "../../../components/Buttons";
 import {
   ConfigField,
   ConfigFooter,
@@ -236,14 +237,14 @@ export function PrinterSettings({ onBack }) {
           : <span className="pc-printer-logo-placeholder" aria-hidden="true"><i className="bi bi-image" /></span>}
         <div className="pc-printer-logo-controls">
           <ConfigField label="Logo image">
-            <ImageSourcePicker storeId={settings.storeId} accept="image/png,image/jpeg,image/webp" triggerClassName="pc-button" ariaLabel="Choose receipt logo source" onLocalFiles={(files) => selectLogo(files[0])} onMediaSelect={selectLibraryLogo}>Choose file</ImageSourcePicker>
+            <ImageSourcePicker storeId={settings.storeId} accept="image/png,image/jpeg,image/webp" triggerVariant="primary" ariaLabel="Choose receipt logo source" onLocalFiles={(files) => selectLogo(files[0])} onMediaSelect={selectLibraryLogo}>Choose file</ImageSourcePicker>
           </ConfigField>
           {draft.logoName && <small>{draft.logoName}</small>}
           {draft.logo && <div className="pc-printer-logo-actions">
-            <button type="button" className="pc-button" disabled={downloading} onClick={downloadLogo}>
+            <SecondaryButton className="pc-button" disabled={downloading} onClick={downloadLogo}>
               <i className="bi bi-download" aria-hidden="true" /> {downloading ? "Downloading…" : "Download Logo"}
-            </button>
-            <button type="button" className="pc-button" onClick={() => { logoFile.current = null; update("logo", ""); update("logoName", ""); }}>Remove Logo</button>
+            </SecondaryButton>
+            <SecondaryButton className="pc-button" onClick={() => { logoFile.current = null; update("logo", ""); update("logoName", ""); }}>Remove Logo</SecondaryButton>
           </div>}
         </div>
       </div>

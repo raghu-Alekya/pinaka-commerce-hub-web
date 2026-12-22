@@ -1488,10 +1488,10 @@ label span.required,
   justify-content: center;
   gap: 0;
   padding: 0;
-  border-color: #dce8f5;
+  border-color: #eae7ff;
   border-radius: 8px;
   background: #fff;
-  color: #684ee3;
+  color: #5143bc;
   font-size: 16px;
   line-height: 1;
 }

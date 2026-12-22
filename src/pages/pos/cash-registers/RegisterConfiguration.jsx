@@ -155,7 +155,7 @@ export function RegisterConfiguration({ value, mappings, onSave, onBack }) {
                 <ConfigField label="Status"><FilterDropdown value={editor.status} onChange={(e) => update("status", e.target.value)}><option>Active</option><option>Inactive</option></FilterDropdown></ConfigField>
                 <ConfigSwitch label="Safe Drop Enabled" checked={editor.safeDrop} onChange={(next) => update("safeDrop", next)} />
             </div>
-            <div className="pc-editor-actions cash-register-editor-actions"><SecondaryButton onClick={() => { setEditor(null); setError(""); setMessage(""); }}>Cancel</SecondaryButton><PrimaryButton type="submit">{rows.some((row) => row.id === editor.id) ? "Update Register" : "Add Register"}</PrimaryButton></div>
+            <div className="pc-editor-actions cash-register-editor-actions"><SecondaryButton onClick={() => { setEditor(null); setError(""); setMessage(""); }}>Cancel</SecondaryButton><PrimaryButton type="submit">{rows.some((row) => row.id === editor.id) ? "Update Register" : "Save Register"}</PrimaryButton></div>
         </form>}
         {error && <p className="pc-error" role="alert">{error}</p>}
         <FiltersBar

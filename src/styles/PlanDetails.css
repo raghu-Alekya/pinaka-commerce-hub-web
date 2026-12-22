@@ -11,9 +11,18 @@
   align-items: center;
   padding: 0;
   margin: 0;
-  border: 0;
-  background: transparent;
+  border: 1px solid #dce8f5;
+  border-radius: 8px;
+  background: #fff;
+  color: #6843d2;
   cursor: pointer;
+}
+
+.plan-details-page .pch-button.pch-button--back.pch-button--back-icon-only {
+  border: 1px solid #dce8f5;
+  border-radius: 8px;
+  background: #fff;
+  color: #6843d2;
 }
 
 .plan-details-back-icon {

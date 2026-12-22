@@ -31,6 +31,9 @@ export const normalizeStock = (val) =>
         .toLowerCase()
         .replace(/[\s_-]+/g, "");
 
+const productTypeLabel = (value) =>
+    String(value || "").toLowerCase() === "variable" ? "Variant" : value;
+
 export const getProductStockStatus = (product) => {
     if (!product) return "";
 
@@ -1889,8 +1892,7 @@ export default function Products({
                         },
                         options: [
                             { label: "All Types", value: "" },
-                            ...types.map((item) => ({ label: item, value: item })),
-                            { label: "Variants", value: "__variants__" },
+                            ...types.map((item) => ({ label: productTypeLabel(item), value: item })),
                         ],
                     },
                     {
@@ -2139,13 +2141,13 @@ export default function Products({
                         : null;
                 })()}
                 size="compact"
+                containerClassName="product-details-modal"
                 hero={
                     selectedProduct
                         ? {
                               icon: "bi-box-seam",
                               image: selectedProduct.image,
                               title: selectedProduct.name || "Product",
-                              status: selectedProduct.stockStatus || "In Stock",
                               metricLabel: "PRICE",
                               metricValue:
                                   selectedProduct.priceRangeLabel || (selectedProduct.price !== undefined &&
@@ -2172,6 +2174,24 @@ export default function Products({
                                   value: selectedProduct.type || "Simple Product",
                               },
                               {
+                                  label: "STATUS",
+                                  value: selectedProduct.stockStatus || getProductStockStatus(selectedProduct) || "—",
+                                  render: (value) => {
+                                      const status = normalizeStockStatus(value);
+                                      const label = status === "instock"
+                                          ? "In stock"
+                                          : status === "outofstock"
+                                              ? "Out of stock"
+                                              : status === "—"
+                                                  ? "—"
+                                                  : value;
+                                      return <span className={`bento-status-pill ${status === "instock" ? "active" : "inactive"}`}>
+                                          <span className="w-1.5 h-1.5 rounded-full bg-current" />
+                                          {label}
+                                      </span>;
+                                  },
+                              },
+                              {
                                   label: "QUANTITY / UNITS",
                                   value:
                                       selectedProduct.quantity !== undefined &&
@@ -2183,7 +2203,6 @@ export default function Products({
                               {
                                   label: "TAGS",
                                   value: selectedProduct.tags,
-                                  fullWidth: true,
                                   render: (tags) => {
                                       if (Array.isArray(tags) && tags.length > 0) {
                                           return (
@@ -2251,6 +2270,28 @@ function getProductImageSource(image) {
         return image.url || image.src || image.thumbnail || image.thumbnailUrl || "";
     }
     return "";
+}
+
+function TruncatedProductSku({ value }) {
+    const ref = useRef(null);
+    const [truncated, setTruncated] = useState(false);
+
+    useEffect(() => {
+        const element = ref.current;
+        if (!element) return undefined;
+        const measure = () => setTruncated(element.scrollWidth > element.clientWidth + 1);
+        measure();
+        const observer = typeof ResizeObserver !== "undefined" ? new ResizeObserver(measure) : null;
+        observer?.observe(element);
+        window.addEventListener("resize", measure);
+        return () => {
+            observer?.disconnect();
+            window.removeEventListener("resize", measure);
+        };
+    }, [value]);
+
+    const text = value || "—";
+    return <span ref={ref} className="product-sku" data-tooltip={truncated ? String(text) : undefined}>{text}</span>;
 }
 
 function formatUpdatedAt(value) {
@@ -2502,7 +2543,7 @@ function ProductRow({
 
                         {showProductSubtitle && (
                             <small>
-                                {variant ? variantAttributes : product.type}
+                                {variant ? variantAttributes : productTypeLabel(product.type)}
                             </small>
                         )}
 
@@ -2534,10 +2575,7 @@ function ProductRow({
 
             {showSku && <td>
 
-                <span className="product-sku">
-                    {product.sku ||
-                        "—"}
-                </span>
+                <TruncatedProductSku value={product.sku} />
 
             </td>}
 

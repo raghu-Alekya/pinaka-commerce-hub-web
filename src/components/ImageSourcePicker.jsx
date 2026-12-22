@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { storeMediaApi } from "../api/media";
+import { PrimaryButton, SecondaryButton } from "./Buttons";
 import "../styles/image-source-picker.css";
 
 const PAGE_SIZE = 10;
@@ -16,6 +17,7 @@ export default function ImageSourcePicker({
   multiple = false,
   disabled = false,
   triggerClassName = "image-source-picker-trigger",
+  triggerVariant = "primary",
   children = "Choose file",
   ariaLabel = "Choose image source",
   mediaUnavailableMessage = "Assign this item to a store before choosing an image from its Media Library.",
@@ -69,8 +71,10 @@ export default function ImageSourcePicker({
     setMediaOpen(false);
   };
 
+  const TriggerButton = triggerVariant === "secondary" ? SecondaryButton : PrimaryButton;
+
   return <>
-    <button type="button" className={triggerClassName} aria-label={ariaLabel} disabled={disabled} onClick={() => setSourceOpen(true)}>{children}</button>
+    <TriggerButton className={triggerClassName} aria-label={ariaLabel} disabled={disabled} onClick={() => setSourceOpen(true)}>{children}</TriggerButton>
     <input ref={input} className="image-source-picker-input" type="file" accept={accept} multiple={multiple} aria-hidden="true" tabIndex={-1} onChange={(event) => { const files = Array.from(event.target.files || []); event.target.value = ""; if (files.length) onLocalFiles?.(files); }} />
     {sourceOpen && <div className="image-source-picker-overlay" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setSourceOpen(false); }}><section className="image-source-picker-modal" role="dialog" aria-modal="true" aria-labelledby="image-source-picker-title"><header className="image-source-picker-heading"><div><h2 id="image-source-picker-title">Choose image source</h2><p>Where would you like to choose the image from?</p></div><button type="button" aria-label="Close image source chooser" onClick={() => setSourceOpen(false)}>×</button></header><div className="image-source-picker-options"><button type="button" onClick={() => { setSourceOpen(false); input.current?.click(); }}><i className="bi bi-laptop" aria-hidden="true"/><span><strong>Local computer</strong><small>Choose an image from your device</small></span><i className="bi bi-chevron-right" aria-hidden="true"/></button><button type="button" onClick={() => { setPage(1); setSearch(""); setError(""); setMediaOpen(true); setSourceOpen(false); }}><i className="bi bi-images" aria-hidden="true"/><span><strong>Media library</strong><small>Choose an image already uploaded to this store</small></span><i className="bi bi-chevron-right" aria-hidden="true"/></button></div></section></div>}
     {mediaOpen && <div className="image-source-picker-overlay image-source-picker-media-overlay" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setMediaOpen(false); }}><section className="image-source-picker-modal image-source-picker-media-modal" role="dialog" aria-modal="true" aria-labelledby="image-source-picker-media-title"><header className="image-source-picker-heading"><div><h2 id="image-source-picker-media-title">Choose an image</h2><p>Select an image already stored in this store’s media library.</p></div><button type="button" aria-label="Close media picker" onClick={() => setMediaOpen(false)}>×</button></header><div className="image-source-picker-media-content"><input type="search" aria-label="Search media library" placeholder="Search images" value={search} onChange={(event) => { setPage(1); setSearch(event.target.value); }}/>{error && <p className="image-source-picker-error" role="alert">{error}</p>}{loading ? <p className="image-source-picker-empty" role="status">Loading images…</p> : items.length ? <div className="image-source-picker-grid">{items.map((item) => <button type="button" key={item.id || item.url} onClick={() => chooseMedia(item)}><img src={mediaUrl(item.url)} alt={item.alt_text || item.title || item.file_name || ""} loading="lazy"/><span>{item.title || item.file_name || item.original_name || "Untitled image"}</span></button>)}</div> : !error && <p className="image-source-picker-empty">No images found in this store’s media library.</p>}<footer className="image-source-picker-pagination"><button type="button" onClick={() => setPage((current) => Math.max(1, current - 1))} disabled={loading || page <= 1}>Previous</button><span>Page {page} of {totalPages} · {total} images</span><button type="button" onClick={() => setPage((current) => Math.min(totalPages, current + 1))} disabled={loading || page >= totalPages}>Next</button></footer></div></section></div>}

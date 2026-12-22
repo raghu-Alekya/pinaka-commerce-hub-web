@@ -767,7 +767,6 @@ useEffect(() => {
  
             aria-label="Back to Features"
  
-            data-tooltip="Back to Features"
  
           />
  

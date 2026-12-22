@@ -32,7 +32,6 @@ const FeatureOverview = () => {
          className="feature-detail-back"
          onClick={() => navigate("/features")}
          aria-label="Back to Features"
-         data-tooltip="Back to Features"
         />
         <div className="feature-detail-copy"><h1>{name}</h1><p>View feature details and configuration.</p></div>
       </div>

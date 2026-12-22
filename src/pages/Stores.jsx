@@ -514,7 +514,6 @@ useEffect(() => {
                         type="button"
                         className="store-cell stores-name-button"
                         aria-label={`View ${s.storeName}`}
-                        data-tooltip="View store"
                         onClick={() => openView(s)}
                       >
                   

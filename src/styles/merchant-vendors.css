@@ -603,7 +603,7 @@
 }
 .bento-modal-container.size-compact.device-details-modal .bento-structured-fields {
     display: grid;
-    grid-template-columns: minmax(0, 1fr);
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 8px;
 }
 
@@ -1413,7 +1413,7 @@
 }
 
 .mv-existing-selection-card {
-    padding: 12px;
+    padding: 0px;
     border-radius: 0px 0px 12px 12px;
     background: #fff;
 }
@@ -1955,7 +1955,7 @@
 
 .merchant-vendors.merchant-vendor-create-page.mv-existing-page > .mv-existing-footer {
   margin: 0;
-  padding: 0 16px 20px;
+  padding: 0 16px 0px;
   background: #fff;
 }
 

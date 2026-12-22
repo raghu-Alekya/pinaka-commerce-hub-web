@@ -697,6 +697,7 @@ async function openEmployeeEdit(employee) {
       onEdit={openEmployeeEdit}
       employees={employees}
       merchantName={business}
+      country={raw.country || raw.countryName || address.country || summary.country || ""}
       onAdd={() => setAddingEmployee(true)}
       onRefresh={async () =>
         setApiEmployees(
@@ -1403,25 +1404,23 @@ const [statusFilter, setStatusFilter] = useState("");
   );
 }
 
-function employeePhoneDisplay(employee) {
+function employeePhoneDisplay(employee, merchantCountry = "") {
   const firstPhone = (...values) => values
     .map((value) => String(value ?? "").trim())
     .find((phone) => phone && !["—", "-", "n/a", "null", "undefined"].includes(phone.toLowerCase())) || "";
-  const internationalPhone = firstPhone(employee.contactNo, employee.contact_no);
-  const phone = internationalPhone || firstPhone(
+  const phone = firstPhone(
+    employee.contactNo,
+    employee.contact_no,
     employee.phone,
     employee.phoneNumber,
     employee.phone_number,
     employee.contactNumber,
   );
-  const formattedPhone = internationalPhone && !/^(?:\+|00)/.test(internationalPhone)
-    ? `+${internationalPhone.replace(/\D/g, "")}`
-    : phone;
-  const country = employee.country || employee.address?.country || employee.businessAddress?.country;
-  return formatPhoneDisplay(formattedPhone, country) || "—";
+  const country = employee.country || employee.address?.country || employee.businessAddress?.country || merchantCountry;
+  return formatPhoneDisplay(phone, country) || "—";
 }
 
-function MerchantEmployeeList({employees,merchantName,onAdd,onRefresh,onEdit}) {
+function MerchantEmployeeList({employees,merchantName,country,onAdd,onRefresh,onEdit}) {
   const [deleteTarget, setDeleteTarget] = useState(null);
   const [deleteBusy, setDeleteBusy] = useState(false);
   const [notice, setNotice] = useState("");
@@ -1582,7 +1581,7 @@ function MerchantEmployeeList({employees,merchantName,onAdd,onRefresh,onEdit}) {
 
         <td>{e.email || '—'}</td>
 
-        <td>{employeePhoneDisplay(e)}</td>
+        <td>{employeePhoneDisplay(e, country)}</td>
 
         <td>{e.loginPin || e.login_pin || e.employeeLoginPin || (e.pinSet ? 'Set' : '—')}</td>
 
@@ -1635,7 +1634,6 @@ function MerchantEmployeeList({employees,merchantName,onAdd,onRefresh,onEdit}) {
               image: getEmployeeImageUrl(view.profileImageUrl || view.profileImage || view.avatarUrl || view.image),
               title: employeeName(view),
               subtitle: roleNames(view).join(", ") || view.username || "Staff Member",
-              status: view.status || "Active",
               metricLabel: "ROLE / POSITION",
               metricValue: roleNames(view)[0] || "Staff",
             }
@@ -1969,7 +1967,6 @@ return (
           ? {
               icon: "bi-tablet",
               title: view.name,
-              status: view.status || "Active",
               metricLabel: "DEVICE TYPE",
               metricValue: view.type || "POS Terminal",
             }
@@ -1996,11 +1993,6 @@ return (
               {
                 label: "STATUS",
                 value: view.status || "Operational",
-                render: (val) => (
-                  <span className="bento-field-value status-text-success">
-                    {val || "Operational"}
-                  </span>
-                ),
               },
             ]
           : []

@@ -275,9 +275,7 @@ export function DenominationSettings() {
                             </p>
                         </div>
 
-                        <button
-                            type="button"
-                            className="pos-add-button"
+                        <PrimaryButton
                             onClick={() =>
                                 addDenomination(
                                     setCashDenominations
@@ -286,7 +284,7 @@ export function DenominationSettings() {
                         >
                             <i className="bi bi-plus-lg" />
                             Add Denomination
-                        </button>
+                        </PrimaryButton>
                     </div>
 
                     {cashDenominations.length === 0 ? (
@@ -359,9 +357,7 @@ export function DenominationSettings() {
                             </p>
                         </div>
 
-                        <button
-                            type="button"
-                            className="pos-add-button"
+                        <PrimaryButton
                             onClick={() =>
                                 addDenomination(
                                     setCoinDenominations
@@ -370,7 +366,7 @@ export function DenominationSettings() {
                         >
                             <i className="bi bi-plus-lg" />
                             Add Denomination
-                        </button>
+                        </PrimaryButton>
                     </div>
 
                     {coinDenominations.length === 0 ? (

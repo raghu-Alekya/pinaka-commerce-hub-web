@@ -148,6 +148,8 @@
 .pm-product-item>div{flex-basis:100%}
 .products-header{flex-wrap:wrap}
 .products-header-actions{width:100%}}
+.pm-tag-picker{width:calc((100% - 15px) / 2)}
+@media(max-width:700px){.pm-tag-picker{width:100%}}
 .pm-tag-picker>label,.pm-category-picker>label{
    display:block;
    margin-bottom:7px;

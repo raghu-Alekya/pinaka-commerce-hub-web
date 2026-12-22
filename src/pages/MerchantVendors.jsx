@@ -779,7 +779,7 @@ useEffect(() => {
 
                     <div className="mv-existing-table-wrap">
                         <table>
-                            <thead><tr><th>Select</th><th>Vendor Code</th><th>Vendor Name</th><th>Vendor Type</th><th>Products Supplied</th><th>Contact</th></tr></thead>
+                            <thead><tr><th>Select</th><th>Vendor Code</th><th>Vendor Name</th><th>Vendor Type</th><th>Products Supplied</th><th>Contact</th><th>Actions</th></tr></thead>
                             <tbody>
                                 {pickerRows.map(vendor => {
                                     const selected = selection.includes(vendor.id);
@@ -799,10 +799,11 @@ useEffect(() => {
                                             <td><span className="mv-cell-ellipsis">{displayValue(vendor.type)}</span></td>
                                             <td><span className="mv-cell-ellipsis">{displayValue(vendor.products)}</span></td>
                                             <td>{contactInfo(vendor)}</td>
+                                            <td><ListActions onView={() => setModal({ type: "view-existing", vendor })} viewLabel={`View ${vendor.name || "vendor"}`} /></td>
                                         </tr>
                                     );
                                 })}
-                                {!available.length && <tr><td colSpan={6}>{storeScope ? "No unassigned vendors mapped to this merchant." : "No unassigned vendors found in master data."}</td></tr>}
+                                {!available.length && <tr><td colSpan={7}>{storeScope ? "No unassigned vendors mapped to this merchant." : "No unassigned vendors found in master data."}</td></tr>}
                             </tbody>
                         </table>
                     </div>
@@ -1394,7 +1395,6 @@ useEffect(() => {
                     icon: "bi-shop-window",
                     title: modal.vendor.name || "Vendor",
                     subtitle: `${modal.vendor.type || "Vendor"} • Master Vendor`,
-                    status: modal.vendor.status || "Not specified",
                     metricLabel: "ASSIGNED STORES",
                     metricValue: `${modal.vendor.assignedStoreCount || 0} ${modal.vendor.assignedStoreCount === 1 ? "Store" : "Stores"}`,
                 } : null}

@@ -760,12 +760,12 @@
 
     gap: 5px;
 
-    border: 1px solid #4b83b4;
+    border: 1px solid #5143bc;
     border-radius: 6px;
 
     background: #ffffff;
 
-    color: #3475aa;
+    color: #5143bc;
 
     font-size: 10px;
     font-weight: 500;
@@ -776,7 +776,7 @@
 }
 
 .denomination-upload-button:hover {
-    background: #f2f7fb;
+    background: #f4f4fd;
 }
 
 .denomination-upload-button input {
@@ -4955,8 +4955,8 @@
 .card-payment-device-mapping { grid-column: 1 / -1; margin: 2px 0 16px; padding: 15px; border: 1px solid #e1e6f0; border-radius: 9px; background: #fafbfe; }
 .card-payment-device-mapping-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
 .card-payment-device-mapping-heading > div { display: flex; flex-direction: column; gap: 4px; }
-.card-payment-device-mapping-heading strong { color: #243451; font-size: 12px; }
-.card-payment-device-mapping-heading span:not(.card-payment-device-count) { color: #7a879b; font-size: 11px; }
+.card-payment-device-mapping-heading strong { color: #243451; font-size: 14px; }
+.card-payment-device-mapping-heading span:not(.card-payment-device-count) { color: #7a879b; font-size: 12px; }
 .card-payment-device-count { padding: 5px 9px; border-radius: 999px; background: #eeecfb; color: #5143bc; font-size: 10px; font-weight: 700; white-space: nowrap; }
 .card-payment-device-options { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; }
 .card-payment-device-option { min-width: 0; display: flex; align-items: center; gap: 10px; padding: 11px; border: 1px solid #e2e7f0; border-radius: 8px; background: #fff; cursor: pointer; transition: border-color .15s ease, background .15s ease, box-shadow .15s ease; }
@@ -4970,7 +4970,7 @@
 .card-payment-device-info small { overflow: hidden; color: #7c899e; font-size: 10px; text-overflow: ellipsis; white-space: nowrap; }
 .card-payment-device-empty { margin: 0; padding: 12px; border-radius: 7px; background: #fff; color: #748198; font-size: 11px; }
 .card-payment-device-option input:focus-visible + .card-payment-device-check { outline: 2px solid #5143bc; outline-offset: 2px; }
-.card-payment-add-mapping { flex: 0 0 auto; padding: 7px 10px; border: 1px solid #d4cef7; border-radius: 6px; background: #fff; color: #5143bc; font: 600 10px inherit; cursor: pointer; }
+.card-payment-add-mapping { flex: 0 0 auto; padding: 7px 10px; }
 .card-payment-add-mapping:disabled { opacity: .5; cursor: not-allowed; }
 .card-payment-mapping-list { overflow: hidden; border: 1px solid #e2e7f0; border-radius: 8px; background: #fff; }
 .card-payment-mapping-columns, .card-payment-mapping-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 36px; align-items: center; gap: 10px; }
@@ -5160,12 +5160,12 @@
 .pc-form-grid, .pc-safe-grid { gap: 18px; }
 .pc-footer, .pos-page-content .settings-actions { padding-top: 20px; border-top: 1px solid #e7ebf3; }
 .pos-page-content .pos-form-actions { gap: 12px; }
-.pos-page-content :is(.pc-button, .pos-primary-button, .currency-tax-save-button,
+/* .pos-page-content :is(.pc-button, .pos-primary-button, .currency-tax-save-button,
     .opening-balance-save, .cashback-save-button, .service-charge-save-button, .cd-save-btn) {
     min-height: 35px;
     border-radius: 7px;
     gap: 7px;
-}
+} */
 .settings-table, .pc-table { border-color: #e0e6f0; border-radius: 8px; overflow: hidden; }
 .settings-table th, .pc-table thead th { background: #f4f5fb; }
 .settings-table th { color: #40516e; }

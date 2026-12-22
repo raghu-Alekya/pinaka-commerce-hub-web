@@ -164,7 +164,7 @@ export function MappingConfiguration({ value, registers, onSave, onBack, onManag
                     </FilterDropdown>
                 </ConfigField>
             </div>
-        <div className="pc-editor-actions cash-register-editor-actions"><SecondaryButton onClick={() => { setEditor(null); setError(""); setMessage(""); }}>Cancel</SecondaryButton><PrimaryButton type="submit" disabled={!editor.registerId}>{rows.some((row) => row.id === editor.id) ? "Update Mapping" : "Add Mapping"}</PrimaryButton></div></form>}
+        <div className="pc-editor-actions cash-register-editor-actions"><SecondaryButton onClick={() => { setEditor(null); setError(""); setMessage(""); }}>Cancel</SecondaryButton><PrimaryButton type="submit" disabled={!editor.registerId}>{rows.some((row) => row.id === editor.id) ? "Update Mapping" : "Save Mapping"}</PrimaryButton></div></form>}
         {error && <p className="pc-error" role="alert">{error}</p>}
             <FiltersBar
                 className="pc-list-filters"

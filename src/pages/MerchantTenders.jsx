@@ -867,7 +867,6 @@ export default function MerchantTenders({
             ? {
                 icon: "bi-credit-card",
                 title: modal.tender.name || "Tender",
-                status: formatStatus(modal.tender.status),
                 metricLabel: "TENDER TYPE",
                 metricValue: modal.tender.type || modal.tender.code || "Payment Method",
               }
