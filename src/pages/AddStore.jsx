@@ -1259,7 +1259,7 @@ export default function AddStore({ embeddedStep = null, readOnly = false, onEdit
     ? subscriptionStoreTypeRefs
     : merchantStoreTypeRefs;
   const storeTypeOptions = storeTypes.filter((item) => {
-    if (!allowedPlanStoreTypeRefs.length) return false;
+    if (!allowedPlanStoreTypeRefs.length) return true;
     const identities = [item.id, item._id, item.storeTypeId, item.store_type_id, item.code,
       item.storeTypeCode, item.store_type_code, item.storeTypeName, item.store_type_name, item.name]
       .filter(Boolean)
@@ -1821,20 +1821,12 @@ export default function AddStore({ embeddedStep = null, readOnly = false, onEdit
       setStoreTypesLoading(false);
       return;
     }
-    const catalogKey = `global:${reload}`;
+    const catalogKey = `${merchantId || "global"}:${reload}`;
     if (loadedStoreTypeCatalog.current === catalogKey) return;
     setStoreTypesLoading(true);
 
     async function loadStoreTypes() {
       try {
-        if (scopedToMerchant) {
-          const typeId = merchantInfo?.typeId || store.storeTypeId;
-          const typeName = merchantInfo?.typeName ||
-            (!/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(String(store.type)) ? store.type : "") ||
-            "Store type";
-          if (!cancelled) setStoreTypes(typeId ? [{ id: typeId, name: typeName, storeTypeName: typeName, status: "Active" }] : []);
-          return;
-        }
         const masterRes = await pendingStoreRead("store-setup-store-types", () => storeTypesApi.getAll())
           .catch(() => ({ storeTypes: [] }));
         const masterTypes = (
@@ -3459,11 +3451,11 @@ export default function AddStore({ embeddedStep = null, readOnly = false, onEdit
                         ? "Loading merchant plan..."
                         : !store.merchantId
                           ? "Select a merchant first"
-                          : !allowedPlanStoreTypeRefs.length
-                            ? "No store type found in merchant plan"
-                            : storeTypeOptions.length === 0
+                          : storeTypeOptions.length === 0
+                            ? allowedPlanStoreTypeRefs.length
                               ? "Plan store type is unavailable"
-                              : "Select store type",
+                              : "No store types available"
+                            : "Select store type",
                   },
                   ...storeTypeOptions.map((item) => ({
                     value: String(
