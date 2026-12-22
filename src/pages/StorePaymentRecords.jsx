@@ -7,6 +7,7 @@ import { listStorePosPayments } from "../api/storePosPayments";
 import { isUuid } from "../api/storeDetails";
 import { formatCurrency } from "../utils/currency";
 import CustomDateRange from "../components/CustomDateRange";
+import ListActions from "../components/ListActions";
 import "../styles/store-payment-records.css";
 
 function isRestaurantStore(store = {}) {
@@ -156,13 +157,12 @@ export default function StorePaymentRecords({ store, storeId: storeIdProp, merch
       const matchesDate = (!dateFrom || paymentDate >= dateFrom) && (!dateTo || paymentDate <= dateTo);
  
       const matchesStatus = !statusFilter || String(payment.status).toLowerCase() === statusFilter.toLowerCase();
-      const matchesType = !typeFilter || String(payment.paymentMethod).toLowerCase() === typeFilter.toLowerCase();
+      const matchesType = !typeFilter || paymentMethodLabel(payment.paymentMethod) === typeFilter;
 
       return matchesSearch && matchesDate && matchesStatus && matchesType;
     });
   }, [payments, search, dateFrom, dateTo, statusFilter, typeFilter]);
   const availableStatuses = useMemo(() => uniquePaymentValues(payments, "status"), [payments]);
-  const availableTypes = useMemo(() => uniquePaymentValues(payments, "paymentMethod"), [payments]);
   const pageCount = Math.max(1, Math.ceil(filteredPayments.length / rowsPerPage));
   const pageStart = (currentPage - 1) * rowsPerPage;
   const paginatedPayments = filteredPayments.slice(pageStart, pageStart + rowsPerPage);
@@ -258,7 +258,9 @@ export default function StorePaymentRecords({ store, storeId: storeIdProp, merch
             onChange={(event) => setTypeFilter(event.target.value)}
           >
             <option value="">All payment types</option>
-            {availableTypes.map((type) => <option key={type} value={type}>{type}</option>)}
+            <option value="POS Cash">POS Cash</option>
+            <option value="POS Card">POS Card</option>
+            <option value="POS EBT">POS EBT</option>
           </FilterDropdown>
  
           <span className="store-payment-records-count">
@@ -294,6 +296,7 @@ export default function StorePaymentRecords({ store, storeId: storeIdProp, merch
                 <th>Payment Accepted By</th>
                 <th>Date</th>
                 <th>Status</th>
+                <th>Actions</th>
               </tr>
             </thead>
  
@@ -445,7 +448,7 @@ function mapPaymentRecord(payment) {
     order.order_number || order.orderNumber || order.number || order.id || "—";
   const clientOrderId = payment.client_order_id || payment.clientOrderId || payment.client_orderID ||
     order.client_order_id || order.clientOrderId || "—";
-  const method = payment.payment_method_title || payment.payment_method || "Payment";
+  const method = paymentMethodLabel(payment.payment_method_title || payment.payment_method || "Payment");
   const methodName = String(method).trim().replace(/^pos[\s_-]*/i, "").replace(/[_-]+/g, " ")
     .replace(/\s+/g, " ").replace(/\b\w/g, (character) => character.toUpperCase());
  
@@ -471,6 +474,15 @@ function mapPaymentRecord(payment) {
     shiftId: payment.shift_id || "—",
     notes: payment.notes || "",
   };
+}
+
+function paymentMethodLabel(value) {
+  const normalized = String(value || "").trim().toLowerCase().replace(/[_-]+/g, " ").replace(/\s+/g, " ");
+  const method = normalized.replace(/^pos\s+/, "");
+  if (/\bcash\b/.test(method)) return "POS Cash";
+  if (/\bcard\b/.test(method)) return "POS Card";
+  if (/\bebt\b/.test(method)) return "POS EBT";
+  return String(value || "Payment").trim();
 }
 
 function acceptedByName(payment) {
@@ -550,6 +562,7 @@ function PaymentRecordRow({ payment, currency = "USD", currencySymbol, onView })
           {payment.status}
         </span>
       </td>
+      <td><ListActions onView={onView} viewLabel={`View payment ${payment.orderId || payment.id}`} /></td>
     </tr>
   );
 }

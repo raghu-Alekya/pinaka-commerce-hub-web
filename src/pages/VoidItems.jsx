@@ -9,10 +9,19 @@ import Pagination from "../components/Pagination";
 import { listVoidItems } from "../api/voidItems";
 import { normalizeProduct } from "../api/products";
 import CustomDateRange from "../components/CustomDateRange";
+import ListActions from "../components/ListActions";
 
 function eventDateKey(value) {
   const match = String(value || "").match(/^(\d{4}-\d{2}-\d{2})/);
   return match?.[1] || "";
+}
+
+function formatQuantity(value) {
+  if (value === null || value === undefined || value === "") return "—";
+  const quantity = Number(value);
+  return Number.isFinite(quantity)
+    ? new Intl.NumberFormat("en-US", { maximumFractionDigits: 3 }).format(quantity)
+    : String(value);
 }
 
 function formatVoidTimestamp(value) {
@@ -536,7 +545,7 @@ function VoidItems({ store, storeId: storeIdProp }) {
         ...(selectedItem.variantId ? [["Parent Product ID", selectedItem.parentItemId]] : []),
         ...(selectedItem.variantName ? [["Variant Item", selectedItem.variantName]] : []),
         ...(selectedItem.variantId ? [["Variant ID", selectedItem.variantId]] : []),
-        ["Item Quantity", selectedItem.quantity],
+        ["Item Quantity", formatQuantity(selectedItem.quantity)],
         ["Item Total", selectedItem.total],
       ] },
       { title: "Void details", Icon: ClipboardList, fields: [
@@ -596,8 +605,8 @@ function VoidItems({ store, storeId: storeIdProp }) {
     <div className="sm-records-card void-items-records">
       <div className="sm-table-wrap">
         <table className="sm-table void-items-table">
-          <thead><tr><th>Client Order ID</th><th>Item Name</th><th>Item Quantity</th><th>Item Total</th><th>Voided By</th><th>Date &amp; Time</th></tr></thead>
-          <tbody>{loading ? <tr><td colSpan={6} className="sm-empty">Loading void items…</td></tr> : pageRows.length ? pageRows.map((row) => { const timestamp = formatVoidTimestamp(row.date); const displayName = row.itemName || row.parentItemName || row.itemId; const itemDescription = [displayName, row.variantId && `Variant ID: ${row.variantId}`].filter(Boolean).join(" | "); return <tr key={row.id} className="void-items-row" tabIndex={0} aria-label={`View void item ${itemDescription}`} onClick={() => setSelectedItem(row)} onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); setSelectedItem(row); } }}><td>{row.clientOrderId || "—"}</td><td><span className="void-items-truncate" data-tooltip={`Item ID: ${row.itemId || "—"} | ${itemDescription || "Product Name unavailable"}`}>{displayName || "—"}</span></td><td>{row.quantity ?? "—"}</td><td>{row.total ?? "—"}</td><td>{row.deletedBy || "—"}</td><td data-no-tooltip="true"><span className="void-items-datetime"><strong>{timestamp.date}</strong>{timestamp.time && <small>{timestamp.time}</small>}</span></td></tr>; }) : <tr><td colSpan={6} className="sm-empty">{search || dateFilter !== "any" || deletedByFilter !== "all" || from || to ? "No void items match these filters." : "No void items found for this store."}</td></tr>}</tbody>
+          <thead><tr><th>Client Order ID</th><th>Item Name</th><th>Item Quantity</th><th>Item Total</th><th>Voided By</th><th>Date &amp; Time</th><th>Actions</th></tr></thead>
+          <tbody>{loading ? <tr><td colSpan={7} className="sm-empty">Loading void items…</td></tr> : pageRows.length ? pageRows.map((row) => { const timestamp = formatVoidTimestamp(row.date); const displayName = row.itemName || row.parentItemName || row.itemId; const itemDescription = [displayName, row.variantId && `Variant ID: ${row.variantId}`].filter(Boolean).join(" | "); return <tr key={row.id} className="void-items-row" tabIndex={0} aria-label={`View void item ${itemDescription}`} onClick={() => setSelectedItem(row)} onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); setSelectedItem(row); } }}><td>{row.clientOrderId || "—"}</td><td><span className="void-items-truncate" data-tooltip={`Item ID: ${row.itemId || "—"} | ${itemDescription || "Product Name unavailable"}`}>{displayName || "—"}</span></td><td>{formatQuantity(row.quantity)}</td><td>{row.total ?? "—"}</td><td>{row.deletedBy || "—"}</td><td data-no-tooltip="true"><span className="void-items-datetime"><strong>{timestamp.date}</strong>{timestamp.time && <small>{timestamp.time}</small>}</span></td><td><ListActions onView={() => setSelectedItem(row)} viewLabel={`View void item ${itemDescription}`} /></td></tr>; }) : <tr><td colSpan={7} className="sm-empty">{search || dateFilter !== "any" || deletedByFilter !== "all" || from || to ? "No void items match these filters." : "No void items found for this store."}</td></tr>}</tbody>
         </table>
       </div>
       <div className="sm-pagination-wrapper mt-4 mb-0">

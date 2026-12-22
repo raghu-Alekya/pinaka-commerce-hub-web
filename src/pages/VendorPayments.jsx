@@ -669,10 +669,11 @@ export default function VendorPayments({ viewMode, merchantId, storeId, store } 
           metricLabel: "Payment amount",
           metricValue: formatCurrency(viewingPayment.amount, store?.currency, store?.currencySymbol),
         } : null}
-        layout="bento-2"
+        layout="bento-vertical"
         maxWidth="max-w-4xl"
         sections={viewingPayment ? [{
           title: "Payment details",
+          className: "vendor-payment-details-grid",
           fields: [
             { label: "Title", value: viewingPayment.title },
             { label: "Vendor name", value: viewingPayment.vendor },
