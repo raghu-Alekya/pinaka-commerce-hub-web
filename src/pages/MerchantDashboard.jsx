@@ -6,7 +6,6 @@ import { getMerchant, listMerchants } from "../api/merchants";
 import { listMerchantDashboardStores, getMerchantDashboardOverview } from "../api/merchantDashboard";
 import { listStoreShifts } from "../api/storeShifts";
 import { formatCurrency } from "../utils/currency";
-import { getPosCurrencyTax } from "./pos/currency-tax/api";
 import { useAuth } from "../auth/AuthContext";
 import "../styles/merchant-dashboard.css";
 
@@ -136,30 +135,24 @@ function OrderStatus({ status }) {
 }
 
 function money(value, currency) {
-  return value == null || !currency ? "—" : formatCurrency(value, currency);
-}
-
-function currencyCode(value) {
-  const code = String(value || "").trim().toUpperCase();
-  return /^[A-Z]{3}$/.test(code) ? code : "";
+  return value == null ? "—" : formatCurrency(value, currency || "INR");
 }
 
 function normalizeDashboardOrder(order = {}, storeName = "") {
   const totalValue = Number(order.total ?? order.total_amount ?? order.totalAmount ?? 0);
-  const currency = currencyCode(order.currency || order.currency_code || order.currencyCode);
+  const currency = order.currency || "INR";
   return {
     ...order,
     id: order.id || order.order_id || order.orderId,
     wooOrderId: order.order_number || order.orderNumber || order.woo_order_id || order.id,
     author: order.customer_name || order.customerName || order.customer || "Walk-in customer",
     totalValue,
-    storeId: String(order.store_id || order.storeId || order.store_uuid || order.storeUuid
-      || order.store_code || order.storeCode || order.store?.id || order.store?.store_id || ""),
+    total: money(totalValue, currency),
     currency,
     status: order.status || order.order_status || order.orderStatus || "—",
     createdAt: order.created_at || order.createdAt || order.date_created,
     lineItems: order.line_items || order.lineItems || order.items || [],
-    dashboardStoreName: order.store_name || order.storeName || order.store?.name || storeName,
+    dashboardStoreName: order.store_name || order.storeName || storeName,
   };
 }
 
@@ -231,7 +224,6 @@ export default function MerchantDashboard() {
   const userMerchantId = merchantIdFromUser(user);
   const [merchantId, setMerchantId] = useState(userMerchantId);
   const [stores, setStores] = useState([]);
-  const [storeCurrencies, setStoreCurrencies] = useState({});
   const [merchantDetails, setMerchantDetails] = useState({ merchant: user?.merchant || user || null, subscription: null, raw: null });
   const [storeId, setStoreId] = useState("all");
   const [range, setRange] = useState("today");
@@ -299,23 +291,6 @@ export default function MerchantDashboard() {
     });
     return () => { active = false; };
   }, [merchantId]);
-
-  useEffect(() => {
-    let active = true;
-    setStoreCurrencies({});
-    if (!stores.length) return () => { active = false; };
-    Promise.all(stores.map(async (store) => {
-      try {
-        const config = await getPosCurrencyTax(store.value);
-        return [store.value, currencyCode(config?.currency || config?.currencyCode || config?.currency_code) || currencyCode(store.currency)];
-      } catch {
-        return [store.value, currencyCode(store.currency)];
-      }
-    })).then((entries) => {
-      if (active) setStoreCurrencies(Object.fromEntries(entries));
-    });
-    return () => { active = false; };
-  }, [stores]);
 
   useEffect(() => {
     let active = true;
@@ -422,25 +397,12 @@ export default function MerchantDashboard() {
   const completedOrders = orders.filter((order) => /complete|paid/i.test(order.status));
   const pendingOrderCount = orders.filter((order) => /pending/i.test(order.status)).length;
   const dashboardMetrics = overview?.metrics || {};
-  const knownCurrencies = [...new Set(stores.map((store) => storeCurrencies[store.value]).filter(Boolean))];
-  const dashboardCurrency = storeId === "all"
-    ? (knownCurrencies.length === 1 && stores.every((store) => storeCurrencies[store.value]) ? knownCurrencies[0] : "")
-    : storeCurrencies[storeId] || "";
-  const orderCurrency = (order) => {
-    const matchedStore = stores.find((store) => order.storeId &&
-      (store.value === order.storeId || store.aliases?.includes(order.storeId)))
-      || stores.find((store) => order.dashboardStoreName &&
-        store.label.trim().toLowerCase() === String(order.dashboardStoreName).trim().toLowerCase());
-    return storeCurrencies[matchedStore?.value] || dashboardCurrency || order.currency || "";
-  };
-  const shiftCurrency = storeCurrencies[storeId === "all" ? shiftStore?.value : storeId] || "";
   const salesInLoadedOrders = dashboardMetrics.sales ?? completedOrders.reduce((total, order) => total + (Number(order.totalValue) || 0), 0);
   const topProducts = useMemo(() => {
     if (Array.isArray(overview?.top_products)) return overview.top_products.map((item) => ({
       name: item.name || item.product_name || item.productName || "Product",
       units: Number(item.units ?? item.quantity ?? item.quantity_sold ?? 0),
       sales: Number(item.sales ?? item.revenue ?? item.total ?? 0),
-      currency: currencyCode(item.currency || item.currency_code || item.currencyCode),
     }));
     const totals = new Map();
     for (const order of orders) for (const line of (Array.isArray(order.lineItems) ? order.lineItems : [])) {
@@ -504,7 +466,7 @@ export default function MerchantDashboard() {
   const metrics = [
     { label: "Stores", value: loadingSetup ? "…" : Number(dashboardMetrics.stores ?? stores.length ?? (isDemo ? 3 : 0)).toLocaleString(), note: "Stores on this account", icon: "bi-shop", tone: "blue", leftValue: isDemo ? "3" : String(stores.length), leftLabel: "enrolled", rightValue: displayedStoreAllowance == null ? "—" : String(displayedStoreAllowance), rightLabel: "allowed" },
     { label: "Employees", value: loadingData ? "…" : Number(displayedEmployees).toLocaleString() === "NaN" ? displayedEmployees : Number(displayedEmployees).toLocaleString(), note: "Selected store", icon: "bi-people", tone: "green", leftValue: isDemo ? "12" : String(displayedEmployees), leftLabel: "assigned", rightValue: "Store", rightLabel: "staff" },
-    { label: "Sales", value: loadingData ? "…" : isDemo ? "₹24,850.50" : storeId === "all" && knownCurrencies.length > 1 ? "Multiple currencies" : money(salesInLoadedOrders, dashboardCurrency), note: isDemo ? "Today" : range === "custom" ? `${dateLabel(startDate)} – ${dateLabel(endDate)}` : rangeOptions.find((item) => item.value === range)?.label, icon: "bi-currency-dollar", tone: "orange", leftValue: isDemo ? "4" : String(completedOrders.length), leftLabel: "completed", rightValue: isDemo ? "86" : String(orderTotal), rightLabel: "orders" },
+    { label: "Sales", value: loadingData ? "…" : isDemo ? "₹24,850.50" : money(salesInLoadedOrders, orders[0]?.currency), note: isDemo ? "Today" : range === "custom" ? `${dateLabel(startDate)} – ${dateLabel(endDate)}` : rangeOptions.find((item) => item.value === range)?.label, icon: "bi-currency-dollar", tone: "orange", leftValue: isDemo ? "4" : String(completedOrders.length), leftLabel: "completed", rightValue: isDemo ? "86" : String(orderTotal), rightLabel: "orders" },
     { label: "Orders", value: loadingData ? "…" : isDemo ? "86" : Number(dashboardMetrics.orders ?? orderTotal).toLocaleString(), note: isDemo ? "Today" : "Selected period", icon: "bi-receipt", tone: "violet", leftValue: isDemo ? "4" : String(completedOrders.length), leftLabel: "completed", rightValue: isDemo ? "1" : String(pendingOrderCount), rightLabel: "pending" },
   ];
 
@@ -562,7 +524,7 @@ export default function MerchantDashboard() {
           <div className="merchant-recent-table-wrap"><table><thead><tr><th>Order</th>{storeId === "all" && <th>Store</th>}<th>Customer</th><th>Total</th><th>Status</th><th>Time</th></tr></thead><tbody>
             {visibleOrders.map((order) => <tr key={order.id || order.wooOrderId}>
               <td><strong>#{order.wooOrderId || order.id}</strong></td>{storeId === "all" && <td>{order.dashboardStoreName || "—"}</td>}
-              <td>{order.author || "Walk-in customer"}</td><td>{isDemo ? order.total : money(order.totalValue, orderCurrency(order))}</td>
+              <td>{order.author || "Walk-in customer"}</td><td>{order.total}</td>
               <td><OrderStatus status={order.status} /></td><td><div className="merchant-order-date"><span>{orderDateParts(order.createdAt).date}</span><span>{orderDateParts(order.createdAt).time}</span></div></td>
             </tr>)}
             {!visibleOrders.length && <tr><td colSpan={storeId === "all" ? 6 : 5} className="merchant-dashboard-empty">{loadingData ? "Loading recent orders…" : "No orders found for this period."}</td></tr>}
@@ -578,8 +540,8 @@ export default function MerchantDashboard() {
               {storeId === "all" && <div><dt>Store</dt><dd>{activeShift?.dashboardStoreName || shiftStore?.label || "Main Store"}</dd></div>}
               <div><dt>Opened by</dt><dd>{isDemo ? "Ravi Kumar" : activeShift.openedBy || "—"}</dd></div>
               <div><dt>Started</dt><dd>{isDemo ? "Today, 9:15 AM" : localDate(activeShift.openTime)}</dd></div>
-              <div><dt>Opening cash</dt><dd>{isDemo ? "₹5,000.00" : money(activeShift.openingBalance, shiftCurrency)}</dd></div>
-              <div><dt>Sales so far</dt><dd>{isDemo ? "₹6,420.00" : money(activeShift.sales, shiftCurrency)}</dd></div>
+              <div><dt>Opening cash</dt><dd>{isDemo ? "₹5,000.00" : money(activeShift.openingBalance, orders[0]?.currency)}</dd></div>
+              <div><dt>Sales so far</dt><dd>{isDemo ? "₹6,420.00" : money(activeShift.sales, orders[0]?.currency)}</dd></div>
               <div><dt>Orders</dt><dd>{isDemo ? "21" : activeShift.orders ?? "—"}</dd></div>
             </dl>
             <div className="merchant-shift-static-note">Shift currently in progress</div>
@@ -591,7 +553,7 @@ export default function MerchantDashboard() {
         <article className="merchant-dashboard-card merchant-ranking-card">
           <div className="merchant-dashboard-card-heading"><div><h2>Top products sold</h2><p>Units sold this period{storeId === "all" ? " across all stores" : " for this store"}</p></div></div>
           <div className="merchant-ranking-list">{(topProducts.length ? topProducts : isDemo ? DEMO_TOP_PRODUCTS : []).map((product, index, rows) => <div className="merchant-ranking-row" key={product.name}>
-            <span className="merchant-ranking-index">{index + 1}</span><div className="merchant-ranking-main"><strong>{product.name}</strong><span><i style={{ width: `${Math.max(18, product.units / (rows[0]?.units || 1) * 100)}%` }} /></span></div><div className="merchant-ranking-values"><strong>{product.units} <small>units</small></strong><span>{money(product.sales, isDemo ? "INR" : product.currency || dashboardCurrency)}</span></div>
+            <span className="merchant-ranking-index">{index + 1}</span><div className="merchant-ranking-main"><strong>{product.name}</strong><span><i style={{ width: `${Math.max(18, product.units / (rows[0]?.units || 1) * 100)}%` }} /></span></div><div className="merchant-ranking-values"><strong>{product.units} <small>units</small></strong><span>{money(product.sales, orders[0]?.currency)}</span></div>
           </div>)}</div>
           {!topProducts.length && !isDemo && <p className="merchant-no-roles">Product line item data is unavailable for these orders.</p>}
         </article>

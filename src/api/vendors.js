@@ -314,9 +314,9 @@ function prepareVendorPayload(values = {}) {
     |--------------------------------------------------------------------------
     */
 
-    vendorName: values.vendorName ?? values.name ?? "",
+    vendor_name: values.vendorName ?? values.name ?? "",
 
-    vendorType: toApiVendorType(values.vendorType),
+    vendor_type: toApiVendorType(values.vendorType),
 
     /*
     |--------------------------------------------------------------------------
@@ -324,7 +324,7 @@ function prepareVendorPayload(values = {}) {
     |--------------------------------------------------------------------------
     */
 
-    contactPerson: values.contactPerson ?? "",
+    contact_person: values.contactPerson ?? "",
 
     phone: values.phone ?? "",
 
@@ -336,7 +336,7 @@ function prepareVendorPayload(values = {}) {
     |--------------------------------------------------------------------------
     */
 
-    productCategory: values.productCategory ?? values.category ?? "",
+    product_category: values.productCategory ?? values.category ?? "",
 
     /*
     |--------------------------------------------------------------------------
@@ -344,15 +344,15 @@ function prepareVendorPayload(values = {}) {
     |--------------------------------------------------------------------------
     */
 
-    addressLine1: values.addressLine1 ?? "",
+    address_line1: values.addressLine1 ?? "",
 
-    addressLine2: values.addressLine2 ?? "",
+    address_line2: values.addressLine2 ?? "",
 
     city: values.city ?? "",
 
     state: values.state ?? "",
 
-    zipCode: values.zipCode ?? "",
+    zip_code: values.zipCode ?? "",
 
     country: values.country ?? "",
 
@@ -364,6 +364,11 @@ function prepareVendorPayload(values = {}) {
 
     status: toApiStatus(values.status),
   };
+
+  const codeVal = values.vendorCode ?? values.code;
+  if (codeVal) {
+    payload.vendor_code = codeVal;
+  }
 
   return payload;
 }
