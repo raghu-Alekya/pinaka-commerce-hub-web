@@ -913,9 +913,10 @@ export default function Products({
     useEffect(() => {
         const term = submittedSearch.trim();
         if (!storeId || showMenuManagement) return undefined;
-        if (!term && !requestedCategory) {
+        if (!term) {
             setApiFilteredCategory("");
             setProducts(baseCatalogProducts.current);
+            setLoading(false);
             return undefined;
         }
 
@@ -926,12 +927,10 @@ export default function Products({
             setLoading(true);
             setLoadError("");
             try {
-                const response = term
-                    ? await productsApi.getAllCatalog(storeId, { search: term, signal: controller.signal })
-                    : await productsApi.getByCategory(storeId, requestedCategory, { signal: controller.signal });
+                const response = await productsApi.getAllCatalog(storeId, { search: term, signal: controller.signal });
                 if (!active || requestId !== catalogRequestId.current) return;
                 const result = normalizeCatalog(response, taxonomyRows.current.categories, taxonomyRows.current.tags);
-                setApiFilteredCategory(term ? "" : String(requestedCategory));
+                setApiFilteredCategory("");
                 setProducts(result.products);
             } catch (error) {
                 if (active && error?.name !== "AbortError") {
@@ -2503,17 +2502,13 @@ function ProductRow({
     const productImageSource = getProductImageSource(product.image);
     const listPrice = getProductPriceValue(product);
 
-    const stockClass =
-        normalizedStockStatus ===
-        "instock"
-            ? "in-stock"
-            : normalizedStockStatus ===
-              "lowstock"
-            ? "low-stock"
-            : normalizedStockStatus ===
-              "outofstock"
-            ? "out-stock"
-            : "out-stock";
+    const stockLabel = normalizedStockStatus === "instock"
+        ? "In stock"
+        : normalizedStockStatus === "outofstock"
+            ? "Out of stock"
+            : normalizedStockStatus === "lowstock"
+                ? "Low stock"
+                : normalizedStockStatus || "—";
     return (
         <tr
             className={`product-row-clickable${variant ? " product-variant-row" : ""}`}
@@ -2586,40 +2581,12 @@ function ProductRow({
             <td>
 
                 <div className="stock-info">
-
-                    <span
-                        className={`stock-dot ${stockClass}`}
-                    />
-
-                    <div>
-
-                        <strong
-                            className={
-                                stockClass
-                            }
-                        >
-                            {product.stockStatus ||
-                                (normalizedStockStatus === "instock"
-                                    ? "In stock"
-                                    : normalizedStockStatus === "outofstock"
-                                    ? "Out of stock"
-                                    : "—")}
-                        </strong>
-
-                        {product.quantity !==
-                            undefined &&
-                            product.quantity !==
-                                null && (
-                                <small>
-                                    {
-                                        product.quantity
-                                    }{" "}
-                                    units
-                                </small>
-                            )}
-
-                    </div>
-
+                    <StatusBadge status={normalizedStockStatus === "instock" ? "Available" : "Inactive"}>
+                        {stockLabel}
+                    </StatusBadge>
+                    {product.quantity !== undefined && product.quantity !== null && (
+                        <small>{product.quantity} units</small>
+                    )}
                 </div>
 
             </td>

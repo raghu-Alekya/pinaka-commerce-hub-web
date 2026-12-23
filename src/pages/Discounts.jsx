@@ -681,17 +681,20 @@ export default function Discounts({ embedded = false, storeId: storeIdProp, stor
                       {(orderLevel ? orderLevelDiscountOptions : typeOptions[form.type]).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
                     </FilterDropdown>
                   </label>
-                  <label className="coupon-form-field"><span className="discount-field-label">Amount {form.discount_type === "percent" ? "(%)" : ""} <span className="discount-required text-red-500" data-tooltip="Required" aria-label="Required">*</span></span>
-                    <MoneyInput min="0.01" max={form.discount_type === "percent" ? 100 : undefined} step="0.01" value={form.amount} aria-invalid={amountExceedsProductPrice || amountPriceUnavailable} onChange={(event) => { updateForm("amount", event.target.value); setFormError(""); }} placeholder="0.00" required />
+                  <label className="coupon-form-field"><span className="discount-field-label">{form.discount_type === "percent" ? "Discount percentage" : "Discount amount"} <span className="discount-required text-red-500" data-tooltip="Required" aria-label="Required">*</span></span>
+                    <div className="discount-money-input-wrap">
+                      <MoneyInput name={`discount_pricing_${storeId || "store"}_amount`} autoComplete="off" min="0.01" max={form.discount_type === "percent" ? 100 : undefined} step="0.01" value={form.amount} aria-invalid={amountExceedsProductPrice || amountPriceUnavailable} onChange={(event) => { updateForm("amount", event.target.value); setFormError(""); }} placeholder="0.00" required />
+                      {form.discount_type === "percent" && <span className="discount-money-suffix" aria-label="percent">%</span>}
+                    </div>
                     <small>{form.discount_type === "percent" ? "Enter a percentage from 0 to 100." : "Enter the fixed discount amount."}</small>
                     {amountExceedsProductPrice && <small className="discount-amount-error" role="alert">The discount amount must be less than the selected product price.</small>}
                   </label>
                   {orderLevel && <>
                     <label className="coupon-form-field">Minimum order amount
-                      <MoneyInput min="0" step="0.01" value={form.minimum_amount} onChange={(event) => updateForm("minimum_amount", event.target.value)} />
+                      <MoneyInput name={`discount_pricing_${storeId || "store"}_minimum`} autoComplete="off" min="0" step="0.01" value={form.minimum_amount} onChange={(event) => updateForm("minimum_amount", event.target.value)} />
                     </label>
                     <label className="coupon-form-field">Maximum order amount
-                      <MoneyInput min="0" step="0.01" value={form.maximum_amount} onChange={(event) => updateForm("maximum_amount", event.target.value)} />
+                      <MoneyInput name={`discount_pricing_${storeId || "store"}_maximum`} autoComplete="off" min="0" step="0.01" value={form.maximum_amount} onChange={(event) => updateForm("maximum_amount", event.target.value)} />
                     </label>
                   </>}
                   {form.type === "auto" && <label className="coupon-form-toggle discount-auto-toggle">

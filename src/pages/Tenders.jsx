@@ -683,8 +683,10 @@ async function confirmDeleteTender() {
 
                     <td>
                       <ListActions
+                        onView={(event) => { event.stopPropagation(); navigate(`/tenders/${tender.id}`, { state: { tender } }); }}
                         onEdit={(event) => { event.stopPropagation(); editTender(tender); }}
                         onDelete={(event) => { event.stopPropagation(); requestDeleteTender(tender); }}
+                        viewLabel={`View ${tender.name}`}
                         editLabel={`Edit ${tender.name}`}
                         deleteLabel={`Delete ${tender.name}`}
                         deleteButtonClassName="tenders-delete-action"

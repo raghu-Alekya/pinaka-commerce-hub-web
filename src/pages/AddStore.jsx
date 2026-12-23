@@ -411,17 +411,35 @@ const unwrapMerchant = (result) => {
   };
   const sub =
     result?.subscription || raw.subscription || owner.subscription || {};
-  const plan = sub.plan && typeof sub.plan === "object" ? sub.plan : {};
+  const plan = [
+    sub.planDetails,
+    sub.plan_details,
+    sub.plan,
+    sub.subscriptionPlan,
+    sub.subscription_plan,
+    sub.subscriptionPlanDetails,
+    sub.subscription_plan_details,
+  ].find((candidate) => candidate && typeof candidate === "object") || {};
   const storeType =
     owner.storeType ??
     raw.storeType ??
+    sub.applicableStoreType ??
+    sub.applicable_store_type ??
+    plan.applicableStoreType ??
+    plan.applicable_store_type ??
+    plan.storeType ??
+    plan.store_type ??
     raw.data?.storeType ??
     result?.storeType;
   const typeName = [
     owner.storeTypeName,
     sub.storeTypeName,
+    sub.store_type_name,
     plan.storeTypeName,
-    plan.storeType?.name,
+    plan.store_type_name,
+    typeof plan.storeType === "object" ? plan.storeType?.name || plan.storeType?.storeTypeName : plan.storeType,
+    typeof plan.store_type === "object" ? plan.store_type?.name || plan.store_type?.store_type_name : plan.store_type,
+    typeof plan.applicableStoreType === "object" ? plan.applicableStoreType?.name || plan.applicableStoreType?.storeTypeName : plan.applicableStoreType,
     sub.storeType?.name,
     sub.storeType?.storeTypeName,
     typeof sub.storeType === "string" ? sub.storeType : "",
@@ -439,8 +457,15 @@ const unwrapMerchant = (result) => {
       storeType?.storeTypeId,
       sub.storeTypeId,
       sub.storeType?.id,
+      sub.store_type_id,
+      storeType?.store_type_id,
+      storeType?.storeTypeId,
       plan.storeTypeId,
       plan.store_type_id,
+      plan.storeType?.id,
+      plan.store_type?.id,
+      plan.applicableStoreType?.id,
+      plan.applicable_store_type?.id,
       draft?.merchant?.storeTypeId,
     ].find(Boolean) || ""),
     typeName,
@@ -1828,6 +1853,21 @@ export default function AddStore({ embeddedStep = null, readOnly = false, onEdit
     async function loadStoreTypes() {
       try {
         if (scopedToMerchant) {
+          const merchantRes = await storeTypesApi.getForMerchant(merchantId).catch(() => null);
+          const merchantTypes = (
+            merchantRes?.storeTypes ||
+            merchantRes?.data?.storeTypes ||
+            merchantRes?.data?.items ||
+            merchantRes?.data ||
+            (Array.isArray(merchantRes) ? merchantRes : [])
+          ).filter((item) => String(item.status || "ACTIVE").toUpperCase() !== "INACTIVE");
+          if (merchantTypes.length) {
+            if (!cancelled) {
+              setStoreTypes(merchantTypes);
+              loadedStoreTypeCatalog.current = catalogKey;
+            }
+            return;
+          }
           const typeId = merchantInfo?.typeId || store.storeTypeId;
           const typeName = merchantInfo?.typeName ||
             (!/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(String(store.type)) ? store.type : "") ||

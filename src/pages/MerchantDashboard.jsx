@@ -5,7 +5,8 @@ import FilterDropdown from "../components/FilterDropdown";
 import { getMerchant, listMerchants } from "../api/merchants";
 import { listMerchantDashboardStores, getMerchantDashboardOverview } from "../api/merchantDashboard";
 import { listStoreShifts } from "../api/storeShifts";
-import { formatCurrency } from "../utils/currency";
+import { formatCurrency, getCurrencySymbol } from "../utils/currency";
+import { getPosCurrencyTax } from "./pos/currency-tax/api";
 import { useAuth } from "../auth/AuthContext";
 import "../styles/merchant-dashboard.css";
 
@@ -134,21 +135,23 @@ function OrderStatus({ status }) {
   return <span className={`merchant-order-status ${statusTone(status)}`}><span className="merchant-order-status-dot" />{status}</span>;
 }
 
-function money(value, currency) {
-  return value == null ? "—" : formatCurrency(value, currency || "INR");
+function money(value, currency, currencySymbol) {
+  return value == null ? "—" : formatCurrency(value, currency || "USD", currencySymbol);
 }
 
-function normalizeDashboardOrder(order = {}, storeName = "") {
+function normalizeDashboardOrder(order = {}, storeName = "", fallbackCurrency = "USD", fallbackCurrencySymbol) {
   const totalValue = Number(order.total ?? order.total_amount ?? order.totalAmount ?? 0);
-  const currency = order.currency || "INR";
+  const currency = order.currency || order.currencyCode || order.currency_code || fallbackCurrency;
+  const currencySymbol = order.currencySymbol || order.currency_symbol || fallbackCurrencySymbol || getCurrencySymbol(currency);
   return {
     ...order,
     id: order.id || order.order_id || order.orderId,
     wooOrderId: order.order_number || order.orderNumber || order.woo_order_id || order.id,
     author: order.customer_name || order.customerName || order.customer || "Walk-in customer",
     totalValue,
-    total: money(totalValue, currency),
+    total: money(totalValue, currency, currencySymbol),
     currency,
+    currencySymbol,
     status: order.status || order.order_status || order.orderStatus || "—",
     createdAt: order.created_at || order.createdAt || order.date_created,
     lineItems: order.line_items || order.lineItems || order.items || [],
@@ -282,10 +285,22 @@ export default function MerchantDashboard() {
     let active = true;
     setStores([]);
     if (!merchantId) return () => { active = false; };
-    listMerchantDashboardStores().then((rows) => {
+    listMerchantDashboardStores().then(async (rows) => {
       if (!active) return;
-      setStores(rows);
-      if (rows.length) { setStoreId("all"); setShiftStoreId(rows[0].value); }
+      const storesWithPosCurrency = await Promise.all(rows.map(async (store) => {
+        try {
+          const posCurrency = await getPosCurrencyTax(store.value);
+          const currency = posCurrency?.currency || posCurrency?.currencyCode || posCurrency?.currency_code
+            || store.currency || "USD";
+          return { ...store, currency, currencySymbol: posCurrency?.currencySymbol || posCurrency?.currency_symbol || store.currencySymbol || getCurrencySymbol(currency) };
+        } catch {
+          const currency = store.currency || "USD";
+          return { ...store, currency, currencySymbol: store.currencySymbol || getCurrencySymbol(currency) };
+        }
+      }));
+      if (!active) return;
+      setStores(storesWithPosCurrency);
+      if (storesWithPosCurrency.length) { setStoreId("all"); setShiftStoreId(storesWithPosCurrency[0].value); }
     }).catch((loadError) => {
       if (active) setError(loadError?.message || "Unable to load stores.");
     });
@@ -314,8 +329,15 @@ export default function MerchantDashboard() {
       if (!active) return;
       setOverview(data);
       const metric = data.metrics || {};
-      const storeName = stores.find((store) => store.value === storeId)?.label || "";
-      const loadedOrders = (data.recent_orders || data.orders || []).map((order) => normalizeDashboardOrder(order, storeName));
+      const selectedStore = stores.find((store) => store.value === storeId) || stores[0];
+      const storeName = storeId === "all" ? "" : selectedStore?.label || "";
+      const fallbackCurrency = selectedStore?.currency || "USD";
+      const fallbackCurrencySymbol = selectedStore?.currencySymbol || getCurrencySymbol(fallbackCurrency);
+      const loadedOrders = (data.recent_orders || data.orders || []).map((order) => {
+        const orderStoreId = String(order.store_id || order.storeId || order.store_uuid || "");
+        const orderStore = stores.find((store) => store.value === orderStoreId) || selectedStore;
+        return normalizeDashboardOrder(order, orderStore?.label || storeName, orderStore?.currency || fallbackCurrency, orderStore?.currencySymbol || fallbackCurrencySymbol);
+      });
       setOrders(loadedOrders);
       setOrderTotal(Number(metric.orders ?? data.orders_count ?? loadedOrders.length));
       setEmployeeCount(Number(metric.employees ?? 0));
@@ -377,6 +399,9 @@ export default function MerchantDashboard() {
     ? role
     : role?.name || role?.roleName || role?.role_name || role?.title).filter(Boolean);
   const shiftStore = storeId === "all" ? (stores.find((store) => store.value === shiftStoreId) || stores[0]) : null;
+  const dashboardCurrencyStore = storeId === "all" ? (stores[0] || null) : (stores.find((store) => store.value === storeId) || null);
+  const dashboardCurrency = dashboardCurrencyStore?.currency || "USD";
+  const dashboardCurrencySymbol = dashboardCurrencyStore?.currencySymbol || getCurrencySymbol(dashboardCurrency);
   const activeShift = shifts.find((shift) => String(shift.status).toLowerCase() === "open"
     && (storeId !== "all" || !shiftStore || shift.storeId === String(shiftStore.value)));
   const isDemo = !merchantId && !loadingSetup;
@@ -466,7 +491,7 @@ export default function MerchantDashboard() {
   const metrics = [
     { label: "Stores", value: loadingSetup ? "…" : Number(dashboardMetrics.stores ?? stores.length ?? (isDemo ? 3 : 0)).toLocaleString(), note: "Stores on this account", icon: "bi-shop", tone: "blue", leftValue: isDemo ? "3" : String(stores.length), leftLabel: "enrolled", rightValue: displayedStoreAllowance == null ? "—" : String(displayedStoreAllowance), rightLabel: "allowed" },
     { label: "Employees", value: loadingData ? "…" : Number(displayedEmployees).toLocaleString() === "NaN" ? displayedEmployees : Number(displayedEmployees).toLocaleString(), note: "Selected store", icon: "bi-people", tone: "green", leftValue: isDemo ? "12" : String(displayedEmployees), leftLabel: "assigned", rightValue: "Store", rightLabel: "staff" },
-    { label: "Sales", value: loadingData ? "…" : isDemo ? "₹24,850.50" : money(salesInLoadedOrders, orders[0]?.currency), note: isDemo ? "Today" : range === "custom" ? `${dateLabel(startDate)} – ${dateLabel(endDate)}` : rangeOptions.find((item) => item.value === range)?.label, icon: "bi-currency-dollar", tone: "orange", leftValue: isDemo ? "4" : String(completedOrders.length), leftLabel: "completed", rightValue: isDemo ? "86" : String(orderTotal), rightLabel: "orders" },
+    { label: "Sales", value: loadingData ? "…" : isDemo ? "₹24,850.50" : money(salesInLoadedOrders, dashboardCurrency, dashboardCurrencySymbol), note: isDemo ? "Today" : range === "custom" ? `${dateLabel(startDate)} – ${dateLabel(endDate)}` : rangeOptions.find((item) => item.value === range)?.label, icon: "bi-currency-dollar", tone: "orange", leftValue: isDemo ? "4" : String(completedOrders.length), leftLabel: "completed", rightValue: isDemo ? "86" : String(orderTotal), rightLabel: "orders" },
     { label: "Orders", value: loadingData ? "…" : isDemo ? "86" : Number(dashboardMetrics.orders ?? orderTotal).toLocaleString(), note: isDemo ? "Today" : "Selected period", icon: "bi-receipt", tone: "violet", leftValue: isDemo ? "4" : String(completedOrders.length), leftLabel: "completed", rightValue: isDemo ? "1" : String(pendingOrderCount), rightLabel: "pending" },
   ];
 
@@ -540,8 +565,8 @@ export default function MerchantDashboard() {
               {storeId === "all" && <div><dt>Store</dt><dd>{activeShift?.dashboardStoreName || shiftStore?.label || "Main Store"}</dd></div>}
               <div><dt>Opened by</dt><dd>{isDemo ? "Ravi Kumar" : activeShift.openedBy || "—"}</dd></div>
               <div><dt>Started</dt><dd>{isDemo ? "Today, 9:15 AM" : localDate(activeShift.openTime)}</dd></div>
-              <div><dt>Opening cash</dt><dd>{isDemo ? "₹5,000.00" : money(activeShift.openingBalance, orders[0]?.currency)}</dd></div>
-              <div><dt>Sales so far</dt><dd>{isDemo ? "₹6,420.00" : money(activeShift.sales, orders[0]?.currency)}</dd></div>
+              <div><dt>Opening cash</dt><dd>{isDemo ? "₹5,000.00" : money(activeShift.openingBalance, dashboardCurrency, dashboardCurrencySymbol)}</dd></div>
+              <div><dt>Sales so far</dt><dd>{isDemo ? "₹6,420.00" : money(activeShift.sales, dashboardCurrency, dashboardCurrencySymbol)}</dd></div>
               <div><dt>Orders</dt><dd>{isDemo ? "21" : activeShift.orders ?? "—"}</dd></div>
             </dl>
             <div className="merchant-shift-static-note">Shift currently in progress</div>
@@ -553,7 +578,7 @@ export default function MerchantDashboard() {
         <article className="merchant-dashboard-card merchant-ranking-card">
           <div className="merchant-dashboard-card-heading"><div><h2>Top products sold</h2><p>Units sold this period{storeId === "all" ? " across all stores" : " for this store"}</p></div></div>
           <div className="merchant-ranking-list">{(topProducts.length ? topProducts : isDemo ? DEMO_TOP_PRODUCTS : []).map((product, index, rows) => <div className="merchant-ranking-row" key={product.name}>
-            <span className="merchant-ranking-index">{index + 1}</span><div className="merchant-ranking-main"><strong>{product.name}</strong><span><i style={{ width: `${Math.max(18, product.units / (rows[0]?.units || 1) * 100)}%` }} /></span></div><div className="merchant-ranking-values"><strong>{product.units} <small>units</small></strong><span>{money(product.sales, orders[0]?.currency)}</span></div>
+            <span className="merchant-ranking-index">{index + 1}</span><div className="merchant-ranking-main"><strong>{product.name}</strong><span><i style={{ width: `${Math.max(18, product.units / (rows[0]?.units || 1) * 100)}%` }} /></span></div><div className="merchant-ranking-values"><strong>{product.units} <small>units</small></strong><span>{money(product.sales, dashboardCurrency, dashboardCurrencySymbol)}</span></div>
           </div>)}</div>
           {!topProducts.length && !isDemo && <p className="merchant-no-roles">Product line item data is unavailable for these orders.</p>}
         </article>

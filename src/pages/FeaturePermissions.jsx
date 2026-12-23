@@ -1636,8 +1636,10 @@ const paginatedPermissions = filteredPermissions.slice(
                     <td>
                       <div className="fp-row-actions">
                         <ListActions
+                          onView={(event) => { event.stopPropagation(); navigate(`/features/${permission.featureId}/permissions/${permission.id}`, { state: { permission } }); }}
                           onEdit={(event) => { event.stopPropagation(); editPermission(permission); }}
                           onDelete={(event) => { event.stopPropagation(); openDeleteConfirmation(permission); }}
+                          viewLabel={`View ${permission.name}`}
                           editLabel={`Edit ${permission.name}`}
                           deleteLabel={`Inactive ${permission.name}`}
                           deleteDisabled={permission.status === "Inactive"}
