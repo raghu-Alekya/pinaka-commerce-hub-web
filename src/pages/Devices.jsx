@@ -741,7 +741,7 @@ function DeviceRow({
         <div className="device-name-cell">
           <div>
             <div className="device-name">
-              {device.name || "-"}
+              <span title={device.name || "-"}>{device.name || "-"}</span>
             </div>
 
           </div>

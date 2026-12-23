@@ -156,7 +156,11 @@ export default function StorePaymentRecords({ store, storeId: storeIdProp, merch
       const paymentDate = payment.date.slice(0, 10).replaceAll("/", "-");
       const matchesDate = (!dateFrom || paymentDate >= dateFrom) && (!dateTo || paymentDate <= dateTo);
  
-      const matchesStatus = !statusFilter || String(payment.status).toLowerCase() === statusFilter.toLowerCase();
+      const paymentStatus = String(payment.status || "").trim().toLowerCase();
+      const selectedStatus = String(statusFilter || "").trim().toLowerCase();
+      const matchesStatus = !selectedStatus
+        || paymentStatus === selectedStatus
+        || (selectedStatus === "partial refund" && ["partially refunded", "partial_refund"].includes(paymentStatus));
       const matchesType = !typeFilter || paymentMethodLabel(payment.paymentMethod) === typeFilter;
 
       return matchesSearch && matchesDate && matchesStatus && matchesType;
@@ -466,7 +470,7 @@ function mapPaymentRecord(payment) {
       payment.transactionReference || payment.transaction_reference || payment.paymentReference || payment.payment_reference ||
       payment.reference || payment.transaction?.id || payment.provider_transaction?.id || payment.localId || payment.local_id || "—",
     paymentAcceptedBy: acceptedByName(payment),
-    status: payment.status || "—",
+    status: formatPaymentStatus(payment.status || "—"),
     dateTime: payment.payment_at,
     date: formatPaymentDate(payment.payment_at),
     paymentMethod: method,
@@ -590,6 +594,7 @@ function paymentStatusClass(status) {
 
 function formatPaymentStatus(status) {
   const label = String(status || "Completed").replace(/[_-]+/g, " ").trim().toLowerCase();
+  if (/partial.*refund|refund.*partial/.test(label)) return "Partial Refund";
   return label.replace(/\b\w/g, (letter) => letter.toUpperCase());
 }
 

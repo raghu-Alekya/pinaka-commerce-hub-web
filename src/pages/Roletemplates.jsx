@@ -749,8 +749,10 @@ async function confirmDeleteTemplate() {
  
                     <td className="role-actions role-equal-col">
                       <ListActions
+                        onView={(event) => { event.stopPropagation(); navigate(`/role-templates/${template.id}`, { state: { roleTemplate: template } }); }}
                         onEdit={(event) => { event.stopPropagation(); editTemplate(template); }}
                         onDelete={(event) => { event.stopPropagation(); openDeletePopup(template); }}
+                        viewLabel={`View ${template.name || template.roleCode}`}
                         editLabel={`Edit ${template.name || template.roleCode}`}
                         deleteLabel={`Delete ${template.name || template.roleCode}`}
                         editDisabled={saving}

@@ -1011,7 +1011,7 @@ function CouponEditor({ mode, form, setForm, error, busy, products = [], categor
     };
     const field = (label, name, options = {}) => (
         <label className="coupon-form-field" key={name}>
-            <span>{label}{options.required ? <> <span className="text-red-500">*</span></> : ""}</span>
+            <span>{name === "amount" && form.discount_type === "percent" ? "Discount percentage" : label}{options.required ? <> <span className="text-red-500">*</span></> : ""}</span>
             {options.textarea ? (
                 <textarea name={name} value={form[name] || ""} onChange={change} rows={3} />
             ) : options.select ? (
@@ -1021,15 +1021,20 @@ function CouponEditor({ mode, form, setForm, error, busy, products = [], categor
             ) : options.type === "date" ? (
                 <CalendarField label={label} value={form[name] || ""} min={name === "date_expires" ? todayDateInputValue() : undefined} showLabel={false} allowManualEntry openBeside="left" onChange={(value) => setForm((current) => ({ ...current, [name]: value }))} />
             ) : options.money ? (
-                <MoneyInput
-                    name={name}
-                    value={form[name] ?? ""}
-                    onChange={change}
-                    required={options.required}
-                    min={options.min}
-                    max={options.max}
-                    step={options.step}
-                />
+                <div className="coupon-money-input-wrap">
+                    <MoneyInput
+                        name={`coupon_pricing_${storeId || "store"}_${name}`}
+                        data-form-field={name}
+                        autoComplete="off"
+                        value={form[name] ?? ""}
+                        onChange={change}
+                        required={options.required}
+                        min={options.min}
+                        max={options.max}
+                        step={options.step}
+                    />
+                    {name === "amount" && form.discount_type === "percent" && <span className="coupon-money-suffix" aria-label="percent">%</span>}
+                </div>
             ) : (
                 <input
                     name={name === "code" ? "coupon_name_entry" : name}
@@ -1085,7 +1090,7 @@ function CouponEditor({ mode, form, setForm, error, busy, products = [], categor
                                 <div className="coupon-editor-grid">
                                     {field("Coupon name", "code", { required: true, help: "This is the coupon code customers enter at checkout." })}
                                     {field("Discount type", "discount_type", { required: true, select: [["", "Select discount type"], ["fixed_cart", "Fixed cart discount"], ["percent", "Percentage discount"], ["fixed_product", "Fixed product discount"]] })}
-                                    {field("Amount", "amount", { required: true, money: true, min: "0", step: "0.01" })}
+                                    {field("Discount amount", "amount", { required: true, money: true, min: "0", step: "0.01" })}
                                     {field("Expiry date", "date_expires", { type: "date" })}
                                     {field("Description", "description", { textarea: true })}
                                 </div>

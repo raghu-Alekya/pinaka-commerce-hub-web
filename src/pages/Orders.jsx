@@ -443,7 +443,7 @@ export default function Orders({
           value: statusFilter,
           options: [
             { label: "All Status", value: "" },
-            ...["Pending Payment", "Completed", "Processing", "Refunded", "Cancelled", "Partially Refunded"].map((status) => ({
+            ...["Pending", "Completed", "Processing", "Refunded", "Cancelled", "Partial Refund"].map((status) => ({
               label: status,
               value: status,
             })),

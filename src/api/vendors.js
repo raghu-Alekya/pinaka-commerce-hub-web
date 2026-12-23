@@ -373,6 +373,15 @@ function prepareVendorPayload(values = {}) {
   return payload;
 }
 
+function prepareVendorUpdatePayload(values = {}) {
+  return Object.fromEntries(
+    Object.entries(prepareVendorPayload(values)).map(([key, value]) => [
+      key.replace(/_([a-z])/g, (_, letter) => letter.toUpperCase()),
+      value,
+    ]),
+  );
+}
+
 /*
 |--------------------------------------------------------------------------
 | GET ALL VENDORS
@@ -479,7 +488,7 @@ export async function updateVendor(vendorId, values, { token, signal } = {}) {
     throw new Error("Vendor ID is required.");
   }
 
-  const payload = prepareVendorPayload(values);
+  const payload = prepareVendorUpdatePayload(values);
 
   const data = await request(`/vendors/${encodeURIComponent(vendorId)}`, {
     method: "PUT",

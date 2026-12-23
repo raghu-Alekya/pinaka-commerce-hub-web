@@ -14,10 +14,11 @@ const MoneyInput = forwardRef(function MoneyInput({
   onBlur,
   onPaste,
   onKeyDown,
+  showZeroWhenEmpty = false,
   ...props
 }, ref) {
   const inputRef = useRef(null);
-  const displayValue = formatMoneyInputValue(value, false);
+  const displayValue = formatMoneyInputValue(value, showZeroWhenEmpty);
   const setInputRef = useCallback((input) => {
     inputRef.current = input;
     if (typeof ref === "function") ref(input);

@@ -604,8 +604,10 @@ const confirmDeleteFeature = async () => {
                   </td>
                   <td className="actions-col">
                       <ListActions
+                        onView={(event) => { event.stopPropagation(); navigate(`/features/${item.id}/overview`, { state: { feature: item } }); }}
                         onEdit={(event) => { event.stopPropagation(); editFeature(item); }}
                         onDelete={(event) => { event.stopPropagation(); setDeleteError(""); setDeleteTarget(item); }}
+                        viewLabel={`View ${item.name}`}
                         editLabel={`Edit ${item.name}`}
                         deleteLabel={`Delete ${item.name}`}
                         deleteButtonClassName="delete-button"

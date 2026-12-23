@@ -10,6 +10,8 @@ export async function listMerchantDashboardStores() {
   return rows.map((store) => ({
     value: String(store.id || store.store_id || store.storeId || store.uuid || ""),
     label: store.name || store.store_name || store.storeName || store.label || "",
+    currency: store.currency || store.currencyCode || store.currency_code || "",
+    currencySymbol: store.currencySymbol || store.currency_symbol || "",
   })).filter((store) => store.value && store.label);
 }
 

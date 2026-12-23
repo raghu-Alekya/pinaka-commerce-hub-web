@@ -208,10 +208,10 @@ function storeTypeDisplayName(value, storeTypes) {
 const planRowStyle = {
   display: "grid",
   gridTemplateColumns:
-    "120px 140px minmax(160px, 1.4fr) 140px 130px 100px 135px 140px 140px 120px",
+    "120px 140px minmax(160px, 1.4fr) 140px 130px 100px 135px 140px 140px 180px",
   gap: "10px",
   alignItems: "center",
-  minWidth: "1350px",
+  minWidth: "1410px",
   width: "100%",
   boxSizing: "border-box",
 };
@@ -1438,7 +1438,7 @@ export default function CreatePlan() {
           className="plans-table-wrap"
           style={{ overflowX: "auto", width: "100%" }}
         >
-          <div className="plans-table" style={{ minWidth: "1350px", width: "100%" }}>
+          <div className="plans-table" style={{ minWidth: "1410px", width: "100%" }}>
             {/* HEADER ROW */}
             <div className="plans-row plans-row-head" style={planRowStyle}>
               <div>Plan Code</div>
@@ -1548,6 +1548,10 @@ export default function CreatePlan() {
 
                   <div className="plan-actions-cell" data-no-tooltip="true">
                     <ListActions
+                      onView={(event) => {
+                        event.stopPropagation();
+                        navigate(`/plans/${planId}`, { state: { plan } });
+                      }}
                       onEdit={(event) => {
                         event.stopPropagation();
                         editPlan(plan);
@@ -1558,6 +1562,7 @@ export default function CreatePlan() {
                       }}
                       editLabel={`Edit ${plan.name}`}
                       deleteLabel={`Deactivate ${plan.name}`}
+                      viewLabel={`View ${plan.name}`}
                       editButtonClassName="plan-edit-icon"
                       deleteButtonClassName="plan-delete-icon"
                     />

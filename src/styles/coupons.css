@@ -494,6 +494,25 @@
     transition: border-color 0.15s ease, box-shadow 0.15s ease, transform 0.18s ease;
 }
 
+.coupon-money-input-wrap {
+    position: relative;
+    min-width: 0;
+}
+
+.coupon-money-input-wrap input {
+    padding-right: 32px;
+}
+
+.coupon-money-suffix {
+    position: absolute;
+    top: 50%;
+    right: 12px;
+    color: #8490a2;
+    font-weight: 500;
+    transform: translateY(-50%);
+    pointer-events: none;
+}
+
 .coupon-form-field > .pch-filter-dropdown {
     display: grid;
     width: 100%;

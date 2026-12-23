@@ -944,8 +944,10 @@ const paginatedStoreTypes = filteredStoreTypes.slice(
 
                 <div>
                   <ListActions
+                    onView={(event) => { event.stopPropagation(); navigate(`/store-types/${item.id}`, { state: { storeType: item } }); }}
                     onEdit={(event) => { event.stopPropagation(); editStoreType(item); }}
                     onDelete={(event) => { event.stopPropagation(); setDeleteError(""); setDeleteTarget(item); }}
+                    viewLabel={`View ${item.name}`}
                     editLabel={`Edit ${item.name}`}
                     deleteLabel={`Delete ${item.name}`}
                     deleteButtonClassName="store-type-delete-icon"
