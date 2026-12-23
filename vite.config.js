@@ -4,8 +4,9 @@ import react from "@vitejs/plugin-react";
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), "");
   const proxyTarget = env.VITE_API_PROXY_TARGET || "https://pch.alektasolutions.com";
-  const authProxyTarget = env.VITE_AUTH_PROXY_TARGET || proxyTarget;
-  const localServices = env.VITE_LOCAL_SERVICES === "true";
+const authProxyTarget = env.VITE_AUTH_PROXY_TARGET || proxyTarget;
+const orderProxyTarget = env.VITE_ORDER_PROXY_TARGET || proxyTarget;
+const localServices = env.VITE_LOCAL_SERVICES === "true";
  
   const proxy = {
     "^/connector/api/v1/stores/[^/]+/(customers|pay-later)(?:/|$)": { target: orderProxyTarget, changeOrigin: true, secure: false },
