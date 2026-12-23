@@ -1,15 +1,7 @@
 import { api, pendingStoreRead } from "./http";
 import { endpoints } from "./endpoints";
 
-// Use the same-origin merchant-service proxy during local development.
-function deviceRequestPath(path) {
-  if (import.meta.env.DEV && import.meta.env.VITE_LOCAL_SERVICES === "true") {
-    return `/merchant-api/api/v1${path}`;
-  }
-  return path;
-}
-
-const readDevice = path => pendingStoreRead(`device-read:${path}`, () => api.get(deviceRequestPath(path)));
+const readDevice = path => pendingStoreRead(`device-read:${path}`, () => api.get(path));
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -198,7 +190,7 @@ export async function createDevice(data) {
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 30000);
   try {
-    return await api.post(deviceRequestPath(endpoints.devices), payload, { signal: controller.signal });
+    return await api.post(endpoints.devices, payload, { signal: controller.signal });
   } catch (error) {
     if (error?.name === "AbortError") {
       throw new Error("Creating the device timed out after 30 seconds. Please try again.");
@@ -218,8 +210,6 @@ export async function updateDevice(deviceId, data) {
   }
 
   const current = await getDevice(deviceId);
-  // The backend is authoritative for plan limits. Do not block activation
-  // using a potentially stale/incomplete subscription or device-list response.
   const serialWasProvided = data.serialNumber !== undefined || data.serial_number !== undefined || data.serial !== undefined;
   const merchantWasProvided = data.merchantId !== undefined || data.merchant_id !== undefined || data.merchant !== undefined;
   const nextSerial = normalizedSerial(data.serialNumber || data.serial_number || data.serial || current?.serial);
@@ -234,9 +224,7 @@ export async function updateDevice(deviceId, data) {
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 30000);
   try {
-    const response = await api.put(deviceRequestPath(endpoints.device(deviceId)), payload, { signal: controller.signal });
-    if (response?.success === false) throw new Error(response.message || "Failed to update device.");
-    return response;
+    return await api.put(endpoints.device(deviceId), payload, { signal: controller.signal });
   } catch (error) {
     if (error?.name === "AbortError") {
       throw new Error("Updating the device timed out after 30 seconds. Please try again.");
@@ -277,7 +265,7 @@ export async function deleteDevice(deviceId) {
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 30000);
   try {
-    const response = await api.delete(deviceRequestPath(endpoints.device(deviceId)), { signal: controller.signal });
+    const response = await api.delete(endpoints.device(deviceId), { signal: controller.signal });
     if (response?.success === false) {
       throw new Error(response.message || "Failed to delete device.");
     }
