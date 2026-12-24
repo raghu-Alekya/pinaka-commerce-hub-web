@@ -1,32 +1,15 @@
 import { api } from './http';
 
-const paymentReadCache = new Map();
- 
-const orderApiBase = (import.meta.env.VITE_ORDER_API_BASE_URL || '/connector/api/v1')
-  .replace(/\/+$/, '');
- 
-export async function listStorePosPayments(storeId, { signal } = {}) {
+export async function listStorePosPayments(storeId, { signal, merchantId } = {}) {
   if (!storeId) return { payments: [] };
-  const requestUrl = new URL(
-    `${orderApiBase}/stores/${encodeURIComponent(storeId)}/pos/payment-records`,
-    window.location.origin,
-  ).toString();
-  if (signal) {
-    return api.get(requestUrl, { signal, cache: 'no-store', headers: { 'x-store-id': storeId }, skipAuthRefresh: true });
+  const requestUrl = `/api/v1/stores/${encodeURIComponent(storeId)}/pos/payment-records`;
+  const headers = { 'x-store-id': storeId, ...(merchantId ? { 'x-merchant-id': String(merchantId) } : {}) };
+  const response = await api.get(requestUrl, { signal, cache: 'no-store', headers, skipAuthRefresh: true });
+  const payload = response?.data && typeof response.data === 'object' ? response.data : response;
+  if (response?.success === false || payload?.success === false) {
+    throw new Error(payload?.message || response?.message || 'Could not load payment records.');
   }
-
-  const cacheKey = requestUrl;
-  const cached = paymentReadCache.get(cacheKey);
-  if (cached) return cached;
-
-  const promise = api.get(
-    requestUrl,
-    { cache: 'no-store', headers: { 'x-store-id': storeId }, skipAuthRefresh: true },
-  );
-  paymentReadCache.set(cacheKey, promise);
-  promise.catch(() => {
-    if (paymentReadCache.get(cacheKey) === promise) paymentReadCache.delete(cacheKey);
-  });
-  return promise;
+  if (!Array.isArray(payload?.payments)) throw new Error('Unexpected payment records response.');
+  return payload;
 }
  

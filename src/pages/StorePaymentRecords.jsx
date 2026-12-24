@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import BentoDetailModal from "../components/BentoDetailModal";
 import { pendingStoreRead } from "../api/http";
 import { listStorePosPayments } from "../api/storePosPayments";
+import { getOrder } from "../api/orders";
 import { isUuid } from "../api/storeDetails";
 import { formatCurrency } from "../utils/currency";
 import CustomDateRange from "../components/CustomDateRange";
@@ -71,17 +72,22 @@ export default function StorePaymentRecords({ store, storeId: storeIdProp, merch
   const [statusFilter, setStatusFilter] = useState("");
   const [typeFilter, setTypeFilter] = useState("");
   const [selectedPayment, setSelectedPayment] = useState(null);
+  const [orderNames, setOrderNames] = useState({});
+  const orderRequests = useRef(new Map());
   const [rowsPerPage, setRowsPerPage] = useState(5);
   const [currentPage, setCurrentPage] = useState(1);
   const restaurantStore = isRestaurantStore(store);
   const restaurantStoreRef = useRef(restaurantStore);
-  const paymentResponseCache = useRef(new Map());
 
   useEffect(() => {
     restaurantStoreRef.current = restaurantStore;
   }, [restaurantStore]);
 
-  const payments = useMemo(() => paymentRows.map(mapPaymentRecord), [paymentRows]);
+  const payments = useMemo(() => paymentRows.map((row) => {
+    const payment = mapPaymentRecord(row);
+    return { ...payment, paymentAcceptedBy: payment.paymentAcceptedBy === "—"
+      ? orderNames[row.order_id] || "—" : payment.paymentAcceptedBy, orderRecordId: row.order_id };
+  }), [paymentRows, orderNames]);
  
   useEffect(() => {
     if (!storeId) {
@@ -96,14 +102,9 @@ export default function StorePaymentRecords({ store, storeId: storeIdProp, merch
     let active = true;
     setLoading(true);
     setError("");
-    const cachedResponse = paymentResponseCache.current.get(storeId);
-    const paymentRequest = cachedResponse
-      ? Promise.resolve(cachedResponse)
-      : pendingStoreRead(`store-payment-records:${storeId}`, () => listStorePosPayments(storeId))
-          .then((response) => {
-            paymentResponseCache.current.set(storeId, response);
-            return response;
-          });
+    const cacheKey = `${storeId}:${merchantId || ""}`;
+    const paymentRequest = pendingStoreRead(`store-payment-records:${cacheKey}`,
+      () => listStorePosPayments(storeId, { merchantId }));
     paymentRequest
       .then((response) => {
         if (!active) return;
@@ -124,7 +125,7 @@ export default function StorePaymentRecords({ store, storeId: storeIdProp, merch
       });
  
     return () => { active = false; };
-  }, [storeId]);
+  }, [storeId, merchantId]);
  
   const filteredPayments = useMemo(() => {
     const query = search.trim().toLowerCase();
@@ -170,7 +171,29 @@ export default function StorePaymentRecords({ store, storeId: storeIdProp, merch
   const pageCount = Math.max(1, Math.ceil(filteredPayments.length / rowsPerPage));
   const pageStart = (currentPage - 1) * rowsPerPage;
   const paginatedPayments = filteredPayments.slice(pageStart, pageStart + rowsPerPage);
+  const missingOrderIds = JSON.stringify([...new Set(paginatedPayments
+    .filter((payment) => payment.paymentAcceptedBy === "—" && payment.orderRecordId)
+    .map((payment) => payment.orderRecordId))].sort());
 
+  useEffect(() => {
+    if (!storeId) return undefined;
+    let active = true;
+    Promise.all(JSON.parse(missingOrderIds).map(async (id) => {
+      const key = `${storeId}:${id}`;
+      if (!orderRequests.current.has(key)) {
+        const request = getOrder(id, storeId).then(orderPersonName).catch(() => "");
+        orderRequests.current.set(key, request);
+      }
+      return [id, await orderRequests.current.get(key)];
+    })).then((entries) => {
+      if (active && entries.some(([, name]) => name)) {
+        setOrderNames((previous) => ({ ...previous, ...Object.fromEntries(entries.filter(([, name]) => name)) }));
+      }
+    });
+    return () => { active = false; };
+  }, [storeId, missingOrderIds]);
+
+  useEffect(() => { setOrderNames({}); }, [storeId]);
   useEffect(() => setCurrentPage(1), [search, dateFrom, dateTo, statusFilter, typeFilter, rowsPerPage]);
 
   const chooseDatePreset = (preset) => {
@@ -489,13 +512,43 @@ function paymentMethodLabel(value) {
   return String(value || "Payment").trim();
 }
 
+function orderPersonName(payload) {
+  if (!payload || typeof payload !== "object") return "";
+  const root = payload.data && typeof payload.data === "object" ? payload.data : payload;
+  const order = root.order || root;
+  const storeOrder = root.storeOrder || root.store_order || order.storeOrder || order.store_order || {};
+  const sources = [storeOrder, order, root];
+  const names = [];
+  const identifiers = [];
+  for (const source of sources) {
+    const metadata = source.metadata || source.meta_data || source.metaData || [];
+    const meta = Array.isArray(metadata) ? metadata : [];
+    names.push(source.placed_by_name, source.placedByName, source.createdByName, source.created_by_name,
+      source.employeeName, source.employee_name, source.cashierName, source.cashier_name);
+    identifiers.push(source.placedBy, source.placed_by, source.createdBy, source.created_by,
+      source.placedById, source.placed_by_id, source.createdById, source.created_by_id,
+      ...meta.filter((entry) => ["_pos_employee_name", "pos_placed_by", "_pos_placed_by", "placed_by", "placed_by_name"].includes(entry?.key)).map((entry) => entry.value));
+  }
+  for (const candidate of [...names, ...identifiers]) {
+    if (candidate == null) continue;
+    const value = typeof candidate === "object"
+      ? candidate.name || candidate.fullName || candidate.full_name ||
+        [candidate.firstName || candidate.first_name, candidate.lastName || candidate.last_name].filter(Boolean).join(" ") || candidate.id
+      : candidate;
+    const text = String(value || "").trim();
+    if (!text) continue;
+    if (!/^[\d-]+$/.test(text) && !/^[\da-f]{8}-[\da-f-]{27,}$/i.test(text)) return text;
+  }
+  return "";
+}
+
 function acceptedByName(payment) {
   const acceptedBy = payment.accepted_by ?? payment.acceptedBy;
   const candidates = [
     payment.user?.name, payment.user?.full_name, payment.user?.fullName,
     payment.employee?.name, payment.employee?.full_name,
     payment.user_name, payment.user_full_name, payment.accepted_by_name, payment.acceptedByName,
-    typeof acceptedBy === "object" ? acceptedBy.name || acceptedBy.full_name || acceptedBy.fullName : null,
+    acceptedBy && typeof acceptedBy === "object" ? acceptedBy.name || acceptedBy.full_name || acceptedBy.fullName : null,
   ];
   const directName = candidates.find((value) => typeof value === "string" && value.trim());
   if (directName) return directName.trim();
@@ -504,7 +557,7 @@ function acceptedByName(payment) {
   if (typeof acceptedBy === "string" && acceptedBy.trim() && !/^[\d-]+$/.test(acceptedBy.trim()) && !/^[\da-f]{8}-[\da-f-]{27,}$/i.test(acceptedBy.trim())) {
     return acceptedBy.trim();
   }
-  return "—";
+  return "";
 }
 
 function formatPaymentDate(value) {

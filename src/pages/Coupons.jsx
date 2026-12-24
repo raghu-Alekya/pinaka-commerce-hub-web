@@ -1152,11 +1152,6 @@ function CouponEditor({ mode, form, setForm, error, busy, products = [], categor
                                 <div className="coupon-editor-toggles coupon-issue-enable">
                                     {toggle("Enable coupon issuing", "issue_enabled")}
                                 </div>
-                                {form.issue_enabled && <div className="coupon-editor-grid coupon-issue-fields">
-                                    {field("Coupon generate type", "coupon_generate_type", { select: [["", "Select type"], ["daily", "Daily"], ["weekly", "Weekly"], ["monthly", "Monthly"], ["yearly", "Yearly"]] })}
-                                    {field("Coupon usage limit", "issue_usage_limit", { type: "number", min: "1", step: "1" })}
-                                </div>}
-                                <p className="coupon-editor-note">Issuing settings are optional and can be configured later.</p>
                             </>}
                         </div>
                         {error && <p className="coupon-form-error" role="alert">{error}</p>}

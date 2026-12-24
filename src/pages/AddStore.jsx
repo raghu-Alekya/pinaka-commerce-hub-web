@@ -506,6 +506,9 @@ const readMerchantSelectedTemplates = (response) => {
         level: levelForRole(row),
         required: row.required,
         defaultEnabled: row.defaultEnabled,
+        selected: row.selected,
+        storeTypeId: row.storeTypeId,
+        status: row.status,
       }));
     }
   }
@@ -2142,7 +2145,7 @@ export default function AddStore({ embeddedStep = null, readOnly = false, onEdit
     // merchant's available-role response and does not need the store-type
     // role-mapping catalog.
     if (needsEmployees) return;
-    if (scopedToMerchant) {
+    if (scopedToMerchant || embeddedStep === 3 || editing) {
       const ids = roleDefinitions
         .filter((row) => row.selected && String(row.storeTypeId).toLowerCase() === String(activeStoreTypeId).toLowerCase())
         .filter((row) => row.enabled !== false && row.active !== false && String(row.status || "ACTIVE").toUpperCase() === "ACTIVE")
@@ -2190,7 +2193,7 @@ export default function AddStore({ embeddedStep = null, readOnly = false, onEdit
     return () => {
       cancelled = true;
     };
-  }, [activeStoreTypeId, merchantId, reload, needsRoles, scopedToMerchant, roleDefinitions, rolesReadOnly]);
+  }, [activeStoreTypeId, merchantId, reload, needsRoles, scopedToMerchant, embeddedStep, editing, roleDefinitions, rolesReadOnly]);
 
   useEffect(() => {
     if (storeTypeRoleIds === null || storeTypeRolesLoading || !activeStoreTypeId || storeTypeRoleIds.size === 0) return;

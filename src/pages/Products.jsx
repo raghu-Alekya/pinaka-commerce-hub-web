@@ -62,10 +62,18 @@ export const getProductStockStatus = (product) => {
         return "instock";
     }
 
+    const type = String(product.type ?? "").toLowerCase();
+    const tracksStock = product.manageStock ?? product.manage_stock;
+    if ((!rawStatus || rawStatus === "—") && tracksStock === false &&
+        (["variable", "variation"].includes(type) || product.parentId)) return "instock";
+
     if (hasNumericQty) {
         return numericQty > 0 ? "instock" : "outofstock";
     }
 
+    if (!rawStatus || rawStatus === "—") {
+        if (["variable", "variation"].includes(type) || product.parentId) return "instock";
+    }
     return rawStatus;
 };
 
