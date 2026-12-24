@@ -27,11 +27,11 @@ export function normalizeVendorPayment(row) {
 
 export async function listStoreVendorPayments(merchantId, storeId, { signal } = {}) {
   if (!merchantId || !storeId) throw new Error("Merchant and store information is required to load vendor payments.");
-  const base = (import.meta.env.VITE_VENDOR_PAYMENTS_API_BASE_URL || "/connector/api/v1").replace(/\/+$/, "");
-  const url = new URL(`${base}/store-vendor-payments/by-store`, window.location.origin);
-  url.searchParams.set("merchant_id", merchantId);
-  url.searchParams.set("store_id", storeId);
-  const response = await pendingStoreRead(`store-vendor-payments:${merchantId}:${storeId}`, () => api.get(url.toString()));
+  const query = new URLSearchParams({ merchant_id: merchantId, store_id: storeId });
+  const response = await pendingStoreRead(
+    `store-vendor-payments:${merchantId}:${storeId}`,
+    () => api.get(`/api/v1/store-vendor-payments/by-store?${query}`, { signal }),
+  );
   const payments = response?.payments ?? response?.data?.payments;
   if (response?.success === false || !Array.isArray(payments)) throw new Error(response?.message || "Unable to load vendor payments.");
   const activePayments = payments.filter(row => !row.is_deleted);

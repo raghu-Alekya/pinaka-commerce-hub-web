@@ -6,7 +6,9 @@ const PAGE_SIZE = 10;
 
 function mediaUrl(value) {
   const url = String(value || "").trim();
-  if (!url || /^(?:https?:)?\/\//i.test(url) || /^(?:data|blob):/i.test(url) || url.startsWith("/")) return url;
+  if (!url) return "";
+  if (/^(?:https?:)?\/\//i.test(url) || /^(?:data|blob):/i.test(url) || url.startsWith("/")) return url;
+  if (/^uploads\//i.test(url)) return `/${url}`;
   return `/uploads/${url.replace(/^\/+/, "")}`;
 }
 

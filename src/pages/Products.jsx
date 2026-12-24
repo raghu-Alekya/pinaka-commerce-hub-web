@@ -139,7 +139,7 @@ const restaurantMenuChannels = [
     { id: "online", label: "Online Orders", icon: "bi-globe2", priceLabel: "Online Price", digital: true },
 ];
 
-const menuTargetOptions = [
+const fallbackMenuTargetOptions = [
     { id: "dine-in", label: "DINE-IN" },
     { id: "takeaway", label: "TAKEAWAY" },
     { id: "kiosk", label: "Kiosk" },
@@ -147,6 +147,31 @@ const menuTargetOptions = [
     { id: "website", label: "Website" },
     { id: "mobile", label: "Mobile" },
 ];
+
+const granularMenuTargetOptions = [
+    { id: "pos-dine-in", label: "POS Dine-in" },
+    { id: "pos-takeaway", label: "POS Takeaway" },
+    { id: "kiosk-dine-in", label: "Kiosk Dine-in" },
+    { id: "kiosk-takeaway", label: "Kiosk Takeaway" },
+    { id: "website-dine-in", label: "Website Dine-in" },
+    { id: "website-takeaway", label: "Website Takeaway" },
+    { id: "mobile-dine-in", label: "Mobile Dine-in" },
+    { id: "dine-in", label: "Dine-in" },
+    { id: "takeaway", label: "Takeaway" },
+    { id: "kiosk", label: "Kiosk" },
+    { id: "orderout", label: "OrderOut" },
+    { id: "website", label: "Website" },
+    { id: "mobile", label: "Mobile" },
+];
+
+const menuTargetLabel = (platform, options = granularMenuTargetOptions) => {
+    const key = platform === "ONLINE" ? "website" : String(platform || "").toLowerCase();
+    return options.find((option) => option.id === key)?.label
+        || granularMenuTargetOptions.find((option) => option.id === key)?.label
+        || fallbackMenuTargetOptions.find((option) => option.id === key)?.label
+        || platform
+        || "Not provided";
+};
 
 function getSavedMenuStatus(menu = {}) {
   const metadata = menu.meta_data || menu.metaData || {};
@@ -248,6 +273,9 @@ export default function Products({
     const channelMenusStorageKey = `restaurant-channel-menus:${store?.uuid || store?.id || storeId || "default"}`;
     const [menuView, setMenuView] = useState(menuManagementView);
     const [savedMenuRecords, setSavedMenuRecords] = useState([]);
+    const [mappedDeviceTypes, setMappedDeviceTypes] = useState([]);
+    const [deviceTypesLoaded, setDeviceTypesLoaded] = useState(false);
+    const menuTargetOptions = deviceTypesLoaded ? granularMenuTargetOptions : fallbackMenuTargetOptions;
     const [viewingSavedMenu, setViewingSavedMenu] = useState(null);
     const [savedMenuSearch, setSavedMenuSearch] = useState("");
     const [savedMenuPlatform, setSavedMenuPlatform] = useState("");
@@ -302,9 +330,22 @@ export default function Products({
     useEffect(() => {
         if (!showMenuManagement || !storeId) return;
         let active = true;
+        setMappedDeviceTypes([]);
+        setDeviceTypesLoaded(false);
         menusApi.list(store?.uuid || storeId)
             .then((rows) => { if (active) setSavedMenuRecords(Array.isArray(rows) ? rows : rows?.menus || []); })
             .catch((error) => { if (active) setLoadError(error.message || "Could not load saved menus."); });
+        menusApi.deviceTypes(store?.uuid || storeId)
+            .then((result) => {
+                if (!active) return;
+                setMappedDeviceTypes(Array.isArray(result?.device_types) ? result.device_types : []);
+                setDeviceTypesLoaded(true);
+            })
+            .catch(() => {
+                if (!active) return;
+                setMappedDeviceTypes([]);
+                setDeviceTypesLoaded(false);
+            });
         return () => { active = false; };
     }, [showMenuManagement, storeId, store?.uuid]);
     const publishSavedMenu = async (menuId) => {
@@ -553,7 +594,14 @@ export default function Products({
                         "kiosk",
                         "orderout",
                         "online",
-                        "mobile"
+                        "mobile",
+                        "pos-dine-in",
+                        "pos-takeaway",
+                        "kiosk-dine-in",
+                        "kiosk-takeaway",
+                        "website-dine-in",
+                        "website-takeaway",
+                        "mobile-dine-in"
                     ].includes(channel)
                 )
         )
@@ -1451,7 +1499,7 @@ export default function Products({
                         <div className="restaurant-menu-create-fields">
                             <label>Menu name <b>*</b><input autoFocus required value={menuTypeName} onChange={(event) => { setMenuTypeName(event.target.value); setMenuFormError(""); }} placeholder="Enter menu name" maxLength={60} /></label>
                             <label className="restaurant-menu-description-field">Description<textarea value={menuDescription} onChange={(event) => setMenuDescription(event.target.value)} placeholder="Add a short description" maxLength={240} /></label>
-                            <div className="restaurant-menu-target-field"><span className="restaurant-menu-field-label">Show this menu on <b>*</b></span><details className="restaurant-menu-target-picker"><summary>{menuTargetChannels.length ? `${menuTargetChannels.length} destination${menuTargetChannels.length === 1 ? "" : "s"} selected` : "Select destinations"}</summary><div>{menuTargetOptions.map((option) => <label key={option.id}><input type="checkbox" checked={menuTargetChannels.includes(option.id)} disabled={Boolean(editingSavedMenuId)} onChange={(event) => setMenuTargetChannels((current) => event.target.checked ? [...current, option.id] : current.filter((item) => item !== option.id))} /><span>{option.label}</span></label>)}</div></details></div>
+                            <div className="restaurant-menu-target-field"><span className="restaurant-menu-field-label">Show this menu on <b>*</b></span><details className="restaurant-menu-target-picker"><summary>{menuTargetChannels.length ? `${menuTargetChannels.length} destination${menuTargetChannels.length === 1 ? "" : "s"} selected` : "Select destinations"}</summary><div>{menuTargetOptions.map((option) => <label key={option.id}><input type="checkbox" checked={menuTargetChannels.includes(option.id)} disabled={Boolean(editingSavedMenuId)} onChange={(event) => setMenuTargetChannels((current) => event.target.checked ? [...current, option.id] : current.filter((item) => item !== option.id))} /><span>{option.label}</span></label>)}</div></details>{mappedDeviceTypes.length > 0 && <small>Mapped device types: {mappedDeviceTypes.join(", ")}</small>}</div>
                         </div>
                     </section>
                     <section className="restaurant-menu-create-products" aria-label="Choose menu categories and products">
@@ -1482,7 +1530,7 @@ export default function Products({
                 const catalogProduct = productGroups.find(({ product }) => String(product.id) === id)?.product;
                 return { item: typeof item === "object" ? item : { id }, category: assignedCategories.join(" / ") || catalogProduct?.category?.name || catalogProduct?.category || "Not provided", catalogProduct };
             });
-        const destination = menuTargetOptions.find((option) => option.id === (platform === "ONLINE" ? "website" : String(platform || "").toLowerCase()))?.label || platform || "Not provided";
+        const destination = menuTargetLabel(platform, menuTargetOptions);
         const status = isOrderOut ? metaData.orderout_upload_error ? "Upload failed" : (menu.is_published ?? menu.isPublished) ? "Published" : metaData.orderout_menu_id ? "Uploaded draft" : "Upload pending" : (menu.is_published ?? menu.isPublished) ? "Published" : "Draft";
         const updatedAt = menu.updated_at || menu.updatedAt;
         return <div className="products-page employee-view-page order-detail-page restaurant-menu-view-page">
@@ -1572,7 +1620,7 @@ export default function Products({
                           options: [
                             { label: "All Destinations", value: "" },
                             ...savedMenuPlatforms.map((platform) => ({
-                              label: menuTargetOptions.find((option) => option.id === (platform === "ONLINE" ? "website" : platform.toLowerCase()))?.label || platform,
+                              label: menuTargetLabel(platform, menuTargetOptions),
                               value: platform,
                             })),
                           ],
@@ -1602,7 +1650,7 @@ export default function Products({
                         const categoryCount = platform === "ORDEROUT" ? (data.categories || []).length : (selection.category_ids || []).length;
                         const productCount = platform === "ORDEROUT" ? (data.categories || []).reduce((count, category) => count + (category.entities || []).length, 0) : (selection.product_ids || []).length;
                         const modifierCount = platform === "ORDEROUT" ? (data.items || []).filter((item) => String(item.id).startsWith("modifier-")).length : (selection.modifiers || []).length;
-                        const destination = menuTargetOptions.find((option) => option.id === (platform === "ONLINE" ? "website" : platform?.toLowerCase()))?.label || platform;
+                        const destination = menuTargetLabel(platform, menuTargetOptions);
 
                         const isInactive = menu.is_deleted ?? menu.isDeleted;
                         const status = getSavedMenuStatus(menu);

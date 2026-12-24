@@ -15,8 +15,10 @@ const mediaDate = (item) => {
 };
 const mediaUrl = (value) => {
   const url = String(value || "").trim();
-  if (!url || /^(?:https?:)?\/\//i.test(url) || /^(?:data|blob):/i.test(url)) return url;
+  if (!url) return "";
+  if (/^(?:https?:)?\/\//i.test(url) || /^(?:data|blob):/i.test(url)) return url;
   if (url.startsWith("/")) return url;
+  if (/^uploads\//i.test(url)) return `/${url}`;
   return `/uploads/${url.replace(/^\/+/, "")}`;
 };
 const rowsFrom = (response) => response?.items || response?.data?.items || [];

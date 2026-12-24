@@ -1,6 +1,7 @@
-import { API_BASE_URL } from "../config/env";
+import { API_BASE_URL, API_ROUTING_MODE } from "../config/env";
 import { getAccessToken, getRefreshToken, setAccessToken, setRefreshToken, setStoredUser } from "../auth/tokenStore";
 import { endpoints } from "./endpoints";
+import { resolveServicePath } from "./servicePrefix";
 
 export class ApiError extends Error {
   constructor(message, status, body) {
@@ -11,13 +12,31 @@ export class ApiError extends Error {
   }
 }
 
+function apiOrigin() {
+  if (/^https?:\/\//i.test(API_BASE_URL || "")) {
+    try {
+      return new URL(API_BASE_URL).origin;
+    } catch {
+      return "";
+    }
+  }
+  return "";
+}
+
 // Fixed buildUrl with safety checks
 function buildUrl(path) {
   if (!path || typeof path !== "string") {
     return API_BASE_URL || "/";
   }
+  const normalizedPath = path.startsWith("/") || /^https?:\/\//i.test(path) ? path : `/${path}`;
+  if (API_ROUTING_MODE === "alb-prefix") {
+    const routed = resolveServicePath(normalizedPath);
+    if (routed) {
+      if (/^https?:\/\//i.test(routed)) return routed;
+      return `${apiOrigin()}${routed}`;
+    }
+  }
   if (/^https?:\/\//i.test(path)) return path;
-  const normalizedPath = path.startsWith("/") ? path : `/${path}`;
 
   // Dashboard admin API is proxied separately to admin-api on port 3009.
   if (normalizedPath.startsWith("/admin-api/")) return normalizedPath;
