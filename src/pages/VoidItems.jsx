@@ -3,13 +3,17 @@ import { ClipboardList, Package, ShoppingBag } from "lucide-react";
 import { BackButton } from "../components/Buttons";
 import "../styles/store-shifts.css";
 import "../styles/void-items.css";
-import { pendingStoreRead } from "../api/http";
 import FiltersBar from "../components/FiltersBar";
 import Pagination from "../components/Pagination";
 import { listVoidItems } from "../api/voidItems";
+import { getAccessToken } from "../auth/tokenStore";
 import { normalizeProduct } from "../api/products";
 import CustomDateRange from "../components/CustomDateRange";
 import ListActions from "../components/ListActions";
+
+// Keep completed results briefly for navigation back to this screen.
+const voidItemsCache = new Map();
+const VOID_ITEMS_CACHE_MS = 30_000;
 
 function eventDateKey(value) {
   const match = String(value || "").match(/^(\d{4}-\d{2}-\d{2})/);
@@ -334,23 +338,23 @@ function VoidItems({ store, storeId: storeIdProp }) {
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(5);
   const [rows, setRows] = useState([]);
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
   useEffect(() => {
-    if (!storeId) { setRows([]); return undefined; }
+    if (!storeId) { setRows([]); setLoading(false); return undefined; }
+    const cacheKey = JSON.stringify([getAccessToken(), storeId]);
+    const cached = voidItemsCache.get(cacheKey);
+    if (cached && Date.now() - cached.savedAt < VOID_ITEMS_CACHE_MS) {
+      setRows(cached.rows);
+      setLoadError("");
+      setLoading(false);
+      return undefined;
+    }
+    voidItemsCache.delete(cacheKey);
     const controller = new AbortController();
     setLoading(true);
     setLoadError("");
-    const cacheKey = `void-items-cache:${storeId}`;
-    try {
-      const cached = JSON.parse(sessionStorage.getItem(cacheKey) || "null");
-      if (cached?.savedAt && Date.now() - cached.savedAt < 5 * 60 * 1000 && Array.isArray(cached.rows)) {
-        setRows(cached.rows);
-        setLoading(false);
-      }
-    } catch {
-      try { sessionStorage.removeItem(cacheKey); } catch { /* Storage may be disabled. */ }
-    }
+    setRows([]);
     const loadRows = async () => {
       const allRows = [];
       // The endpoint spends substantial time on its pagination query even for
@@ -359,10 +363,11 @@ function VoidItems({ store, storeId: storeIdProp }) {
       let nextPage = 1;
       while (true) {
         const currentPage = nextPage;
-        const response = await pendingStoreRead(
-          `void-items:${storeId}:${currentPage}:${apiPageSize}`,
-          () => listVoidItems(storeId, { page: currentPage, perPage: apiPageSize }),
-        );
+        const response = await listVoidItems(storeId, {
+          // Let the shared GET finish so overlapping mounts can reuse it.
+          // The controller still prevents updates after this view unmounts.
+          page: currentPage, perPage: apiPageSize,
+        });
         if (controller.signal.aborted) return;
         const data = Array.isArray(response) ? response
           : Array.isArray(response?.data) ? response.data
@@ -374,22 +379,13 @@ function VoidItems({ store, storeId: storeIdProp }) {
             !Array.isArray(response?.data?.items)) {
           throw new Error("Void Items API returned an unexpected response format.");
         }
-        allRows.push(...data);
-        // Show API-provided fields immediately instead of waiting for every
-        // page, the full catalog, and optional variation lookups to finish.
-        setRows([...allRows]);
-        if (currentPage === 1) setLoading(false);
-        const total = Number(response?.total);
-        if (!data.length || data.length < apiPageSize || (Number.isFinite(total) && allRows.length >= total)) break;
-        nextPage += 1;
-      }
       // The void-items response contains the row labels and variant metadata
       // needed by this screen. Avoid fetching the whole product catalog and
       // making one variation request per parent product.
       const variantsById = new Map();
       const productsById = new Map();
       if (!controller.signal.aborted) {
-        const normalizedRows = allRows.map((row) => {
+        const normalizedRows = data.map((row) => {
         const product = row.product ?? row.productDetails ?? row.product_details ?? {};
         const parent = row.parentItem ?? row.parent_item ?? row.parentProduct ?? row.parent_product ?? row.parent;
         const itemId = row.itemId ?? row.item_id;
@@ -484,12 +480,20 @@ function VoidItems({ store, storeId: storeIdProp }) {
           dateKey: eventDateKey(row.date ?? row.event_timestamp ?? row.timestamp),
         };
         });
-        setRows(normalizedRows);
-        try {
-          sessionStorage.setItem(cacheKey, JSON.stringify({ savedAt: Date.now(), rows: normalizedRows }));
-        } catch {
-          // Session storage can be unavailable or full; loading should still succeed.
+        allRows.push(...normalizedRows);
+        setRows([...allRows]);
+        setLoading(false);
+      }
+        const total = Number(response?.total);
+        if (!data.length || data.length < apiPageSize || (Number.isFinite(total) && allRows.length >= total)) break;
+        nextPage += 1;
+      }
+      if (!controller.signal.aborted) {
+        // Replace older entries for this store when the session changes.
+        for (const key of voidItemsCache.keys()) {
+          if (JSON.parse(key)[1] === storeId) voidItemsCache.delete(key);
         }
+        voidItemsCache.set(cacheKey, { rows: allRows, savedAt: Date.now() });
       }
     };
     loadRows()

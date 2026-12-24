@@ -311,7 +311,10 @@ export default function StoreTaxonomy({
   }, [merchantId, storeId, attributePage, attributePageSize, search]);
 
   const openDeleteDialog = (kind, item) => {
-    setDeleteTarget({ kind, item });
+    const subcategoryCount = kind === "category"
+      ? categories.filter((category) => String(category.parentId || "") === String(item.id)).length
+      : 0;
+    setDeleteTarget({ kind, item, subcategoryCount });
     setDeleteError("");
     if (kind === "attribute") setAttributeActionError("");
   };
@@ -1936,8 +1939,15 @@ export default function StoreTaxonomy({
 
       <DeleteConfirmationDialog
         isOpen={Boolean(deleteTarget)}
-        title={`Delete ${deleteTarget?.kind || "item"}?`}
-        message={deleteTarget ? `Are you sure you want to delete "${deleteTarget.item.name}" ${deleteTarget.kind}?` : ""}
+        title={deleteTarget?.kind === "category" && deleteTarget.subcategoryCount
+          ? "Delete parent category?"
+          : `Delete ${deleteTarget?.kind || "item"}?`}
+        message={deleteTarget
+          ? deleteTarget.kind === "category" && deleteTarget.subcategoryCount
+            ? `This category consists of ${deleteTarget.subcategoryCount} ${deleteTarget.subcategoryCount === 1 ? "subcategory" : "subcategories"}. If this parent category is deleted, ${deleteTarget.subcategoryCount === 1 ? "the subcategory will" : "the subcategories will"} turn into ${deleteTarget.subcategoryCount === 1 ? "a parent category" : "parent categories"}. Are you sure you want to continue?`
+            : `Are you sure you want to delete "${deleteTarget.item.name}" ${deleteTarget.kind}?`
+          : ""}
+        iconClassName={deleteTarget?.kind === "category" && deleteTarget.subcategoryCount ? "bi bi-exclamation-triangle" : undefined}
         confirmLabel="Delete"
         busyLabel="Deleting..."
         busy={deleting}
