@@ -119,6 +119,9 @@ function couponToForm(coupon = {}) {
         date_expires: couponExpiryDate(coupon) ? String(couponExpiryDate(coupon)).slice(0, 10) : "",
         product_ids: csv(coupon.product_ids || coupon.productIds),
         required_product_ids: csv(Array.isArray(requiredProducts) && !requiredProducts.length ? storedRequiredProducts : requiredProducts ?? storedRequiredProducts),
+        issue_enabled: coupon.is_issued ?? coupon.isIssued ?? coupon.generateCoupon ?? false,
+        coupon_generate_type: coupon.coupon_generate_type ?? coupon.couponGenerateType ?? coupon.generateType ?? "",
+        issue_usage_limit: limitValue(coupon.issuing_coupon_usage_limit ?? coupon.issuingCouponUsageLimit ?? coupon.generateLimit),
         individual_use: coupon.individual_use ?? coupon.individualUse ?? false,
         free_shipping: coupon.free_shipping ?? coupon.freeShipping ?? false,
         exclude_sale_items: coupon.exclude_sale_items ?? coupon.excludeSaleItems ?? false,
@@ -421,6 +424,9 @@ export default function Coupons({
                 excludedProductCategories: ids(couponForm.excluded_product_categories), excludeSaleItems: Boolean(couponForm.exclude_sale_items),
                 minimumAmount: couponForm.minimum_amount === "" ? "0.00" : Number(couponForm.minimum_amount).toFixed(2),
                 maximumAmount: couponForm.maximum_amount === "" ? "0.00" : Number(couponForm.maximum_amount).toFixed(2),
+                is_issued: Boolean(couponForm.issue_enabled),
+                coupon_generate_type: couponForm.issue_enabled ? couponForm.coupon_generate_type || null : null,
+                issuing_coupon_usage_limit: couponForm.issue_enabled ? limit(couponForm.issue_usage_limit) : null,
                 emailRestrictions: csv(couponForm.email_restrictions), dateExpires: couponForm.date_expires || null,
             };
             const response = editorMode === "edit"
@@ -1148,7 +1154,7 @@ function CouponEditor({ mode, form, setForm, error, busy, products = [], categor
                                 </div>
                                 {form.issue_enabled && <div className="coupon-editor-grid coupon-issue-fields">
                                     {field("Coupon generate type", "coupon_generate_type", { select: [["", "Select type"], ["daily", "Daily"], ["weekly", "Weekly"], ["monthly", "Monthly"], ["yearly", "Yearly"]] })}
-                                    {field("Coupon usage limit", "issue_usage_limit", { type: "number", min: "0", step: "1" })}
+                                    {field("Coupon usage limit", "issue_usage_limit", { type: "number", min: "1", step: "1" })}
                                 </div>}
                                 <p className="coupon-editor-note">Issuing settings are optional and can be configured later.</p>
                             </>}
