@@ -85,6 +85,22 @@ export async function updateEmployee(employeeId, data, image) {
   return employeeResponse(response);
 }
 
+export async function updateEmployeeStatus(employeeId, status) {
+  const normalizedStatus = String(status || "").trim().toUpperCase();
+  if (!employeeId) throw new Error("Employee ID is required.");
+  if (!["ACTIVE", "INACTIVE"].includes(normalizedStatus)) {
+    throw new Error("Employee status must be Active or Inactive.");
+  }
+
+  const response = await getEmployee(employeeId);
+  const current = response?.employee || response?.data?.employee || response?.data || response;
+  if (!current || typeof current !== "object" || Array.isArray(current)) {
+    throw new Error("Unable to load employee details before updating status.");
+  }
+
+  return updateEmployee(employeeId, { ...current, status: normalizedStatus });
+}
+
 export async function getEmployee(employeeId) {
   return employeeResponse(await pendingStoreRead(`employee:${employeeId}`, () => api.get(endpoints.employee(employeeId))));
 }

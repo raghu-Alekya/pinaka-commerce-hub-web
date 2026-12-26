@@ -1,9 +1,11 @@
 import FilterDropdown from "../components/FilterDropdown";
+import { PrimaryButton, SecondaryButton } from "../components/Buttons";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import Pagination from "../components/Pagination";
 import DeleteConfirmationDialog from "../components/DeleteConfirmationDialog";
 import ListActions from "../components/ListActions";
+import MoneyInput from "../components/MoneyInput";
 import { CalendarDays, ChevronLeft, ChevronRight } from "lucide-react";
 import { storeTypesApi } from "../api/storeTypes";
 import { createPlan, deletePlan, listPlans, updatePlan } from "../api/plans";
@@ -206,10 +208,10 @@ function storeTypeDisplayName(value, storeTypes) {
 const planRowStyle = {
   display: "grid",
   gridTemplateColumns:
-    "120px 140px minmax(160px, 1.4fr) 140px 130px 100px 135px 140px 140px 120px",
+    "120px 140px minmax(160px, 1.4fr) 140px 130px 100px 135px 140px 140px 180px",
   gap: "10px",
   alignItems: "center",
-  minWidth: "1350px",
+  minWidth: "1410px",
   width: "100%",
   boxSizing: "border-box",
 };
@@ -848,21 +850,19 @@ export default function CreatePlan() {
           </div>
 
           <div className="plan-actions plan-information-actions">
-            <button
+            <SecondaryButton
               type="button"
-              className="plan-cancel-button"
               onClick={resetCreationForm}
             >
               Cancel
-            </button>
-            <button
+            </SecondaryButton>
+            <PrimaryButton
               type="button"
-              className="plan-submit-button"
               disabled={!canContinueStepOne}
               onClick={() => setPlanStep(2)}
             >
               Save and Continue
-            </button>
+            </PrimaryButton>
           </div>
         </section>
       )}
@@ -941,10 +941,9 @@ export default function CreatePlan() {
                 Base Subscription Price <span className="text-red-500">*</span>
               </span>
               <div className="plan-price-input">
-                <input
+                <MoneyInput
                   {...textInputProps}
                   name="basePrice"
-                  type="number"
                   min="0"
                   value={form.basePrice}
                   onChange={updateField}
@@ -987,10 +986,9 @@ export default function CreatePlan() {
             <label className="plan-field">
               <span>Price per Additional POS Terminal</span>
               <div className="plan-price-input">
-                <input
+                <MoneyInput
                   {...textInputProps}
                   name="additionalTerminalPrice"
-                  type="number"
                   min="0"
                   value={form.additionalTerminalPrice}
                   onChange={updateField}
@@ -1003,10 +1001,9 @@ export default function CreatePlan() {
             <label className="plan-field">
               <span>Price per Additional Employee License</span>
               <div className="plan-price-input">
-                <input
+                <MoneyInput
                   {...textInputProps}
                   name="additionalUserPrice"
-                  type="number"
                   min="0"
                   value={form.additionalUserPrice}
                   onChange={updateField}
@@ -1061,22 +1058,21 @@ export default function CreatePlan() {
           </div>
 
           <div className="plan-actions">
-            <button
+            <SecondaryButton
               type="button"
-              className="plan-cancel-button"
+              aria-label="Back to plan details"
               onClick={() => setPlanStep(1)}
             >
-              Back
-            </button>
+           Back
+            </SecondaryButton>
 
-            <button
+            <PrimaryButton
               type="button"
-              className="plan-submit-button"
               disabled={!canContinuePricing}
               onClick={() => setPlanStep(3)}
             >
               Save and Continue
-            </button>
+            </PrimaryButton>
           </div>
         </section>
       )}
@@ -1207,22 +1203,21 @@ export default function CreatePlan() {
           </div>
 
           <div className="plan-actions">
-            <button
+            <SecondaryButton
               type="button"
-              className="plan-cancel-button"
+              aria-label="Back to pricing"
               onClick={() => setPlanStep(2)}
             >
-              Back
-            </button>
+             Back
+            </SecondaryButton>
 
-            <button
+            <PrimaryButton
               type="button"
-              className="plan-submit-button"
               disabled={includedFeatures.length === 0}
               onClick={() => setPlanStep(4)}
             >
               Save and Continue
-            </button>
+            </PrimaryButton>
           </div>
         </section>
       )}
@@ -1240,7 +1235,7 @@ export default function CreatePlan() {
           </div>
 
           <div className="plan-review-grid">
-            <section className="plan-review-section">
+            <section className="plan-review-section plan-review-details">
               <h3>
                 <i className="bi bi-file-earmark-text" />
                 Plan Details
@@ -1273,7 +1268,7 @@ export default function CreatePlan() {
               </dl>
             </section>
 
-            <section className="plan-review-section">
+            <section className="plan-review-section plan-review-pricing">
               <h3>
                 <i className="bi bi-currency-rupee" />
                 Pricing
@@ -1333,7 +1328,7 @@ export default function CreatePlan() {
               </dl>
             </section>
 
-            <section className="plan-review-section">
+            <section className="plan-review-section plan-review-included">
               <h3>
                 <i className="bi bi-boxes" />
                 Included Features
@@ -1357,25 +1352,20 @@ export default function CreatePlan() {
               </div>
             </section>
 
-            <aside className="plan-review-note">
-              <i className="bi bi-info-circle-fill" />
-              Once saved, the plan will be available for assignment
-              to merchants and stores.
-            </aside>
           </div>
 
           <div className="plan-actions">
-            <button
+            <SecondaryButton
               type="button"
-              className="plan-cancel-button"
+              aria-label="Back to features"
               onClick={() => setPlanStep(3)}
             >
               Back
-            </button>
+            </SecondaryButton>
 
-            <button
+            <PrimaryButton
               type="button"
-              className="plan-submit-button"
+            
               disabled={savingPlan}
               onClick={createOrUpdatePlan}
             >
@@ -1386,7 +1376,7 @@ export default function CreatePlan() {
                 : editingId
                   ? "Save Changes"
                   : "Create Plan"}
-            </button>
+            </PrimaryButton>
           </div>
         </section>
       )}
@@ -1448,7 +1438,7 @@ export default function CreatePlan() {
           className="plans-table-wrap"
           style={{ overflowX: "auto", width: "100%" }}
         >
-          <div className="plans-table" style={{ minWidth: "1350px", width: "100%" }}>
+          <div className="plans-table" style={{ minWidth: "1410px", width: "100%" }}>
             {/* HEADER ROW */}
             <div className="plans-row plans-row-head" style={planRowStyle}>
               <div>Plan Code</div>
@@ -1558,6 +1548,10 @@ export default function CreatePlan() {
 
                   <div className="plan-actions-cell" data-no-tooltip="true">
                     <ListActions
+                      onView={(event) => {
+                        event.stopPropagation();
+                        navigate(`/plans/${planId}`, { state: { plan } });
+                      }}
                       onEdit={(event) => {
                         event.stopPropagation();
                         editPlan(plan);
@@ -1568,6 +1562,7 @@ export default function CreatePlan() {
                       }}
                       editLabel={`Edit ${plan.name}`}
                       deleteLabel={`Deactivate ${plan.name}`}
+                      viewLabel={`View ${plan.name}`}
                       editButtonClassName="plan-edit-icon"
                       deleteButtonClassName="plan-delete-icon"
                     />

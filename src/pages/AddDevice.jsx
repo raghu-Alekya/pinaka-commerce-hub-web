@@ -1,19 +1,27 @@
 import { pendingStoreRead } from "../api/http";
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import DeviceNavigation from "../components/DeviceNavigation";
+import { PrimaryButton, SecondaryButton } from "../components/Buttons";
 import { useNavigate } from "react-router-dom";
 import { Settings, ChevronDown } from "lucide-react";
 
 import "../styles/add-device.css";
 import { devicesApi } from "../api/devices";
 import { listMerchants } from "../api/merchants";
+import { useAuth } from "../auth/AuthContext";
 
-const deviceTypes = ["POS Terminal", "Kitchen Display", "Barcode Scanner", "Receipt Printer", "Customer Display"]
+const deviceTypes = ["POS Terminal", "Kiosk", "Kitchen Display", "Barcode Scanner", "Receipt Printer", "Customer Display"]
   .map((label) => ({ value: label, label }));
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-export default function AddDevice({ merchantId: scopedMerchantId = "", merchant: scopedMerchant = null, embedded = false, onSave, onCancel, initialDevice = null, editSubmitLabel = "Save Changes" } = {}) {
+export default function AddDevice({ merchantId: merchantIdProp = "", merchant: merchantProp = null, embedded = false, onSave, onCancel, initialDevice = null, editSubmitLabel = "Save Changes" } = {}) {
   const navigate = useNavigate();
+  const { user } = useAuth();
+  const scopedToMerchant = ["merchant", "employee"].includes(String(user?.accountType || "").toLowerCase());
+  const scopedMerchantId = String(merchantIdProp || (scopedToMerchant && (user?.merchantId || user?.merchant_id || user?.merchantUUID || user?.merchantUuid || user?.merchant_uuid || user?.merchantID || user?.merchant?.uuid || user?.merchant?.id || user?.merchant?.merchantId || user?.merchant?.merchant_id)) || "");
+  const scopedMerchant = merchantProp || user?.merchant || null;
+  const scopedMerchantName = scopedMerchant?.businessDisplayName || scopedMerchant?.business_display_name || scopedMerchant?.businessName || scopedMerchant?.name || user?.businessDisplayName || user?.business_display_name || user?.businessName || user?.merchantName || user?.merchant_name || user?.name || "";
 
   const [formData, setFormData] = useState({
     deviceName: "",
@@ -42,7 +50,7 @@ export default function AddDevice({ merchantId: scopedMerchantId = "", merchant:
       serialNumber: initialDevice.serialNumber || initialDevice.serial_number || initialDevice.serial || "",
       activationKey: initialDevice.activationKey || initialDevice.device_active_code || initialDevice.authorization_code || initialDevice.activation_code || "",
       merchantId: scopedMerchantId || initialDevice.merchantId || initialDevice.merchant_id || "",
-      merchantName: scopedMerchant?.businessDisplayName || scopedMerchant?.name || initialDevice.merchantName || initialDevice.merchant_name || "",
+      merchantName: scopedMerchantName || initialDevice.merchantName || initialDevice.merchant_name || "",
       status: initialDevice.status || initialDevice.connectionStatus || "Active",
       notes: initialDevice.notes || "",
     }));
@@ -50,7 +58,7 @@ export default function AddDevice({ merchantId: scopedMerchantId = "", merchant:
 
   useEffect(() => {
     if (scopedMerchantId && UUID_PATTERN.test(String(scopedMerchantId))) {
-      const label = scopedMerchant?.businessDisplayName || scopedMerchant?.name || scopedMerchant?.businessName || String(scopedMerchantId);
+      const label = scopedMerchantName || String(scopedMerchantId);
       setMerchants([{ value: scopedMerchantId, label }]);
       setFormData((current) => ({ ...current, merchantId: scopedMerchantId, merchantName: label }));
       setLoadingOptions(false);
@@ -74,7 +82,7 @@ export default function AddDevice({ merchantId: scopedMerchantId = "", merchant:
       .catch((error) => { if (active) setApiError(error?.message || "Failed to load merchants."); })
       .finally(() => { if (active) setLoadingOptions(false); });
     return () => { active = false; };
-  }, [scopedMerchantId, scopedMerchant]);
+  }, [scopedMerchantId, scopedMerchantName, scopedMerchant]);
 
   const handleChange = (e) => {
     const { value, type, checked } = e.target;
@@ -215,8 +223,10 @@ export default function AddDevice({ merchantId: scopedMerchantId = "", merchant:
                 data-autocomplete="off"
                 autoComplete="off"
                 value={formData.serialNumber}
-                onChange={handleChange}
-                placeholder="Enter device serial number"
+                readOnly
+                aria-readonly="true"
+                placeholder="Assigned after device mapping"
+                className="device-code-readonly"
               />
             </FormField>
 
@@ -278,9 +288,7 @@ export default function AddDevice({ merchantId: scopedMerchantId = "", merchant:
                 required
               />
             </FormField>
-          </div>
 
-          <div className="device-additional-information">
             <FormField label="Notes">
               <textarea
                 name="notes"
@@ -300,23 +308,20 @@ export default function AddDevice({ merchantId: scopedMerchantId = "", merchant:
 
       {/* ACTIONS */}
       <div className="add-device-actions">
-        <button
-          type="button"
-          className="device-cancel-btn"
+        <SecondaryButton
           onClick={() => (onCancel ? onCancel() : navigate("/devices"))}
           disabled={saving}
         >
           Cancel
-        </button>
+        </SecondaryButton>
 
-        <button
+        <PrimaryButton
           type="submit"
           form="add-device-form"
-          className="device-save-btn"
           disabled={saving}
         >
           {saving ? "Saving..." : editing ? editSubmitLabel : "Save Device"}
-        </button>
+        </PrimaryButton>
       </div>
     </div>
   );
@@ -374,6 +379,9 @@ function SelectField({
 }) {
   const [open, setOpen] = useState(false);
   const wrapperRef = useRef(null);
+  const triggerRef = useRef(null);
+  const menuRef = useRef(null);
+  const [menuPosition, setMenuPosition] = useState(null);
   const normalizedOptions = options.map((option) =>
     typeof option === "string" ? { value: option, label: option } : option,
   );
@@ -382,7 +390,7 @@ function SelectField({
   useEffect(() => {
     if (!open) return undefined;
     const closeOnOutsideClick = (event) => {
-      if (!wrapperRef.current?.contains(event.target)) setOpen(false);
+      if (!wrapperRef.current?.contains(event.target) && !menuRef.current?.contains(event.target)) setOpen(false);
     };
     const closeOnEscape = (event) => {
       if (event.key === "Escape") setOpen(false);
@@ -392,6 +400,32 @@ function SelectField({
     return () => {
       document.removeEventListener("mousedown", closeOnOutsideClick);
       document.removeEventListener("keydown", closeOnEscape);
+    };
+  }, [open]);
+
+  useLayoutEffect(() => {
+    if (!open || !triggerRef.current) return undefined;
+    const placeMenu = () => {
+      const rect = triggerRef.current.getBoundingClientRect();
+      const spaceBelow = window.innerHeight - rect.bottom - 8;
+      const spaceAbove = rect.top - 8;
+      const opensAbove = spaceBelow < 240 && spaceAbove > spaceBelow;
+      const maxHeight = Math.max(80, Math.min(240, opensAbove ? spaceAbove : spaceBelow));
+      setMenuPosition({
+        position: "fixed",
+        zIndex: 10000,
+        left: `${Math.max(8, Math.min(rect.left, window.innerWidth - rect.width - 8))}px`,
+        width: `${Math.min(rect.width, window.innerWidth - 16)}px`,
+        maxHeight: `${maxHeight}px`,
+        ...(opensAbove ? { top: "auto", bottom: `${window.innerHeight - rect.top + 5}px` } : { top: `${rect.bottom + 5}px`, bottom: "auto" }),
+      });
+    };
+    placeMenu();
+    window.addEventListener("resize", placeMenu);
+    window.addEventListener("scroll", placeMenu, true);
+    return () => {
+      window.removeEventListener("resize", placeMenu);
+      window.removeEventListener("scroll", placeMenu, true);
     };
   }, [open]);
 
@@ -406,6 +440,7 @@ function SelectField({
         type="button"
         className="device-select-trigger"
         name={name}
+        ref={triggerRef}
         onClick={() => setOpen((current) => !current)}
         disabled={disabled}
         aria-haspopup="listbox"
@@ -418,8 +453,8 @@ function SelectField({
         </span>
         <ChevronDown size={16} className="device-select-arrow" aria-hidden="true" />
       </button>
-      {open && !disabled && (
-        <div className="device-select-menu" role="listbox" aria-label={placeholder || name}>
+      {open && !disabled && menuPosition && createPortal(
+        <div ref={menuRef} className="device-select-menu" style={menuPosition} role="listbox" aria-label={placeholder || name}>
           {placeholder && (
             <button
               type="button"
@@ -443,7 +478,8 @@ function SelectField({
               {option.label}
             </button>
           ))}
-        </div>
+        </div>,
+        document.body,
       )}
     </div>
   );

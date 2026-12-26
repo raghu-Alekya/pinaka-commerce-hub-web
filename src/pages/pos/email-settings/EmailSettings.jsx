@@ -1,5 +1,10 @@
-import { Fragment, useEffect, useRef, useState } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { ApiError } from "../../../api/http";
+import { BackButton, PrimaryButton, SecondaryButton } from "../../../components/Buttons";
+import FiltersBar from "../../../components/FiltersBar";
+import ListActions from "../../../components/ListActions";
+import Pagination from "../../../components/Pagination";
+import StatusBadge from "../../../components/StatusBadge";
 import { useAuth } from "../../../auth/AuthContext";
 import { ConfigHeader, usePosSettings } from "../shared";
 import { getEmailSettings, saveEmailSettings, sendTestEmail } from "./api";
@@ -101,6 +106,11 @@ export default function EmailSettings() {
     const [loading, setLoading] = useState(Boolean(settings?.storeId));
     const [saving, setSaving] = useState(false);
     const [sendingTest, setSendingTest] = useState(false);
+    const [searchQuery, setSearchQuery] = useState("");
+    const [statusFilter, setStatusFilter] = useState("");
+    const [contentTypeFilter, setContentTypeFilter] = useState("");
+    const [currentPage, setCurrentPage] = useState(1);
+    const [pageSize, setPageSize] = useState(5);
     const headingRef = useRef(null);
     const storeNameRef = useRef(null);
     const additionalContentRef = useRef(null);
@@ -108,6 +118,28 @@ export default function EmailSettings() {
     const storeNameSelection = useRef(null);
     const additionalContentSelection = useRef(null);
     const editing = editingId ? draft : null;
+    const filteredNotifications = useMemo(() => {
+        const searchTerm = searchQuery.trim().toLowerCase();
+        return notifications.filter((notification) => {
+            const matchesSearch = !searchTerm || [
+                notification.name,
+                notification.recipients,
+                notification.contentType,
+            ].some((value) => String(value || "").toLowerCase().includes(searchTerm));
+            const matchesStatus = !statusFilter || (notification.enabled ? "active" : "inactive") === statusFilter;
+            const matchesContentType = !contentTypeFilter || notification.contentType === contentTypeFilter;
+            return matchesSearch && matchesStatus && matchesContentType;
+        });
+    }, [contentTypeFilter, notifications, searchQuery, statusFilter]);
+    const totalPages = Math.max(1, Math.ceil(filteredNotifications.length / pageSize));
+    const paginatedNotifications = useMemo(
+        () => filteredNotifications.slice((currentPage - 1) * pageSize, currentPage * pageSize),
+        [currentPage, filteredNotifications, pageSize],
+    );
+
+    useEffect(() => {
+        setCurrentPage((page) => Math.min(page, totalPages));
+    }, [totalPages]);
 
     useEffect(() => {
         if (headingRef.current && editing) {
@@ -275,11 +307,29 @@ export default function EmailSettings() {
         }
     };
 
+    const openNotificationEditor = (notification) => {
+        const heading = /<(strong|b|span)[ >]/i.test(notification.heading)
+            ? notification.heading
+            : `<strong>${notification.heading}</strong>`;
+        setDraft({ ...notification, heading });
+        setEditingId(notification.id);
+        setDevice("desktop");
+        setNotice("");
+        setError("");
+    };
+
+    const clearListFilters = () => {
+        setSearchQuery("");
+        setStatusFilter("");
+        setContentTypeFilter("");
+        setCurrentPage(1);
+    };
+
     const renderStoreName = (value = "") => value.replace(/\{site_title\}/g, storeName);
     const renderPreviewValue = (value = "") => renderStoreName(value).replace(/\{order_number\}/g, "12345");
     const editorContent = editing ? (
             <div className="email-settings email-settings-editor">
-                <header className="pc-heading email-editor-header"><div className="pc-heading-title"><span className="pc-icon"><i className="bi bi-envelope" aria-hidden="true" /></span><div><h2>{editing.name}</h2><p>{editing.id === "new-order" ? "Receive an email notification every time a new order is placed" : "Receive an email notification when a new user registers"}</p></div></div></header>
+                <header className="pc-heading email-editor-header"><div className="pc-heading-title"><span className="pc-icon"><i className="bi bi-envelope" aria-hidden="true" /></span><div><h2>{editing.name}</h2><p>{editing.id === "new-order" ? "Receive an email notification every time a new order is placed" : "Receive an email notification when a new user registers"}</p></div></div><div className="pc-heading-actions"><BackButton onClick={() => { setEditingId(null); setDraft(null); setNotice(""); setError(""); }}>Back to Email Settings</BackButton></div></header>
                 {error && <p className="email-editor-notice error" role="alert">{error}</p>}
                 <section className="email-editor-card">
                     <fieldset className="email-editor-fieldset" disabled={saving || sendingTest}>
@@ -306,7 +356,7 @@ export default function EmailSettings() {
                                 <button type="button" className={device === "desktop" ? "active" : ""} aria-label="Desktop preview" onClick={() => setDevice("desktop")}><i className="bi bi-laptop" /></button>
                                 <button type="button" className={device === "mobile" ? "active" : ""} aria-label="Mobile preview" onClick={() => setDevice("mobile")}><i className="bi bi-phone" /></button>
                             </div>
-                            <button type="button" className="email-orange-button" disabled={sendingTest || saving} onClick={testEmail}>{sendingTest ? "Sending…" : "Send a test email"}</button>
+                            <SecondaryButton className="email-orange-button" disabled={sendingTest || saving} onClick={testEmail}>{sendingTest ? "Sending…" : "Send a test email"}</SecondaryButton>
                         </div>
                         <article className={`email-preview-message ${device}`}>
                             <h4>{renderPreviewValue(editing.subject)}</h4>
@@ -332,7 +382,7 @@ export default function EmailSettings() {
                     </div>
                 </section>
                 {notice && <p className="email-editor-notice" role="status">{notice}</p>}
-                <div className="email-editor-footer"><button type="button" className="email-save-button" disabled={saving || sendingTest || loading} onClick={saveChanges}>{saving ? "Saving…" : "Save changes"}</button></div>
+                <div className="email-editor-footer"><PrimaryButton className="email-save-button" disabled={saving || sendingTest || loading} onClick={saveChanges}>{saving ? "Saving…" : "Save changes"}</PrimaryButton></div>
             </div>
         ) : null;
 
@@ -341,14 +391,62 @@ export default function EmailSettings() {
             <ConfigHeader title="Email Settings" description="Manage email notifications sent from this store." />
             {error && !editing && <p className="email-editor-notice error" role="alert">{error}</p>}
             {notice && !editing && <p className="email-editor-notice" role="status">{notice}</p>}
-            <section className="email-list-card"><div className="email-settings-table-wrap"><table className="email-settings-table">
-                <thead><tr><th scope="col">Status</th><th scope="col">Email</th><th scope="col">Content type</th><th scope="col">Recipient(s)</th><th scope="col"><span className="sr-only">Actions</span></th></tr></thead>
-                <tbody>{loading ? <tr><td colSpan="5" role="status">Loading email settings…</td></tr> : notifications.map((notification) => <Fragment key={notification.id}><tr>
-                    <td><span className={`email-status ${notification.enabled ? "enabled" : "disabled"}`} aria-label={`${notification.name} email ${notification.enabled ? "enabled" : "disabled"}`}><i className={`bi ${notification.enabled ? "bi-check-lg" : "bi-x-lg"}`} /></span></td>
-                    <td><strong>{notification.name}</strong></td><td>{notification.contentType}</td><td>{notification.recipients}</td>
-                    <td><button type="button" disabled={loading || saving} className={`email-manage-button${editingId === notification.id ? " is-expanded" : ""}`} aria-label={`${editingId === notification.id ? "Close" : "Open"} ${notification.name} email settings`} aria-expanded={editingId === notification.id} aria-controls={editingId === notification.id ? `email-editor-${notification.id}` : undefined} title={`${editingId === notification.id ? "Close" : "Open"} ${notification.name} email settings`} onClick={() => { if (editingId === notification.id) { setEditingId(null); setDraft(null); setNotice(""); setError(""); return; } const heading = /<(strong|b|span)[ >]/i.test(notification.heading) ? notification.heading : `<strong>${notification.heading}</strong>`; setDraft({ ...notification, heading }); setEditingId(notification.id); setDevice("desktop"); setNotice(""); setError(""); }}><i className={`bi ${editingId === notification.id ? "bi-chevron-down" : "bi-chevron-right"}`} aria-hidden="true" /></button></td>
-                </tr>{editingId === notification.id && <tr className="email-expanded-row" id={`email-editor-${notification.id}`}><td colSpan="5">{editorContent}</td></tr>}</Fragment>)}</tbody>
-            </table></div></section>
+            <section className="email-list-card">
+                <FiltersBar
+                    className="email-settings-toolbar"
+                    searchValue={searchQuery}
+                    onSearchChange={(value) => { setSearchQuery(value); setCurrentPage(1); }}
+                    searchPlaceholder="Search email settings..."
+                    searchAriaLabel="Search email settings"
+                    filters={[
+                        {
+                            key: "status",
+                            label: "Filter by status",
+                            value: statusFilter,
+                            options: [
+                                { label: "All statuses", value: "" },
+                                { label: "Active", value: "active" },
+                                { label: "Inactive", value: "inactive" },
+                            ],
+                            onChange: (value) => { setStatusFilter(value); setCurrentPage(1); },
+                        },
+                        {
+                            key: "content-type",
+                            label: "Filter by content type",
+                            value: contentTypeFilter,
+                            options: [
+                                { label: "All content types", value: "" },
+                                { label: "HTML", value: "text/html" },
+                                { label: "Plain text", value: "text/plain" },
+                            ],
+                            onChange: (value) => { setContentTypeFilter(value); setCurrentPage(1); },
+                        },
+                    ]}
+                    onClear={clearListFilters}
+                    clearLabel="Reset"
+                />
+                <div className="pc-table-wrap">
+                    <table className="pc-table email-settings-table">
+                        <caption className="pc-sr-only">Store email notification settings</caption>
+                        <thead><tr><th scope="col">Email</th><th scope="col">Content type</th><th scope="col">Recipient(s)</th><th scope="col">Status</th><th scope="col">Actions</th></tr></thead>
+                        <tbody>{loading ? <tr><td colSpan="5" role="status" className="pc-empty">Loading email settings…</td></tr> : paginatedNotifications.length ? paginatedNotifications.map((notification) => <Fragment key={notification.id}><tr>
+                            <td><strong>{notification.name}</strong></td><td>{notification.contentType}</td><td>{notification.recipients || "—"}</td>
+                            <td><StatusBadge status={notification.enabled ? "Active" : "Inactive"} /></td>
+                            <td><ListActions onEdit={() => openNotificationEditor(notification)} editLabel={`Edit ${notification.name} email settings`} editDisabled={saving} /></td>
+                        </tr>{editingId === notification.id && <tr className="email-expanded-row" id={`email-editor-${notification.id}`}><td colSpan="5">{editorContent}</td></tr>}</Fragment>) : <tr><td colSpan="5" className="pc-empty">No email settings match these filters.</td></tr>}</tbody>
+                    </table>
+                </div>
+                <Pagination
+                    currentPage={currentPage}
+                    totalPages={totalPages}
+                    totalItems={filteredNotifications.length}
+                    pageSize={pageSize}
+                    onPageChange={setCurrentPage}
+                    onPageSizeChange={(size) => { setPageSize(size); setCurrentPage(1); }}
+                    itemLabel="email settings"
+                    showWhenEmpty
+                />
+            </section>
         </main>
     );
 }

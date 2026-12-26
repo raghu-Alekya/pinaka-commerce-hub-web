@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { BackButton, PrimaryButton, SecondaryButton } from "../components/Buttons";
 import "../styles/create-store-attribute.css";
 
 const slugify = (value) => value.toLowerCase().trim()
@@ -25,7 +26,7 @@ export default function CreateStoreAttribute({ attribute, onClose, onSubmit }) {
   };
 
   return <main className="create-attribute-page">
-    <header className="create-attribute-header"><div><h2>{attribute ? "Edit Attribute" : "Add Attribute"}</h2><p>Enter the details of the attribute.</p></div><button type="button" className="create-attribute-back" onClick={onClose}><i className="bi bi-arrow-left" /> Back to Attributes</button></header>
+    <header className="create-attribute-header"><div><h2>{attribute ? "Edit Attribute" : "Add Attribute"}</h2><p>Enter the details of the attribute.</p></div><BackButton onClick={onClose}>Back to Attributes</BackButton></header>
     <form className="create-attribute-form" onSubmit={submit}>
       <section className="create-attribute-card">
         <div className="create-attribute-fields">
@@ -34,7 +35,7 @@ export default function CreateStoreAttribute({ attribute, onClose, onSubmit }) {
         </div>
         {error && <div className="create-attribute-error" role="alert">{error}</div>}
       </section>
-      <footer className="create-attribute-footer"><button type="button" className="create-attribute-cancel" onClick={onClose} disabled={saving}>Cancel</button><button type="submit" className="create-attribute-submit" disabled={saving}>{saving ? "Saving…" : attribute ? "Save Changes" : "Add Attribute"}</button></footer>
+      <footer className="create-attribute-footer"><SecondaryButton onClick={onClose} disabled={saving}>Cancel</SecondaryButton><PrimaryButton type="submit" disabled={saving}>{saving ? "Saving…" : attribute ? "Save Changes" : "Add Attribute"}</PrimaryButton></footer>
     </form>
   </main>;
 }

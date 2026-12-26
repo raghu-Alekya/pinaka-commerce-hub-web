@@ -1615,8 +1615,8 @@ dialog.merchant-delete-dialog::backdrop {
 .page-content:has(> .merchant-table-card) > .stats-grid {
   --bs-gutter-x: 10px;
   --bs-gutter-y: 10px;
-  margin-right: 0;
-  margin-left: 0;
+  margin-right: calc(var(--bs-gutter-x) * -0.5);
+  margin-left: calc(var(--bs-gutter-x) * -0.5);
   margin-bottom: 16px;
 }
 .page-content:has(> .merchant-table-card) .stat-card {
@@ -1786,7 +1786,7 @@ dialog.merchant-delete-dialog::backdrop {
   padding: 0;
   border: 0;
 }
-.mel button {
+.mel button:not(.pch-button):not(.pagination-arrow):not(.pagination-page) {
   font-family: inherit;
   padding: 8px 12px;
   border: 1px solid #dfe3eb;
@@ -1795,11 +1795,11 @@ dialog.merchant-delete-dialog::backdrop {
   color: #5143bc;
   cursor: pointer;
 }
-.mel button:disabled {
+.mel button:not(.pch-button):not(.pagination-arrow):not(.pagination-page):disabled {
   opacity: .45;
   cursor: not-allowed;
 }
-.mel .mel-primary {
+.mel .mel-primary:not(.pch-button) {
   background: #5143bc;
   color: white;
   border-color: #5143bc;
@@ -1971,9 +1971,9 @@ dialog.merchant-delete-dialog::backdrop {
 .mdl .mdl-header{display:flex;align-items:center;justify-content:space-between;gap:16px;}
 .mdl h2,.mdl h3{margin:0 0 4px;padding:0;border:0;font-size:18px;font-weight:600;color:#17233e;}
 .mdl p{margin:4px 0 12px;color:#81899a;font-size:13px}
-.mdl button{padding:8px 12px;border:1px solid #dfe3eb;border-radius:5px;background:#fff;color:#5143bc;font-family:inherit;cursor:pointer}
-.mdl button:disabled{opacity:.5;cursor:not-allowed}
-.mdl .mdl-primary{background:#5143bc;color:white;border-color:#5143bc;white-space:nowrap}
+.mdl button:not(.pch-button):not(.mdl-sort){padding:8px 12px;border:1px solid #dfe3eb;border-radius:5px;background:#fff;color:#5143bc;font-family:inherit;cursor:pointer}
+.mdl button:not(.pch-button):not(.mdl-sort):disabled{opacity:.5;cursor:not-allowed}
+.mdl .mdl-primary:not(.pch-button){background:#5143bc;color:white;border-color:#5143bc;white-space:nowrap}
 .mdl .mdl-toolbar,.mdl .mdl-footer{display:flex;justify-content:space-between;align-items:center;gap:12px;margin:14px 0}
 /* .mdl input:not([type=checkbox]){height:40px;border:1px solid #dfe3eb;border-radius:6px;padding:10px 12px;font:inherit;width:100%;min-width:0} */
 .mdl .mdl-toolbar input{max-width:460px}
@@ -2178,9 +2178,9 @@ dialog.merchant-delete-dialog::backdrop {
 }
 
 .merchant-table-card > .table-wrapper > .merchant-table th:nth-child(1),
-.merchant-table-card > .table-wrapper > .merchant-table td:nth-child(1) { width: 16%; }
+.merchant-table-card > .table-wrapper > .merchant-table td:nth-child(1) { width: 12%; }
 .merchant-table-card > .table-wrapper > .merchant-table th:nth-child(2),
-.merchant-table-card > .table-wrapper > .merchant-table td:nth-child(2) { width: 20%; }
+.merchant-table-card > .table-wrapper > .merchant-table td:nth-child(2) { width: 12%; }
 .merchant-table-card > .table-wrapper > .merchant-table th:nth-child(3),
 .merchant-table-card > .table-wrapper > .merchant-table td:nth-child(3) { width: 9%; }
 .merchant-table-card > .table-wrapper > .merchant-table th:nth-child(4),
@@ -2188,11 +2188,11 @@ dialog.merchant-delete-dialog::backdrop {
 .merchant-table-card > .table-wrapper > .merchant-table th:nth-child(5),
 .merchant-table-card > .table-wrapper > .merchant-table td:nth-child(5) { width: 12%; }
 .merchant-table-card > .table-wrapper > .merchant-table th:nth-child(6),
-.merchant-table-card > .table-wrapper > .merchant-table td:nth-child(6) { width: 8%; }
+.merchant-table-card > .table-wrapper > .merchant-table td:nth-child(6) { width: 9%; }
 .merchant-table-card > .table-wrapper > .merchant-table th:nth-child(7),
 .merchant-table-card > .table-wrapper > .merchant-table td:nth-child(7),
 .merchant-table-card > .table-wrapper > .merchant-table th:nth-child(8),
-.merchant-table-card > .table-wrapper > .merchant-table td:nth-child(8) { width: 10%; }
+.merchant-table-card > .table-wrapper > .merchant-table td:nth-child(8) { width: 8%; }
 .merchant-table-card > .table-wrapper > .merchant-table th:nth-child(9),
 .merchant-table-card > .table-wrapper > .merchant-table td:nth-child(9) { width: 10%; }
 
@@ -2222,6 +2222,9 @@ dialog.merchant-delete-dialog::backdrop {
     text-overflow: ellipsis;
     white-space: nowrap;
 }
+
+.mel-scroll table th:nth-child(3),
+.mel-scroll table td:nth-child(3) { min-width: 180px; white-space: nowrap; }
 
 .merchant-table-card > .filter-bar {
     border-bottom: 0;
@@ -2416,25 +2419,6 @@ dialog.merchant-delete-dialog::backdrop {
 .merchant-notice { display: flex; align-items: center; }
 .merchant-notice-deactivated { background: #fee2e2; border-color: #fca5a5; color: #b91c1c; }
 
-/* Merchant custom date range */
-.merchant-table-card > .merchant-date-range {
-  box-sizing: border-box;
-  width: max-content;
-  max-width: calc(100% - 24px);
-  margin: 8px 12px 12px;
-  padding: 14px;
-  background: #f8f7ff;
-  border: 1px solid #e1e4eb;
-  border-radius: 10px;
-}
-
-.merchant-date-range-fields {
-  display: flex;
-  align-items: end;
-  flex-wrap: wrap;
-  gap: 12px;
-}
-
 .merchant-date-field {
   display: flex;
   flex-direction: column;
@@ -2470,49 +2454,6 @@ dialog.merchant-delete-dialog::backdrop {
   box-shadow: 0 0 0 3px rgba(89, 72, 199, .12);
 }
 
-.merchant-date-range-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-
-.merchant-date-range-actions button {
-  height: 42px;
-  padding: 0 15px;
-  border-radius: 8px;
-  font: inherit;
-  font-size: 13px;
-  font-weight: 600;
-  cursor: pointer;
-}
-
-.merchant-date-range-actions .merchant-date-apply {
-  border: 1px solid #5544c5;
-  background: #5544c5;
-  color: #fff;
-}
-
-.merchant-date-range-actions .merchant-date-apply:hover {
-  background: #4636b2;
-}
-
-.merchant-date-range-actions .merchant-date-secondary {
-  border: 1px solid #d7dced;
-  background: #fff;
-  color: #475467;
-}
-
-.merchant-date-range-actions .merchant-date-secondary:hover {
-  border-color: #a9afd0;
-  background: #fdfdff;
-}
-
-.merchant-date-error {
-  margin: 10px 0 0;
-  color: #b42318;
-  font-size: 13px;
-}
-
 .merchant-filters-anchor {
   position: relative;
   z-index: 5;
@@ -2532,22 +2473,6 @@ dialog.merchant-delete-dialog::backdrop {
   gap: 10px;
   margin: 0;
   border-bottom: 0;
-}
-
-.merchant-filters-anchor > .merchant-date-range {
-  position: absolute;
-  top: calc(100% - 4px);
-  left: 12px;
-  z-index: 10;
-  box-sizing: border-box;
-  width: max-content;
-  max-width: calc(100vw - 48px);
-  padding: 14px;
-  margin: 0;
-  border: 1px solid #e1e4eb;
-  border-radius: 10px;
-  background: #f8f7ff;
-  box-shadow: 0 10px 28px rgba(31, 41, 75, .16);
 }
 
 @media (max-width: 640px) {
@@ -2652,6 +2577,11 @@ dialog.merchant-delete-dialog::backdrop {
   border-radius: 10px;
   background: #fff;
   box-shadow: 0 10px 28px rgba(31, 41, 75, .16);
+}
+
+.merchant-calendar-popover.open-above {
+  top: auto;
+  bottom: calc(100% + 6px);
 }
 
 .merchant-calendar-heading,

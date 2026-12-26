@@ -1,6 +1,7 @@
 import { pendingStoreRead } from "../api/http";
 import { loadLocations } from "../data/locations";
 import { EmployeeToast } from "../components/EmployeeFeedback";
+import { BackButton, PrimaryButton, SecondaryButton } from "../components/Buttons";
 import React, { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import PhoneInputModule from "react-phone-input-2";
@@ -22,10 +23,12 @@ import {
 
 import "../styles/add-employee.css";
 import FilterDropdown from "../components/FilterDropdown";
-import { CalendarField } from "./Merchants";
+import { CalendarField } from "../components/CustomDateRange";
+import ImageSourcePicker from "../components/ImageSourcePicker";
 import { createEmployee } from "../api/employees";
 import { uploadStoreMedia } from "../api/media";
 import { listMerchants } from "../api/merchants";
+import { useAuth } from "../auth/AuthContext";
 
 function latestEligibleEmployeeDob() {
   const today = new Date();
@@ -95,9 +98,14 @@ function StoreRoleAssignmentStyles() {
 
 export default function AddEmployee() {
   const navigate = useNavigate();
+  const { user } = useAuth();
+  const scopedToMerchant = ["merchant", "employee"].includes(String(user?.accountType || "").toLowerCase());
+  const signedInMerchantId = String(user?.merchantId || user?.merchant_id || user?.merchantUUID || user?.merchantUuid || user?.merchant_uuid || user?.merchantID || user?.merchant?.uuid || user?.merchant?.id || user?.merchant?.merchantId || user?.merchant?.merchant_id || "");
+  const signedInMerchantName = user?.businessDisplayName || user?.business_display_name || user?.businessName || user?.merchantName || user?.merchant_name || user?.merchant?.businessDisplayName || user?.merchant?.business_display_name || user?.merchant?.businessName || user?.merchant?.name || user?.name || "";
   const [locations, setLocations] = useState([]);
   const [locationError, setLocationError] = useState("");
   const [locationsLoading, setLocationsLoading] = useState(true);
+  const [showPassword, setShowPassword] = useState(false);
   useEffect(() => {
     let active = true;
     loadLocations().then(data => { if (active) setLocations(data); })
@@ -105,11 +113,11 @@ export default function AddEmployee() {
       .finally(() => { if (active) setLocationsLoading(false); });
     return () => { active = false; };
   }, []);
-  const [showPassword, setShowPassword] = useState(false);
 
   // Profile image preview
   const [profileImage, setProfileImage] = useState(null);
   const [profileImageFile, setProfileImageFile] = useState(null);
+  const [profileImageUrl, setProfileImageUrl] = useState("");
 
   const [formData, setFormData] = useState({
     employeeCode: "",
@@ -157,7 +165,14 @@ export default function AddEmployee() {
 
     pendingStoreRead("employee-create-merchants", () => listMerchants())
       .then((merchants) => {
-        if (active) setMerchantOptions(merchants);
+        if (!active) return;
+        setMerchantOptions(merchants);
+        if (scopedToMerchant && signedInMerchantId) {
+          const selected = merchants.find((item) => [item.id, item.uuid, item.merchantId, item._raw?.merchant?.id, item._raw?.merchant?.merchant_id]
+            .some((value) => value && String(value).toLowerCase() === signedInMerchantId.toLowerCase()));
+          if (selected) setFormData((current) => ({ ...current, merchant: selected.id }));
+          else setFormData((current) => ({ ...current, merchant: signedInMerchantId }));
+        }
       })
       .catch((error) => {
         if (active)
@@ -167,7 +182,7 @@ export default function AddEmployee() {
     return () => {
       active = false;
     };
-  }, []);
+  }, [scopedToMerchant, signedInMerchantId]);
 
   const validateField = (name, value) => {
     const trimmed = typeof value === "string" ? value.trim() : value;
@@ -286,15 +301,9 @@ export default function AddEmployee() {
 
       case "password":
         if (!trimmed) return "Temporary Password is required.";
-        if (trimmed.length < 8)
-          return "Password must be at least 8 characters.";
+        if (trimmed.length < 8) return "Password must be at least 8 characters.";
         if (trimmed.length > 64) return "Password cannot exceed 64 characters.";
-        if (
-          !/[A-Z]/.test(trimmed) ||
-          !/[a-z]/.test(trimmed) ||
-          !/\d/.test(trimmed) ||
-          !/[^A-Za-z0-9]/.test(trimmed)
-        ) {
+        if (!/[A-Z]/.test(trimmed) || !/[a-z]/.test(trimmed) || !/\d/.test(trimmed) || !/[^A-Za-z0-9]/.test(trimmed)) {
           return "Password must contain uppercase, lowercase, number and special character.";
         }
         return "";
@@ -455,8 +464,7 @@ export default function AddEmployee() {
      PROFILE IMAGE UPLOAD
   ========================================================= */
 
-  const handleProfileUpload = (e) => {
-    const file = e.target.files?.[0];
+  const handleProfileUpload = (file) => {
 
     if (!file) {
       return;
@@ -465,18 +473,17 @@ export default function AddEmployee() {
     // Check image type
     if (!file.type.startsWith("image/")) {
       setSubmitError("Please select a JPG or PNG image.");
-      e.target.value = "";
       return;
     }
 
     // Maximum 2MB
     if (file.size > 2 * 1024 * 1024) {
       setSubmitError("Image size must be less than 2MB.");
-      e.target.value = "";
       return;
     }
 
     setProfileImageFile(file);
+    setProfileImageUrl("");
     // Create preview URL
     const reader = new FileReader();
     reader.onload = () => setProfileImage(reader.result);
@@ -526,6 +533,8 @@ export default function AddEmployee() {
         if (!validStoreAssignment) throw new Error("Assign the employee to a store before saving a profile photo to Media.");
         const media = await uploadStoreMedia(validStoreAssignment.store, profileImageFile, { caption: "Employee profile photo" });
         await createEmployee({ ...formData, profileImageUrl: media.url }, storeAssignments);
+      } else if (profileImageUrl) {
+        await createEmployee({ ...formData, profileImageUrl }, storeAssignments);
       } else {
         await createEmployee(formData, storeAssignments);
       }
@@ -539,6 +548,18 @@ export default function AddEmployee() {
       setIsSaving(false);
     }
   };
+
+  const selectLibraryPhoto = (media) => {
+    if (!media?.url) return;
+    setProfileImage(media.url);
+    setProfileImageFile(null);
+    setProfileImageUrl(media.url);
+    setSubmitError("");
+  };
+
+  const profilePhotoStoreId = storeAssignments.find((assignment) =>
+    /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(String(assignment.store || "")),
+  )?.store;
 
   /* =========================================================
      BACK
@@ -557,9 +578,7 @@ export default function AddEmployee() {
       ===================================================== */}
 
       <header className="sf-topbar add-employee-topbar">
-        <button type="button" className="sf-back-link" onClick={handleBack}>
-          <i className="bi bi-arrow-left" aria-hidden="true" /> Employees
-        </button>
+        <BackButton className="sf-back-link" onClick={handleBack}>Employees</BackButton>
         <span>/</span>
         <strong>Add Employee</strong>
         <span className="sf-topbar-spacer" />
@@ -791,25 +810,9 @@ export default function AddEmployee() {
                 {/* UPLOAD */}
 
                 <div>
-                  <button
-                    type="button"
-                    className="upload-photo-btn"
-                    onClick={() =>
-                      document.getElementById("employee-photo").click()
-                    }
-                  >
-                    <Upload size={17} />
-
-                    {profileImage ? "Change Photo" : "Upload Photo"}
-                  </button>
-
-                  <input
-                    id="employee-photo"
-                    type="file"
-                    accept="image/jpeg,image/jpg,image/png"
-                    hidden
-                    onChange={handleProfileUpload}
-                  />
+                  <ImageSourcePicker storeId={profilePhotoStoreId} accept="image/jpeg,image/jpg,image/png" triggerClassName="upload-photo-btn" ariaLabel="Choose employee profile photo source" mediaUnavailableMessage="Assign the employee to a store before choosing a photo from its Media Library." onLocalFiles={(files) => handleProfileUpload(files[0])} onMediaSelect={selectLibraryPhoto}>
+                    <Upload size={17} />{profileImage ? "Change Photo" : "Upload Photo"}
+                  </ImageSourcePicker>
 
                   <div className="upload-help">JPG, PNG (Max 2MB)</div>
                 </div>
@@ -839,13 +842,10 @@ export default function AddEmployee() {
                   error={errors.username}
                 />
 
-                {/* PASSWORD */}
-
                 <div className="employee-field">
                   <label>
                     Temporary Password <span className="text-red-500">*</span>
                   </label>
-
                   <div className="password-input">
                     <input
                       type={showPassword ? "text" : "password"}
@@ -856,17 +856,11 @@ export default function AddEmployee() {
                       autoComplete="new-password"
                       className={errors.password ? "field-invalid" : ""}
                     />
-
-                    <button
-                      type="button"
-                      onClick={() => setShowPassword(!showPassword)}
-                    >
+                    <button type="button" onClick={() => setShowPassword((visible) => !visible)} aria-label={showPassword ? "Hide temporary password" : "Show temporary password"}>
                       {showPassword ? <EyeOff size={17} /> : <Eye size={17} />}
                     </button>
                   </div>
-                  {errors.password && (
-                    <span className="field-error">{errors.password}</span>
-                  )}
+                  {errors.password && <span className="field-error">{errors.password}</span>}
                 </div>
 
                 <div className="employee-login-pin-field">
@@ -904,6 +898,15 @@ export default function AddEmployee() {
                 </label>
 
                 <div className="employee-select">
+                  {scopedToMerchant ? (
+                    <input
+                      className="employee-text-input"
+                      value={merchantOptions.find((item) => String(item.id) === String(formData.merchant))?.name || signedInMerchantName}
+                      readOnly
+                      aria-readonly="true"
+                      aria-label="Merchant"
+                    />
+                  ) : (
                   <FilterDropdown
                     name="merchant"
                     value={formData.merchant || ""}
@@ -921,6 +924,7 @@ export default function AddEmployee() {
                       </option>
                     ))}
                   </FilterDropdown>
+                  )}
                 </div>
                 {errors.merchant && (
                   <span className="field-error">{errors.merchant}</span>
@@ -955,21 +959,13 @@ export default function AddEmployee() {
           <EmployeeToast message={submitError || successMessage} onClose={() => { setSubmitError(""); setSuccessMessage(""); }} />
 
 
-          <button
-            type="button"
-            className="cancel-employee-btn"
-            onClick={handleBack}
-          >
+          <SecondaryButton onClick={handleBack}>
             Cancel
-          </button>
+          </SecondaryButton>
 
-          <button
-            type="submit"
-            className="save-employee-btn"
-            disabled={isSaving}
-          >
+          <PrimaryButton type="submit" disabled={isSaving}>
             {isSaving ? "Saving..." : "Save Employee"}
-          </button>
+          </PrimaryButton>
         </div>
       </form>
     </div>

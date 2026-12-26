@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { ApiError } from "../../../api/http";
+import { PrimaryButton, SecondaryButton } from "../../../components/Buttons";
 import { ConfigHeader, usePosSettings } from "../shared";
 import { getNotificationSettings, notificationSettingsFromApi, saveNotificationSettings } from "./api";
 import "./notifications.css";
@@ -141,8 +142,8 @@ export function Notifications() {
             <p>{previewMessage(draft.message, draftStoreName)}</p>
           </div>
           <footer>
-            <button type="button" className="notifications-cancel-button" disabled={saving} onClick={cancelEditing}>Cancel</button>
-            <button type="button" className="notifications-save-button" disabled={saving} onClick={saveDraft}>{saving ? "Saving…" : "Save Changes"}</button>
+            <SecondaryButton disabled={saving} onClick={cancelEditing}>Cancel</SecondaryButton>
+            <PrimaryButton disabled={saving} onClick={saveDraft}>{saving ? "Saving…" : "Save Changes"}</PrimaryButton>
           </footer>
         </section>
       )}

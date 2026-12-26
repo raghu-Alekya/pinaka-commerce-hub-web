@@ -27,6 +27,7 @@
 .store-category-view-card { min-width: 0; padding: 18px 16px; border-radius: 8px; background: #fff; }
 .store-category-view-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 13px 12px; margin: 0; }
 .store-category-view-field { min-width: 0; }
+.store-category-view-field-wide { grid-column: 1 / -1; }
 .store-category-view-field dt { margin-bottom: 6px; color: #243e60; font-size: 12px; font-weight: 600; }
 .store-category-view-field dd { box-sizing: border-box; min-height: 35px; margin: 0; padding: 9px 10px; border: 1px solid #d5e0ed; border-radius: 5px; background: #fbfcfe; color: #294668; font-size: 13px; overflow-wrap: anywhere; }
 @media (max-width: 700px) {
@@ -598,7 +599,7 @@
 }
 
 .store-categories-page {
-  padding: 18px;
+  padding: 10px !important;
 }
 
 .categories-table .table-action {

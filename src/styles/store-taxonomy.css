@@ -1,14 +1,11 @@
-/* =========================================================
-   STORE CATEGORIES
-========================================================= */
-
-.store-categories-page {
-  width: 100%;
-  min-width: 0;
+.store-taxonomy-details-modal .bento-structured-fields {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
 }
 
-.store-categories-embedded {
-  width: 100%;
+.store-taxonomy-horizontal-details-modal .bento-structured-fields {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 
 /* =========================================================
@@ -396,7 +393,6 @@
 }
 
 .category-info strong,
-.tag-info strong,
 .attribute-info strong {
   display: block;
   overflow: hidden;
@@ -423,12 +419,6 @@
   min-width: 180px;
 }
 
-
-.tag-icon {
-  border-color: #dce8f6;
-  background: #f2f7fd;
-  color: #4d78a8;
-}
 
 .attribute-icon {
   border-color: #e2e8df;
@@ -733,9 +723,7 @@
   text-align: center;
 }
 
-.store-categories-page {
-  padding: 18px;
-}
+
 /* =========================================================
    CATEGORY TABLE ACTION
 ========================================================= */
@@ -853,3 +841,4 @@
     margin-left: 10px;
   }
 }
+

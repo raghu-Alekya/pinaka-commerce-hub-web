@@ -323,7 +323,7 @@ body {
    NEW STORE BUTTON
 ========================================================= */
 
-.btn-new-store {
+.btn-new-store:not(.pch-button) {
     min-height: 40px;
     padding: 0 15px;
     display: inline-flex;
@@ -342,7 +342,7 @@ body {
     box-sizing: border-box;
 }
 
-.btn-new-store:hover {
+.btn-new-store:not(.pch-button):hover {
     border-color: #4638ad;
     background: #4638ad;
     color: #ffffff;

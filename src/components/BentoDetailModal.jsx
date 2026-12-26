@@ -8,6 +8,7 @@ export default function BentoDetailModal({
   headerIcon = "bi-shop",
   title = "Details",
   code = "",
+  secondaryCode = null,
   hero = null,
   layout = "bento-3",
   sections = [],
@@ -98,16 +99,6 @@ export default function BentoDetailModal({
     if (!statusStr) return "active";
     const s = String(statusStr).toLowerCase().replace(/[\s_-]+/g, "");
     if (
-      s.includes("active") ||
-      s.includes("operational") ||
-      s.includes("completed") ||
-      s.includes("verified") ||
-      s.includes("paid") ||
-      s.includes("instock")
-    ) {
-      return "active";
-    }
-    if (
       s.includes("inactive") ||
       s.includes("deactivated") ||
       s.includes("expired") ||
@@ -116,6 +107,16 @@ export default function BentoDetailModal({
       s.includes("outofstock")
     ) {
       return "inactive";
+    }
+    if (
+      s.includes("active") ||
+      s.includes("operational") ||
+      s.includes("completed") ||
+      s.includes("verified") ||
+      s.includes("paid") ||
+      s.includes("instock")
+    ) {
+      return "active";
     }
     if (s.includes("pending") || s.includes("created") || s.includes("lowstock")) {
       return "pending";
@@ -169,7 +170,7 @@ export default function BentoDetailModal({
         ? "No products listed"
         : field.label && /note/i.test(field.label)
         ? "No notes provided"
-        : "Not specified");
+        : "Not provided");
 
     const isEmpty = isValueEmpty(field.value);
     const rawValue = isEmpty ? emptyFallback : field.value;
@@ -177,6 +178,7 @@ export default function BentoDetailModal({
     return (
       <div
         key={field.key || field.label || idx}
+        style={structured ? { marginBottom: "12px" } : undefined}
         className={
           structured
             ? `bento-field-card bg-slate-50/60 rounded-xl p-3 border border-slate-100 flex flex-col gap-1 ${
@@ -283,6 +285,12 @@ export default function BentoDetailModal({
               {code ? (
                 <p className="bento-header-code text-xs text-slate-400 font-mono">
                   Code: <span className="bento-header-code-val font-medium text-slate-600">{formatCode(code)}</span>
+                </p>
+              ) : null}
+              {secondaryCode?.value !== undefined && secondaryCode?.value !== null && String(secondaryCode.value).trim() !== "" ? (
+                <p className="bento-header-code text-xs text-slate-400 font-mono">
+                  {secondaryCode.label ? `${secondaryCode.label}: ` : ""}
+                  <span className="bento-header-code-val font-medium text-slate-600">{secondaryCode.value}</span>
                 </p>
               ) : null}
             </div>
@@ -393,7 +401,7 @@ export default function BentoDetailModal({
 
           {/* Structured Background Cards for Compact Key-Values (Image 2) */}
           {(!sections || sections.length === 0) && fields && fields.length > 0 && (
-            <div className="bento-structured-fields grid grid-cols-2 gap-3">
+            <div className="bento-structured-fields grid grid-cols-2 gap-3" style={{ gap: "12px" }}>
               {fields.map((field, idx) => renderField(field, idx, true))}
             </div>
           )}

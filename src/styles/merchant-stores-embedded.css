@@ -114,7 +114,7 @@
    Same as Vendors .mv-primary
 ========================================================= */
 
-.merchant-stores-embedded .btn-new-store {
+.merchant-stores-embedded .btn-new-store:not(.pch-button) {
     min-height: auto;
     height: auto;
 
@@ -140,7 +140,7 @@
     white-space: nowrap;
 }
 
-.merchant-stores-embedded .btn-new-store:hover {
+.merchant-stores-embedded .btn-new-store:not(.pch-button):hover {
     background: #4538a6;
     border-color: #4538a6;
 }
@@ -387,8 +387,8 @@
 
 .merchant-stores-embedded .store-table th:nth-child(5),
 .merchant-stores-embedded .store-table td:nth-child(5) {
-    width: 13%;
-    min-width: 120px;
+    width: 17%;
+    min-width: 150px;
     white-space: nowrap;
 }
 

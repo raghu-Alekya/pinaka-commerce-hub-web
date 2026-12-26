@@ -63,6 +63,10 @@ async function parseBody(response) {
   }
 }
 
+function isScopeAuthorizationError(data) {
+  const message = Array.isArray(data?.message) ? data.message.join(', ') : data?.message || data?.error || '';
+  return /\b(claims?|scope|not authorized for the requested|store-scoped)\b/i.test(String(message));
+}
 let refreshPromise = null;
 
 function tokenExpiresSoon(token, leewaySeconds = 30) {
@@ -112,6 +116,7 @@ export async function apiRequest(
     body,
     headers,
     signal,
+    cache,
     token: tokenOverride,
     skipAuthRefresh = false,
   } = {}
@@ -142,6 +147,7 @@ export async function apiRequest(
     method,
     credentials: "include",
     signal,
+    ...(cache ? { cache } : {}),
     headers: {
       Accept: "application/json",
       "X-PCH-Web-Console": "1",
@@ -166,6 +172,7 @@ export async function apiRequest(
 
   if (
     response.status === 401 &&
+    !isScopeAuthorizationError(data) &&
     !shouldSkipAuthRefresh &&
     path !== endpoints.login &&
     path !== endpoints.refresh
@@ -177,6 +184,7 @@ export async function apiRequest(
         body,
         headers,
         signal,
+        cache,
         skipAuthRefresh: true,
       });
     } catch {
@@ -204,8 +212,29 @@ export async function apiRequest(
   return data;
 }
 
+const pendingGetRequests = new Map();
+
 export const api = {
-  get: (path, options) => apiRequest(path, { ...options, method: "GET" }),
+  get: (path, options = {}) => {
+    if (options.signal) return apiRequest(path, { ...options, method: "GET" });
+
+    const requestKey = JSON.stringify([
+      buildUrl(path),
+      options.token ?? getAccessToken(),
+      options.headers || {},
+      options.cache || "",
+    ]);
+    const pending = pendingGetRequests.get(requestKey);
+    if (pending) return pending;
+
+    const request = apiRequest(path, { ...options, method: "GET" });
+    pendingGetRequests.set(requestKey, request);
+    request.then(
+      () => { if (pendingGetRequests.get(requestKey) === request) pendingGetRequests.delete(requestKey); },
+      () => { if (pendingGetRequests.get(requestKey) === request) pendingGetRequests.delete(requestKey); },
+    );
+    return request;
+  },
   post: (path, body, options) =>
     apiRequest(path, { ...options, method: "POST", body }),
   put: (path, body, options) =>

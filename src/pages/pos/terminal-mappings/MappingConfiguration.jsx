@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from "react";
+import { PrimaryButton, SecondaryButton } from "../../../components/Buttons";
 import FilterDropdown from "../../../components/FilterDropdown";
+import FiltersBar from "../../../components/FiltersBar";
 import ListActions from "../../../components/ListActions";
 import Pagination from "../../../components/Pagination";
 import BentoDetailModal from "../../../components/BentoDetailModal";
@@ -49,10 +51,20 @@ export function MappingConfiguration({ value, registers, onSave, onBack, onManag
     const [viewingMapping, setViewingMapping] = useState(null);
     const [currentPage, setCurrentPage] = useState(1);
     const [pageSize, setPageSize] = useState(5);
+    const [search, setSearch] = useState("");
+    const [statusFilter, setStatusFilter] = useState("");
+    const [registerFilter, setRegisterFilter] = useState("");
     const [error, setError] = useState("");
     const [message, setMessage] = useState("");
-    const totalPages = Math.max(1, Math.ceil(rows.length / pageSize));
-    const paginatedRows = rows.slice((currentPage - 1) * pageSize, currentPage * pageSize);
+    const filteredRows = rows.filter((row) => {
+        const register = registers.find((item) => String(item.id) === String(row.registerId));
+        const query = search.trim().toLowerCase();
+        return (!query || `${register?.name || ""} ${register?.pos || ""} ${row.terminal} ${row.printer} ${row.drawer}`.toLowerCase().includes(query))
+            && (!statusFilter || row.status === statusFilter)
+            && (!registerFilter || String(row.registerId) === registerFilter);
+    });
+    const totalPages = Math.max(1, Math.ceil(filteredRows.length / pageSize));
+    const paginatedRows = filteredRows.slice((currentPage - 1) * pageSize, currentPage * pageSize);
 
     useEffect(() => {
         setCurrentPage((page) => Math.min(page, totalPages));
@@ -118,8 +130,8 @@ export function MappingConfiguration({ value, registers, onSave, onBack, onManag
     });
     return <section className="pc-screen">
         <ConfigHeader icon="display" title="Terminals & Registers" description="Map POS devices and peripherals to registers.">
-            <button type="button" className="pc-button pc-primary" disabled={!!editor}
-                onClick={() => { setEditor({ id: newRecordId(), registerId: registers.find((register) => !rows.some((row) => row.registerId === register.id))?.id || "", terminal: "", printer: "", drawer: "", status: "Setup" }); setError(""); setMessage(""); }}>+ Add Mapping</button>
+            <PrimaryButton disabled={!!editor}
+                onClick={() => { setEditor({ id: newRecordId(), registerId: registers.find((register) => !rows.some((row) => row.registerId === register.id))?.id || "", terminal: "", printer: "", drawer: "", status: "Setup" }); setError(""); setMessage(""); }}>+ Add Mapping</PrimaryButton>
         </ConfigHeader>
         {editor && <form className="pc-editor cash-register-editor" onSubmit={apply} autoComplete="off">
             <div className="cash-register-editor-heading">
@@ -130,7 +142,7 @@ export function MappingConfiguration({ value, registers, onSave, onBack, onManag
             </div>
             {!registers.some((register) => !rows.some((row) => row.id !== editor.id && row.registerId === register.id)) && <div className="pc-mapping-notice" role="status">
                 <p>{registers.length ? "All registers already have a mapping. Cancel to edit an existing mapping, or add and save a new register first." : "Add and save a register before creating its device mapping."}</p>
-                <button type="button" className="pc-button" onClick={onManageRegisters}>Open Cash Register Settings</button>
+                <SecondaryButton onClick={onManageRegisters}>Open Cash Register Settings</SecondaryButton>
             </div>}
            <div className="pc-form-grid">
                 <ConfigField label="Register">
@@ -152,8 +164,41 @@ export function MappingConfiguration({ value, registers, onSave, onBack, onManag
                     </FilterDropdown>
                 </ConfigField>
             </div>
-        <div className="pc-editor-actions cash-register-editor-actions"><button type="button" className="pc-button" onClick={() => { setEditor(null); setError(""); setMessage(""); }}>Cancel</button><button type="submit" className="pc-button pc-primary" disabled={!editor.registerId}>{rows.some((row) => row.id === editor.id) ? "Update Mapping" : "Add Mapping"}</button></div></form>}
+        <div className="pc-editor-actions cash-register-editor-actions"><SecondaryButton onClick={() => { setEditor(null); setError(""); setMessage(""); }}>Cancel</SecondaryButton><PrimaryButton type="submit" disabled={!editor.registerId}>{rows.some((row) => row.id === editor.id) ? "Update Mapping" : "Save Mapping"}</PrimaryButton></div></form>}
         {error && <p className="pc-error" role="alert">{error}</p>}
+            <FiltersBar
+                className="pc-list-filters"
+                searchValue={search}
+                onSearchChange={(value) => { setSearch(value); setCurrentPage(1); }}
+                searchPlaceholder="Search terminals and registers..."
+                searchAriaLabel="Search terminal and register mappings"
+                filters={[
+                    {
+                        key: "status",
+                        label: "Filter mappings by status",
+                        value: statusFilter,
+                        onChange: (value) => { setStatusFilter(value); setCurrentPage(1); },
+                        options: [
+                            { label: "All Statuses", value: "" },
+                            { label: "Active", value: "Active" },
+                            { label: "Inactive", value: "Inactive" },
+                            { label: "Setup", value: "Setup" },
+                        ],
+                    },
+                    {
+                        key: "register",
+                        label: "Filter mappings by register",
+                        value: registerFilter,
+                        onChange: (value) => { setRegisterFilter(value); setCurrentPage(1); },
+                        options: [
+                            { label: "All Registers", value: "" },
+                            ...registers.map((register) => ({ label: register.name, value: String(register.id) })),
+                        ],
+                    },
+                ]}
+                onClear={() => { setSearch(""); setStatusFilter(""); setRegisterFilter(""); setCurrentPage(1); }}
+                clearLabel="Reset"
+            />
         <div className="pc-table-wrap"><table className="pc-table"><caption className="pc-sr-only">Terminal and register mappings</caption><thead><tr>{["Register", "POS Device", "Card Terminal", "Printer", "Cash Drawer", "Status", "Actions"].map((heading) => <th key={heading} scope="col">{heading}</th>)}</tr></thead><tbody>
             {paginatedRows.map((row) => { const register = registers.find((item) => item.id === row.registerId); return <tr key={row.id}><td><strong>{register?.name || "Missing register"}</strong></td><td>{register?.pos || "—"}</td><td>{row.terminal || "—"}</td><td>{row.printer || "—"}</td><td>{row.drawer || "—"}</td><td><ConfigBadge>{row.status}</ConfigBadge></td><td><ListActions
                 onView={() => setViewingMapping({ ...row, registerName: register?.name || "Missing register", pos: register?.pos || "—" })}
@@ -166,9 +211,9 @@ export function MappingConfiguration({ value, registers, onSave, onBack, onManag
                 editDisabled={!!editor}
                 deleteDisabled={!!editor}
             /></td></tr>; })}
-            {!rows.length && <tr><td colSpan="7" className="pc-empty">No mappings yet. Add a mapping to connect your devices.</td></tr>}
+            {!filteredRows.length && <tr><td colSpan="7" className="pc-empty">{rows.length ? "No mappings match these filters." : "No mappings yet. Add a mapping to connect your devices."}</td></tr>}
         </tbody></table></div>
-        <Pagination currentPage={currentPage} totalPages={totalPages} totalItems={rows.length}
+        <Pagination currentPage={currentPage} totalPages={totalPages} totalItems={filteredRows.length}
             pageSize={pageSize} onPageChange={setCurrentPage}
             onPageSizeChange={(size) => { setPageSize(size); setCurrentPage(1); }}
             itemLabel="mappings" showWhenEmpty />

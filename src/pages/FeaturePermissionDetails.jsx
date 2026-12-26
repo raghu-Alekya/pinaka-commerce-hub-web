@@ -1,4 +1,5 @@
 import { pendingStoreRead } from "../api/http";
+import { BackButton, PrimaryButton, SecondaryButton } from "../components/Buttons";
 import FilterDropdown from "../components/FilterDropdown";
 import React, { useMemo, useState } from "react";
 import { useNavigate, useParams, useLocation } from "react-router-dom";
@@ -229,15 +230,13 @@ const confirmDeletePermission = async () => {
 
       <section className="feature-detail-header">
         <div className="feature-detail-top">
-          <button
+          <BackButton
             type="button"
+            iconOnly
             className="feature-detail-back"
             onClick={() => navigate("/features")}
             aria-label="Back to Features"
-            data-tooltip="Back to Features"
-          >
-            <i className="bi bi-arrow-left" />
-          </button>
+          />
 
           <div className="feature-detail-copy">
             <h1>{feature?.name || "Feature"}</h1>
@@ -542,22 +541,22 @@ const confirmDeletePermission = async () => {
               )}
 
               <div className="fp-modal-actions">
-                <button
+                <SecondaryButton
                   type="button"
                   className="fp-modal-cancel"
                   onClick={() => !saving && setIsCreateOpen(false)}
                   disabled={saving}
                 >
                   Cancel
-                </button>
+                </SecondaryButton>
 
-                <button
+                <PrimaryButton
                   type="submit"
                   className="fp-modal-save"
                   disabled={saving}
                 >
                   {saving ? "Saving..." : "Save Permission"}
-                </button>
+                </PrimaryButton>
               </div>
             </form>
           </div>

@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { BackButton } from "../components/Buttons";
 import {
   useNavigate,
   useParams,
@@ -199,15 +200,13 @@ export default function FeaturePermissionsOverview() {
   return (
     <section className="fpo-page">
       <div className="fpo-top">
-        <button
+        <BackButton
           type="button"
+          iconOnly
           className="fpo-back-button"
           onClick={goBack}
           aria-label="Back to Feature Permissions"
-          data-tooltip="Back to Feature Permissions"
-        >
-          <i className="bi bi-arrow-left" />
-        </button>
+        />
 
         <div className="fpo-heading">
           <div className="fpo-title-line">

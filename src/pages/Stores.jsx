@@ -7,10 +7,9 @@ import ListActions from "../components/ListActions";
 import Permit from "../auth/Permit";
 import FiltersBar from "../components/FiltersBar";
 import DeleteConfirmationDialog from "../components/DeleteConfirmationDialog";
-import { getStoreDeviceMappings } from "../api/storeDeviceMappings";
-import { listMerchants } from "../api/merchants";
 import { formatPhoneDisplay } from "../utils/formatPhoneDisplay";
 import { useAuth } from "../auth/AuthContext";
+import { devicesApi } from "../api/devices";
 
 const title = (value) =>
   String(value || "")
@@ -56,6 +55,43 @@ const displayStoreId = (store) =>
   ) || "—";
 const deviceCountOf = (store) =>
   store.deviceCount ?? store.device_count ?? (Array.isArray(store.devices) ? store.devices.length : "");
+
+function attachDeviceCounts(stores, devices) {
+  const countByStore = new Map();
+  const storesByMerchant = new Map();
+  const unassignedByMerchant = new Map();
+  const storeKeys = (store) => [
+    store.id, store._id, store.uuid, store.storeUUID, store.storeUuid, store.store_uuid,
+    store.storeId, store.store_id, store.storeCode, store.store_code, store.code,
+  ].filter(Boolean).map((value) => String(value).toLowerCase());
+  const merchantKey = (value) => String(value || "").toLowerCase();
+
+  stores.forEach((store) => {
+    const merchantId = merchantKey(store.merchantId || store.merchant_id || store.merchant?.id);
+    if (merchantId) storesByMerchant.set(merchantId, (storesByMerchant.get(merchantId) || 0) + 1);
+  });
+  devices.forEach((device) => {
+    const storeValue = device.storeId || device.store_id || device.store?.id || device.store?.storeId || device.store?.store_id;
+    const matchingStore = storeValue && stores.find((store) => storeKeys(store).includes(String(storeValue).toLowerCase()));
+    if (matchingStore) {
+      const key = storeKeys(matchingStore)[0];
+      if (key) countByStore.set(key, (countByStore.get(key) || 0) + 1);
+      return;
+    }
+    const owner = merchantKey(device.merchantId || device.merchant_id || device.merchant?.id);
+    if (owner) unassignedByMerchant.set(owner, (unassignedByMerchant.get(owner) || 0) + 1);
+  });
+
+  return stores.map((store) => {
+    const keys = storeKeys(store);
+    const assignedCount = keys.reduce((count, key) => count + (countByStore.get(key) || 0), 0);
+    if (assignedCount) return { ...store, deviceCount: assignedCount };
+    const owner = merchantKey(store.merchantId || store.merchant_id || store.merchant?.id);
+    const soleStoreMerchant = owner && storesByMerchant.get(owner) === 1;
+    const unassignedCount = soleStoreMerchant ? unassignedByMerchant.get(owner) || 0 : 0;
+    return { ...store, deviceCount: unassignedCount || deviceCountOf(store) || 0 };
+  });
+}
 
 function exportStores(rows, merchants) {
   if (!rows.length) {
@@ -118,10 +154,10 @@ export default function Stores() {
   const nav = useNavigate();
   const { user } = useAuth();
   const scopedToMerchant = user?.accountType === 'merchant' || user?.accountType === 'employee';
+  const ownMerchantId = user?.merchantId || user?.merchant_id || user?.merchantUUID || user?.merchantUuid || user?.merchant_uuid || user?.merchant?.id || user?.merchant?.uuid;
   const openView = (store) => nav(`/stores/${encodeURIComponent(store.id)}`);
 
-  const [stores, setStores] = useState([]),
-    [merchants, setMerchants] = useState([]);
+  const [stores, setStores] = useState([]);
   const [query, setQuery] = useState(""),
     [merchant, setMerchant] = useState(""),
     [storeType, setStoreType] = useState(""),
@@ -152,45 +188,25 @@ const handlePageSizeChange = (size) => {
     let active = true;
     setLoading(true);
     setError("");
-    Promise.all([
-      listStores(),
-      listMerchants().catch(() => user?.accountType && user?.merchantId
-        ? [{ id: user.merchantId, merchantId: user.merchantCode || user.merchantId, name: user.businessDisplayName || user.email || "Merchant" }]
-        : []),
-    ])
-      .then(([data, merchantRows]) => {
+    const storesRequest = listStores();
+    const devicesRequest = scopedToMerchant && ownMerchantId
+      ? devicesApi.listAllByMerchantId(ownMerchantId)
+      : devicesApi.listWithSummary().then((result) => result?.devices || []);
+    Promise.allSettled([storesRequest, devicesRequest])
+      .then(([storesResult, devicesResult]) => {
+        if (storesResult.status === "rejected") throw storesResult.reason;
+        const data = storesResult.value;
+        const devices = devicesResult.status === "fulfilled" && Array.isArray(devicesResult.value)
+          ? devicesResult.value
+          : [];
         if (active) {
           const ownMerchantIds = scopedToMerchant
-            ? [user.merchantId, user.merchantCode].filter(Boolean).map(String)
+            ? [user.merchantId, user.merchant_id, user.merchantUUID, user.merchantUuid, user.merchant_uuid, user.merchantCode].filter(Boolean).map(String)
             : [];
           const storeRows = (Array.isArray(data.stores) ? data.stores : []).filter((store) => (
             !scopedToMerchant || ownMerchantIds.includes(String(store.merchantId || ""))
           ));
-          setStores(storeRows);
-          setMerchants(Array.isArray(merchantRows) ? merchantRows : []);
-          Promise.all(storeRows.map(async (store) => {
-            const storeId = store.id || store.storeId || store.store_id;
-            if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(String(storeId || ""))) return null;
-            try {
-              const mappings = await getStoreDeviceMappings(storeId);
-              const deviceIds = new Set(mappings.map(mapping => {
-                const device = mapping.device || {};
-                return mapping.deviceId || mapping.device_id || device.id || device.deviceId || device.device_id || mapping.id || mapping.mappingId || mapping.mapping_id;
-              }).filter(Boolean).map(String));
-              return { storeId: String(storeId), count: deviceIds.size };
-            } catch {
-              return null;
-            }
-          })).then(counts => {
-            if (!active) return;
-            const countByStore = new Map(counts.filter(Boolean).map(({ storeId, count }) => [storeId, count]));
-            if (countByStore.size) {
-              setStores(current => current.map(store => {
-                const storeId = String(store.id || store.storeId || store.store_id || "");
-                return countByStore.has(storeId) ? { ...store, deviceCount: countByStore.get(storeId) } : store;
-              }));
-            }
-          });
+          setStores(attachDeviceCounts(storeRows, devices));
         }
       })
       .catch((e) => {
@@ -202,7 +218,19 @@ const handlePageSizeChange = (size) => {
     return () => {
       active = false;
     };
-  }, [scopedToMerchant, user?.merchantId, user?.merchantCode]);
+  }, [scopedToMerchant, ownMerchantId, user?.merchantId, user?.merchant_id, user?.merchantUUID, user?.merchantUuid, user?.merchant_uuid, user?.merchantCode]);
+  const merchants = [...new Map(stores.map((store) => {
+    const id = store.merchantId || store.merchant_id || store.merchant?.id || store.merchant?.merchantId;
+    if (!id) return null;
+    const embedded = store.merchant && typeof store.merchant === "object" ? store.merchant : {};
+    return [String(id), {
+      id,
+      merchantId: id,
+      merchantCode: embedded.merchantCode || embedded.merchant_code || store.merchantCode || store.merchant_code || id,
+      name: store.merchantName || embedded.name || embedded.businessDisplayName || embedded.business_display_name || embedded.businessName || String(id),
+      status: embedded.status || store.merchantStatus || store.merchant_status || "",
+    }];
+  }).filter(Boolean)).values()];
   const rows = stores.filter(
     (s) =>
       (!query ||
@@ -486,7 +514,6 @@ useEffect(() => {
                         type="button"
                         className="store-cell stores-name-button"
                         aria-label={`View ${s.storeName}`}
-                        data-tooltip="View store"
                         onClick={() => openView(s)}
                       >
                   
@@ -547,7 +574,8 @@ useEffect(() => {
                            const owner = merchants.find((item) =>
                              [item.id, item.merchantId, item.merchantCode].some((id) => String(id || "") === String(s.merchantId || "")),
                            );
-                           if (String(owner?.status || "").trim().toUpperCase() !== "ACTIVE") {
+                           const ownerStatus = String(owner?.status || s.merchantStatus || s.merchant_status || "").trim().toUpperCase();
+                           if (ownerStatus && ownerStatus !== "ACTIVE") {
                              setNoticeType("Inactive");
                              setNotice("Merchant is inactive");
                              return;

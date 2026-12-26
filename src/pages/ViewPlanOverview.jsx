@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { getPlan } from "../api/plans";
+import { BackButton } from "../components/Buttons";
 
 export default function ViewPlanOverview() {
   const navigate = useNavigate();
@@ -87,16 +88,13 @@ export default function ViewPlanOverview() {
           {/* PAGE HEADING */}
           <div className="plan-details-heading">
             <div className="plan-details-details-top">
-              <button
+              <BackButton
                 type="button"
+                iconOnly
                 className="plan-details-back"
                 onClick={() => navigate("/plans/new")}
                 aria-label="Back to Plans"
-              >
-                <span className="plan-details-back-icon">
-                  <i className="bi bi-arrow-left" />
-                </span>
-              </button>
+              />
                 <div className="plan-details-heading">
                      <div className="plan-details-title-line">
                            <h1> {plan.name || "Unnamed plan"} </h1>

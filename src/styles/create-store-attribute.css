@@ -122,7 +122,7 @@
    gap:12px;
    padding:22px 0 0
 }
-.create-attribute-footer button{
+.create-attribute-footer button:not(.pch-button){
    min-height:40px;
    min-width:100px;
    border-radius:7px;

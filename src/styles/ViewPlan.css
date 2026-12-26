@@ -6,20 +6,6 @@
   background: #f6f7fb;
 }
 
-.view-plan-back {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 0;
-  border: 0;
-  color: #076cf0;
-  background: transparent;
-  cursor: pointer;
-  font-size: 14px;
-}
-
-
-
 .view-plan-heading {
   margin: 8px 0 16px;
 }

@@ -3,7 +3,7 @@
 ================================ */
 
 .vendor-screen {
-  padding: 24px;
+  padding: 10px !important;
   color: #17233e;
 }
 
@@ -567,4 +567,21 @@
   border-color: #5143bc !important;
   box-shadow: 0 0 0 2px rgba(81, 67, 188, 0.08) !important;
   outline: none !important;
+}
+.vendor-payment-details-grid {
+  display: grid !important;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-content: start;
+  gap: 16px 28px !important;
+}
+
+.vendor-payment-details-grid > .bento-card-header {
+  grid-column: 1 / -1;
+}
+
+@media (max-width: 640px) {
+  .vendor-payment-details-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px !important;
+  }
 }

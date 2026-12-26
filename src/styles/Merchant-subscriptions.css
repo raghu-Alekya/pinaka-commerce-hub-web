@@ -2875,8 +2875,132 @@
 }/* ========================================
    CHOOSE SUBSCRIPTION PLAN — LATEST UI
    UI-only overrides; API/flow logic unchanged
-======================================== */.choose-plan-redesign { max-width:none; width:100%; margin:0; padding:0 0 28px; background:#f7f9fd; }.choose-plan-back-strip { min-height:64px; display:flex; align-items:center; padding:0 28px; background:#fff; border-bottom:1px solid #e3e9f3; }.choose-plan-redesign .choose-plan-back-strip .page-back { margin:0; color:#5143bc; font-size:14px; font-weight:600; }.choose-plan-layout { display:grid; grid-template-columns:280px minmax(0,1fr); min-height:calc(100vh - 140px); }.subscription-stepper { position:relative; padding:18px 14px 24px; background:#fff; border-right:1px solid #e1e8f2; }.subscription-stepper::before { content:""; position:absolute; left:43px; top:48px; bottom:calc(100% - 310px); width:1px; background:#d8e2f0; }.subscription-step { position:relative; z-index:1; display:grid; grid-template-columns:42px minmax(0,1fr); gap:12px; align-items:start; min-height:86px; padding:10px 10px; border-radius:8px; }.subscription-step.active { border: 1px solid #c4b9ff; border-radius: 9px; background: #e7e1ff; color: #5143bc; }.step-number { display:flex; align-items:center; justify-content:center; width:38px; height:38px; border:2px solid #c9d6e8; border-radius:50%; background:#fff; color:#173d73; font-weight:700; }.subscription-step.active .step-number { border-color: #5937e8; background: #5937e8; color: #fff; }.subscription-step strong { display:block; margin:6px 0 5px; color:#0b1c39; font-size:14px; line-height:1.25; }.subscription-step.active strong { color: #5143bc; font-weight: 700; }
-.subscription-step.active p { color: #8994aa; }.subscription-step p { margin:0; color:#5774a7; font-size:12px; line-height:1.4; }.choose-plan-main { min-width:0; padding:22px 20px 28px; }.choose-plan-heading h1 { margin:0 0 4px; color:#08182f; font-size:30px; font-weight:600; line-height:1.2; letter-spacing: -.035em; }.choose-plan-redesign .choose-plan-heading .flow-subtitle { margin:0 0 16px; color:#4f6796; font-size:15px; }.choose-plan-grid { grid-template-columns:repeat(3,minmax(0,1fr)); gap:14px; margin-top:0; align-items:stretch; }.choose-plan-card { min-height:530px; padding:20px 18px 18px; border-color:#dbe4f0; border-radius:8px; box-shadow:0 2px 8px rgba(24,48,84,.025); }.choose-plan-card.selected,.choose-plan-card.current { padding:19px 17px 17px; border:2px solid #5143bc; box-shadow:0 2px 10px rgba(8,113,255,.08); }.choose-plan-card-top { display:flex; align-items:flex-start; justify-content:space-between; min-height:58px; }.plan-visual-icon { display:flex; align-items:center; justify-content:center; width:58px; height:58px; border-radius:10px; color:#5143bc; background:#f5f3ff; }.plan-tone-1 .plan-visual-icon { color:#5143bc; background:#f4ebff; }.plan-tone-2 .plan-visual-icon { color:#ff7900; background:#fff0e3; }.choose-plan-card .current-plan-badge { position:static; margin-top:2px; padding:7px 10px; border-radius:7px; background:#e6f3ff; color:#0871ef; font-size:11px; }.choose-plan-card .plan-card-header { min-height:auto; margin-top:14px; }.choose-plan-card .plan-card-header h3 { margin:0 0 5px; color:#07182f; font-size:20px; font-weight:700; }.choose-plan-card .plan-card-header p { min-height:38px; margin:0; color:#4e6da3; font-size:13px; line-height:1.45; }.choose-plan-card .plan-divider { margin:14px 0 16px; background:#dbe4f0; }.choose-plan-card .plan-price { margin:0; color:#06162f; font-size:30px; line-height:1.1; }.choose-plan-card .plan-price span { color:#506b9c; font-size:13px; }.choose-plan-card .plan-yearly { margin-top:7px; color:#506b9c; font-size:13px; }.plan-capacity-row { display:grid; grid-template-columns:minmax(0,1fr) 1px minmax(0,1fr); gap:10px; align-items:center; margin:18px 0 14px; padding:10px 12px; border-radius:8px; background:#f5f9fe; }.plan-capacity-divider { width:1px; height:42px; background:#dce6f2; }.plan-capacity-item { display:flex; align-items:center; gap:9px; min-width:0; }.capacity-icon { display:flex; align-items:center; justify-content:center; flex:0 0 34px; width:34px; height:34px; border-radius:7px; color:#5143bc; background:#e7f3ff; }.plan-tone-1 .capacity-icon { color:#5143bc; background:#f1e8ff; }.plan-tone-2 .capacity-icon { color:#ff7900; background:#fff0e3; }.plan-capacity-item strong,.plan-capacity-item small { display:block; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }.plan-capacity-item strong { margin-bottom:3px; color:#385582; font-size:12px; font-weight:500; }.plan-capacity-item small { color:#3f5d8d; font-size:10px; }.choose-plan-card .choose-plan-features { margin:2px 0 16px; }.choose-plan-card .choose-plan-features li { padding:6px 0; color:#122a4e; font-size:13px; }.choose-plan-card .choose-plan-features li svg { color:#00ad78; }.choose-plan-card .select-plan-btn { min-height:48px; margin-top:auto; padding:11px; border-color:#c4b9ff; border-radius:7px; color:#5143bc; background:#fff; font-size:13px; }.choose-plan-card .select-plan-btn:disabled { background:#f1edff; color:#5143bc; border-color:#c4b9ff; }.choose-plan-card .select-plan-btn.chosen:not(:disabled) { background:#5143bc; color:#fff; border-color:#5143bc; }.choose-plan-info-banner { margin:18px 0 0; padding:14px 18px; border-radius:8px; background:#eaf5ff; color:#173f79; }.choose-plan-info-banner strong { color:#123d79; }.choose-plan-info-banner p { margin-top:4px; }.choose-plan-actions { margin-top:14px; }.choose-plan-actions .primary-flow-button {
+======================================== */
+.choose-plan-redesign { 
+  max-width:none; 
+  width:100%; 
+  margin:0; 
+  padding:0 0 28px; 
+  background:#f7f9fd; 
+}
+.choose-plan-back-strip { 
+  min-height:64px; 
+  display:flex; 
+  align-items:center; 
+  padding:0 28px; 
+  background:#fff; 
+  border-bottom:1px solid #e3e9f3; 
+}
+.choose-plan-redesign .choose-plan-back-strip .page-back { 
+  margin:0; 
+  color:#5143bc; 
+  font-size:14px; 
+  font-weight:600; 
+}
+.choose-plan-layout { 
+  display:grid; 
+  grid-template-columns:280px minmax(0,1fr); 
+  min-height:calc(100vh - 140px); 
+}
+.subscription-stepper { 
+  position:sticky; 
+  display:flex;
+  flex-direction:column;
+  gap:8px;
+  padding:14px 16px; 
+  background:#fff; 
+  border-right:1px solid #e1e8f2;
+  top: 18px; 
+}
+
+.subscription-stepper::before { 
+  content:""; 
+  position:absolute; 
+  left:43px; 
+  top:48px; 
+  bottom:calc(100% - 310px); 
+  width:1px; 
+  background:#d8e2f0; 
+}
+.subscription-step { 
+  position: relative;
+  z-index: 1;
+  display: grid;
+  grid-template-columns: 30px minmax(0,1fr);
+  align-items: center;
+  column-gap: 11px;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 59px;
+  margin-top: 4px;
+  padding: 8px 10px;
+  border: 1px solid transparent;
+  border-radius: 9px;
+  background: transparent;  
+}
+.subscription-step.active {
+   border: 1px solid #c4b9ff; 
+   border-radius: 9px; 
+   background: #e7e1ff; 
+   color: #5143bc; 
+}
+.step-number { 
+  display:flex; 
+  align-items:center; 
+  justify-content:center; 
+  width:30px; 
+  height:30px; 
+  border:1px solid #c9d6e8; 
+  border-radius:50%; 
+  background:#fff; 
+  color:#173d73; 
+  font-weight:600;
+  font-size: 12px; 
+}
+.subscription-step.active .step-number { 
+  border-color: #5143bc; 
+  background: #5143bc; 
+  color: #fff; 
+}
+.subscription-step strong { 
+  display:block; 
+  margin:0 0 4px; 
+  color:#38547d; 
+  font-size:12px;
+  font-weight: 600; 
+  line-height:1.25; 
+}
+.subscription-step.active strong { 
+  color: #5143bc; 
+  font-weight: 700; 
+}
+.subscription-step.active p { 
+  color: #5b606a; 
+}
+.subscription-step p { 
+  margin:0; 
+  color:#7b8fb1; 
+  font-size:11px; 
+  line-height:1.4; 
+}
+.choose-plan-main { 
+  min-width:0; 
+  padding:22px 20px 28px; 
+}
+.choose-plan-heading h1 { 
+  margin:0 0 4px; 
+  color:#08182f; 
+  font-size:30px; 
+  font-weight:600; 
+  line-height:1.2; 
+  letter-spacing: -.035em; 
+}
+.choose-plan-redesign .choose-plan-heading .flow-subtitle { 
+  margin:0 0 16px; 
+  color:#4f6796; 
+  font-size:15px; 
+}
+.choose-plan-grid { grid-template-columns:repeat(3,minmax(0,1fr)); gap:14px; margin-top:0; align-items:stretch; }.choose-plan-card { min-height:530px; padding:20px 18px 18px; border-color:#dbe4f0; border-radius:8px; box-shadow:0 2px 8px rgba(24,48,84,.025); }.choose-plan-card.selected,.choose-plan-card.current { padding:19px 17px 17px; border:2px solid #5143bc; box-shadow:0 2px 10px rgba(8,113,255,.08); }.choose-plan-card-top { display:flex; align-items:flex-start; justify-content:space-between; min-height:58px; }.plan-visual-icon { display:flex; align-items:center; justify-content:center; width:58px; height:58px; border-radius:10px; color:#5143bc; background:#f5f3ff; }.plan-tone-1 .plan-visual-icon { color:#5143bc; background:#f4ebff; }.plan-tone-2 .plan-visual-icon { color:#ff7900; background:#fff0e3; }.choose-plan-card .current-plan-badge { position:static; margin-top:2px; padding:7px 10px; border-radius:7px; background:#e6f3ff; color:#0871ef; font-size:11px; }.choose-plan-card .plan-card-header { min-height:auto; margin-top:14px; }.choose-plan-card .plan-card-header h3 { margin:0 0 5px; color:#07182f; font-size:20px; font-weight:700; }.choose-plan-card .plan-card-header p { min-height:38px; margin:0; color:#4e6da3; font-size:13px; line-height:1.45; }.choose-plan-card .plan-divider { margin:14px 0 16px; background:#dbe4f0; }.choose-plan-card .plan-price { margin:0; color:#06162f; font-size:30px; line-height:1.1; }.choose-plan-card .plan-price span { color:#506b9c; font-size:13px; }.choose-plan-card .plan-yearly { margin-top:7px; color:#506b9c; font-size:13px; }.plan-capacity-row { display:grid; grid-template-columns:minmax(0,1fr) 1px minmax(0,1fr); gap:10px; align-items:center; margin:18px 0 14px; padding:10px 12px; border-radius:8px; background:#f5f9fe; }.plan-capacity-divider { width:1px; height:42px; background:#dce6f2; }.plan-capacity-item { display:flex; align-items:center; gap:9px; min-width:0; }.capacity-icon { display:flex; align-items:center; justify-content:center; flex:0 0 34px; width:34px; height:34px; border-radius:7px; color:#5143bc; background:#e7f3ff; }.plan-tone-1 .capacity-icon { color:#5143bc; background:#f1e8ff; }.plan-tone-2 .capacity-icon { color:#ff7900; background:#fff0e3; }.plan-capacity-item strong,.plan-capacity-item small { display:block; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }.plan-capacity-item strong { margin-bottom:3px; color:#385582; font-size:12px; font-weight:500; }.plan-capacity-item small { color:#3f5d8d; font-size:10px; }.choose-plan-card .choose-plan-features { margin:2px 0 16px; }.choose-plan-card .choose-plan-features li { padding:6px 0; color:#122a4e; font-size:13px; }.choose-plan-card .choose-plan-features li svg { color:#00ad78; }.choose-plan-card .select-plan-btn { min-height:48px; margin-top:auto; padding:11px; border-color:#c4b9ff; border-radius:7px; color:#5143bc; background:#fff; font-size:13px; }.choose-plan-card .select-plan-btn:disabled { background:#f1edff; color:#5143bc; border-color:#c4b9ff; }.choose-plan-card .select-plan-btn.chosen:not(:disabled) { background:#5143bc; color:#fff; border-color:#5143bc; }.choose-plan-info-banner { margin:18px 0 0; padding:14px 18px; border-radius:8px; background:#eaf5ff; color:#173f79; }.choose-plan-info-banner strong { color:#123d79; }.choose-plan-info-banner p { margin-top:4px; }.choose-plan-actions { margin-top:14px; }.choose-plan-actions .primary-flow-button {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -2906,8 +3030,13 @@
  .plan-capacity-row { padding:9px 8px; gap:7px; }
 }@media (max-width:1100px) {
  .choose-plan-layout { grid-template-columns:210px minmax(0,1fr); }
- .subscription-step { grid-template-columns:36px minmax(0,1fr); gap:8px; padding:9px 7px; }
- .step-number { width:34px; height:34px; }
+ .subscription-step { 
+  grid-template-columns:36px minmax(0,1fr); 
+  gap:8px; 
+  padding:9px 7px; 
+  margin-top: 4px;
+}
+ .step-number { width:30px; height:30px; }
  .subscription-stepper::before { left:38px; }
  .choose-plan-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
 }@media (max-width:820px) {
@@ -2959,19 +3088,8 @@
   gap: 34px;
   align-items: start;
   width: 100%;
-}.subscription-stepper {
-  position: sticky;
-  top: 18px;
-  padding: 8px 0;
-}.subscription-step {
-  position: relative;
-  display: grid;
-  grid-template-columns: 38px minmax(0, 1fr);
-  gap: 12px;
-  min-height: 76px;
-  padding: 10px 12px;
-  border-radius: 8px;
-}.subscription-step:not(:last-child)::after {
+}
+.subscription-step:not(:last-child)::after {
   content: "";
   position: absolute;
   left: 30px;
@@ -2979,8 +3097,6 @@
   width: 1px;
   height: 39px;
   background: #d9e2f0;
-}.subscription-step.active {
-  background: #f5f3ff;
 }.subscription-step-marker {
   position: relative;
   z-index: 1;
@@ -3141,13 +3257,13 @@
   display: block;
   margin: 0 0 2px;
   color: #0b1d3b;
-  font-size: 11.5px;
-  font-weight: 700;
+  font-size: 13px;
+  font-weight: 600;
   line-height: 1.25;
 }.confirm-plan-limit-item small {
   display: block;
   color: #7186a8;
-  font-size: 9px;
+  font-size: 12px;
   font-weight: 500;
   line-height: 1.3;
   white-space: nowrap;
@@ -3173,7 +3289,6 @@
   font-weight: 700;
 }.confirm-comparison-wrapper {
   overflow: auto;
-  border: 1px solid #dfe7f2;
   border-radius: 8px;
   background: #fff;
 }.confirm-comparison-table {
@@ -3349,73 +3464,11 @@
   .confirm-plan-actions button {
     width: 100%;
   }
-}/* ========================================
-   CHOOSE SUBSCRIPTION PLAN — SIDEBAR + CAPACITY FIX
-   UI-only overrides; existing dynamic data and flow logic remain unchanged.
-======================================== */.choose-plan-redesign .choose-plan-stepper {
-  width: 100%;
-  padding: 14px 18px 20px;
-  background: #fff;
-  border-right: 1px solid #e2e8f2;
-}.choose-plan-redesign .choose-plan-stepper::before {
-  left: 46px;
-  top: 56px;
-  bottom: 56px;
-  background: #dce5f1;
-}.choose-plan-redesign .choose-plan-stepper .subscription-step {
-  position: relative;
-  display: grid;
-  grid-template-columns: 46px minmax(0, 1fr);
-  align-items: start;
-  column-gap: 16px;
-  min-height: 98px;
-  padding: 14px 16px;
-  margin: 0;
-  border-radius: 12px;
-  background: transparent;
-}.choose-plan-redesign .choose-plan-stepper .subscription-step.active {
-  background: #f1edff;
-  border: 1px solid #ded4ff;
-}.choose-plan-redesign .choose-plan-stepper .step-number {
-  position: relative;
-  z-index: 2;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 44px;
-  height: 44px;
-  min-width: 44px;
-  margin: 0;
-  border: 1px solid #d7e1ee;
-  border-radius: 50%;
-  background: #fff;
-  color: #6d83a8;
-  font-size: 16px;
-  font-weight: 600;
-  line-height: 1;
-}.choose-plan-redesign .choose-plan-stepper .subscription-step.active .step-number {
-  border-color: #5937e8;
-  background: #5937e8;
-  color: #fff;
-}.choose-plan-redesign .choose-plan-stepper .subscription-step > div {
-  min-width: 0;
-  padding-top: 1px;
-}.choose-plan-redesign .choose-plan-stepper .subscription-step strong {
-  display: block;
-  margin: 0 0 5px;
-  color: #435b82;
-  font-size: 17px;
-  font-weight: 600;
-  line-height: 1.28;
-}.choose-plan-redesign .choose-plan-stepper .subscription-step.active strong {
-  color: #5143bc;
-}.choose-plan-redesign .choose-plan-stepper .subscription-step p {
-  margin: 0;
-  color: #7b8fb1;
-  font-size: 14px;
-  font-weight: 400;
-  line-height: 1.45;
-}/* Keep Stores / Devices readable inside every dynamic plan card. */.choose-plan-redesign .choose-plan-usage-grid,
+}
+
+
+/* Keep Stores / Devices readable inside every dynamic plan card. */
+.choose-plan-redesign .choose-plan-usage-grid,
 .choose-plan-redesign .plan-usage-grid,
 .choose-plan-redesign .plan-limits,
 .choose-plan-redesign .plan-capacity,
@@ -3449,24 +3502,8 @@
     padding-inline: 12px;
   }
 
-  .choose-plan-redesign .choose-plan-stepper .subscription-step {
-    grid-template-columns: 42px minmax(0, 1fr);
-    column-gap: 12px;
-    padding: 12px;
-  }
-
-  .choose-plan-redesign .choose-plan-stepper .step-number {
-    width: 40px;
-    height: 40px;
-    min-width: 40px;
-  }
-
-  .choose-plan-redesign .choose-plan-stepper .subscription-step strong {
-    font-size: 15px;
-  }
-
   .choose-plan-redesign .choose-plan-stepper .subscription-step p {
-    font-size: 13px;
+    font-size: 11px;
   }
 }@media (max-width: 980px) {
   .choose-plan-redesign .choose-plan-usage-grid,
@@ -3498,12 +3535,7 @@
     gap: 8px;
   }
 
-  .choose-plan-redesign .choose-plan-stepper .step-number {
-    width: 34px;
-    height: 34px;
-    min-width: 34px;
-    font-size: 14px;
-  }
+
 
   .choose-plan-redesign .choose-plan-stepper .subscription-step > div {
     display: none;
@@ -3533,22 +3565,19 @@
   .choose-plan-redesign .plan-meta-grid {
     grid-template-columns: 1fr;
   }
-}/* ========================================
+}
+/* ========================================
    CHOOSE PLAN — FINAL UI FIX
    UI only. Existing API/state/handlers/navigation are unchanged.
-======================================== *//* Stepper: compact typography, single-line titles, connector ends at step 4. */.choose-plan-redesign .choose-plan-stepper {
+======================================== *//* Stepper: compact typography, single-line titles, connector ends at step 4. */
+.choose-plan-redesign .choose-plan-stepper {
   padding: 18px 16px 22px;
-}.choose-plan-redesign .choose-plan-stepper::before {
+}
+.choose-plan-redesign .choose-plan-stepper::before {
   display: none;
-}.choose-plan-redesign .choose-plan-stepper .subscription-step {
-  position: relative;
-  grid-template-columns: 40px minmax(0, 1fr);
-  column-gap: 12px;
-  min-height: 82px;
-  padding: 10px 12px;
-  border: 0;
-  border-radius: 10px;
-}.choose-plan-redesign .choose-plan-stepper .subscription-step::after {
+}
+
+.choose-plan-redesign .choose-plan-stepper .subscription-step::after {
   content: "";
   position: absolute;
   z-index: 0;
@@ -3557,38 +3586,17 @@
   bottom: -10px;
   width: 1px;
   background: #d9e3ef;
-}.choose-plan-redesign .choose-plan-stepper .subscription-step:last-child::after {
+}
+.choose-plan-redesign .choose-plan-stepper .subscription-step:last-child::after {
   display: none;
-}.choose-plan-redesign .choose-plan-stepper .subscription-step.active {
-  border: 1px solid #ded4ff;
-  background: #f1edff;
-}.choose-plan-redesign .choose-plan-stepper .step-number {
-  z-index: 1;
-  width: 38px;
-  height: 38px;
-  min-width: 38px;
-  border-width: 1px;
-  font-size: 14px;
-}.choose-plan-redesign .choose-plan-stepper .subscription-step > div {
+}
+
+.choose-plan-redesign .choose-plan-stepper .subscription-step > div {
   min-width: 0;
   padding-top: 2px;
-}.choose-plan-redesign .choose-plan-stepper .subscription-step strong {
-  display: block;
-  margin: 0 0 4px;
-  overflow: visible;
-  color: #42597f;
-  font-size: 12px;
-  font-weight: 600;
-  line-height: 1.3;
-  text-overflow: clip;
-  white-space: nowrap;
-}.choose-plan-redesign .choose-plan-stepper .subscription-step p {
-  margin: 0;
-  color: #7b8fb1;
-  font-size: 10px;
-  font-weight: 400;
-  line-height: 1.4;
-}/* Stores / Devices: equal columns, centered divider, no text collision. */.choose-plan-redesign .plan-capacity-row {
+}
+
+/* Stores / Devices: equal columns, centered divider, no text collision. */.choose-plan-redesign .plan-capacity-row {
   display: flex;
   flex-direction: column;
   align-items: stretch;
@@ -3625,7 +3633,7 @@
   margin: 0 0 3px;
   overflow: visible;
   color: #385582;
-  font-size: 11px;
+  font-size: 13px;
   font-weight: 600;
   line-height: 1.2;
   text-overflow: clip;
@@ -3636,7 +3644,7 @@
   margin: 0;
   overflow: visible;
   color: #3f5d8d;
-  font-size: 10px;
+  font-size: 12px;
   font-weight: 400;
   line-height: 1.3;
   text-overflow: clip;
@@ -3691,7 +3699,7 @@
   margin: 0 0 3px;
   overflow: visible;
   color: #385582;
-  font-size: 11px;
+  font-size: 13px;
   font-weight: 600;
   line-height: 1.2;
   text-overflow: clip;
@@ -3704,20 +3712,14 @@
   margin: 0;
   overflow: visible;
   color: #3f5d8d;
-  font-size: 10px;
+  font-size: 12px;
   font-weight: 400;
   line-height: 1.3;
   text-overflow: clip;
   white-space: normal;
 }
 }@media (max-width: 1100px) and (min-width: 821px) {
-  .choose-plan-redesign .choose-plan-stepper .subscription-step strong {
-    font-size: 12px;
-  }
-
-  .choose-plan-redesign .choose-plan-stepper .subscription-step p {
-    font-size: 10px;
-  }
+ 
 
   .choose-plan-redesign .plan-capacity-row {
   display: flex;
@@ -3739,7 +3741,7 @@
   margin: 0;
   overflow: visible;
   color: #3f5d8d;
-  font-size: 10px;
+  font-size: 12px;
   font-weight: 400;
   line-height: 1.3;
   text-overflow: clip;
@@ -3750,12 +3752,10 @@
     display: none;
   }
 
-  .choose-plan-redesign .choose-plan-stepper .subscription-step strong {
-    font-size: 12px;
-  }
+ 
 
   .choose-plan-redesign .choose-plan-stepper .subscription-step p {
-    font-size: 10px;
+    font-size: 11px;
   }
 
   .choose-plan-redesign .plan-capacity-row {
@@ -3796,7 +3796,7 @@
   margin: 0;
   overflow: visible;
   color: #3f5d8d;
-  font-size: 10px;
+  font-size: 12px;
   font-weight: 400;
   line-height: 1.3;
   text-overflow: clip;
@@ -3809,44 +3809,22 @@
 .choose-plan-redesign .choose-plan-stepper .subscription-step::after {
   display: none  !important;
   content: none  !important;
-}.choose-plan-redesign .choose-plan-stepper {
+}
+.choose-plan-redesign .choose-plan-stepper {
   padding: 16px 14px 20px;
-}.choose-plan-redesign .choose-plan-stepper .subscription-step {
-  display: grid;
-  grid-template-columns: 40px minmax(0, 1fr);
-  align-items: center;
-  column-gap: 12px;
-  min-height: 72px;
-  margin: 0 0 8px;
-  padding: 10px 12px;
-  border-radius: 10px;
-}.choose-plan-redesign .choose-plan-stepper .subscription-step:last-child {
-  margin-bottom: 0;
-}.choose-plan-redesign .choose-plan-stepper .step-number {
-  width: 38px;
-  height: 38px;
-  min-width: 38px;
-  margin: 0;
-  font-size: 14px;
-}.choose-plan-redesign .choose-plan-stepper .subscription-step > div {
+}
+
+
+.choose-plan-redesign .choose-plan-stepper .subscription-step > div {
   min-width: 0;
   padding: 0;
-}.choose-plan-redesign .choose-plan-stepper .subscription-step strong {
-  display: block;
-  margin: 0 0 4px;
-  overflow: visible;
-  font-size: 12px;
-  font-weight: 600;
-  line-height: 1.25;
-  text-overflow: clip;
-  white-space: nowrap;
-}.choose-plan-redesign .choose-plan-stepper .subscription-step p {
-  margin: 0;
-  font-size: 10px;
-  line-height: 1.35;
-}/* 2) Selection visual: current plan is highlighted initially.
+}
+
+
+/* 2) Selection visual: current plan is highlighted initially.
       After another plan is selected, only that selected card keeps the blue selection border.
-      Current Plan badge remains on the real current plan. */.choose-plan-redesign .choose-plan-card {
+      Current Plan badge remains on the real current plan. */
+.choose-plan-redesign .choose-plan-card {
   border: 1px solid #dbe4f0;
   box-shadow: 0 2px 8px rgba(24, 48, 84, 0.025);
 }.choose-plan-redesign .choose-plan-card.current,
@@ -3879,7 +3857,7 @@
   margin: 0;
   overflow: visible;
   color: #3f5d8d;
-  font-size: 10px;
+  font-size: 12px;
   font-weight: 400;
   line-height: 1.3;
   text-overflow: clip;
@@ -3917,7 +3895,7 @@
   margin: 0 0 3px;
   overflow: visible;
   color: #385582;
-  font-size: 11px;
+  font-size: 13px;
   font-weight: 600;
   line-height: 1.2;
   text-overflow: clip;
@@ -3930,7 +3908,7 @@
   margin: 0;
   overflow: visible;
   color: #3f5d8d;
-  font-size: 10px;
+  font-size: 12px;
   font-weight: 400;
   line-height: 1.3;
   text-overflow: clip;
@@ -3947,7 +3925,7 @@
   margin: 0;
   overflow: visible;
   color: #3f5d8d;
-  font-size: 10px;
+  font-size: 12px;
   font-weight: 400;
   line-height: 1.3;
   text-overflow: clip;
@@ -4020,6 +3998,9 @@
   padding: 0;
   gap: 0;
 }/* Exact Choose Subscription Plan sidebar geometry and colors */.confirm-plan-redesign .confirm-stepper {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
   position: relative;
   top: auto;
   box-sizing: border-box;
@@ -4035,66 +4016,13 @@
 .confirm-plan-redesign .confirm-stepper .subscription-step::after {
   display: none;
   content: none;
-}.confirm-plan-redesign .confirm-stepper .subscription-step {
-  position: relative;
-  z-index: 1;
-  display: grid;
-  grid-template-columns: 40px minmax(0, 1fr);
-  align-items: center;
-  column-gap: 12px;
-  box-sizing: border-box;
-  width: 100%;
-  min-height: 66px;
-  margin: 0 0 12px;
-  padding: 10px 12px;
-  border: 1px solid transparent;
-  border-radius: 10px;
-  background: transparent;
-}.confirm-plan-redesign .confirm-stepper .subscription-step:last-child {
-  margin-bottom: 0;
-}.confirm-plan-redesign .confirm-stepper .subscription-step.active {
-  border-color: #ded4ff;
-  background: #f1edff;
-}.confirm-plan-redesign .confirm-stepper .step-number {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  box-sizing: border-box;
-  width: 38px;
-  height: 38px;
-  min-width: 38px;
-  margin: 0;
-  border: 1px solid #d7e1ee;
-  border-radius: 50%;
-  background: #fff;
-  color: #6d83a8;
-  font-size: 14px;
-  font-weight: 600;
-  line-height: 1;
-}.confirm-plan-redesign .confirm-stepper .subscription-step.active .step-number {
-  border-color: #5143bc;
-  background: #5143bc;
-  color: #fff;
-}.confirm-plan-redesign .confirm-stepper .subscription-step > div {
-  min-width: 0;
-  padding: 0;
-}.confirm-plan-redesign .confirm-stepper .subscription-step strong {
-  display: block;
-  margin: 0 0 4px;
-  color: #38547d;
-  font-size: 12px;
-  font-weight: 600;
-  line-height: 1.3;
-  white-space: nowrap;
-}.confirm-plan-redesign .confirm-stepper .subscription-step.active strong {
-  color: #5143bc;
-}.confirm-plan-redesign .confirm-stepper .subscription-step p {
-  margin: 0;
-  color: #7b8fb1;
-  font-size: 10px;
-  font-weight: 400;
-  line-height: 1.35;
-}/* Confirm content fits available width — no page-level horizontal scroll */.confirm-plan-redesign .confirm-plan-content {
+}
+
+
+
+/* Confirm content fits available width — no page-level horizontal scroll */
+
+.confirm-plan-redesign .confirm-plan-content {
   box-sizing: border-box;
   width: 100%;
   max-width: none;
@@ -4109,7 +4037,8 @@
   box-sizing: border-box;
   width: 100%;
   min-width: 0;
-}/* Change table -> warning -> actions: compact continuous rhythm */.confirm-plan-redesign .confirm-comparison-wrapper {
+}/* Change table -> warning -> actions: compact continuous rhythm */
+.confirm-plan-redesign .confirm-comparison-wrapper {
   box-sizing: border-box;
   width: 100%;
   max-width: 100%;
@@ -4171,6 +4100,7 @@
   .confirm-plan-redesign .confirm-stepper .subscription-step {
     display: flex;
     justify-content: center;
+    height: auto;
     min-height: auto;
     margin: 0;
     padding: 8px;
@@ -4270,60 +4200,15 @@
 }.choose-plan-redesign .choose-plan-stepper::before,.choose-plan-redesign .choose-plan-stepper .subscription-step::after {
   display: none !important;
   content: none !important;
-}.choose-plan-redesign .choose-plan-stepper .subscription-step {
-  position: relative;
-  z-index: 1;
-  display: grid;
-  grid-template-columns: 30px minmax(0,1fr);
-  align-items: center;
-  column-gap: 11px;
-  box-sizing: border-box;
-  width: 100%;
-  min-height: 59px;
-  margin: 0;
-  padding: 8px 10px;
-  border: 1px solid transparent;
-  border-radius: 9px;
-  background: transparent;
-}.choose-plan-redesign .choose-plan-stepper .subscription-step.active {
-  border-color: #e2dcff;
-  background: #f3f0ff;
-}.choose-plan-redesign .choose-plan-stepper .step-number {
-  position: relative;
-  z-index: 2;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  box-sizing: border-box;
-  width: 30px;
-  height: 30px;
-  min-width: 30px;
-  margin: 0;
-  border: 1px solid #dce2ed;
-  border-radius: 50%;
-  background: #fff;
-  color: #76829a;
-  font-size: 12px;
-  font-weight: 700;
-  line-height: 1;
-}.choose-plan-redesign .choose-plan-stepper .subscription-step>div {
+}
+
+
+.choose-plan-redesign .choose-plan-stepper .subscription-step>div {
   min-width: 0;
   padding: 0;
-}.choose-plan-redesign .choose-plan-stepper .subscription-step strong {
-  display: block;
-  margin: 0;
-  color: #56627a;
-  font-size: 12px;
-  font-weight: 700;
-  line-height: 1.45;
-  white-space: normal;
-}.choose-plan-redesign .choose-plan-stepper .subscription-step p {
-  margin: 3px 0 0;
-  color: #8994aa;
-  font-size: 10px;
-  font-weight: 400;
-  line-height: 1.25;
-}.choose-plan-redesign .choose-plan-main {
+}
+
+.choose-plan-redesign .choose-plan-main {
   box-sizing: border-box;
   width: 100%;
   max-width: none;
@@ -4453,52 +4338,10 @@
 }.payment-page-redesign .payment-stepper::before,.payment-page-redesign .payment-stepper .subscription-step::after {
   display: none !important;
   content: none !important;
-}.payment-page-redesign .payment-stepper .subscription-step {
-  display: grid;
-  grid-template-columns: 40px minmax(0,1fr);
-  align-items: center;
-  column-gap: 12px;
-  width: 100%;
-  min-height: 66px;
-  margin: 0 0 12px;
-  padding: 10px 12px;
-  border: 1px solid transparent;
-  border-radius: 10px;
-  background: transparent;
-}.payment-page-redesign .payment-stepper .subscription-step.active {
-  border-color: #ded4ff;
-  background: #f1edff;
-}.payment-page-redesign .payment-stepper .step-number {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 38px;
-  height: 38px;
-  border: 1px solid #d7e1ee;
-  border-radius: 50%;
-  background: #fff;
-  color: #6d83a8;
-  font-size: 14px;
-  font-weight: 600;
-}.payment-page-redesign .payment-stepper .subscription-step.active .step-number {
-  border-color: #5143bc;
-  background: #5143bc;
-  color: #fff;
-}.payment-page-redesign .payment-stepper .subscription-step strong {
-  display: block;
-  margin: 0 0 4px;
-  color: #38547d;
-  font-size: 12px;
-  font-weight: 600;
-  white-space: nowrap;
-}.payment-page-redesign .payment-stepper .subscription-step.active strong {
-  color: #5143bc;
-}.payment-page-redesign .payment-stepper .subscription-step p {
-  margin: 0;
-  color: #7b8fb1;
-  font-size: 10px;
-  line-height: 1.35;
-}.payment-page-redesign .payment-main {
+}
+
+
+.payment-page-redesign .payment-main {
   width: 100%;
   min-width: 0;
   padding: 14px 16px 24px;
@@ -4664,21 +4507,6 @@
     border-bottom: 1px solid #e1e8f2;
   }
 
-  .payment-page-redesign .payment-stepper .subscription-step {
-    display: flex;
-    justify-content: center;
-    min-height: auto;
-    margin: 0;
-    padding: 8px;
-  }
-
-  .payment-page-redesign .payment-stepper .subscription-step>div {
-    display: none;
-  }
-
-  .payment-page-redesign .payment-stepper .subscription-step.active>div {
-    display: block;
-  }
 
   .payment-page-redesign .payment-main {
     padding: 16px;
@@ -4693,10 +4521,7 @@
     grid-template-columns: 1fr;
   }
 }@media(max-width:520px) {
-  .payment-page-redesign .payment-stepper .subscription-step.active>div {
-    display: none;
-  }
-
+ 
   .payment-page-redesign .payment-main {
     padding: 14px 12px 20px;
   }
@@ -4720,8 +4545,6 @@
   border-bottom: 1px solid #e3e9f3;
   background: #fff;
 }.success-page-redesign .success-back-strip .page-back {
-  visibility: hidden;
-  pointer-events: none;
   width: auto;
   min-height: 0;
   margin: 0;
@@ -4740,92 +4563,46 @@
   min-width: 0;
   min-height: calc(100vh - 136px);
   gap: 0;
-}.success-page-redesign .success-stepper {
-  align-self: stretch;
-  width: 270px;
-  min-width: 270px;
-  min-height: 100%;
-  margin: 0;
-  padding: 14px 16px 20px;
-  border-right: 1px solid #e1e8f2;
-  background: #fff;
 }.success-page-redesign .success-stepper::before,.success-page-redesign .success-stepper .subscription-step::after {
   display: none !important;
   content: none !important;
-}.success-page-redesign .success-stepper .subscription-step {
-  display: grid;
-  grid-template-columns: 40px minmax(0,1fr);
-  align-items: center;
-  column-gap: 12px;
-  width: 100%;
-  min-height: 66px;
-  margin: 0 0 12px;
-  padding: 10px 12px;
-  border: 1px solid transparent;
-  border-radius: 10px;
-  background: transparent;
 }.success-page-redesign .success-stepper .subscription-step:last-child {
   margin-bottom: 0;
 }.success-page-redesign .success-stepper .subscription-step.active {
   border-color: #ded4ff;
   background: #f1edff;
-}.success-page-redesign .success-stepper .step-number {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 38px;
-  height: 38px;
-  min-width: 38px;
-  border: 1px solid #d7e1ee;
-  border-radius: 50%;
-  background: #fff;
-  color: #6d83a8;
-  font-size: 14px;
-  font-weight: 600;
-}.success-page-redesign .success-stepper .subscription-step.active .step-number {
-  border-color: #5143bc;
-  background: #5143bc;
-  color: #fff;
-}.success-page-redesign .success-stepper .subscription-step strong {
-  display: block;
-  margin: 0 0 4px;
-  color: #38547d;
-  font-size: 12px;
-  font-weight: 600;
-  white-space: nowrap;
-}.success-page-redesign .success-stepper .subscription-step.active strong {
-  color: #5143bc;
-}.success-page-redesign .success-stepper .subscription-step p {
-  margin: 0;
-  color: #7b8fb1;
-  font-size: 10px;
-  line-height: 1.35;
-}.success-page-redesign .success-main {
+}
+
+.success-page-redesign .success-main {
   box-sizing: border-box;
   width: 100%;
   min-width: 0;
   padding: 24px 40px 30px;
   text-align: center;
   overflow-x: hidden;
-}.success-page-redesign .success-icon {
+}
+.success-page-redesign .success-icon {
   width: 76px;
   height: 76px;
   margin: 0 auto 12px;
   border-radius: 50%;
   background: #dff8ed;
   color: #00a875;
-}.success-page-redesign .success-main>h1 {
+}
+.success-page-redesign .success-main>h1 {
   margin: 0 0 5px;
   color: #081b3a;
   font-size: 27px;
   font-weight: 700;
   line-height: 1.2;
-}.success-page-redesign .success-main>.flow-subtitle {
+}
+.success-page-redesign .success-main>.flow-subtitle {
   margin: 0 0 18px;
   color: #58709c;
   font-size: 13px;
   line-height: 1.45;
-}.success-page-redesign .success-details {
+}
+.success-page-redesign .success-details {
   width: 100%;
   max-width: none;
   margin: 0 auto 14px;
@@ -4835,12 +4612,14 @@
   background: #fff;
   text-align: left;
   box-shadow: none;
-}.success-page-redesign .success-details h3 {
+}
+.success-page-redesign .success-details h3 {
   margin: 0 0 8px;
   color: #081b3a;
   font-size: 16px;
   font-weight: 700;
-}.success-page-redesign .success-detail-row {
+}
+.success-page-redesign .success-detail-row {
   display: grid;
   grid-template-columns: 32px 210px minmax(0,1fr);
   align-items: center;
@@ -4939,11 +4718,7 @@
     grid-template-columns: 270px minmax(0, 1fr);
   }
 
-  .success-page-redesign .success-stepper {
-    width: 270px;
-    min-width: 270px;
-    padding: 14px 16px;
-  }
+ 
 
   .success-page-redesign .success-main {
     padding: 22px 24px 28px;
@@ -5078,7 +4853,7 @@
   line-height: 1;
 }.subscription-details-redesign .subscription-entitlements-list {
   flex: 1;
-  max-height: 480px;
+  max-height: 550px;
   min-height: 0;
   overflow-y: auto;
   padding-right: 4px;
@@ -5433,13 +5208,105 @@
    Global selectors are intentional: the dialog may render
    outside .merchant-subscriptions-page (e.g. via a portal).
 ========================================================= */
+.subscription-create-screen {
+  box-sizing: border-box;
+  min-height: calc(100vh - 72px);
+  padding: 18px 28px 30px !important;
+  background: #f6f7fb;
+}
+
+.subscription-create-screen .subscription-create-navigation {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 64px;
+  margin: -18px -28px 20px;
+  padding: 0 28px;
+  border-bottom: 1px solid #e1e8f1;
+  background: #fff;
+  color: #7a8ba5;
+  font: 14px/1.45 Inter, "Segoe UI", sans-serif;
+}
+
+.subscription-create-navigation .subscription-create-back-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: #5143bc;
+  cursor: pointer;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.subscription-create-navigation strong {
+  color: #10264d;
+  font-weight: 600;
+}
+
+.subscription-create-screen .subscription-create-header {
+  margin-bottom: 20px;
+}
+
+.subscription-create-screen .subscription-create-header h1 {
+  margin: 0 0 6px;
+  color: #132d50;
+  font-size: 20px;
+  font-weight: 600;
+  line-height: 32px;
+}
+
+.subscription-create-screen .subscription-create-header p {
+  margin: 6px 0 0;
+  color: #75819a;
+  font-size: 14px;
+  line-height: 1.45;
+}
+
+.subscription-create-screen .subscription-create-form-heading {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  margin-bottom: 17px;
+}
+
+.subscription-create-screen .subscription-create-heading-icon {
+  width: 38px;
+  height: 38px;
+  display: grid;
+  flex: 0 0 38px;
+  place-items: center;
+  border-radius: 50%;
+  background: #eeeaff;
+  color: #684ee3;
+  font-size: 20px;
+}
+
+.subscription-create-screen .subscription-create-form-heading h2 {
+  margin: 0 0 2px;
+  color: #183354;
+  font-size: 17px;
+  font-weight: 700;
+  line-height: 1.3;
+}
+
+.subscription-create-screen .subscription-create-form-heading p {
+  margin: 0;
+  color: #8194ae;
+  font-size: 13px;
+  line-height: 1.4;
+}
+
 .subscription-create-screen .subscription-create-form {
   width: 100%;
-  padding: 24px 28px;
-  border: 1px solid #e4eaf3;
-  border-radius: 12px;
+  box-sizing: border-box;
+  padding: 18px 16px 17px;
+  border: 1px solid #e1e8f1;
+  border-radius: 8px;
   background: #fff;
-  box-shadow: 0 3px 14px rgba(20, 42, 78, .04);
+  box-shadow: none;
   color: #172b4d;
 }
 
@@ -5447,19 +5314,19 @@
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   align-items: start;
-  gap: 20px 28px;
+  gap: 13px 12px;
 }
 
 .subscription-create-screen .subscription-create-form .form-group {
   display: flex;
   flex-direction: column;
   align-items: stretch;
-  gap: 8px;
+  gap: 6px;
   min-width: 0;
   margin: 0;
-  color: #596276;
+  color: #243e60;
   font-size: 13px;
-  font-weight: 500;
+  font-weight: 600;
   line-height: 1.4;
 }
 
@@ -5468,15 +5335,17 @@
   display: block;
   width: 100%;
   min-width: 0;
-  min-height: 42px;
-  padding: 9px 12px;
-  border: 1px solid #cbd5e1;
-  border-radius: 7px;
+  height: 35px;
+  min-height: 35px;
+  padding: 0 10px;
+  border: 1px solid #d5e0ed;
+  border-radius: 5px;
   background: #fff;
   color: #172b4d;
   font: inherit;
   font-size: 14px;
-  line-height: 1.4;
+  font-weight: 400;
+  line-height: 35px;
   outline: none;
   transition: border-color .16s ease, box-shadow .16s ease, background .16s ease;
 }
@@ -5499,21 +5368,21 @@
 .subscription-create-screen .subscription-create-form .form-group .pch-filter-sizing {
   box-sizing: border-box;
   width: 100%;
-  min-height: 42px;
-  height: 42px;
-  padding: 9px 32px 9px 12px;
-  border: 1px solid #cbd5e1;
-  border-radius: 7px;
+  min-height: 35px;
+  height: 35px;
+  padding: 0 32px 0 10px;
+  border: 1px solid #d5e0ed;
+  border-radius: 5px;
   background: #fff;
   color: #172b4d;
   font: inherit;
   font-size: 14px;
-  line-height: 1.4;
+  line-height: 35px;
 }
 
 .subscription-create-screen .subscription-create-form .form-group .pch-filter-dropdown .pch-filter-trigger {
-  min-height: 42px;
-  height: 42px;
+  min-height: 35px;
+  height: 35px;
   font-size: 14px;
 }
 
@@ -5527,7 +5396,22 @@
   display: flex;
   justify-content: flex-end;
   gap: 10px;
-  margin-top: 16px;
+  margin-top: 12px;
+}
+
+.subscription-create-screen .subscription-create-actions .btn {
+  min-width: 90px;
+  height: 39px;
+  padding: 0 19px;
+  border-radius: 6px;
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.subscription-create-screen .subscription-create-actions .btn-secondary {
+  border-color: #5143bc;
+  color: #5143bc;
+  background: #f5f7fb;
 }
 
 [role="dialog"][aria-labelledby="subscription-crud-title"] {
@@ -5692,6 +5576,16 @@
 }
 
 @media (max-width: 680px) {
+  .subscription-create-screen {
+    padding: 16px 16px 20px !important;
+  }
+
+  .subscription-create-screen .subscription-create-navigation {
+    min-height: 64px;
+    margin: -16px -16px 20px;
+    padding: 0 16px;
+  }
+
   .subscription-create-screen .subscription-create-form {
     padding: 20px 16px;
   }
@@ -5985,36 +5879,6 @@
 }
 
 
-/* =========================================================
-   SUBSCRIPTION FLOW SIDEBAR — EXACT ACTIVE STYLING FROM ADD/EDIT STORES
-   ========================================================= */
-
-:is(.choose-plan-redesign, .confirm-plan-redesign, .payment-page-redesign, .success-page-redesign, .subscription-flow-page, .merchant-subscriptions-page) :is(.choose-plan-stepper, .confirm-stepper, .payment-stepper, .success-stepper, .subscription-stepper) .subscription-step.active,
-.subscription-stepper .subscription-step.active {
-  border: 1px solid #c4b9ff !important;
-  background: #e7e1ff !important;
-  color: #5143bc !important;
-  border-radius: 9px !important;
-}
-
-:is(.choose-plan-redesign, .confirm-plan-redesign, .payment-page-redesign, .success-page-redesign, .subscription-flow-page, .merchant-subscriptions-page) :is(.choose-plan-stepper, .confirm-stepper, .payment-stepper, .success-stepper, .subscription-stepper) .subscription-step.active .step-number,
-.subscription-stepper .subscription-step.active .step-number {
-  border-color: #5937e8 !important;
-  background: #5937e8 !important;
-  color: #ffffff !important;
-}
-
-:is(.choose-plan-redesign, .confirm-plan-redesign, .payment-page-redesign, .success-page-redesign, .subscription-flow-page, .merchant-subscriptions-page) :is(.choose-plan-stepper, .confirm-stepper, .payment-stepper, .success-stepper, .subscription-stepper) .subscription-step.active strong,
-.subscription-stepper .subscription-step.active strong {
-  color: #5143bc !important;
-  font-weight: 700 !important;
-}
-
-:is(.choose-plan-redesign, .confirm-plan-redesign, .payment-page-redesign, .success-page-redesign, .subscription-flow-page, .merchant-subscriptions-page) :is(.choose-plan-stepper, .confirm-stepper, .payment-stepper, .success-stepper, .subscription-stepper) .subscription-step.active p,
-.subscription-stepper .subscription-step.active p {
-  color: #8994aa !important;
-}
-
 
 /* =========================================================
    EXPORT BUTTON - CONSISTENT WITH VENDORS / STORES / MERCHANTS
@@ -6071,114 +5935,6 @@
   font-size: 20px;
   flex-shrink: 0;
 }
-/* Custom date range picker in the subscriptions list */
-.subscription-filter-anchor {
-  position: relative;
-  z-index: 5;
-}
-
-.subscription-table-card:has(.subscription-custom-range) {
-  overflow: visible;
-}
-
-.subscription-custom-range {
-  position: absolute;
-  top: calc(100% - 4px);
-  left: 12px;
-  z-index: 10;
-  display: flex;
-  align-items: end;
-  flex-wrap: nowrap;
-  gap: 12px;
-  box-sizing: border-box;
-  width: max-content;
-  max-width: calc(100vw - 380px);
-  padding: 14px;
-  border: 1px solid #d7e1ef;
-  border-radius: 10px;
-  background: #f8f7ff;
-  box-shadow: 0 10px 28px rgba(31, 41, 75, .16);
-}
-
-.subscription-custom-range label {
-  display: flex;
-  flex: 1 1 180px;
-  flex-direction: column;
-  gap: 6px;
-  min-width: 170px;
-  color: #344054;
-  font-size: 13px;
-  font-weight: 600;
-}
-
-.subscription-custom-range input {
-  box-sizing: border-box;
-  width: 100%;
-  height: 42px;
-  padding: 0 10px;
-  border: 1px solid #d7e1ef;
-  border-radius: 8px;
-  background: #fff;
-  color: #344054;
-  color-scheme: light;
-  font: inherit;
-  font-weight: 400;
-}
-
-.subscription-custom-range input:focus {
-  outline: none;
-  border-color: #5143bc;
-  box-shadow: 0 0 0 3px rgba(81, 67, 188, .12);
-}
-
-.subscription-custom-range > button {
-  height: 42px;
-  padding: 0 14px;
-  border-radius: 8px;
-  font: inherit;
-  font-size: 13px;
-  font-weight: 600;
-  cursor: pointer;
-}
-
-.subscription-range-actions {
-  display: flex;
-  flex: 0 0 auto;
-  align-items: end;
-  flex-wrap: nowrap;
-  gap: 8px;
-}
-
-.subscription-range-actions button {
-  flex: 0 0 auto;
-  height: 42px;
-  padding: 0 15px;
-  border-radius: 8px;
-  font: inherit;
-  font-size: 13px;
-  font-weight: 600;
-  cursor: pointer;
-}
-
-.subscription-custom-range .subscription-range-apply {
-  border: 1px solid #5143bc;
-  background: #5143bc;
-  color: #fff;
-}
-
-.subscription-custom-range .subscription-range-clear {
-  border: 1px solid #d7e1ef;
-  background: #fff;
-  color: #475467;
-}
-
-.subscription-custom-range > p {
-  flex-basis: 100%;
-  margin: 0;
-  color: #b42318;
-  font-size: 12px;
-}
-
 .subscription-date-field {
   display: flex;
   flex: 0 0 190px;
@@ -6400,12 +6156,21 @@
 }
 
 @media (max-width: 900px) {
-  .subscription-custom-range {
-    flex-wrap: wrap;
-    max-width: calc(100vw - 48px);
-  }
-
   .subscription-date-field {
     flex: 1 1 220px;
   }
+}
+.confirm-plan-redesign .confirm-stepper .subscription-step.completed .step-number,
+.payment-page-redesign .payment-stepper .subscription-step.completed .step-number,
+.success-page-redesign .success-stepper .subscription-step.completed .step-number {
+  border-color: #10a76f;
+  background: #10a76f;
+  color: #fff;
+}
+
+.confirm-plan-redesign .confirm-stepper .subscription-step.completed .step-number i,
+.payment-page-redesign .payment-stepper .subscription-step.completed .step-number i,
+.success-page-redesign .success-stepper .subscription-step.completed .step-number i {
+  font-size: 15px;
+  line-height: 1;
 }

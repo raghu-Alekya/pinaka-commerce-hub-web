@@ -1,9 +1,33 @@
 import FilterDropdown from "./FilterDropdown";
 import "../styles/list-filter-toolbar.css";
 
+export function SearchBar({ value = "", onChange, onSubmit, placeholder = "Search...", ariaLabel = "Search", className = "", disabled = false, autoFocus = false, inputType = "text" }) {
+    return (
+        <div className={`filter-search ${className}`.trim()}>
+            <i className="bi bi-search" aria-hidden="true" />
+            <input
+                type={inputType}
+                aria-label={ariaLabel}
+                disabled={disabled}
+                autoFocus={autoFocus}
+                placeholder={placeholder}
+                value={value}
+                onChange={(event) => onChange?.(event.target.value)}
+                onKeyDown={(event) => {
+                    if (event.key === "Enter" && !event.nativeEvent.isComposing) {
+                        event.preventDefault();
+                        onSubmit?.(value);
+                    }
+                }}
+            />
+        </div>
+    );
+}
+
 export default function FiltersBar({
     searchValue = "",
     onSearchChange,
+    onSearchSubmit,
     searchPlaceholder = "Search...",
     filters = [],
     onClear,
@@ -15,31 +39,28 @@ export default function FiltersBar({
     className = "",
     trailingAction = null,
     leadingAction = null,
+    leadingActionBeforeSearch = false,
     clearAfterFilters = false,
 }) {
     return (
         <div className={`filters-bar ${className}`.trim()}>
 
-    {onSearchChange && (
-        <div className="filter-search">
-            <i className="bi bi-search" />
+    {leadingActionBeforeSearch && leadingAction}
 
-            <input
-                type="text"
-                aria-label={searchAriaLabel}
-                disabled={searchDisabled}
-                autoFocus={searchAutoFocus}
-                placeholder={searchPlaceholder}
-                value={searchValue}
-                onChange={(e) =>
-                    onSearchChange(e.target.value)
-                }
-            />
-        </div>
+    {onSearchChange && (
+        <SearchBar
+            value={searchValue}
+            onChange={onSearchChange}
+            onSubmit={onSearchSubmit}
+            placeholder={searchPlaceholder}
+            ariaLabel={searchAriaLabel}
+            disabled={searchDisabled}
+            autoFocus={searchAutoFocus}
+        />
     )}
 
     <div className="filter-options">
-        {leadingAction}
+        {!leadingActionBeforeSearch && leadingAction}
 
         {filters.map((filter) => (
             <div
@@ -50,6 +71,7 @@ export default function FiltersBar({
                     aria-label={filter.label}
                     disabled={filter.disabled}
                     searchable={filter.searchable}
+                    placement={filter.placement}
                     value={filter.value ?? ""}
                     onChange={(e) =>
                         filter.onChange(e.target.value)

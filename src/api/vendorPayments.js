@@ -1,5 +1,4 @@
-import { api } from "./http";
-import { listMerchantEmployees } from "./employees";
+import { api, pendingStoreRead } from "./http";
 
 const formatPaymentDate = (value) => {
   const date = value ? new Date(value) : null;
@@ -8,14 +7,14 @@ const formatPaymentDate = (value) => {
     : "—";
 };
 
-export function normalizeVendorPayment(row, employeeNames = new Map()) {
+export function normalizeVendorPayment(row) {
   const amount = row.amount == null || row.amount === "" ? NaN : Number(row.amount);
   return {
     id: row.id,
     title: row.payment_name || row.code || "—",
     vendor: row.vendor_name || "—",
-    createdBy: employeeNames.get(String(row.created_by)) || row.created_by_name || "—",
-    updatedBy: employeeNames.get(String(row.updated_by)) || row.updated_by_name || "—",
+    createdBy: row.created_by_name || row.createdByName || "—",
+    updatedBy: row.updated_by_name || row.updatedByName || "—",
     purpose: row.description || "—",
     method: String(row.payment_mode || "").toLowerCase().replace(/_/g, " ").replace(/\b\w/g, letter => letter.toUpperCase()),
     amount: Number.isFinite(amount) ? amount.toFixed(2) : "—",
@@ -32,17 +31,9 @@ export async function listStoreVendorPayments(merchantId, storeId, { signal } = 
   const url = new URL(`${base}/store-vendor-payments/by-store`, window.location.origin);
   url.searchParams.set("merchant_id", merchantId);
   url.searchParams.set("store_id", storeId);
-  const response = await api.get(url.toString(), { signal });
+  const response = await pendingStoreRead(`store-vendor-payments:${merchantId}:${storeId}`, () => api.get(url.toString()));
   const payments = response?.payments ?? response?.data?.payments;
   if (response?.success === false || !Array.isArray(payments)) throw new Error(response?.message || "Unable to load vendor payments.");
-  const employeeNames = new Map();
-  const employees = await listMerchantEmployees(merchantId).catch(() => []);
-  for (const employee of employees) {
-    const name = employee.name || employee.fullName || [employee.firstName, employee.lastName].filter(Boolean).join(" ");
-    if (!name) continue;
-    for (const id of [employee.id, employee.employeeId, employee.employee_id, employee.userId, employee.user_id]) {
-      if (id) employeeNames.set(String(id), name);
-    }
-  }
-  return payments.filter(row => !row.is_deleted).map(row => normalizeVendorPayment(row, employeeNames));
+  const activePayments = payments.filter(row => !row.is_deleted);
+  return activePayments.map(normalizeVendorPayment);
 }

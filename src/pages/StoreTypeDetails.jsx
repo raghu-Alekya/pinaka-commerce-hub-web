@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { useLocation } from "react-router-dom";
 import { storeTypesApi } from "../api/storeTypes";
+import { BackButton } from "../components/Buttons";
 
 const initialStoreType = {
   code: "RESTAURANT",
@@ -68,15 +69,13 @@ export default function StoreTypeDetails() {
   return (
     <section className="store-type-details-page">
       <div className="store-type-details-top">
-  <button
+  <BackButton
     type="button"
+    iconOnly
     className="store-type-details-back"
     onClick={() => navigate("/store-types/new")}
     aria-label="Back to Store Types"
-    data-tooltip="Back to Store Types"
-  >
-    <i className="bi bi-arrow-left" />
-  </button>
+  />
 
   <div className="store-type-details-heading">
     <div className="store-type-title-line">

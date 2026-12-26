@@ -1,8 +1,10 @@
 import { useEffect } from "react";
+import { PrimaryButton, SecondaryButton } from "../../../../components/Buttons";
 import { ApiError } from "../../../../api/http";
 import { ConfigHeader, ConfigSwitch, useConfigState, usePosSettings, useSaveAction } from "../../shared";
 import { loadStorePosConfiguration, saveStorePosConfiguration } from "../../storePosConfiguration";
 import { getPosCashback, updatePosCashback } from "../../cashback/api";
+import { getPosSafeDrop, syncPosSafeDropEnabled } from "../../safe-drop/api";
  
 const FEATURE_GROUPS = [
   {
@@ -17,6 +19,8 @@ const FEATURE_GROUPS = [
       ["fullRefunds", "Full Refunds"],
       ["partialRefunds", "Partial Refunds"],
       ["cashback", "Cashback"],
+      ["safe", "Safe"],
+      ["safeDrop", "Safe Drop"],
     ],
   },
   {
@@ -87,9 +91,20 @@ export function FunctionalitySettings() {
   useEffect(() => {
     if (!settings.storeId) return undefined;
     let active = true;
-    loadStorePosConfiguration(settings.storeId, "functionality_settings")
-      .then((record) => {
-        if (!active || !record) return;
+    Promise.allSettled([
+      loadStorePosConfiguration(settings.storeId, "functionality_settings"),
+      getPosSafeDrop(settings.storeId),
+    ])
+      .then(([functionalityResult, safeResult]) => {
+        if (!active) return;
+        const record = functionalityResult.status === "fulfilled" ? functionalityResult.value || {} : {};
+        const safeRecord = safeResult.status === "fulfilled" ? safeResult.value : null;
+        if (functionalityResult.status === "rejected" && !(functionalityResult.reason instanceof ApiError && functionalityResult.reason.status === 404)) {
+          alert(functionalityResult.reason?.message || "Unable to load functionality settings.");
+        }
+        if (safeResult.status === "rejected" && !(safeResult.reason instanceof ApiError && safeResult.reason.status === 404)) {
+          alert(safeResult.reason?.message || "Unable to load Safe & Safe Drop settings.");
+        }
         const legacyFeatures = Object.fromEntries(
           ["payouts", "merchantDiscounts", "customItems", "coupons", "cashback"]
             .filter((key) => record[key] !== undefined)
@@ -100,14 +115,27 @@ export function FunctionalitySettings() {
             .filter((key) => record.features?.[key] !== undefined)
             .map((key) => [key, record.features[key]]),
         );
-        setFeatures({ ...DEFAULTS, ...legacyFeatures, ...savedFeatures });
+        const legacySafeEnabled = typeof record.features?.safeAndSafeDrop === "boolean"
+          ? record.features.safeAndSafeDrop
+          : undefined;
+        const safeDropEnabled = typeof record.features?.safeDrop === "boolean"
+          ? record.features.safeDrop
+          : (typeof safeRecord?.dropEnabled === "boolean"
+            ? safeRecord.dropEnabled
+            : legacySafeEnabled ?? (typeof safeRecord?.enabled === "boolean" ? safeRecord.enabled : DEFAULTS.safeDrop));
+        const safeEnabled = typeof record.features?.safe === "boolean"
+          ? record.features.safe
+          : (legacySafeEnabled ?? (typeof safeRecord?.enabled === "boolean" ? safeRecord.enabled : DEFAULTS.safe));
+        setFeatures({
+          ...DEFAULTS,
+          ...legacyFeatures,
+          ...savedFeatures,
+          safe: safeEnabled || safeDropEnabled,
+          safeDrop: safeDropEnabled,
+        });
         settings.session.baseline = { ...settings.session.draft };
       })
-      .catch((error) => {
-        if (!(error instanceof ApiError && error.status === 404) && active) {
-          alert(error?.message || "Unable to load functionality settings.");
-        }
-      });
+      .catch((error) => { if (active) alert(error?.message || "Unable to load functionality settings."); });
     return () => { active = false; };
   }, [settings.storeId]);
  
@@ -122,6 +150,9 @@ export function FunctionalitySettings() {
         Boolean(features[key]) && !(isConvenienceStore && CONVENIENCE_STORE_RESTRICTED_FEATURES.has(key)),
       ]),
     );
+    visibleFeatures.safeDrop = Boolean(features.safeDrop);
+    visibleFeatures.safe = Boolean(features.safe) || visibleFeatures.safeDrop;
+    visibleFeatures.safeAndSafeDrop = visibleFeatures.safe && visibleFeatures.safeDrop;
     if (isRestaurant) {
       RESTAURANT_FEATURE_KEYS.forEach((key) => {
         visibleFeatures[key] = Boolean(features[key]);
@@ -131,6 +162,7 @@ export function FunctionalitySettings() {
     await saveStorePosConfiguration(settings.storeId, "functionality_settings", {
       features: visibleFeatures,
     });
+    await syncPosSafeDropEnabled(settings.storeId, visibleFeatures.safe, visibleFeatures.safeDrop);
     if (cashbackChanged) {
       try {
         const cashback = await getPosCashback(settings.storeId);
@@ -158,13 +190,21 @@ export function FunctionalitySettings() {
           label={label}
           checked={isConvenienceStore && CONVENIENCE_STORE_RESTRICTED_FEATURES.has(key) ? false : Boolean(features[key])}
           disabled={isConvenienceStore && CONVENIENCE_STORE_RESTRICTED_FEATURES.has(key)}
-          onChange={(enabled) => setFeatures((current) => ({ ...current, [key]: enabled }))}
+          onChange={(enabled) => setFeatures((current) => {
+            if (key === "safeDrop") {
+              return { ...current, safe: current.safe || enabled, safeDrop: enabled };
+            }
+            if (key === "safe") {
+              return { ...current, safe: enabled, safeDrop: enabled ? current.safeDrop : false };
+            }
+            return { ...current, [key]: enabled };
+          })}
         />)}
       </div>
     </section>)}
     <div className="pos-form-actions">
-      <button type="button" className="pc-button" onClick={() => settings.requestLeave(null)}>Cancel</button>
-      <button type="button" className="pc-button pc-primary" onClick={saveSettings}>Save Changes</button>
+      <SecondaryButton onClick={() => settings.requestLeave(null)}>Cancel</SecondaryButton>
+      <PrimaryButton onClick={saveSettings}>Save Changes</PrimaryButton>
     </div>
   </div>;
 }

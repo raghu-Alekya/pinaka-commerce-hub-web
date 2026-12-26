@@ -85,6 +85,10 @@ export function toPchProductPayload(values = {}) {
             regular_price: variation.regular_price ?? variation.regularPrice ?? variation.price ?? null,
             sale_price: variation.sale_price ?? variation.salePrice ?? null,
             status: variation.status ?? "active",
+            useParentSku: variation.useParentSku ?? variation.use_parent_sku ?? false,
+            tax_status: variation.tax_status ?? variation.taxStatus ?? null,
+            tax_class: variation.tax_class ?? variation.taxClass ?? null,
+            useParentTax: variation.useParentTax ?? variation.use_parent_tax ?? true,
             manage_stock: variation.manage_stock ?? variation.manageStock ?? null,
             stock_quantity: variation.stock_quantity ?? variation.stockQuantity ?? variation.quantity ?? null,
             stock_status: variation.stock_status ?? variation.stockStatus ?? null,
@@ -92,7 +96,7 @@ export function toPchProductPayload(values = {}) {
             weight: variation.weight ?? null,
             dimensions: variation.dimensions ?? null,
             image: variation.image ? (typeof variation.image === "string" ? { src: variation.image, name: null, alt: null } : variation.image) : null,
-            useParentImage: variation.useParentImage ?? null,
+            useParentImage: variation.useParentImage ?? variation.use_parent_image ?? false,
             attributes: variation.attributes ?? null,
             meta_data: variation.meta_data ?? variation.metaData ?? null,
         }));
@@ -120,53 +124,29 @@ export const productsApi = {
     // GET STORE CATALOG
     // -----------------------------------------------------
 
-    getCatalogPage: (storeId, { page = 1, limit = 100 } = {}) => {
+    getAllCatalog: (storeId, { search = "", signal, token } = {}) => {
         if (!storeId) throw new Error("Store ID is required to load products.");
-        const params = new URLSearchParams({ page: String(page), limit: String(limit) });
-        return api.get(`${storeProductsReadPath(storeId)}?${params}`);
+        const params = new URLSearchParams({ all: "true" });
+        const term = String(search || "").trim();
+        if (term) params.set("search", term);
+        return api.get(`${storeProductsReadPath(storeId)}?${params}`, { signal, token });
     },
 
-    getCatalog: async (
-        storeId,
-        token,
-        { limit = 100 } = {},
-    ) => {
+    getByCategory: (storeId, categoryId, { signal } = {}) => {
+        if (!storeId || categoryId == null || categoryId === "") throw new Error("Store and category IDs are required to load category products.");
+        return api.get(`/api/v1/store/${encodeURIComponent(storeId)}/store-categories/${encodeURIComponent(categoryId)}/products`, { signal });
+    },
+
+    getCatalog: async (storeId, token, { search = "" } = {}) => {
         if (!storeId) {
             throw new Error(
                 "Store ID is required to load products."
             );
         }
-        const pageLimit = Math.max(1, Number(limit) || 100);
-        const readPage = (page) => {
-            const params = new URLSearchParams({ page: String(page), limit: String(pageLimit) });
-            return api.get(`${storeProductsReadPath(storeId)}?${params}`, { token });
-        };
-        const firstPage = await readPage(1);
-        const firstProducts = extractProducts(firstPage);
-        const pagination = firstPage?.pagination ?? firstPage?.data?.pagination ?? firstPage?.result?.pagination ?? firstPage?.data?.data?.pagination ?? {};
-        const declaredPages = Number(pagination.total_pages ?? pagination.totalPages ?? pagination.pages ?? 0);
-        let pages = [];
-        if (Number.isFinite(declaredPages) && declaredPages > 1) {
-            const batchSize = 25;
-            for (let firstPageInBatch = 2; firstPageInBatch <= declaredPages; firstPageInBatch += batchSize) {
-                const batchPages = Array.from(
-                    { length: Math.min(batchSize, declaredPages - firstPageInBatch + 1) },
-                    (_, index) => firstPageInBatch + index,
-                );
-                pages.push(...await Promise.all(batchPages.map(readPage)));
-            }
-        } else if (firstProducts.length >= pageLimit) {
-            for (let page = 2; ; page += 1) {
-                const nextPage = await readPage(page);
-                const nextProducts = extractProducts(nextPage);
-                if (!nextProducts.length) break;
-                pages.push(nextPage);
-                if (nextProducts.length < pageLimit) break;
-            }
-        }
-        const products = [firstPage, ...pages].flatMap(extractProducts);
-        const uniqueProducts = [...new Map(products.map((product, index) => [String(product?.id ?? product?.product_id ?? `page-row-${index}`), product])).values()];
-        return { ...firstPage, products: uniqueProducts };
+        const params = new URLSearchParams({ all: "true" });
+        const term = String(search || "").trim();
+        if (term) params.set("search", term);
+        return api.get(`${storeProductsReadPath(storeId)}?${params}`, { token });
     },
 
     importCsv: (storeId, file) => {
@@ -179,7 +159,12 @@ export const productsApi = {
 
     getProduct: (storeId, productId, token) => {
         if (!storeId || !productId) throw new Error("Store and product IDs are required to load a product.");
-        return api.get(`${storeProductsPath(storeId)}/${encodeURIComponent(productId)}`, { token });
+        return api.get(`${storeProductsReadPath(storeId)}/${encodeURIComponent(productId)}`, { token });
+    },
+
+    getVariations: (storeId, productId, token) => {
+        if (!storeId || !productId) throw new Error("Store and parent product IDs are required to load variations.");
+        return api.get(`/api/v1/store/${encodeURIComponent(storeId)}/products/${encodeURIComponent(productId)}/variations`, { token });
     },
 
     createProduct: (storeId, payload) => {
@@ -215,21 +200,23 @@ export const productsApi = {
 export function extractProducts(
     response
 ) {
-    const products =
-        response?.products ??
-        response?.data?.products ??
-        response?.data?.items ??
-        response?.data?.records ??
-        response?.result?.products ??
-        response?.result?.items ??
-        response?.items ??
-        response?.records ??
-        (Array.isArray(response?.data) ? response.data : undefined) ??
-        [];
-
-    return Array.isArray(products)
-        ? products
-        : [];
+    if (Array.isArray(response)) return response;
+    const visited = new Set();
+    const queue = [response];
+    while (queue.length) {
+        const current = queue.shift();
+        if (!current || typeof current !== "object" || visited.has(current)) continue;
+        visited.add(current);
+        for (const key of ["products", "items", "records", "results"]) {
+            if (Array.isArray(current[key])) return current[key];
+        }
+        for (const key of ["data", "result", "payload"]) {
+            const nested = current[key];
+            if (Array.isArray(nested)) return nested;
+            if (nested && typeof nested === "object") queue.push(nested);
+        }
+    }
+    return [];
 }
 
 // =========================================================
@@ -258,14 +245,19 @@ export function normalizeProduct(
     categories = [],
     tagRows = [],
 ) {
-    const rawPayload =
-        product?.payload &&
-        typeof product.payload ===
-            "object"
-            ? product.payload
-            : {};
+    let rawPayload = product?.payload && typeof product.payload === "object" ? product.payload : {};
+    if (typeof product?.payload === "string") {
+        try {
+            const parsed = JSON.parse(product.payload);
+            if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) rawPayload = parsed;
+        } catch {
+            rawPayload = {};
+        }
+    }
     const rawCategories = product?.categories ?? rawPayload?.categories ?? [];
     const categoryReferences = Array.isArray(rawCategories) ? rawCategories : [];
+    const rawCategoryIds = product?.category_ids ?? rawPayload?.category_ids ?? [];
+    const categoryIdReferences = Array.isArray(rawCategoryIds) ? rawCategoryIds : [];
     const category = categories.find((item) =>
         String(item?.id) === String(product?.categoryId ?? product?.category_id ?? rawPayload?.categoryId ?? rawPayload?.category_id ?? categoryReferences[0]?.id ?? "")
         || categoryReferences.some((reference) => String(typeof reference === "object" ? reference?.name : reference).toLowerCase() === String(item?.name ?? "").toLowerCase())
@@ -280,11 +272,25 @@ export function normalizeProduct(
         categoryPayload = { ...categoryPayload, ...categoryPayload.payload };
     }
     if (!categoryPayload || typeof categoryPayload !== "object") categoryPayload = {};
-    const resolvedCategories = categoryReferences.map((reference) => {
-        if (typeof reference !== "string") return reference;
-        const match = categories.find((item) => String(item?.name ?? "").toLowerCase() === reference.toLowerCase());
-        return match ? { id: match.id, name: match.name } : reference;
-    });
+    const resolvedCategories = [...categoryReferences, ...categoryIdReferences].map((reference) => {
+        const referenceId = reference && typeof reference === "object"
+            ? reference.id ?? reference.category_id ?? reference.categoryId
+            : reference;
+        const referenceName = reference && typeof reference === "object"
+            ? reference.name ?? reference.category_name ?? reference.categoryName
+            : "";
+        const match = categories.find((item) =>
+            (referenceId != null && String(item?.id ?? item?.category_id ?? item?.categoryId) === String(referenceId))
+            || (referenceName && String(item?.name ?? item?.category_name ?? item?.categoryName ?? "").toLowerCase() === String(referenceName).toLowerCase())
+            || (typeof reference === "string" && String(item?.name ?? item?.category_name ?? item?.categoryName ?? "").toLowerCase() === reference.toLowerCase())
+        );
+        if (match) return { ...match, id: match.id ?? match.category_id ?? match.categoryId, name: match.name ?? match.category_name ?? match.categoryName };
+        if (reference && typeof reference === "object") return reference;
+        return typeof reference === "string" ? { name: reference } : null;
+    }).filter(Boolean);
+    const categoryNames = [...new Set(resolvedCategories.map((item) =>
+        typeof item === "string" ? item : item?.name ?? item?.category_name ?? item?.categoryName
+    ).filter(Boolean).map(String))];
 
     // -----------------------------------------------------
     // BASIC PRODUCT DATA
@@ -428,8 +434,35 @@ export function normalizeProduct(
         is_veg: (product?.is_veg ?? rawPayload?.is_veg) === true,
         id:
             product?.id ??
+            product?.uuid ??
+            product?.product_id ??
+            product?.productId ??
+            product?.product_uuid ??
+            product?.productUuid ??
+            product?.store_product_id ??
+            product?.storeProductId ??
+            product?.external_id ??
+            product?.externalId ??
             rawPayload?.id ??
+            rawPayload?.uuid ??
+            rawPayload?.product_id ??
+            rawPayload?.productId ??
+            rawPayload?.product_uuid ??
+            rawPayload?.productUuid ??
+            rawPayload?.store_product_id ??
+            rawPayload?.storeProductId ??
+            rawPayload?.external_id ??
+            rawPayload?.externalId ??
             "",
+
+        // Keep alternate catalog identifiers available to consumers that
+        // receive WooCommerce IDs in discount records.
+        productId: product?.productId ?? product?.product_id ?? rawPayload?.productId ?? rawPayload?.product_id ?? "",
+        product_id: product?.product_id ?? product?.productId ?? rawPayload?.product_id ?? rawPayload?.productId ?? "",
+        productUuid: product?.productUuid ?? product?.product_uuid ?? rawPayload?.productUuid ?? rawPayload?.product_uuid ?? product?.uuid ?? rawPayload?.uuid ?? "",
+        product_uuid: product?.product_uuid ?? product?.productUuid ?? rawPayload?.product_uuid ?? rawPayload?.productUuid ?? product?.uuid ?? rawPayload?.uuid ?? "",
+        wordpressId: product?.wordpressId ?? product?.wordpress_id ?? rawPayload?.wordpressId ?? rawPayload?.wordpress_id ?? "",
+        wordpress_id: product?.wordpress_id ?? product?.wordpressId ?? rawPayload?.wordpress_id ?? rawPayload?.wordpressId ?? "",
 
         merchantId:
             product?.merchantId ??
@@ -452,6 +485,8 @@ export function normalizeProduct(
 
         categories:
             resolvedCategories,
+
+        categoryNames,
 
         parentId:
             product?.parentId ??

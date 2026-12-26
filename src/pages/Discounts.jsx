@@ -2,14 +2,17 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useParams } from "react-router-dom";
 import { api, pendingStoreRead } from "../api/http";
 import { useAuth } from "../auth/AuthContext";
-import { normalizeCatalog } from "../api/products";
-import { syncWordpressDiscounts } from "../api/storeConnector";
 import FilterDropdown from "../components/FilterDropdown";
 import Pagination from "../components/Pagination";
 import DeleteConfirmationDialog from "../components/DeleteConfirmationDialog";
 import ListActions from "../components/ListActions";
-import { CalendarField } from "./Merchants";
-import { buildDiscountPayload, catalogProductId, storedProductId, validateDiscountForm } from "./discountForm";
+import { BackButton, PrimaryButton, SecondaryButton } from "../components/Buttons";
+import StatusBadge from "../components/StatusBadge";
+import { CalendarField } from "../components/CustomDateRange";
+import MoneyInput from "../components/MoneyInput";
+import { formatMoneyInputValue } from "../utils/moneyInput";
+import { buildDiscountPayload, catalogProductId, catalogProductIds, catalogProductNames, storedProductId, validateDiscountForm } from "./discountForm";
+import { normalizeCatalog, normalizeProduct, productsApi } from "../api/products";
 import { formatCurrency } from "../utils/currency";
 import "../styles/coupons.css";
 import "../styles/discounts.css";
@@ -82,6 +85,10 @@ const inputDate = value => {
   const match = text.match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
   return match ? `${match[3]}-${match[2]}-${match[1]}` : text;
 };
+const todayIso = () => {
+  const now = new Date();
+  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+};
 const formatSystemDate = (value) => {
   if (!value) return "—";
   const date = new Date(`${value}T00:00:00`);
@@ -92,37 +99,63 @@ const formatSystemDate = (value) => {
 const storeDiscountsPath = (storeId, merchantSession) =>
   `/api/v1/stores/${encodeURIComponent(storeId)}/${merchantSession ? "merchant/" : ""}discounts`;
 
-function DiscountProductPicker({ products, value, onChange, multiple = false, disabled }) {
+function DiscountProductPicker({ products, storeId, value, onChange, onProductFound, multiple = false, clearable = false, disabled }) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
+  const [matches, setMatches] = useState([]);
+  const [loading, setLoading] = useState(false);
+  const [searchError, setSearchError] = useState("");
   const root = useRef(null);
-  const ids = String(value || "").split(",").filter(Boolean);
+  const ids = String(value || "").split(",").map(id => id.trim()).filter(Boolean);
   const productId = product => catalogProductId(product);
   const productName = product => String(product?.name || "Unnamed product");
-  const selected = products.filter(product => ids.includes(productId(product)));
+  const selected = products.filter(product => ids.some(id => catalogProductIds(product).includes(id)));
+  const selectedNames = ids.map(id => productName(selected.find(product => catalogProductIds(product).includes(id)) || { name: id })).join(", ");
+  const available = query.trim() ? matches : products;
+  useEffect(() => { setMatches([]); setSearchError(""); }, [storeId]);
+  useEffect(() => {
+    if (!open || !storeId || !query.trim()) { setLoading(false); setSearchError(""); return undefined; }
+    let active = true;
+    setLoading(true);
+    setSearchError("");
+    const timer = setTimeout(() => {
+      api.get(`/api/v1/store/${encodeURIComponent(storeId)}/dynamic-pricing/products?search=${encodeURIComponent(query.trim())}`)
+        .then(result => { if (active) setMatches(Array.isArray(result) ? result : []); })
+        .catch(error => { if (active) setSearchError(error.message || "Unable to search products."); })
+        .finally(() => { if (active) setLoading(false); });
+    }, 250);
+    return () => { active = false; clearTimeout(timer); };
+  }, [open, query, storeId]);
   useEffect(() => {
     const dismiss = event => { if (!root.current?.contains(event.target)) { setOpen(false); setQuery(""); } };
     document.addEventListener("pointerdown", dismiss);
     return () => document.removeEventListener("pointerdown", dismiss);
   }, []);
-  return <div className="discount-product-picker" ref={root}>
+  return <div className={`discount-product-picker${clearable ? " is-clearable" : ""}`} ref={root}>
     <div className="discount-product-search">
       <i className="bi bi-search" aria-hidden="true" />
       <input aria-label={multiple ? "Search discounted products" : "Search products"} role="combobox" aria-expanded={open} autoComplete="off" disabled={disabled}
-        placeholder={selected.length ? selected.map(productName).join(", ") : "Search products..."}
-        value={open ? query : selected.map(productName).join(", ")}
+        placeholder={ids.length ? selectedNames : "Search products..."}
+        value={open ? query : selectedNames}
         onFocus={() => { setOpen(true); setQuery(""); }} onChange={event => { setQuery(event.target.value); setOpen(true); }}
         onKeyDown={event => { if (event.key === "Escape") { setOpen(false); setQuery(""); } }} />
+      {clearable && ids.length > 0 && <button type="button" className="discount-product-clear" aria-label="Remove selected discounted product" title="Remove selected product" disabled={disabled}
+        onClick={event => { event.stopPropagation(); onChange(""); setOpen(false); setQuery(""); }}>
+        <i className="bi bi-x-lg" aria-hidden="true" />
+      </button>}
     </div>
     {open && !disabled && <div className="discount-product-menu">
-      {products.filter(product => productName(product).toLowerCase().includes(query.toLowerCase()) && productId(product)).map(product => {
+      {available.filter(product => productId(product)).map(product => {
         const id = productId(product);
-        return <button type="button" key={id} aria-pressed={ids.includes(id)} onClick={() => {
-          onChange(multiple ? (ids.includes(id) ? ids.filter(item => item !== id) : [...ids, id]).join(",") : id);
+        const productIds = catalogProductIds(product);
+        const isSelected = ids.some(selectedId => productIds.includes(selectedId));
+        return <button type="button" key={id} aria-pressed={isSelected} onClick={() => {
+          onProductFound?.(product);
+          onChange(multiple ? (isSelected ? ids.filter(item => !productIds.includes(item)) : [...ids, id]).join(",") : id);
           if (!multiple) { setOpen(false); setQuery(""); }
         }}><span>{productName(product)}</span>{ids.includes(id) && <i className="bi bi-check2" aria-hidden="true" />}</button>;
       })}
-      {!products.some(product => productName(product).toLowerCase().includes(query.toLowerCase()) && productId(product)) && <p>No products found.</p>}
+      {loading ? <p>Searching products...</p> : searchError ? <p>{searchError}</p> : !available.some(product => productId(product)) && <p>No products found.</p>}
     </div>}
   </div>;
 }
@@ -139,9 +172,9 @@ export default function Discounts({ embedded = false, storeId: storeIdProp, stor
   const [retry, setRetry] = useState(0);
   const [pagination, setPagination] = useState({});
   const catalogCache = useRef({});
+  const recentlyCreated = useRef({});
   const [catalogProducts, setCatalogProducts] = useState([]);
   const [saving, setSaving] = useState(false);
-  const [syncing, setSyncing] = useState(false);
   const saveLock = useRef(false);
   const [typeFilter, setTypeFilter] = useState("");
   const [statusFilter, setStatusFilter] = useState("");
@@ -150,6 +183,7 @@ export default function Discounts({ embedded = false, storeId: storeIdProp, stor
   const [form, setForm] = useState(emptyForm());
   const [formError, setFormError] = useState("");
   const [notice, setNotice] = useState("");
+  const [viewTarget, setViewTarget] = useState(null);
   const [deleteTarget, setDeleteTarget] = useState(null);
   const [deleteError, setDeleteError] = useState("");
   const [deleting, setDeleting] = useState(false);
@@ -158,6 +192,56 @@ export default function Discounts({ embedded = false, storeId: storeIdProp, stor
   const [pageSize, setPageSize] = useState(5);
   const [knownTotals, setKnownTotals] = useState({});
   const [summaryDiscounts, setSummaryDiscounts] = useState({});
+
+  useEffect(() => {
+    let active = true;
+    if (!mode || !storeId || orderLevel) return undefined;
+    if (catalogCache.current[storeId]) {
+      catalogCache.current[storeId].then(products => { if (active) setCatalogProducts(products); })
+        .catch(error => { if (active) setCatalogError(error.message || "Unable to load store products."); });
+      return () => { active = false; };
+    }
+    catalogCache.current[storeId] = pendingStoreRead(`store-products:${storeId}`, () =>
+      productsApi.getCatalog(storeId).then(result => normalizeCatalog(result).products))
+      .catch(error => { delete catalogCache.current[storeId]; throw error; });
+    catalogCache.current[storeId].then(products => { if (active) setCatalogProducts(products); })
+      .catch(error => { if (active) setCatalogError(error.message || "Unable to load store products."); });
+    return () => { active = false; };
+  }, [mode, orderLevel, storeId]);
+
+  useEffect(() => {
+    if (mode !== "edit" || !form.product || !storeId || orderLevel) return undefined;
+    let active = true;
+    const loadProduct = async () => {
+      try {
+        const catalog = await catalogCache.current[storeId];
+        if (!active || catalog.some(product => catalogProductIds(product).includes(String(form.product)))) return;
+        let record;
+        try {
+          const response = await productsApi.getProduct(storeId, form.product);
+          record = response?.product ?? response?.data?.product ?? response?.result?.product
+            ?? response?.data ?? response?.result ?? response;
+        } catch {
+          // Discount records may contain a connector UUID that the catalog
+          // detail route does not accept. Search the store catalog by that ID.
+          const response = await api.get(`/api/v1/store/${encodeURIComponent(storeId)}/dynamic-pricing/products?search=${encodeURIComponent(form.product)}`);
+          const rows = Array.isArray(response) ? response
+            : response?.products ?? response?.data?.products ?? response?.data?.items ?? response?.items ?? [];
+          record = rows.find(item => catalogProductIds(normalizeProduct(item)).includes(String(form.product)))
+            ?? (rows.length === 1 ? rows[0] : null);
+          if (!record) throw new Error("The selected product could not be found in this store's catalog.");
+        }
+        const product = normalizeProduct(record);
+        if (!product.name && !product.price) throw new Error("The selected product has no name or price.");
+        setCatalogProducts(current => current.some(item => catalogProductIds(item).includes(String(form.product)))
+          ? current : [...current, { ...product, id: String(form.product) }]);
+      } catch (error) {
+        if (active) setCatalogError(error.message || "Unable to load the selected product.");
+      }
+    };
+    loadProduct();
+    return () => { active = false; };
+  }, [form.product, mode, orderLevel, storeId]);
 
   useEffect(() => {
     let active = true;
@@ -220,8 +304,8 @@ export default function Discounts({ embedded = false, storeId: storeIdProp, stor
         let catalog = [];
         if (!orderLevel) {
           if (!catalogCache.current[storeId]) {
-            catalogCache.current[storeId] = pendingStoreRead(`store-products:${storeId}`, () => api.get(`/stores/${encodeURIComponent(storeId)}/catalog`))
-              .then(result => normalizeCatalog(result).products)
+            catalogCache.current[storeId] = pendingStoreRead(`store-products:${storeId}`, () =>
+              productsApi.getCatalog(storeId).then(result => normalizeCatalog(result).products))
               .catch(error => { delete catalogCache.current[storeId]; throw error; });
           }
           try {
@@ -232,14 +316,12 @@ export default function Discounts({ embedded = false, storeId: storeIdProp, stor
         }
         if (!active) return;
         setCatalogProducts(catalog);
-        const productNames = new Map();
-        catalog.forEach(product => {
-          [product.id, product.product_id, product.wordpressId, product.wordpress_id, product.payload?.id].filter(id => id != null).forEach(id => productNames.set(String(id), product.name));
-        });
+        const productNames = catalogProductNames(catalog);
         const names = value => {
           const values = Array.isArray(value) ? value : String(value ?? "").split(",").map(item => item.trim()).filter(Boolean);
           return values.map(item => {
-            if (item && typeof item === "object") return item.name || item.title || productNames.get(String(item.product_id ?? item.id)) || "Product unavailable";
+            if (item && typeof item === "object") return item.name || item.product_name || item.productName || item.title
+              || productNames.get(String(item.product_id ?? item.productId ?? item.id)) || "Product unavailable";
             return productNames.get(String(item)) || (/^\d+$/.test(String(item)) ? "Product unavailable" : String(item));
           }).join(", ");
         };
@@ -255,11 +337,15 @@ export default function Discounts({ embedded = false, storeId: storeIdProp, stor
           date_starts: inputDate(item.date_starts ?? item.start_date),
           date_expires: inputDate(item.date_expires ?? item.expiry_date),
         }));
-        setDiscounts(normalizedDiscounts);
+        const pending = recentlyCreated.current[storeId] || [];
+        const loadedIds = new Set(normalizedDiscounts.map(item => String(item.id)));
+        recentlyCreated.current[storeId] = pending.filter(item => !loadedIds.has(String(item.id)));
+        const visibleRows = [...recentlyCreated.current[storeId], ...normalizedDiscounts];
+        setDiscounts(visibleRows);
         setSummaryDiscounts(previous => {
           const discountKey = item => `${item.type}-${item.id ?? item.code}`;
           const byId = new Map((previous[storeId] || []).map(item => [discountKey(item), item]));
-          normalizedDiscounts.forEach(item => byId.set(discountKey(item), item));
+          visibleRows.forEach(item => byId.set(discountKey(item), item));
           return { ...previous, [storeId]: [...byId.values()] };
         });
         const responseTotal = Number(
@@ -279,7 +365,7 @@ export default function Discounts({ embedded = false, storeId: storeIdProp, stor
           ...previous,
           [storeId]: Math.max(
             previous[storeId] || 0,
-            rows.length,
+            visibleRows.length,
             Number.isFinite(responseTotal) && responseTotal >= 0 ? responseTotal : 0
           ),
         }));
@@ -297,7 +383,6 @@ export default function Discounts({ embedded = false, storeId: storeIdProp, stor
       .finally(() => {
         if (active) {
           setLoading(false);
-          setSyncing(false);
         }
       });
     return () => { active = false; };
@@ -340,7 +425,7 @@ export default function Discounts({ embedded = false, storeId: storeIdProp, stor
   };
 
   const openCreate = () => {
-    setForm({ ...emptyForm("auto"), type: "", ...(orderLevel ? { discount_type: "fixed_cart" } : {}) });
+    setForm({ ...emptyForm("auto"), type: "", date_starts: todayIso(), date_expires: todayIso(), ...(orderLevel ? { discount_type: "fixed_cart" } : {}) });
     setFormError("");
     setMode("create");
   };
@@ -365,7 +450,9 @@ export default function Discounts({ embedded = false, storeId: storeIdProp, stor
       ...emptyForm(discount.type),
       ...discount,
       product: orderLevel ? "" : storedProductId(discount),
-      discounted_products: (discount.discount_product_ids || []).map(String).join(","),
+      discounted_products: (Array.isArray(discount.discount_product_ids)
+        ? discount.discount_product_ids
+        : String(discount.discount_product_ids || "").split(",").filter(Boolean)).slice(0, 1).map(String).join(","),
       auto_apply: [true, 1, "1", "yes", "true"].includes(discount.pinaka_discount_auto_apply),
     });
     setFormError("");
@@ -382,12 +469,12 @@ export default function Discounts({ embedded = false, storeId: storeIdProp, stor
     event.preventDefault();
     if (saveLock.current) return;
     setFormError("");
-    const validation = validateDiscountForm(form, { orderLevel });
+    const validation = validateDiscountForm(form, { orderLevel, mode });
     if (!validation.ok) {
       setFormError(validation.message);
       return;
     }
-    if (form.discount_type !== "percent") {
+    if (!orderLevel && form.discount_type !== "percent") {
       const productPrice = Number.parseFloat(String(selectedProductPrice).replace(/[^\d.-]/g, ""));
       if (!Number.isFinite(productPrice) || productPrice <= 0) {
         setFormError(form.type === "mix_match"
@@ -412,6 +499,10 @@ export default function Discounts({ embedded = false, storeId: storeIdProp, stor
           ? await api.put(`${basePath}/${encodeURIComponent(form.type)}/${encodeURIComponent(form.id)}`, payload)
           : await api.post(basePath, payload);
         if (response?.success === false || ["error", "failed"].includes(response?.status)) throw new Error(response.message || "Unable to save discount.");
+        if (mode === "create") {
+          const created = { ...payload, id: response?.id ?? response?.discount_id, product: orderLevel ? "Entire order" : selectedProduct?.name || form.product };
+          if (created.id) recentlyCreated.current[storeId] = [...(recentlyCreated.current[storeId] || []), created];
+        }
         setNotice(response?.message || (mode === "edit" ? "Discount updated successfully." : "Discount created successfully."));
         setMode("");
         setCurrentPage(1);
@@ -453,33 +544,17 @@ export default function Discounts({ embedded = false, storeId: storeIdProp, stor
     }
   };
   const updateForm = (key, value) => setForm((current) => ({ ...current, [key]: value }));
-  const syncDiscounts = async () => {
-    if (syncing || loading) return;
-    setNotice("");
-    setSyncing(true);
-    try {
-      const response = await syncWordpressDiscounts(storeId);
-      if (response?.success === false || ["error", "failed"].includes(String(response?.status || "").toLowerCase())) {
-        throw new Error(response.message || "Unable to sync discounts.");
-      }
-      setNotice(response?.message || "Discounts synced successfully.");
-      setSummaryDiscounts(previous => ({ ...previous, [storeId]: [] }));
-      setKnownTotals(previous => ({ ...previous, [storeId]: 0 }));
-      setRetry(value => value + 1);
-    } catch (error) {
-      setNotice(error.message || "Unable to sync discounts.");
-      setSyncing(false);
-    }
-  };
-  const selectedProduct = catalogProducts.find(product => catalogProductId(product) === String(form.product));
-  const selectedProductPrice = selectedProduct?.price ?? selectedProduct?.payload?.price ?? "";
+  const rememberProduct = product => setCatalogProducts(current => current.some(item =>
+    catalogProductIds(item).some(id => catalogProductIds(product).includes(id))) ? current : [...current, product]);
+  const selectedProduct = catalogProducts.find(product => catalogProductIds(product).includes(String(form.product)));
+  const selectedProductPrice = selectedProduct?.price ?? selectedProduct?.salePrice ?? selectedProduct?.payload?.price ?? selectedProduct?.payload?.sale_price ?? "";
   const selectedDiscountedProducts = form.type === "mix_match"
     ? String(form.discounted_products || "").split(",").filter(Boolean)
       .map(id => catalogProducts.find(product => catalogProductId(product) === id)).filter(Boolean)
     : [];
   const discountPriceProducts = form.type === "mix_match" ? selectedDiscountedProducts : [selectedProduct].filter(Boolean);
   const discountProductPrices = discountPriceProducts.map(product => {
-    const rawPrice = product?.price ?? product?.payload?.price ?? "";
+    const rawPrice = product?.price ?? product?.salePrice ?? product?.payload?.price ?? product?.payload?.sale_price ?? "";
     const price = Number.parseFloat(String(rawPrice).replace(/[^\d.-]/g, ""));
     return { product, rawPrice, price };
   });
@@ -496,6 +571,78 @@ export default function Discounts({ embedded = false, storeId: storeIdProp, stor
     && Number(form.amount) >= numericDiscountProductPrice;
   const amountPriceUnavailable = form.type === "mix_match" && form.discount_type !== "percent"
     && form.amount !== "" && selectedDiscountedProducts.length > 0 && !Number.isFinite(numericDiscountProductPrice);
+  const discountViewSections = viewTarget ? [
+    {
+      title: "Discount details",
+      fields: [
+        { key: "code", label: "Discount code" },
+        { key: "type", label: "Category", render: value => typeLabel(value) },
+        { key: "discount_type", label: "Discount type", render: (value, discount) => typeOptions[discount.type]?.find(([id]) => id === value)?.[1] || value || "—" },
+        { key: "amount", label: "Discount amount", render: (_value, discount) => amountLabel(discount, store?.currency, store?.currencySymbol) },
+        { key: "status", label: "Status", status: true },
+      ],
+    },
+    {
+      title: "Applies to",
+      fields: [
+        { key: "product", label: orderLevel ? "Discount scope" : "Trigger product", render: value => orderLevel ? "Entire order" : value },
+        ...(!orderLevel && viewTarget.type === "mix_match" ? [{ key: "discounted_products", label: "Discounted products" }] : []),
+        ...(viewTarget.type === "multipack" ? [{ key: "qty", label: "Pack quantity" }] : []),
+        ...(!orderLevel ? [
+          { key: "minimum_amount", label: "Minimum order amount", render: value => value ? formatCurrency(value, store?.currency, store?.currencySymbol) : "—" },
+          { key: "maximum_amount", label: "Maximum order amount", render: value => value ? formatCurrency(value, store?.currency, store?.currencySymbol) : "—" },
+          { key: "min_qty", label: "Minimum quantity" },
+          { key: "max_qty", label: "Maximum quantity" },
+          { key: "pinaka_discount_auto_apply", label: "Automatic application", render: (_value, discount) => [true, 1, "1", "yes", "true"].includes(discount.pinaka_discount_auto_apply ?? discount.auto_apply) ? "Yes" : "No" },
+        ] : []),
+      ],
+    },
+    {
+      title: "Usage and schedule",
+      fields: [
+        { key: "usage_count", label: "Times used", render: (_value, discount) => discount.usage_count ?? discount.usageCount ?? 0 },
+        { key: "usage_limit", label: "Usage limit", render: value => Number(value) > 0 ? value : "Unlimited" },
+        { key: "date_starts", label: "Start date", render: formatSystemDate },
+        { key: "date_expires", label: "Expiry date", render: formatSystemDate },
+      ],
+    },
+  ] : [];
+
+  if (viewTarget) {
+    const viewData = { ...viewTarget, status: discountStatus(viewTarget) };
+    return (
+      <div className={`device-view-page read-only-details-page discount-view-page ${embedded ? "discounts-embedded" : ""}`}>
+        <header className="device-view-header discount-view-heading">
+          <div>
+            <h1>{viewTarget.code}</h1>
+            <p>{typeLabel(viewTarget.type)}</p>
+          </div>
+          <div className="discount-view-heading-actions">
+            <span className={`discount-view-status ${viewData.status.toLowerCase()}`}><i className="bi bi-circle-fill" aria-hidden="true" />{viewData.status}</span>
+            <BackButton type="button" className="order-detail-back-button" onClick={() => setViewTarget(null)}>Back</BackButton>
+          </div>
+        </header>
+        {discountViewSections.map(section => (
+          <section className="device-view-card discount-view-section-card" key={section.title}>
+            <header className="discount-view-section-header">
+              <span className="discount-view-section-icon"><i className={`bi ${section.title === "Discount details" ? "bi-card-list" : section.title === "Applies to" ? "bi-box-seam" : "bi-calendar-week"}`} aria-hidden="true" /></span>
+              <h2>{section.title}</h2>
+            </header>
+            <div className="discount-view-grid">
+              {section.fields.map(field => {
+                const value = field.render ? field.render(viewData[field.key], viewData) : viewData[field.key];
+                const display = value == null || value === "" ? "—" : Array.isArray(value) ? (value.length ? value.join(", ") : "—") : typeof value === "boolean" ? (value ? "Yes" : "No") : typeof value === "object" ? JSON.stringify(value) : String(value);
+                return <div className="discount-view-field" key={field.key}>
+                  <label>{field.label}</label>
+                  <div className="discount-view-value">{display}</div>
+                </div>;
+              })}
+            </div>
+          </section>
+        ))}
+      </div>
+    );
+  }
 
   if (mode) {
     return (
@@ -505,7 +652,6 @@ export default function Discounts({ embedded = false, storeId: storeIdProp, stor
             <h1>{mode === "edit" ? "Edit discount" : "Create discount"}</h1>
             <p>{orderLevel ? "Order-level discount settings" : `${typeLabel(form.type)} settings`}</p>
           </div>
-          <button type="button" className="coupon-form-cancel coupon-editor-back store-config-back-button" onClick={closeEditor}><i className="bi bi-arrow-left" /> Back to Discounts</button>
         </div>
         <form className="discount-editor-layout" onSubmit={saveDiscount} autoComplete="off">
           <div className="discount-editor-main">
@@ -523,29 +669,32 @@ export default function Discounts({ embedded = false, storeId: storeIdProp, stor
                     <input autoFocus value={form.code} onChange={(event) => updateForm("code", event.target.value)} placeholder="e.g. Weekend special" required />
                   </label>
                   {!orderLevel && <div className="coupon-form-field discount-full-width"><span className="discount-field-label">{form.type === "mix_match" ? "Main product (trigger)" : "Product"} <span className="discount-required" data-tooltip="Required" aria-label="Required">*</span></span>
-                    <DiscountProductPicker products={catalogProducts} value={form.product} onChange={value => { updateForm("product", value); setFormError(""); }} disabled={saving || !catalogProducts.length} />
-                    <small>{catalogError || (catalogProducts.length ? "Choose a product to see its price and configure a discount." : "No store products are available. Sync products before creating a discount.")}</small>
+                    <DiscountProductPicker products={catalogProducts} storeId={storeId} value={form.product} onChange={value => { updateForm("product", value); setFormError(""); }} onProductFound={rememberProduct} disabled={saving} />
+                    <small>{catalogError || "Search products in this store to see their prices and configure a discount."}</small>
                   </div>}
                   {form.product && <label className="coupon-form-field"><span>Product price</span>
-                    <input value={selectedProductPrice === "" ? "Price unavailable" : selectedProductPrice} disabled readOnly aria-label="Product price" />
+                    <input value={selectedProductPrice === "" ? "Price unavailable" : (formatMoneyInputValue(selectedProductPrice, false) || selectedProductPrice)} disabled readOnly aria-label="Product price" />
                   </label>}
                   {(orderLevel || form.product) && <>
                   <label className="coupon-form-field"><span className="discount-field-label">Discount type <span className="discount-required text-red-500" data-tooltip="Required" aria-label="Required">*</span></span>
-                    <select value={form.discount_type} onChange={(event) => updateForm("discount_type", event.target.value)} required>
+                    <FilterDropdown aria-label="Discount type" value={form.discount_type} onChange={(event) => updateForm("discount_type", event.target.value)} required>
                       {(orderLevel ? orderLevelDiscountOptions : typeOptions[form.type]).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-                    </select>
+                    </FilterDropdown>
                   </label>
-                  <label className="coupon-form-field"><span className="discount-field-label">Amount {form.discount_type === "percent" ? "(%)" : ""} <span className="discount-required text-red-500" data-tooltip="Required" aria-label="Required">*</span></span>
-                    <input type="number" min="0.01" max={form.discount_type === "percent" ? 100 : undefined} step="0.01" value={form.amount} aria-invalid={amountExceedsProductPrice || amountPriceUnavailable} onChange={(event) => { updateForm("amount", event.target.value); setFormError(""); }} placeholder="0.00" required />
+                  <label className="coupon-form-field"><span className="discount-field-label">{form.discount_type === "percent" ? "Discount percentage" : "Discount amount"} <span className="discount-required text-red-500" data-tooltip="Required" aria-label="Required">*</span></span>
+                    <div className="discount-money-input-wrap">
+                      <MoneyInput name={`discount_pricing_${storeId || "store"}_amount`} autoComplete="off" min="0.01" max={form.discount_type === "percent" ? 100 : undefined} step="0.01" value={form.amount} aria-invalid={amountExceedsProductPrice || amountPriceUnavailable} onChange={(event) => { updateForm("amount", event.target.value); setFormError(""); }} placeholder="0.00" required />
+                      {form.discount_type === "percent" && <span className="discount-money-suffix" aria-label="percent">%</span>}
+                    </div>
                     <small>{form.discount_type === "percent" ? "Enter a percentage from 0 to 100." : "Enter the fixed discount amount."}</small>
                     {amountExceedsProductPrice && <small className="discount-amount-error" role="alert">The discount amount must be less than the selected product price.</small>}
                   </label>
                   {orderLevel && <>
                     <label className="coupon-form-field">Minimum order amount
-                      <input type="number" min="0" step="0.01" value={form.minimum_amount} onChange={(event) => updateForm("minimum_amount", event.target.value)} placeholder="No minimum" />
+                      <MoneyInput name={`discount_pricing_${storeId || "store"}_minimum`} autoComplete="off" min="0" step="0.01" value={form.minimum_amount} onChange={(event) => updateForm("minimum_amount", event.target.value)} />
                     </label>
                     <label className="coupon-form-field">Maximum order amount
-                      <input type="number" min="0" step="0.01" value={form.maximum_amount} onChange={(event) => updateForm("maximum_amount", event.target.value)} placeholder="No maximum" />
+                      <MoneyInput name={`discount_pricing_${storeId || "store"}_maximum`} autoComplete="off" min="0" step="0.01" value={form.maximum_amount} onChange={(event) => updateForm("maximum_amount", event.target.value)} />
                     </label>
                   </>}
                   {form.type === "auto" && <label className="coupon-form-toggle discount-auto-toggle">
@@ -556,17 +705,17 @@ export default function Discounts({ embedded = false, storeId: storeIdProp, stor
                   </> : <p className="discount-select-hint">Choose a discount type to show its name and product settings.</p>}
                   {form.type && <>
                   {form.type === "mix_match" && <div className="coupon-form-field discount-full-width"><span className="discount-field-label">Discounted products <span className="discount-required text-red-500">*</span></span>
-                    <DiscountProductPicker products={catalogProducts} value={form.discounted_products} onChange={value => updateForm("discounted_products", value)} multiple disabled={saving} />
+                    <DiscountProductPicker products={catalogProducts} storeId={storeId} value={form.discounted_products} onChange={value => updateForm("discounted_products", value)} onProductFound={rememberProduct} clearable disabled={saving} />
                     <small>These products receive the discount when the trigger product is present.</small>
                   </div>}
                   {form.type === "multipack" && <label className="coupon-form-field"><span className="discount-field-label">Pack quantity <span className="discount-required text-red-500" data-tooltip="Required" aria-label="Required">*</span></span>
                     <input type="number" min="1" step="1" value={form.qty} onChange={(event) => updateForm("qty", event.target.value)} placeholder="e.g. 3" required />
                   </label>}
                   <div className="coupon-form-field"><span>Start date</span>
-                    <CalendarField label="Start date" value={form.date_starts} max={form.date_expires || undefined} showLabel={false} allowManualEntry openBeside="right" onChange={(value) => updateForm("date_starts", value)} />
+                    <CalendarField label="Start date" value={form.date_starts} min={mode === "create" ? todayIso() : undefined} showLabel={false} allowManualEntry openBeside="right" onChange={(value) => updateForm("date_starts", value)} />
                   </div>
                   <div className="coupon-form-field"><span>Expiry date</span>
-                    <CalendarField label="Expiry date" value={form.date_expires} min={form.date_starts || undefined} showLabel={false} allowManualEntry openBeside="left" onChange={(value) => updateForm("date_expires", value)} />
+                    <CalendarField label="Expiry date" value={form.date_expires} min={mode === "create" ? (form.date_starts && form.date_starts >= todayIso() ? form.date_starts : todayIso()) : (form.date_starts || undefined)} showLabel={false} allowManualEntry openBeside="left" onChange={(value) => updateForm("date_expires", value)} />
                   </div>
                   <label className="coupon-form-field">Usage limit
                     <input type="number" min="0" step="1" value={form.usage_limit} onChange={(event) => updateForm("usage_limit", event.target.value)} placeholder="Unlimited" />
@@ -577,8 +726,8 @@ export default function Discounts({ embedded = false, storeId: storeIdProp, stor
               {formError && <p className="coupon-form-error" role="alert">{formError}</p>}
             </div>
             <div className="coupon-editor-actions">
-              <button type="button" className="coupon-form-cancel" onClick={closeEditor}>Cancel</button>
-              <button type="submit" className="coupon-form-save" disabled={saving || (mode === "create" && !form.type)}>{saving ? "Saving…" : mode === "edit" ? "Save changes" : "Create discount"}</button>
+              <SecondaryButton className="coupon-form-cancel" onClick={closeEditor}>Cancel</SecondaryButton>
+              <PrimaryButton type="submit" className="coupon-form-save" disabled={saving || (mode === "create" && !form.type)}>{saving ? "Saving..." : mode === "edit" ? "Save changes" : "Create discount"}</PrimaryButton>
             </div>
           </div>
         </form>
@@ -593,11 +742,7 @@ export default function Discounts({ embedded = false, storeId: storeIdProp, stor
           <div><h1>Discounts</h1><p>{orderLevel ? "Create and manage discounts applied to the entire order." : "Create and manage automatic, mix 'n match, and multipack discounts for this store."}</p></div>
         </div>
         <div className="coupons-header-actions">
-          <button type="button" className="discount-sync-btn" onClick={syncDiscounts} disabled={syncing || loading}>
-            <i className={`bi ${syncing ? "bi-arrow-repeat discount-sync-spinning" : "bi-arrow-repeat"}`} />
-            {syncing ? "Syncing…" : "Sync discounts"}
-          </button>
-          <button type="button" className="coupon-create-btn" onClick={openCreate}><i className="bi bi-plus-lg" />Create discount</button>
+          <PrimaryButton onClick={openCreate}><i className="bi bi-plus-lg" /> Create discount</PrimaryButton>
         </div>
       </div>
 
@@ -653,9 +798,16 @@ export default function Discounts({ embedded = false, storeId: storeIdProp, stor
               ) : loadError ? (
                 <tr><td className="discount-table-empty" colSpan="8"><div className="products-table-empty-state"><span>Unable to load discounts</span></div></td></tr>
               ) : visibleDiscounts.length ? visibleDiscounts.map((discount) => (
-                <tr key={`${discount.type}-${discount.id}`}>
+                <tr
+                  key={`${discount.type}-${discount.id}`}
+                  style={{ cursor: "pointer" }}
+                  onClick={(event) => {
+                    if (event.target.closest('button, a, input, select, textarea, label, [role="button"], [contenteditable="true"]')) return;
+                    setViewTarget(discount);
+                  }}
+                >
                   <td><div className="discount-name-cell"><span>{discount.code}</span><small>{typeLabel(discount.type)}</small></div></td>
-                  <td><span className="discount-type-pill">{discount.type || "—"}</span></td>
+                  <td><StatusBadge status="active" className="discount-type-pill">{discount.type || "—"}</StatusBadge></td>
                   <td><strong className="discount-amount">{amountLabel(discount, store?.currency, store?.currencySymbol)}</strong></td>
                   <td><span className="discount-product-cell">{orderLevel ? "Entire order" : `${discount.product}${discount.type === "mix_match" && discount.discounted_products ? ` → ${discount.discounted_products}` : ""}${discount.type === "multipack" ? ` · ${discount.qty} items` : ""}`}</span></td>
                   <td>{(() => {
@@ -669,9 +821,11 @@ export default function Discounts({ embedded = false, storeId: storeIdProp, stor
                   <td>{formatSystemDate(discount.date_expires)}</td>
                   <td className="coupon-row-actions">
                     <ListActions
+                      onView={() => setViewTarget(discount)}
                       onEdit={() => openEdit(discount)}
                       onDelete={() => { setDeleteError(""); setDeleteTarget(discount); }}
                       editDisabled={orderLevel && discount.type !== "auto"}
+                      viewLabel={`View ${discount.code}`}
                       editLabel={`Edit ${discount.code}`}
                       deleteLabel={`Delete ${discount.code}`}
                     />

@@ -3,6 +3,7 @@ import {
   merchantRoleTemplatesApi,
   readAvailableRoleTemplates,
 } from "../api/merchantRoleTemplatesApi";
+import { PrimaryButton, SecondaryButton } from "../components/Buttons";
 import "../styles/merchant-roles.css";
 
 export default function MerchantRoles({ merchantId }) {
@@ -201,12 +202,12 @@ export default function MerchantRoles({ merchantId }) {
         )}
       </div>
       {editing && <div className="mr-footer-actions">
-        <button type="button" onClick={cancel} disabled={loading || saving}>
+        <SecondaryButton onClick={cancel} disabled={loading || saving}>
           Cancel
-        </button>
-        <button type="button" className="mr-primary" onClick={save} disabled={loading || saving || !dirty}>
+        </SecondaryButton>
+        <PrimaryButton onClick={save} disabled={loading || saving || !dirty}>
           {saving ? "Saving..." : "Save roles"}
-        </button>
+        </PrimaryButton>
       </div>}
     </section>
   );

@@ -80,6 +80,458 @@ export default function App() {
   const [localMerchants, setLocalMerchants] = useState([]);
 
   useEffect(() => {
+    const emojiPattern = /(?:\p{Emoji_Presentation}|\p{Emoji_Modifier}|\p{Regional_Indicator}|[#*0-9]\uFE0F?\u20E3|(?![\u00A9\u00AE\u2122](?!\uFE0F))\p{Extended_Pictographic})/u;
+    const emojiStripFallback = /(?:\p{Regional_Indicator}+|[#*0-9]\uFE0F?\u20E3|(?![\u00A9\u00AE\u2122](?!\uFE0F))\p{Extended_Pictographic}(?:\uFE0F|\p{Emoji_Modifier})*(?:[\u{E0020}-\u{E007F}]+|\u200D(?:\p{Extended_Pictographic}|\p{Emoji_Presentation}|[\u2640\u2642\u2695\u2696\u26A7\u2708\u2764])(?:\uFE0F|\p{Emoji_Modifier})*)*)/gu;
+    const emojiSegmenter = typeof Intl.Segmenter === "function"
+      ? new Intl.Segmenter(undefined, { granularity: "grapheme" })
+      : null;
+    const nonEditableInputTypes = new Set([
+      "hidden",
+      "checkbox",
+      "radio",
+      "file",
+      "button",
+      "submit",
+      "reset",
+      "image",
+      "range",
+      "color",
+      "date",
+      "datetime-local",
+      "month",
+      "week",
+      "time",
+      "number",
+    ]);
+    const knownValues = new WeakMap();
+    const compositionValues = new WeakMap();
+    const composingTargets = new WeakSet();
+    const syntheticInputs = new WeakSet();
+
+    const toGraphemes = (value) => emojiSegmenter
+      ? Array.from(emojiSegmenter.segment(value), ({ segment }) => segment)
+      : Array.from(value);
+
+    const removeEmojis = (value) => {
+      if (!value || !emojiPattern.test(value)) return value;
+      return emojiSegmenter
+        ? toGraphemes(value).filter((segment) => !emojiPattern.test(segment)).join("")
+        : value.replace(emojiStripFallback, "");
+    };
+
+    const getChangedGraphemeWindow = (previousValue, nextValue) => {
+      if (typeof previousValue !== "string") {
+        return {
+          prefix: "",
+          middle: nextValue,
+          suffix: "",
+          prefixLength: 0,
+          dirtyEndLength: nextValue.length,
+        };
+      }
+      const prev = toGraphemes(previousValue);
+      const next = toGraphemes(nextValue);
+      let prefixCount = 0;
+      const maxPrefix = Math.min(prev.length, next.length);
+      while (prefixCount < maxPrefix && prev[prefixCount] === next[prefixCount]) {
+        prefixCount += 1;
+      }
+      let suffixCount = 0;
+      const maxSuffix = Math.min(prev.length - prefixCount, next.length - prefixCount);
+      while (
+        suffixCount < maxSuffix &&
+        prev[prev.length - 1 - suffixCount] === next[next.length - 1 - suffixCount]
+      ) {
+        suffixCount += 1;
+      }
+      const prefix = next.slice(0, prefixCount).join("");
+      const middle = next.slice(prefixCount, next.length - suffixCount).join("");
+      const suffix = next.slice(next.length - suffixCount).join("");
+      return {
+        prefix,
+        middle,
+        suffix,
+        prefixLength: prefix.length,
+        dirtyEndLength: prefix.length + middle.length,
+      };
+    };
+
+    const stripNewEmojis = (previousValue, nextValue, caretOffset = null) => {
+      if (!nextValue || !emojiPattern.test(nextValue)) {
+        return { value: nextValue, caret: caretOffset };
+      }
+      const {
+        prefix,
+        middle,
+        suffix,
+        prefixLength,
+        dirtyEndLength,
+      } = getChangedGraphemeWindow(previousValue, nextValue);
+      if (!emojiPattern.test(middle)) {
+        return { value: nextValue, caret: caretOffset };
+      }
+      const cleanMiddle = removeEmojis(middle);
+      const cleanValue = `${prefix}${cleanMiddle}${suffix}`;
+      if (!Number.isInteger(caretOffset)) {
+        return { value: cleanValue, caret: null };
+      }
+      if (caretOffset <= prefixLength) {
+        return { value: cleanValue, caret: caretOffset };
+      }
+      if (caretOffset >= dirtyEndLength) {
+        return { value: cleanValue, caret: Math.max(0, caretOffset - (nextValue.length - cleanValue.length)) };
+      }
+      const middleBeforeCaret = nextValue.slice(prefixLength, caretOffset);
+      return { value: cleanValue, caret: prefixLength + removeEmojis(middleBeforeCaret).length };
+    };
+
+    const resolveEditableTarget = (rawTarget) => {
+      const element = rawTarget instanceof HTMLElement
+        ? rawTarget
+        : rawTarget instanceof Node
+          ? rawTarget.parentElement
+          : null;
+      if (!element) return null;
+      if (element instanceof HTMLInputElement) {
+        if (element.disabled || element.readOnly) return null;
+        return nonEditableInputTypes.has((element.type || "text").toLowerCase()) ? null : element;
+      }
+      if (element instanceof HTMLTextAreaElement) {
+        return element.disabled || element.readOnly ? null : element;
+      }
+      if (!element.isContentEditable) return null;
+      let host = element;
+      while (host.parentElement?.isContentEditable) {
+        host = host.parentElement;
+      }
+      return host;
+    };
+
+    const isTextControl = (target) => target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement;
+
+    const supportsTextSelection = (target) => target instanceof HTMLTextAreaElement || (
+      target instanceof HTMLInputElement && /^(?:text|search|password|tel|url)$/i.test(target.type || "text")
+    );
+
+    const readEditableText = (target) => (
+      isTextControl(target) ? target.value : (target.textContent || "")
+    );
+
+    const dispatchSyntheticInput = (target, inputType = "insertText", data = "") => {
+      const inputEvent = typeof InputEvent === "function"
+        ? new InputEvent("input", { bubbles: true, inputType, data })
+        : new Event("input", { bubbles: true });
+      syntheticInputs.add(inputEvent);
+      target.dispatchEvent(inputEvent);
+    };
+
+    const setTextControlValue = (target, nextValue, caret = null) => {
+      const prototype = target instanceof HTMLTextAreaElement
+        ? HTMLTextAreaElement.prototype
+        : HTMLInputElement.prototype;
+      const valueSetter = Object.getOwnPropertyDescriptor(prototype, "value")?.set;
+      valueSetter?.call(target, nextValue);
+      if (
+        Number.isInteger(caret) &&
+        supportsTextSelection(target) &&
+        document.activeElement === target
+      ) {
+        const clamped = Math.max(0, Math.min(nextValue.length, caret));
+        target.setSelectionRange(clamped, clamped);
+      }
+    };
+
+    const sanitizeContentEditableHost = (host, previousText) => {
+      const currentText = host.textContent || "";
+      if (!emojiPattern.test(currentText)) return false;
+      const {
+        middle,
+        prefixLength,
+        dirtyEndLength,
+      } = getChangedGraphemeWindow(previousText, currentText);
+      if (!emojiPattern.test(middle)) return false;
+
+      const selection = typeof window.getSelection === "function" ? window.getSelection() : null;
+      const activeRange = selection?.rangeCount ? selection.getRangeAt(0) : null;
+      let anchorNode = activeRange && host.contains(activeRange.startContainer) ? activeRange.startContainer : null;
+      let anchorOffset = anchorNode ? activeRange.startOffset : 0;
+      let focusNode = activeRange && host.contains(activeRange.endContainer) ? activeRange.endContainer : null;
+      let focusOffset = focusNode ? activeRange.endOffset : 0;
+
+      const walker = document.createTreeWalker(host, NodeFilter.SHOW_TEXT);
+      let cursor = 0;
+      let changed = false;
+      let selectionAffected = false;
+      let node = walker.nextNode();
+      while (node) {
+        const text = node.nodeValue || "";
+        const nodeStart = cursor;
+        const nodeEnd = cursor + text.length;
+        cursor = nodeEnd;
+        if (nodeEnd > prefixLength && nodeStart < dirtyEndLength && emojiPattern.test(text)) {
+          const localStart = Math.max(0, prefixLength - nodeStart);
+          const localEnd = Math.min(text.length, dirtyEndLength - nodeStart);
+          const before = text.slice(0, localStart);
+          const targetSlice = text.slice(localStart, localEnd);
+          const after = text.slice(localEnd);
+          const cleanedSlice = removeEmojis(targetSlice);
+          const nextNodeValue = `${before}${cleanedSlice}${after}`;
+          if (nextNodeValue !== text) {
+            if (node === anchorNode) {
+              selectionAffected = true;
+              if (anchorOffset > localStart) {
+                const deltaOffset = Math.min(anchorOffset, localEnd) - localStart;
+                const cleanedBeforeCaret = removeEmojis(targetSlice.slice(0, deltaOffset));
+                anchorOffset = anchorOffset >= localEnd
+                  ? Math.max(0, anchorOffset - (targetSlice.length - cleanedSlice.length))
+                  : localStart + cleanedBeforeCaret.length;
+              }
+            }
+            if (node === focusNode) {
+              selectionAffected = true;
+              if (focusOffset > localStart) {
+                const deltaOffset = Math.min(focusOffset, localEnd) - localStart;
+                const cleanedBeforeCaret = removeEmojis(targetSlice.slice(0, deltaOffset));
+                focusOffset = focusOffset >= localEnd
+                  ? Math.max(0, focusOffset - (targetSlice.length - cleanedSlice.length))
+                  : localStart + cleanedBeforeCaret.length;
+              }
+            }
+            node.nodeValue = nextNodeValue;
+            changed = true;
+          }
+        }
+        node = walker.nextNode();
+      }
+      if (changed && selectionAffected && selection && anchorNode && focusNode) {
+        const maxOffsetFor = (targetNode) => (
+          targetNode.nodeType === Node.TEXT_NODE
+            ? (targetNode.nodeValue || "").length
+            : targetNode.childNodes.length
+        );
+        const nextRange = document.createRange();
+        nextRange.setStart(anchorNode, Math.min(anchorOffset, maxOffsetFor(anchorNode)));
+        nextRange.setEnd(focusNode, Math.min(focusOffset, maxOffsetFor(focusNode)));
+        selection.removeAllRanges();
+        selection.addRange(nextRange);
+      }
+      return changed;
+    };
+
+    const sanitizeEditableTarget = (target, { dispatchInputIfChanged = false, inputType = "insertText" } = {}) => {
+      if (!isTextControl(target)) {
+        const prevText = knownValues.get(target);
+        const changed = sanitizeContentEditableHost(target, prevText);
+        knownValues.set(target, readEditableText(target));
+        if (changed && dispatchInputIfChanged) {
+          dispatchSyntheticInput(target, inputType, "");
+        }
+        return changed;
+      }
+      const currentValue = target.value;
+      const prevValue = knownValues.get(target);
+      if (!emojiPattern.test(currentValue)) {
+        knownValues.set(target, currentValue);
+        return false;
+      }
+      const rawCaret = supportsTextSelection(target) && Number.isInteger(target.selectionStart)
+        ? target.selectionStart
+        : null;
+      const { value: cleanValue, caret } = stripNewEmojis(prevValue, currentValue, rawCaret);
+      if (cleanValue === currentValue) {
+        knownValues.set(target, currentValue);
+        return false;
+      }
+      knownValues.set(target, cleanValue);
+      setTextControlValue(target, cleanValue, caret);
+      if (dispatchInputIfChanged) {
+        dispatchSyntheticInput(target, inputType, "");
+      }
+      return true;
+    };
+
+    const cleanHtmlStringForPaste = (html) => {
+      if (!html || typeof DOMParser !== "function") return null;
+      const doc = new DOMParser().parseFromString(html, "text/html");
+      const stack = [doc.body];
+      while (stack.length) {
+        const current = stack.pop();
+        if (!current) continue;
+        Array.from(current.childNodes).forEach((child) => {
+          if (child.nodeType === Node.TEXT_NODE) {
+            if (emojiPattern.test(child.nodeValue || "")) {
+              child.nodeValue = removeEmojis(child.nodeValue || "");
+            }
+          } else if (child.nodeType === Node.ELEMENT_NODE) {
+            const tag = child.tagName?.toUpperCase();
+            if (tag === "SCRIPT" || tag === "STYLE") {
+              child.remove();
+            } else if (tag === "IMG" && emojiPattern.test(child.getAttribute("alt") || "")) {
+              const fallbackText = removeEmojis(child.getAttribute("alt") || "");
+              if (fallbackText) child.replaceWith(doc.createTextNode(fallbackText));
+              else child.remove();
+            } else {
+              stack.push(child);
+            }
+          }
+        });
+      }
+      return doc.body.textContent ? doc.body.innerHTML : "";
+    };
+
+    const insertCleanText = (target, cleanText, inputType = "insertFromPaste") => {
+      if (!cleanText) return;
+      if (document.activeElement !== target) {
+        target.focus?.({ preventScroll: true });
+      }
+      const inserted = typeof document.execCommand === "function" &&
+        document.execCommand("insertText", false, cleanText);
+      if (inserted) return;
+      if (isTextControl(target)) {
+        const canSelect = supportsTextSelection(target) && Number.isInteger(target.selectionStart);
+        const start = canSelect ? target.selectionStart : target.value.length;
+        const end = canSelect && Number.isInteger(target.selectionEnd) ? target.selectionEnd : target.value.length;
+        const nextValue = `${target.value.slice(0, start)}${cleanText}${target.value.slice(end)}`;
+        setTextControlValue(target, nextValue, start + cleanText.length);
+        dispatchSyntheticInput(target, inputType, cleanText);
+        return;
+      }
+      const selection = typeof window.getSelection === "function" ? window.getSelection() : null;
+      if (selection?.rangeCount) {
+        const range = selection.getRangeAt(0);
+        if (target.contains(range.commonAncestorContainer)) {
+          range.deleteContents();
+          const textNode = document.createTextNode(cleanText);
+          range.insertNode(textNode);
+          range.setStartAfter(textNode);
+          range.collapse(true);
+          selection.removeAllRanges();
+          selection.addRange(range);
+          dispatchSyntheticInput(target, inputType, cleanText);
+          return;
+        }
+      }
+      target.append(document.createTextNode(cleanText));
+      dispatchSyntheticInput(target, inputType, cleanText);
+    };
+
+    const placeDropCaretIfPossible = (target, event) => {
+      if (isTextControl(target) || typeof document.caretRangeFromPoint !== "function") return;
+      const range = document.caretRangeFromPoint(event.clientX, event.clientY);
+      const selection = typeof window.getSelection === "function" ? window.getSelection() : null;
+      if (range && target.contains(range.startContainer) && selection) {
+        selection.removeAllRanges();
+        selection.addRange(range);
+      }
+    };
+
+    const onFocusIn = (event) => {
+      const target = resolveEditableTarget(event.target);
+      if (!target || composingTargets.has(target)) return;
+      knownValues.set(target, readEditableText(target));
+    };
+
+    const onCompositionStart = (event) => {
+      const target = resolveEditableTarget(event.target);
+      if (!target) return;
+      const current = readEditableText(target);
+      composingTargets.add(target);
+      knownValues.set(target, current);
+      compositionValues.set(target, current);
+    };
+
+    const onCompositionEnd = (event) => {
+      const target = resolveEditableTarget(event.target);
+      if (!target) return;
+      composingTargets.delete(target);
+      const baseline = compositionValues.get(target);
+      compositionValues.delete(target);
+      const changed = sanitizeEditableTarget(target, {
+        dispatchInputIfChanged: true,
+        inputType: "insertCompositionText",
+      });
+      if (
+        !changed &&
+        target instanceof HTMLInputElement &&
+        target.type === "email" &&
+        typeof baseline === "string" &&
+        emojiPattern.test(event.data || "") &&
+        target.value !== baseline
+      ) {
+        const cleanData = removeEmojis(event.data || "");
+        const nextValue = cleanData ? `${baseline}${cleanData}` : baseline;
+        knownValues.set(target, nextValue);
+        setTextControlValue(target, nextValue);
+        dispatchSyntheticInput(target, "insertCompositionText", cleanData);
+      }
+    };
+
+    const onBeforeInput = (event) => {
+      const target = resolveEditableTarget(event.target);
+      if (!target) return;
+      if (!event.isComposing && !composingTargets.has(target)) {
+        knownValues.set(target, readEditableText(target));
+      }
+      if (event.isComposing) return;
+      const insertedText = event.data || event.dataTransfer?.getData("text/plain") || "";
+      if (!insertedText || !emojiPattern.test(insertedText)) return;
+      event.preventDefault();
+      if (target instanceof HTMLInputElement && target.classList.contains("money-input")) return;
+      const cleanText = removeEmojis(insertedText);
+      if (cleanText) {
+        insertCleanText(target, cleanText, event.inputType || "insertText");
+        knownValues.set(target, readEditableText(target));
+      }
+    };
+
+    const handleTransferredText = (event, dataTransfer, inputType) => {
+      const target = resolveEditableTarget(event.target);
+      if (!target || !dataTransfer) return;
+      knownValues.set(target, readEditableText(target));
+      const plainText = dataTransfer.getData("text/plain") || dataTransfer.getData("text") || "";
+      const isRichEditable = !isTextControl(target);
+      const htmlText = isRichEditable ? (dataTransfer.getData("text/html") || "") : "";
+      const hasPlainEmoji = emojiPattern.test(plainText);
+      const hasHtmlEmoji = isRichEditable && Boolean(htmlText) && emojiPattern.test(htmlText);
+      if (!hasPlainEmoji && !hasHtmlEmoji) return;
+
+      if (target instanceof HTMLInputElement && target.classList.contains("money-input")) {
+        const cleanMoney = removeEmojis(plainText);
+        if (!/\d/.test(cleanMoney)) event.preventDefault();
+        return;
+      }
+
+      event.preventDefault();
+      if (inputType === "insertFromDrop") {
+        target.focus?.({ preventScroll: true });
+        placeDropCaretIfPossible(target, event);
+      }
+
+      if (isRichEditable && htmlText) {
+        const cleanHtml = cleanHtmlStringForPaste(htmlText);
+        if (cleanHtml && typeof document.execCommand === "function" && document.activeElement === target) {
+          if (document.execCommand("insertHTML", false, cleanHtml)) {
+            knownValues.set(target, readEditableText(target));
+            return;
+          }
+        }
+      }
+
+      const cleanText = removeEmojis(plainText);
+      if (cleanText) {
+        insertCleanText(target, cleanText, inputType);
+      }
+      knownValues.set(target, readEditableText(target));
+    };
+
+    const onPaste = (event) => {
+      handleTransferredText(event, event.clipboardData, "insertFromPaste");
+    };
+
+    const onDrop = (event) => {
+      handleTransferredText(event, event.dataTransfer, "insertFromDrop");
+    };
+
     const suppressFormSuggestions = (form) => {
       if (!(form instanceof HTMLFormElement) || form.getAttribute("autocomplete")?.toLowerCase() !== "off") return;
       form.querySelectorAll('input:not([type="hidden"]):not([type="submit"]):not([type="button"]):not([type="reset"]):not([type="checkbox"]):not([type="radio"]):not([type="file"])').forEach((input) => {
@@ -149,28 +601,47 @@ export default function App() {
       input.setAttribute("aria-describedby", [...describedBy].join(" "));
     };
     const onInput = (event) => {
-      const input = event.target;
-      if (!(input instanceof HTMLElement) || !input.checkValidity()) return;
-      const field = input.closest("label") || input.closest(".form-group, .field, .form-field, .coupon-form-field") || input.parentElement;
-      field?.classList.remove("has-inline-validation-error");
-      const message = field?.querySelector(":scope > .inline-validation-error");
-      if (message?.id) {
-        const describedBy = new Set((input.getAttribute("aria-describedby") || "").split(/\s+/).filter(Boolean));
-        describedBy.delete(message.id);
-        if (describedBy.size) input.setAttribute("aria-describedby", [...describedBy].join(" "));
-        else input.removeAttribute("aria-describedby");
+      const editableTarget = resolveEditableTarget(event.target);
+      let emojiRevertedToEmpty = false;
+      if (editableTarget && !syntheticInputs.has(event) && !event.isComposing && !composingTargets.has(editableTarget)) {
+        const didSanitize = sanitizeEditableTarget(editableTarget, {
+          dispatchInputIfChanged: event.type === "change",
+          inputType: event.inputType || "insertText",
+        });
+        emojiRevertedToEmpty = didSanitize && readEditableText(editableTarget) === "";
+      } else if (syntheticInputs.has(event) && editableTarget && readEditableText(editableTarget) === "") {
+        emojiRevertedToEmpty = true;
       }
+      const input = event.target;
+      if (!(input instanceof HTMLElement)) return;
+      const field = input.closest("label") || input.closest(".form-group, .field, .form-field, .coupon-form-field") || input.parentElement;
+      const message = field?.querySelector(":scope > .inline-validation-error");
+      if (emojiRevertedToEmpty && !field?.classList.contains("has-inline-validation-error")) return;
+      if (typeof input.checkValidity !== "function" || !input.checkValidity()) return;
+      field?.classList.remove("has-inline-validation-error");
       message?.remove();
       input.removeAttribute("aria-invalid");
     };
+    document.addEventListener("focusin", onFocusIn, true);
+    document.addEventListener("compositionstart", onCompositionStart, true);
+    document.addEventListener("compositionend", onCompositionEnd, true);
     document.addEventListener("invalid", onInvalid, true);
     document.addEventListener("input", onInput, true);
     document.addEventListener("change", onInput, true);
+    document.addEventListener("beforeinput", onBeforeInput, true);
+    document.addEventListener("paste", onPaste, true);
+    document.addEventListener("drop", onDrop, true);
     return () => {
       autocompleteObserver.disconnect();
+      document.removeEventListener("focusin", onFocusIn, true);
+      document.removeEventListener("compositionstart", onCompositionStart, true);
+      document.removeEventListener("compositionend", onCompositionEnd, true);
       document.removeEventListener("invalid", onInvalid, true);
       document.removeEventListener("input", onInput, true);
       document.removeEventListener("change", onInput, true);
+      document.removeEventListener("beforeinput", onBeforeInput, true);
+      document.removeEventListener("paste", onPaste, true);
+      document.removeEventListener("drop", onDrop, true);
     };
   }, []);
 

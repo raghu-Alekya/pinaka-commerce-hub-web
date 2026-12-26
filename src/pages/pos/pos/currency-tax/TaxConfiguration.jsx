@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import MoneyInput from "../../../../components/MoneyInput";
 import { ApiError } from "../../../api/http";
 import {
   ConfigBadge, ConfigField, ConfigFooter, ConfigHeader, ConfigSwitch,
@@ -378,9 +379,9 @@ export function TaxConfiguration() {
                                         Default Tax Rate (%)
                                     </label>
 
-                                    <input
-                                        type="number"
+                                    <MoneyInput
                                         min="0"
+                                        max="100"
                                         step="0.01"
                                         value={
                                             defaultTaxRate
@@ -491,9 +492,9 @@ export function TaxConfiguration() {
 
                                                 <div className="tax-class-rate">
 
-                                                    <input
-                                                        type="number"
+                                                    <MoneyInput
                                                         min="0"
+                                                        max="100"
                                                         step="0.01"
                                                         value={
                                                             taxClass.rate

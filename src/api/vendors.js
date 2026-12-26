@@ -264,8 +264,11 @@ function normalizeVendor(vendor = {}) {
       ? vendor.stores.length
       : Number(
           vendor.assignedStoreCount ??
+            vendor.assigned_store_count ??
             vendor.assignedStoresCount ??
+            vendor.assigned_stores_count ??
             vendor.storeCount ??
+            vendor.store_count ??
             0,
         ),
   };
@@ -311,9 +314,9 @@ function prepareVendorPayload(values = {}) {
     |--------------------------------------------------------------------------
     */
 
-    vendorName: values.vendorName ?? values.name ?? "",
+    vendor_name: values.vendorName ?? values.name ?? "",
 
-    vendorType: toApiVendorType(values.vendorType),
+    vendor_type: toApiVendorType(values.vendorType),
 
     /*
     |--------------------------------------------------------------------------
@@ -321,7 +324,7 @@ function prepareVendorPayload(values = {}) {
     |--------------------------------------------------------------------------
     */
 
-    contactPerson: values.contactPerson ?? "",
+    contact_person: values.contactPerson ?? "",
 
     phone: values.phone ?? "",
 
@@ -333,7 +336,7 @@ function prepareVendorPayload(values = {}) {
     |--------------------------------------------------------------------------
     */
 
-    productCategory: values.productCategory ?? values.category ?? "",
+    product_category: values.productCategory ?? values.category ?? "",
 
     /*
     |--------------------------------------------------------------------------
@@ -341,15 +344,15 @@ function prepareVendorPayload(values = {}) {
     |--------------------------------------------------------------------------
     */
 
-    addressLine1: values.addressLine1 ?? "",
+    address_line1: values.addressLine1 ?? "",
 
-    addressLine2: values.addressLine2 ?? "",
+    address_line2: values.addressLine2 ?? "",
 
     city: values.city ?? "",
 
     state: values.state ?? "",
 
-    zipCode: values.zipCode ?? "",
+    zip_code: values.zipCode ?? "",
 
     country: values.country ?? "",
 
@@ -364,11 +367,19 @@ function prepareVendorPayload(values = {}) {
 
   const codeVal = values.vendorCode ?? values.code;
   if (codeVal) {
-    payload.vendorCode = codeVal;
-    payload.code = codeVal;
+    payload.vendor_code = codeVal;
   }
 
   return payload;
+}
+
+function prepareVendorUpdatePayload(values = {}) {
+  return Object.fromEntries(
+    Object.entries(prepareVendorPayload(values)).map(([key, value]) => [
+      key.replace(/_([a-z])/g, (_, letter) => letter.toUpperCase()),
+      value,
+    ]),
+  );
 }
 
 /*
@@ -477,7 +488,7 @@ export async function updateVendor(vendorId, values, { token, signal } = {}) {
     throw new Error("Vendor ID is required.");
   }
 
-  const payload = prepareVendorPayload(values);
+  const payload = prepareVendorUpdatePayload(values);
 
   const data = await request(`/vendors/${encodeURIComponent(vendorId)}`, {
     method: "PUT",

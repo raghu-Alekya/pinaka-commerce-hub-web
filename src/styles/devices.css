@@ -761,6 +761,7 @@
 .devices-table td:nth-child(3) {
   width: 180px;
   min-width: 180px;
+  padding-right: 20px;
 }
 
 .devices-table th:nth-child(4),
@@ -802,9 +803,13 @@
 .device-name-cell {
   display: flex;
   align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-width: 0;
+}
 
-  gap: 10px;
-
+.device-name-cell > div {
+  flex: 1;
   min-width: 0;
 }
 
@@ -835,6 +840,14 @@
 
   overflow: hidden;
   text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.device-name > span {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .device-id {

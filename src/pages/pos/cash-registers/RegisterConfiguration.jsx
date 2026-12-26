@@ -1,5 +1,8 @@
 import { useEffect, useRef, useState } from "react";
+import { PrimaryButton, SecondaryButton } from "../../../components/Buttons";
+import MoneyInput from "../../../components/MoneyInput";
 import FilterDropdown from "../../../components/FilterDropdown";
+import FiltersBar from "../../../components/FiltersBar";
 import ListActions from "../../../components/ListActions";
 import Pagination from "../../../components/Pagination";
 import BentoDetailModal from "../../../components/BentoDetailModal";
@@ -49,10 +52,19 @@ export function RegisterConfiguration({ value, mappings, onSave, onBack }) {
     const [viewingRegister, setViewingRegister] = useState(null);
     const [currentPage, setCurrentPage] = useState(1);
     const [pageSize, setPageSize] = useState(5);
+    const [search, setSearch] = useState("");
+    const [statusFilter, setStatusFilter] = useState("");
+    const [safeDropFilter, setSafeDropFilter] = useState("");
     const [error, setError] = useState("");
     const [message, setMessage] = useState("");
-    const totalPages = Math.max(1, Math.ceil(rows.length / pageSize));
-    const paginatedRows = rows.slice((currentPage - 1) * pageSize, currentPage * pageSize);
+    const filteredRows = rows.filter((row) => {
+        const query = search.trim().toLowerCase();
+        return (!query || `${row.name} ${row.pos} ${row.maxCash}`.toLowerCase().includes(query))
+            && (!statusFilter || row.status === statusFilter)
+            && (!safeDropFilter || String(row.safeDrop) === safeDropFilter);
+    });
+    const totalPages = Math.max(1, Math.ceil(filteredRows.length / pageSize));
+    const paginatedRows = filteredRows.slice((currentPage - 1) * pageSize, currentPage * pageSize);
 
     useEffect(() => {
         setCurrentPage((page) => Math.min(page, totalPages));
@@ -126,8 +138,8 @@ export function RegisterConfiguration({ value, mappings, onSave, onBack }) {
     });
     return <section className="pc-screen">
         <ConfigHeader icon="cash-register" title="Cash Register Settings" description="Configure registers, assigned POS devices and cash limits.">
-            <button type="button" className="pc-button pc-primary" disabled={!!editor}
-                onClick={() => openEditor({ id: newRecordId(), name: "", pos: "", maxCash: "", safeDrop: true, status: "Active" })}>+ Add Register</button>
+            <PrimaryButton disabled={!!editor}
+                onClick={() => openEditor({ id: newRecordId(), name: "", pos: "", maxCash: "", safeDrop: true, status: "Active" })}>+ Add Register</PrimaryButton>
         </ConfigHeader>
         {editor && <form className="pc-editor cash-register-editor" onSubmit={apply} autoComplete="off">
             <div className="cash-register-editor-heading">
@@ -139,13 +151,46 @@ export function RegisterConfiguration({ value, mappings, onSave, onBack }) {
             <div className="pc-form-grid">
                 <ConfigField label="Register"><input autoFocus required value={editor.name} onChange={(e) => update("name", e.target.value)} placeholder="REG-04" /></ConfigField>
                 <ConfigField label="Assigned POS"><input required value={editor.pos} onChange={(e) => update("pos", e.target.value)} placeholder="SUNMI-D3-004" /></ConfigField>
-                <ConfigField label={`Maximum Cash (${currency})`}><input required type="number" min="0.01" step="0.01" value={editor.maxCash} onChange={(e) => update("maxCash", e.target.value)} /></ConfigField>
+                <ConfigField label={`Maximum Cash (${currency})`}><MoneyInput required min="0.01" step="0.01" value={editor.maxCash} onChange={(e) => update("maxCash", e.target.value)} /></ConfigField>
                 <ConfigField label="Status"><FilterDropdown value={editor.status} onChange={(e) => update("status", e.target.value)}><option>Active</option><option>Inactive</option></FilterDropdown></ConfigField>
                 <ConfigSwitch label="Safe Drop Enabled" checked={editor.safeDrop} onChange={(next) => update("safeDrop", next)} />
             </div>
-            <div className="pc-editor-actions cash-register-editor-actions"><button type="button" className="pc-button" onClick={() => { setEditor(null); setError(""); setMessage(""); }}>Cancel</button><button className="pc-button pc-primary" type="submit">{rows.some((row) => row.id === editor.id) ? "Update Register" : "Add Register"}</button></div>
+            <div className="pc-editor-actions cash-register-editor-actions"><SecondaryButton onClick={() => { setEditor(null); setError(""); setMessage(""); }}>Cancel</SecondaryButton><PrimaryButton type="submit">{rows.some((row) => row.id === editor.id) ? "Update Register" : "Save Register"}</PrimaryButton></div>
         </form>}
         {error && <p className="pc-error" role="alert">{error}</p>}
+        <FiltersBar
+            className="pc-list-filters"
+            searchValue={search}
+            onSearchChange={(value) => { setSearch(value); setCurrentPage(1); }}
+            searchPlaceholder="Search registers..."
+            searchAriaLabel="Search registers"
+            filters={[
+                {
+                    key: "status",
+                    label: "Filter registers by status",
+                    value: statusFilter,
+                    onChange: (value) => { setStatusFilter(value); setCurrentPage(1); },
+                    options: [
+                        { label: "All Statuses", value: "" },
+                        { label: "Active", value: "Active" },
+                        { label: "Inactive", value: "Inactive" },
+                    ],
+                },
+                {
+                    key: "safe-drop",
+                    label: "Filter registers by safe drop",
+                    value: safeDropFilter,
+                    onChange: (value) => { setSafeDropFilter(value); setCurrentPage(1); },
+                    options: [
+                        { label: "All Safe Drops", value: "" },
+                        { label: "Enabled", value: "true" },
+                        { label: "Disabled", value: "false" },
+                    ],
+                },
+            ]}
+            onClear={() => { setSearch(""); setStatusFilter(""); setSafeDropFilter(""); setCurrentPage(1); }}
+            clearLabel="Reset"
+        />
         <div className="pc-table-wrap"><table className="pc-table"><caption className="pc-sr-only">Configured cash registers</caption>
             <thead><tr>{["Register", "Assigned POS", "Max Cash", "Safe Drop", "Status", "Actions"].map((heading) => <th scope="col" key={heading}>{heading}</th>)}</tr></thead>
             <tbody>{paginatedRows.map((row) => <tr key={row.id}><td><strong>{row.name}</strong></td><td>{row.pos}</td><td><strong>{new Intl.NumberFormat("en-US", { style: "currency", currency }).format(Number(row.maxCash))}</strong></td><td>{row.safeDrop ? "Enabled" : "Disabled"}</td><td><ConfigBadge>{row.status}</ConfigBadge></td><td><ListActions
@@ -159,9 +204,9 @@ export function RegisterConfiguration({ value, mappings, onSave, onBack }) {
                 editDisabled={!!editor}
                 deleteDisabled={!!editor}
             /></td></tr>)}
-            {!rows.length && <tr><td colSpan="6" className="pc-empty">No registers yet. Add your first register.</td></tr>}</tbody>
+            {!filteredRows.length && <tr><td colSpan="6" className="pc-empty">{rows.length ? "No registers match these filters." : "No registers yet. Add your first register."}</td></tr>}</tbody>
         </table></div>
-        <Pagination currentPage={currentPage} totalPages={totalPages} totalItems={rows.length}
+        <Pagination currentPage={currentPage} totalPages={totalPages} totalItems={filteredRows.length}
             pageSize={pageSize} onPageChange={setCurrentPage}
             onPageSizeChange={(size) => { setPageSize(size); setCurrentPage(1); }}
             itemLabel="registers" showWhenEmpty />

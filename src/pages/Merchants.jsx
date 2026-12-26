@@ -18,30 +18,34 @@ import { formatDate, listSubscriptions } from "../api/subscriptions";
 import { listPlans } from "../api/plans";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
-import { CalendarDays, ChevronLeft, ChevronRight, Download } from "lucide-react";
+import { Download } from "lucide-react";
 import { listMerchants, getMerchant, updateMerchantStatus, deleteMerchant, isSubscriptionExpired } from "../api/merchants";
 import { storeTypesApi } from "../api/storeTypes";
-import { listMerchantEmployees, getEmployee, updateEmployee } from "../api/employees";
+import { listMerchantEmployees, getEmployee, getEmployeeImageUrl, updateEmployeeStatus } from "../api/employees";
+import { storeListFromResponse } from "../api/stores";
+import { endpoints } from "../api/endpoints";
 import { api, ApiError, pendingStoreRead } from "../api/http";
 import { devicesApi } from "../api/devices";
-import { storeListFromResponse, normalizeStore } from "../api/stores";
-import { getStoreDeviceMappings } from "../api/storeDeviceMappings";
 import Pagination from "../components/Pagination";
+import { BackButton, PrimaryButton } from "../components/Buttons";
 import ListActions from "../components/ListActions";
 import { useAuth } from "../auth/AuthContext";
 import FiltersBar from "../components/FiltersBar";
 import DeleteConfirmationDialog from "../components/DeleteConfirmationDialog";
 import BentoDetailModal from "../components/BentoDetailModal";
+import CustomDateRange, { CalendarField } from "../components/CustomDateRange";
 import "../styles/merchants.css";
 import "../styles/merchant-details.css";
 import "../styles/global.css";
 import { formatPhoneDisplay } from "../utils/formatPhoneDisplay";
 import { countryNameFor, loadLocations } from "../data/locations";
 
+export { CalendarField };
+
 function readValue(value) {
-  if (value === null || value === undefined || value === '') return '—';
-  if (typeof value === 'boolean') return value ? 'Yes' : 'No';
-  return typeof value === 'object' ? (value.name || value.label || '—') : String(value);
+  if (value === null || value === undefined || (typeof value === "string" && ["", "—", "–", "-"].includes(value.trim()))) return "Not provided";
+  if (typeof value === "boolean") return value ? "Yes" : "No";
+  return typeof value === "object" ? (value.name || value.label || "Not provided") : String(value);
 }
 function ViewSection({ title, subtitle, children, actions }) {
   const heading = subtitle
@@ -57,14 +61,18 @@ function ViewFields({ items }) {
 function ViewTable({ headings, rows }) {
   return rows.length ? <div className="table-wrapper"><table className="merchant-table"><thead><tr>{headings.map(title => <th key={title}>{title}</th>)}</tr></thead><tbody>{rows.map((row, index) => <tr key={index}>{row.map((cell, column) => <td key={column}>{readValue(cell)}</td>)}</tr>)}</tbody></table></div> : <p className="merchant-view-empty">No records provided.</p>;
 }
-function MerchantReadOnly({ merchantId, merchant, onBack, onSaveEmployee, onSaveDevice, masterVendors, vendorAssignments, onSaveVendorAssignments, vendorsLoading, vendorsError, masterTenders, tenderAssignments, onSaveTenderAssignments, tendersLoading, tendersError }) {
+function MerchantReadOnly({ merchantId, merchant, countryRecords = [], onBack, onSaveEmployee, onSaveDevice, masterVendors, vendorAssignments, onSaveVendorAssignments, vendorsLoading, vendorsError, masterTenders, tenderAssignments, onSaveTenderAssignments, tendersLoading, tendersError }) {
  const [editingEmployee, setEditingEmployee] = useState(null);
   const [addingEmployee, setAddingEmployee] = useState(false);
   const [editingEmployeeLoading, setEditingEmployeeLoading] = useState(false);
   const [createdEmployees, setCreatedEmployees] = useState([]);
   async function saveEmployeeAndRefresh(values) {
     if(typeof onSaveEmployee !== 'function') throw new Error('Connect onSaveEmployee to your employee creation API.');
-    const result=await onSaveEmployee(values);
+    const { profileImageFile } = values;
+    const employeeValues = { ...values };
+    delete employeeValues.profileImage;
+    delete employeeValues.profileImageFile;
+    const result=await onSaveEmployee(employeeValues, [], profileImageFile);
     if(result?.success===false)throw new Error(result.message || 'Employee creation failed.');
     const record=result?.employee || result?.data?.employee || result?.data || result;
     // Retain the requested login PIN for the merchant employee details view,
@@ -74,6 +82,8 @@ function MerchantReadOnly({ merchantId, merchant, onBack, onSaveEmployee, onSave
       name:source.name || source.employeeName || [values.firstName,values.lastName].filter(Boolean).join(' '),
       email:source.email || values.email,phone:source.phone || source.phoneNumber || values.phone,
       gender:source.gender || values.gender,username:source.username || values.username,
+      profileImage:source.profileImage || source.profileImageUrl || source.profile_image_url || source.avatarUrl || source.image || null,
+      profileImageUrl:source.profileImageUrl || source.profile_image_url || source.profileImage || source.avatarUrl || source.image || null,
       loginPin:source.loginPin || source.login_pin || source.employeeLoginPin || values.employeeLoginPin || '',
       status:source.status || 'Not provided',createdAt:source.createdAt || new Date().toISOString()};
     setCreatedEmployees(old=>[employee,...old.filter(item=>String(item.id)!==String(employee.id))]);
@@ -92,8 +102,6 @@ function MerchantReadOnly({ merchantId, merchant, onBack, onSaveEmployee, onSave
   const [deviceDeleteError, setDeviceDeleteError] = useState("");
   const [createdDevices,setCreatedDevices]=useState([]);
   const [apiDevices, setApiDevices] = useState([]);
-  const [apiStores, setApiStores] = useState([]);
-  const [apiStoreMappings, setApiStoreMappings] = useState([]);
   const [devicesLoading, setDevicesLoading] = useState(false);
   const [devicesError, setDevicesError] = useState('');
   const [vendorFlow, setVendorFlow] = useState(null);
@@ -130,6 +138,17 @@ function MerchantReadOnly({ merchantId, merchant, onBack, onSaveEmployee, onSave
     setApiDevices((current) => current.map((item) => String(item.id || item.deviceId) === String(deviceId) ? updated : item));
     setEditingDevice(null);
     return result;
+  }
+  async function restoreMerchantDevice(device) {
+    const deviceId = device?.id || device?.uuid || device?.deviceUuid || device?.device_id || device?.deviceId;
+    if (!deviceId) throw new Error("Device ID is required to restore this device.");
+    const result = await devicesApi.update(deviceId, { status: "Active" });
+    if (result?.success === false) throw new Error(result.message || "Device restore failed.");
+    const returned = result?.device || result?.data?.device || result?.data || result;
+    const record = returned && typeof returned === "object" && !Array.isArray(returned) ? returned : {};
+    const restored = { ...device, ...record, id: record.id || record.uuid || record.deviceUuid || deviceId, status: record.status || record.connectionStatus || "Active" };
+    setCreatedDevices((current) => [restored, ...current.filter((item) => String(item.id || item.deviceId) !== String(deviceId))]);
+    setApiDevices((current) => current.map((item) => String(item.id || item.deviceId) === String(deviceId) ? restored : item));
   }
   async function confirmDeleteMerchantDevice() {
     if (!deviceToDelete || deviceDeleteBusy) return;
@@ -187,21 +206,23 @@ function MerchantReadOnly({ merchantId, merchant, onBack, onSaveEmployee, onSave
   const [error, setError] = useState('');
   const [attempt, setAttempt] = useState(0);
   const [apiEmployees, setApiEmployees] = useState(null);
-  const [registeredDeviceCount, setRegisteredDeviceCount] = useState(null);
-  const [registeredEmployeeCount, setRegisteredEmployeeCount] = useState(null);
   const [employeesLoading, setEmployeesLoading] = useState(false);
   const [employeesError, setEmployeesError] = useState('');
   const [allSubscriptions, setAllSubscriptions] = useState([]);
   const [allPlans, setAllPlans] = useState([]);
   const [masterStoreTypes, setMasterStoreTypes] = useState([]);
+  const [apiStoreCount, setApiStoreCount] = useState(null);
 
   useEffect(() => {
+    if (activeTab !== 'subscription') return undefined;
     let active = true;
-    storeTypesApi.getAll().then(response => {
-      if (active) setMasterStoreTypes(response.storeTypes || []);
-    }).catch(() => {});
+    pendingStoreRead('merchant-detail-store-types', () => storeTypesApi.getAll())
+      .then(response => {
+        if (active) setMasterStoreTypes(response.storeTypes || []);
+      })
+      .catch(() => {});
     return () => { active = false; };
-  }, []);
+  }, [activeTab]);
 
   useEffect(() => {
     if (draft) { setLoading(false); setError(''); return; }
@@ -217,6 +238,18 @@ function MerchantReadOnly({ merchantId, merchant, onBack, onSaveEmployee, onSave
   const raw = response.merchant || response.data?.merchant || response.data || response;
   const merchantIds = [merchant?.merchantId, result?.merchant?.merchantId, raw.merchantId, raw.id, merchantId].filter(Boolean);
   const apiMerchantId = merchantIds.find(value => /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(String(value))) || merchantIds[0];
+
+  useEffect(() => {
+    if (activeTab !== 'subscription' || !apiMerchantId || draft) return undefined;
+    let active = true;
+    pendingStoreRead(`merchant-stores:${apiMerchantId}`, () => api.get(endpoints.merchantStores(apiMerchantId)))
+      .then(response => {
+        const stores = response?.stores ?? response?.data?.stores ?? result?.stores ?? storeListFromResponse(response);
+        if (active) setApiStoreCount(current => Math.max(current ?? 0, Array.isArray(stores) ? stores.length : 0));
+      })
+      .catch(() => {});
+    return () => { active = false; };
+  }, [activeTab, apiMerchantId, draft, result]);
 async function openEmployeeEdit(employee) {
     const employeeId = employee.employeeId || employee.employee_id || employee.id || employee.employeeCode;
     if (!employeeId) {
@@ -246,7 +279,7 @@ async function openEmployeeEdit(employee) {
   }
   useEffect(() => {
     let active = true;
-    if (activeTab !== 'employees' || !apiMerchantId) return;
+    if (!['employees', 'subscription'].includes(activeTab) || !apiMerchantId) return;
     setEmployeesLoading(true);
     setEmployeesError('');
     setApiEmployees(null);
@@ -261,7 +294,7 @@ async function openEmployeeEdit(employee) {
   }, [apiMerchantId, activeTab]);
   useEffect(() => {
     let active = true;
-    if (activeTab !== 'devices' || !apiMerchantId) return;
+    if (!['devices', 'subscription'].includes(activeTab) || !apiMerchantId) return;
     setDevicesLoading(true);
     setDevicesError('');
     setApiDevices([]);
@@ -271,34 +304,6 @@ async function openEmployeeEdit(employee) {
       if (active) setDevicesError(failure.message || 'Unable to load merchant devices.');
     }).finally(() => {
       if (active) setDevicesLoading(false);
-    });
-    return () => { active = false; };
-  }, [apiMerchantId, activeTab]);
-  useEffect(() => {
-    let active = true;
-    if (activeTab !== 'devices' || !apiMerchantId) return;
-    pendingStoreRead(`merchant-stores:${apiMerchantId}`, () => api.get(`/merchants/${encodeURIComponent(apiMerchantId)}/stores`)).then(response => {
-      const rows = storeListFromResponse(response).map(normalizeStore);
-      if (!active) return;
-      const merchantRows = (Array.isArray(rows) ? rows : []).filter(store => {
-        const owner = store.merchantId || store.merchant_id;
-        return owner != null && String(owner) === String(apiMerchantId);
-      });
-      setApiStores(merchantRows);
-      return Promise.all(merchantRows.map(async store => {
-        const storeId = store.id || store.uuid || store.storeUUID || store.storeUuid || store.store_uuid || store.storeId || store.store_id;
-        if (!storeId) return [];
-        try {
-          const mappings = await pendingStoreRead(`store-mappings:${storeId}`, () => getStoreDeviceMappings(storeId));
-          return mappings.map(mapping => ({ ...mapping, mappedStoreId: storeId }));
-        } catch {
-          return [];
-        }
-      })).then(groups => {
-        if (active) setApiStoreMappings(groups.flat());
-      });
-    }).catch(() => {
-      if (active) { setApiStores([]); setApiStoreMappings([]); }
     });
     return () => { active = false; };
   }, [apiMerchantId, activeTab]);
@@ -323,19 +328,6 @@ async function openEmployeeEdit(employee) {
     });
     return () => { active = false; };
   }, [activeTab, loading, result, needsSubscriptionFallback, needsPlanFallback]);
-  useEffect(() => {
-    if (activeTab !== 'subscription' || loading || !apiMerchantId) return;
-    let active = true;
-    Promise.all([
-      pendingStoreRead(`devices:${apiMerchantId}`, () => devicesApi.listAllByMerchantId(apiMerchantId)).catch(() => null),
-      pendingStoreRead(`employees:${apiMerchantId}`, () => listMerchantEmployees(apiMerchantId)).catch(() => null),
-    ]).then(([deviceRows, employeeRows]) => {
-      if (!active) return;
-      if (Array.isArray(deviceRows)) setRegisteredDeviceCount(deviceRows.length);
-      if (Array.isArray(employeeRows)) setRegisteredEmployeeCount(employeeRows.length);
-    });
-    return () => { active = false; };
-  }, [activeTab, loading, apiMerchantId]);
   const subStoreType = subscription.storeType || subscription.store_type || subPlan.storeType || subPlan.store_type || raw.storeType || {};
 
   const subMatch = useMemo(() => {
@@ -481,7 +473,7 @@ async function openEmployeeEdit(employee) {
 
   const address = contact.address || raw.businessAddress || {};
   const list = value => Array.isArray(value) ? value : [];
-  const stores = list(saved?.stores ?? response.stores ?? raw.stores);
+  const stores = list(saved?.stores ?? result?.stores ?? response.stores ?? raw.stores);
   const employeeRecords = apiEmployees ?? saved?.employees ?? raw.employees ?? response.employees ?? response.data?.employees ?? merchant?.employees;
   const employeeRows = list(employeeRecords).filter(employee=>!createdEmployees.some(item=>String(item.id)===String(employee.id || employee.employeeId) || (item.email && item.email===employee.email)));
  const employees = (apiEmployees ??  [...createdEmployees, ...employeeRows]).filter(employee => {
@@ -508,9 +500,12 @@ async function openEmployeeEdit(employee) {
     : subscriptionPlan.storeType && typeof subscriptionPlan.storeType === 'object'
       ? subscriptionPlan.storeType
       : {};
-  const registeredStores = raw.storeCount ?? response.storeCount ?? summary.storeCount ?? stores.length;
-  const registeredDevices = raw.deviceCount ?? response.deviceCount ?? summary.deviceCount ?? devices.length;
-  const registeredEmployees = raw.employeeCount ?? response.employeeCount ?? summary.employeeCount ?? employees.length;
+  const reportedStoreCount = Number(raw.storeCount ?? raw.store_count ?? raw.registeredStores ?? raw.registered_stores ?? response.storeCount ?? response.store_count ?? summary.storeCount ?? summary.store_count ?? 0) || 0;
+  const registeredStores = Math.max(stores.length, apiStoreCount ?? 0, reportedStoreCount);
+  const reportedDeviceCount = Number(raw.deviceCount ?? raw.device_count ?? raw.registeredDevices ?? raw.registered_devices ?? response.deviceCount ?? response.device_count ?? summary.deviceCount ?? summary.device_count ?? 0) || 0;
+  const registeredDevices = Math.max(devices.length, reportedDeviceCount);
+  const reportedEmployeeCount = Number(raw.employeeCount ?? raw.employee_count ?? raw.registeredEmployees ?? raw.registered_employees ?? response.employeeCount ?? response.employee_count ?? summary.employeeCount ?? summary.employee_count ?? 0) || 0;
+  const registeredEmployees = Math.max(employees.length, reportedEmployeeCount);
   const storeAllowance = subscriptionPlan.includedStores ?? subscriptionPlan.storesLimit ?? subscriptionPlan.stores_limit;
   const deviceAllowance = subscriptionPlan.includedTerminals ?? subscriptionPlan.terminalLimit ?? subscriptionPlan.terminal_limit;
   const employeeAllowance = subscriptionPlan.includedEmployees ?? subscriptionPlan.employeesLimit ?? subscriptionPlan.employees_limit;
@@ -538,19 +533,11 @@ async function openEmployeeEdit(employee) {
   const addressLine2 = contact.addressLine2 || contact.address_line2 || raw.addressLine2 || raw.address_line2 || address.addressLine2 || address.address_line2;
   const fullAddress = [addressLine1, addressLine2].filter(Boolean).join(', ');
   const displayMerchantCode = raw.merchant_code || raw.merchantId || summary.merchantId || contact.code || raw.code || raw.merchantCode || summary.id || merchantId;
-  const merchantStores = [...stores, ...apiStores.filter(store => {
-    const owner = store.merchantId || store.merchant_id;
-    return owner == null || String(owner) === String(apiMerchantId);
-  })];
+  const merchantStores = stores;
   const storeName = device => {
     const storeValue = device.storeName || device.store_name || (typeof device.store === 'object' ? device.store.name || device.store.storeName : device.store);
     if (storeValue && !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(String(storeValue))) return String(storeValue);
-    const deviceId = device.id || device.uuid || device.deviceUuid || device.device_uuid;
-    const matchingMapping = apiStoreMappings.find(mapping => {
-      const mappedDeviceId = mapping.deviceId || mapping.device_id || mapping.device?.id || mapping.device?.device_id;
-      return deviceId != null && mappedDeviceId != null && String(mappedDeviceId).toLowerCase() === String(deviceId).toLowerCase();
-    });
-    const deviceStoreId = device.storeId || device.store_id || (typeof device.store === 'object' ? device.store.id || device.store.storeId || device.store.store_id : device.store) || matchingMapping?.mappedStoreId;
+    const deviceStoreId = device.storeId || device.store_id || (typeof device.store === 'object' ? device.store.id || device.store.storeId || device.store.store_id : device.store);
     const matchedStore = merchantStores.find(store =>
       [store.id, store._id, store.uuid, store.storeUUID, store.storeUuid, store.store_uuid,
         store.storeId, store.store_id, store.code, store.storeCode, store.store_code]
@@ -572,7 +559,8 @@ async function openEmployeeEdit(employee) {
       .merchant-readonly .merchant-view-fields dt{font-weight:500;color:#7c8495;font-size:13px;margin-bottom:5px;}
       .merchant-readonly .merchant-view-fields dd{margin:0;color:#17233e;font-size:15px;overflow-wrap:anywhere;}
       .merchant-readonly .merchant-view-empty{padding:16px 20px;color:#7c8495;margin:0;}
-      .merchant-readonly .merchant-view-back{display:inline-flex;align-items:center;gap:7px;border:0;background:none;color:#5143bc;padding:0;font:inherit;font-weight:600;cursor:pointer;}
+      .merchant-readonly .merchant-view-back.pch-button{display:inline-flex;align-items:center;justify-content:flex-start;gap:7px;min-width:0;min-height:0;border:0;border-radius:0;background:none;color:#5143bc;padding:0;font:inherit;font-weight:600;box-shadow:none;cursor:pointer;}
+      .merchant-readonly .merchant-view-back.pch-button:hover:not(:disabled){border-color:transparent;background:transparent;}
       .merchant-readonly .merchant-view-back:focus-visible{outline:3px solid #b9adff;outline-offset:2px;}
       .merchant-readonly .merchant-view-section details{padding:14px 20px;border-top:1px solid #edf0f4;}
       .merchant-readonly .merchant-view-section summary{cursor:pointer;color:#5143bc;}
@@ -581,17 +569,17 @@ async function openEmployeeEdit(employee) {
     `}</style>
     <header className="merchant-view-topbar">
       {activeTab === "vendors" && vendorFlow ? (
-        <><button type="button" className="merchant-view-back" onClick={() => vendorBackRef.current?.()}><i className="bi bi-arrow-left" /> Vendors</button><span>/</span><strong>{vendorFlow === "create" ? "Add New Vendor" : "Add Existing Vendor"}</strong></>
+        <><BackButton className="merchant-view-back" onClick={() => vendorBackRef.current?.()}>Vendors</BackButton><span>/</span><strong>{vendorFlow === "create" ? "Add New Vendor" : "Add Existing Vendor"}</strong></>
       ) : activeTab === "tenders" && tenderFlow ? (
-        <><button type="button" className="merchant-view-back" onClick={() => tenderBackRef.current?.()}><i className="bi bi-arrow-left" /> Tenders</button><span>/</span><strong>Add Existing Tender</strong></>
+        <><BackButton className="merchant-view-back" onClick={() => tenderBackRef.current?.()}>Tenders</BackButton><span>/</span><strong>Add Existing Tender</strong></>
       ) : activeTab === "employees" && addingEmployee ? (
-        <><button type="button" className="merchant-view-back" onClick={() => setAddingEmployee(false)}><i className="bi bi-arrow-left" /> Employees</button><span>/</span><strong>Add Employee</strong></>
+        <><BackButton className="merchant-view-back" onClick={() => setAddingEmployee(false)}>Employees</BackButton><span>/</span><strong>Add Employee</strong></>
       ) : activeTab === "employees" && editingEmployee ? (
-        <><button type="button" className="merchant-view-back" onClick={() => setEditingEmployee(null)}><i className="bi bi-arrow-left" /> Employees</button><span>/</span><strong>Edit Employee</strong></>
+        <><BackButton className="merchant-view-back" onClick={() => setEditingEmployee(null)}>Employees</BackButton><span>/</span><strong>Edit Employee</strong></>
       ) : activeTab === "devices" && (addingDevice || editingDevice) ? (
-        <><button type="button" className="merchant-view-back" onClick={() => { setAddingDevice(false); setEditingDevice(null); }}><i className="bi bi-arrow-left" /> Devices</button><span>/</span><strong>{editingDevice ? "Edit Device" : "Add Device"}</strong></>
+        <><BackButton className="merchant-view-back" onClick={() => { setAddingDevice(false); setEditingDevice(null); }}>Devices</BackButton><span>/</span><strong>{editingDevice ? "Edit Device" : "Add Device"}</strong></>
       ) : (
-        <button type="button" className="merchant-view-back" onClick={onBack}><i className="bi bi-arrow-left" /> Merchants</button>
+        <BackButton className="merchant-view-back" onClick={onBack}>Merchants</BackButton>
       )}
     </header>
     <div className="merchant-view-layout">
@@ -614,7 +602,7 @@ async function openEmployeeEdit(employee) {
         <ViewSection title="Primary Contact" subtitle="Contact details and the merchant's location."><ViewFields items={[
           ['Merchant Name', contact.name || raw.merchantName || raw.ownerName || [firstName, lastName].filter(Boolean).join(' ')],
           ['Email', contact.email || raw.merchantEmail || summary.email], ['Phone', formatPhoneDisplay(contact.phone || raw.merchantPhoneNumber || summary.phone, contact.country || raw.country || address.country || summary.country)],
-          ['Country', contact.country || raw.country || address.country || summary.country], ['City', contact.city || raw.city || address.city],
+          ['Country', countryNameFor(contact.country || raw.country || address.country || summary.country, countryRecords)], ['City', contact.city || raw.city || address.city],
           ['State / Province', contact.state || raw.state || address.state || summary.state],
           ['Address', typeof address === 'string' ? address : fullAddress],
           ['Zip / Postal Code', contact.postal || contact.postalCode || contact.postal_code || raw.postalCode || raw.postal_code || address.postalCode || address.postal_code || address.zipCode],
@@ -626,16 +614,16 @@ async function openEmployeeEdit(employee) {
           ['Store Type', displayStoreType],
           ['Subscription Status', displayStatus], ['Start Date', displayStartDate],
           ['End Date', displayRenewalDate],
-          ['Registered Stores', stores.length > 0 ? stores.length : (subMatch?.stores ?? summary.stores ?? raw.storeCount ?? (Array.isArray(raw.stores) ? raw.stores.length : 0))],
+          ['Registered Stores', registeredStores],
           ['Store Allowance', displayStoreAllowance],
-          ['Registered Devices', devices.length > 0 ? devices.length : (registeredDeviceCount ?? subMatch?.devices ?? raw.deviceCount ?? (Array.isArray(raw.devices) ? raw.devices.length : 0))],
+          ['Registered Devices', registeredDevices],
           ['Device Allowance', displayDeviceAllowance],
-          ['Registered Employees', employees.length > 0 ? employees.length : (registeredEmployeeCount ?? subMatch?.employees ?? (Array.isArray(employeeRecords) ? employees.length : saved?.employeeCount ?? raw.employeeCount ?? summary.employeeCount ?? 0))],
+          ['Registered Employees', registeredEmployees],
           ['Employee Allowance', displayEmployeeAllowance],
         ]} /></ViewSection>
       </div>
       <div role="tabpanel" id="merchant-panel-stores" aria-labelledby="merchant-tab-stores" hidden={activeTab !== 'stores'} tabIndex={0}>
-        {activeTab === 'stores' && <MerchantStores merchantId={apiMerchantId || merchantId} merchantDetails={result?.merchant || merchant || raw} subscription={result?.subscription || subscription} embedded />}
+        {activeTab === 'stores' && <MerchantStores merchantId={apiMerchantId || merchantId} merchantDetails={result?.merchant || merchant || raw} subscription={result?.subscription || subscription} onStoresLoaded={storeRows => setApiStoreCount(storeRows.length)} embedded />}
       </div>
       <div role="tabpanel" id="merchant-panel-vendors" aria-labelledby="merchant-tab-vendors" hidden={activeTab !== 'vendors'} tabIndex={0}>
         {activeTab === 'vendors' && <MerchantVendors merchantId={merchantId} masterVendors={masterVendors} assignedVendorIds={vendorAssignments?.[merchantId] ?? saved?.vendorIds ?? raw.vendorIds ?? raw.vendors ?? []} onSaveAssignments={onSaveVendorAssignments} onNavigationChange={setVendorFlow} navigationBackRef={vendorBackRef} loading={vendorsLoading} error={vendorsError}/>}
@@ -669,9 +657,7 @@ async function openEmployeeEdit(employee) {
           <h2>Add Employee</h2>
           <p>Enter the basic details of the employee.</p>
         </div>
-        <button type="button" className="store-config-back-button" onClick={() => setAddingEmployee(false)}>
-          <i className="bi bi-arrow-left" /> Back to Employees
-        </button>
+        <BackButton onClick={() => setAddingEmployee(false)}>Back to Employees</BackButton>
       </header>
       <div className="mv-create-content">
       <MerchantEmployeeForm
@@ -679,37 +665,50 @@ async function openEmployeeEdit(employee) {
         key={apiMerchantId}
         merchantId={apiMerchantId}
         initialMerchant={merchant}
+        merchantName={readValue(businessDisplayName || business)}
         onSave={saveEmployeeAndRefresh}
         onBack={() => setAddingEmployee(false)}
       />
       </div>
     </section>
   ) : editingEmployee ? (
-    <EditEmployee
-      key={editingEmployee.id || editingEmployee.employeeId}
-      employee={editingEmployee}
-      onBack={() => setEditingEmployee(null)}
-      onSave={async () => {
-        setEditingEmployee(null);
+    <section className="merchant-vendors mv-create-page merchant-employee-create-page">
+      <header className="mv-card mv-header">
+        <div>
+          <h2>Edit Employee</h2>
+          <p>Update the employee details.</p>
+        </div>
+        <BackButton onClick={() => setEditingEmployee(null)}>Back to Employees</BackButton>
+      </header>
+      <div className="mv-create-content">
+        <EditEmployee
+          key={editingEmployee.id || editingEmployee.employeeId}
+          employee={editingEmployee}
+          onBack={() => setEditingEmployee(null)}
+          onSave={async () => {
+            setEditingEmployee(null);
 
-        try {
-          setApiEmployees(
-            await listMerchantEmployees(apiMerchantId)
-          );
-          setEmployeesError("");
-        } catch (failure) {
-          setEmployeesError(
-            failure.message ||
-              "Employee was updated, but the list could not be refreshed."
-          );
-        }
-      }}
-    />
+            try {
+              setApiEmployees(
+                await listMerchantEmployees(apiMerchantId)
+              );
+              setEmployeesError("");
+            } catch (failure) {
+              setEmployeesError(
+                failure.message ||
+                  "Employee was updated, but the list could not be refreshed."
+              );
+            }
+          }}
+        />
+      </div>
+    </section>
   ) : (
     <MerchantEmployeeList
       onEdit={openEmployeeEdit}
       employees={employees}
       merchantName={business}
+      country={raw.country || raw.countryName || address.country || summary.country || ""}
       onAdd={() => setAddingEmployee(true)}
       onRefresh={async () =>
         setApiEmployees(
@@ -727,9 +726,7 @@ async function openEmployeeEdit(employee) {
                 <h2>{editingDevice ? "Edit Device" : "Add New Device"}</h2>
                 <p>{editingDevice ? "Update the device information and settings." : "Enter device information, assignment details and settings."}</p>
               </div>
-              <button type="button" className="store-config-back-button" onClick={() => { setAddingDevice(false); setEditingDevice(null); }}>
-                <i className="bi bi-arrow-left" /> Back to Devices
-              </button>
+              <BackButton onClick={() => { setAddingDevice(false); setEditingDevice(null); }}>Back to Devices</BackButton>
             </header>
             <div className="mv-create-content">
               <AddMerchantDevice
@@ -742,7 +739,7 @@ async function openEmployeeEdit(employee) {
               />
             </div>
           </section>
-        ) : <MerchantDeviceList devices={devices} storeName={storeName} onAdd={()=>setAddingDevice(true)} onEdit={setEditingDevice} onDelete={(device)=>{setDeviceDeleteError("");setDeviceToDelete(device);}} loading={devicesLoading} error={devicesError}/>}
+        ) : <MerchantDeviceList devices={devices} storeName={storeName} onAdd={()=>setAddingDevice(true)} onEdit={setEditingDevice} onRestore={restoreMerchantDevice} onDelete={(device)=>{setDeviceDeleteError("");setDeviceToDelete(device);}} loading={devicesLoading} error={devicesError}/>}
         <DeleteConfirmationDialog
           isOpen={Boolean(deviceToDelete)}
           title="Delete Device"
@@ -856,85 +853,9 @@ function dateRangeMatch(merchant, value, from = '', to = '', now = new Date()) {
   else return true;
   return date >= start && date < end;
 }
-export function CalendarField({ label, value, onChange, min, max, showLabel = true, yearMonthSelect = false }) {
-  const selectedDate = value ? new Date(`${value}T00:00:00`) : null;
-  const [open, setOpen] = useState(false);
-  const [month, setMonth] = useState(() => selectedDate || new Date());
-  const [calendarView, setCalendarView] = useState("days");
-  const firstDay = new Date(month.getFullYear(), month.getMonth(), 1).getDay();
-  const daysInMonth = new Date(month.getFullYear(), month.getMonth() + 1, 0).getDate();
-  const daysInPreviousMonth = new Date(month.getFullYear(), month.getMonth(), 0).getDate();
-  const dateCells = Array.from({ length: 42 }, (_, index) => {
-    const dayOffset = index - firstDay + 1;
-    const date = dayOffset < 1
-      ? new Date(month.getFullYear(), month.getMonth() - 1, daysInPreviousMonth + dayOffset)
-      : dayOffset > daysInMonth
-        ? new Date(month.getFullYear(), month.getMonth() + 1, dayOffset - daysInMonth)
-        : new Date(month.getFullYear(), month.getMonth(), dayOffset);
-    const iso = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
-    return { date, iso, inMonth: date.getMonth() === month.getMonth() };
-  });
-  const currentYear = new Date().getFullYear();
-  const firstYear = min ? Number(min.slice(0, 4)) : currentYear - 120;
-  const lastYear = max ? Number(max.slice(0, 4)) : currentYear + 20;
-  const years = Array.from({ length: Math.max(0, lastYear - firstYear + 1) }, (_, index) => lastYear - index);
-  const months = Array.from({ length: 12 }, (_, index) => ({
-    index,
-    label: new Date(2000, index, 1).toLocaleDateString("en-US", { month: "long" }),
-  }));
-  const monthWithinBounds = (year, monthIndex) => {
-    const first = `${year}-${String(monthIndex + 1).padStart(2, "0")}-01`;
-    const lastDay = new Date(year, monthIndex + 1, 0).getDate();
-    const last = `${year}-${String(monthIndex + 1).padStart(2, "0")}-${String(lastDay).padStart(2, "0")}`;
-    return (!min || last >= min) && (!max || first <= max);
-  };
-  const displayValue = value ? `${value.slice(5, 7)}/${value.slice(8, 10)}/${value.slice(0, 4)}` : "mm/dd/yyyy";
-
-  return <div className="merchant-date-field">
-    {showLabel && <span>{label}</span>}
-    <div className="merchant-date-picker">
-      <button type="button" className={`merchant-date-trigger${value ? " has-value" : ""}`} aria-label={`${label}: ${displayValue}`} aria-expanded={open} onClick={() => { if (!open && selectedDate) setMonth(selectedDate); setCalendarView("days"); setOpen(current => !current); }}>
-        <span>{displayValue}</span><CalendarDays size={16} aria-hidden="true" />
-      </button>
-      {open && <div className="merchant-calendar-popover" role="dialog" aria-label={`${label} calendar`}>
-        <div className="merchant-calendar-heading">
-          {yearMonthSelect && calendarView !== "years" ? <button type="button" className="merchant-calendar-title" aria-label="Choose year" onClick={() => setCalendarView("years")}>
-            {calendarView === "months" ? month.getFullYear() : month.toLocaleDateString("en-US", { month: "long", year: "numeric" })}
-          </button> : <strong>{calendarView === "years" ? "Choose year" : month.toLocaleDateString("en-US", { month: "long", year: "numeric" })}</strong>}
-          {calendarView === "days" && <div>
-            <button type="button" aria-label="Previous month" onClick={() => setMonth(current => new Date(current.getFullYear(), current.getMonth() - 1, 1))}><ChevronLeft size={17} /></button>
-            <button type="button" aria-label="Next month" onClick={() => setMonth(current => new Date(current.getFullYear(), current.getMonth() + 1, 1))}><ChevronRight size={17} /></button>
-          </div>}
-        </div>
-        {calendarView === "days" ? <>
-          <div className="merchant-calendar-grid merchant-calendar-weekdays" aria-hidden="true">{"Su Mo Tu We Th Fr Sa".split(" ").map(day => <span key={day}>{day}</span>)}</div>
-          <div className="merchant-calendar-grid">
-            {dateCells.map(({ date, iso, inMonth }) => {
-              const disabled = (min && iso < min) || (max && iso > max);
-              return <button key={iso} type="button" disabled={disabled} aria-pressed={value === iso} className={`${inMonth ? "" : "outside-month"}${value === iso ? " selected" : ""}`} onClick={() => { onChange(iso); setOpen(false); }}>{date.getDate()}</button>;
-            })}
-          </div>
-        </> : calendarView === "years" ? (
-          <div className="merchant-calendar-choice-grid merchant-calendar-grid merchant-calendar-year-grid">
-            {years.map(year => <button key={year} type="button" aria-pressed={month.getFullYear() === year} className={month.getFullYear() === year ? "selected" : ""} onClick={() => { setMonth(current => new Date(year, current.getMonth(), 1)); setCalendarView("months"); }}>{year}</button>)}
-          </div>
-        ) : (
-          <div className="merchant-calendar-choice-grid merchant-calendar-grid merchant-calendar-month-grid">
-            {months.map(({ index, label: monthLabel }) => <button key={index} type="button" disabled={!monthWithinBounds(month.getFullYear(), index)} aria-pressed={month.getMonth() === index} className={month.getMonth() === index ? "selected" : ""} onClick={() => { setMonth(current => new Date(current.getFullYear(), index, 1)); setCalendarView("days"); }}>{monthLabel.slice(0, 3)}</button>)}
-          </div>
-        )}
-        <div className="merchant-calendar-footer">
-          <button type="button" onClick={() => { onChange(""); setOpen(false); }}>Clear</button>
-          <button type="button" onClick={() => { const today = new Date(); const iso = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}`; if ((!min || iso >= min) && (!max || iso <= max)) { onChange(iso); setOpen(false); setMonth(today); } }}>Today</button>
-        </div>
-      </div>}
-    </div>
-  </div>;
-}
-
 export default function Merchants({ localMerchants = [], onLocalDelete, onSaveEmployee, onSaveDevice, masterVendors = [], vendorAssignments = {}, onSaveVendorAssignments, vendorsLoading = false, vendorsError = "", masterTenders = [], tenderAssignments = {}, onSaveTenderAssignments, tendersLoading = false, tendersError = "" }) {
   const { user, can } = useAuth();
-  const scopedToMerchant = user?.accountType === 'merchant' || user?.accountType === 'employee';
+  const scopedToMerchant = ['merchant', 'employee'].includes(String(user?.accountType || '').toLowerCase());
   const nav = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const [countryRecords, setCountryRecords] = useState([]);
@@ -1020,19 +941,12 @@ const [statusFilter, setStatusFilter] = useState("");
   const [datePickerOpen, setDatePickerOpen] = useState(false);
   const [dateFrom, setDateFrom] = useState(''); const [dateTo, setDateTo] = useState('');
   const [draftFrom, setDraftFrom] = useState(''); const [draftTo, setDraftTo] = useState('');
-  const [dateError, setDateError] = useState('');
-  function openDateRange() { setDraftFrom(dateFrom); setDraftTo(dateTo); setDateError(''); setDatePickerOpen(true); }
-  function applyDateRange() {
-    const start = parseFilterDate(draftFrom), end = parseFilterDate(draftTo);
-    if (!start || !end) { setDateError('Select both From and To dates.'); return; }
-    if (start > end) { setDateError('To date must be on or after From date.'); return; }
-    setDateFrom(draftFrom); setDateTo(draftTo); setJoinedRange('custom'); setPage(1); setDatePickerOpen(false);
-  }
+  function openDateRange() { setDraftFrom(dateFrom); setDraftTo(dateTo); setDatePickerOpen(true); }
   const [apiMerchants, setMerchants] = useState([]);
   const merchants = useMemo(() => {
     const combined = new Map(apiMerchants.map(row => [String(row.id), row]));
     if (!scopedToMerchant) localMerchants.forEach(row => combined.set(String(row.id), row));
-    const ownIds = [user?.merchantId, user?.merchantCode].filter(Boolean).map(value => String(value).toLowerCase());
+    const ownIds = [user?.merchantId, user?.merchant_id, user?.merchantUUID, user?.merchantUuid, user?.merchant_uuid, user?.merchantID, user?.merchantCode, user?.merchant?.uuid, user?.merchant?.id, user?.merchant?.merchantId, user?.merchant?.merchant_id].filter(Boolean).map(value => String(value).toLowerCase());
     return [...combined.values()].filter(row => !scopedToMerchant || [
       row.id, row.uuid, row.merchantId, row.merchantCode,
       row._raw?.merchant?.id, row._raw?.merchant?.merchant_code,
@@ -1045,7 +959,7 @@ const [statusFilter, setStatusFilter] = useState("");
       }
       return row;
     });
-  }, [apiMerchants, localMerchants, scopedToMerchant, user?.merchantId, user?.merchantCode]);
+  }, [apiMerchants, localMerchants, scopedToMerchant, user]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
@@ -1176,7 +1090,8 @@ const [statusFilter, setStatusFilter] = useState("");
   const locations = [...new Set(merchants.map(m => `${countryNameFor(m.country, countryRecords)} ${m.state || ''}`.trim()).filter(Boolean))];
   const storeTypes = [...new Set(merchants.flatMap(merchantStoreTypes))].sort((a, b) => a.localeCompare(b));
 
-  if (viewedId && (!scopedToMerchant || merchants.some(item => [item.id, item.merchantId, item.merchantCode].some(value => String(value) === viewedId)))) return <MerchantReadOnly masterTenders={masterTenders} tenderAssignments={tenderAssignments} onSaveTenderAssignments={onSaveTenderAssignments} tendersLoading={tendersLoading} tendersError={tendersError} masterVendors={masterVendors} vendorAssignments={vendorAssignments} onSaveVendorAssignments={onSaveVendorAssignments} vendorsLoading={vendorsLoading} vendorsError={vendorsError} key={viewedId} merchantId={viewedId} onSaveEmployee={onSaveEmployee} onSaveDevice={onSaveDevice}
+  const scopedMerchantIds = [user?.merchantId, user?.merchant_id, user?.merchantUUID, user?.merchantUuid, user?.merchant_uuid, user?.merchantID, user?.merchant?.uuid, user?.merchant?.id, user?.merchant?.merchantId, user?.merchant?.merchant_id].filter(Boolean).map(String);
+  if (viewedId && (!scopedToMerchant || scopedMerchantIds.includes(viewedId) || merchants.some(item => [item.id, item.merchantId, item.merchantCode].some(value => String(value) === viewedId)))) return <MerchantReadOnly masterTenders={masterTenders} tenderAssignments={tenderAssignments} onSaveTenderAssignments={onSaveTenderAssignments} tendersLoading={tendersLoading} tendersError={tendersError} masterVendors={masterVendors} vendorAssignments={vendorAssignments} onSaveVendorAssignments={onSaveVendorAssignments} vendorsLoading={vendorsLoading} vendorsError={vendorsError} countryRecords={countryRecords} key={viewedId} merchantId={viewedId} onSaveEmployee={onSaveEmployee} onSaveDevice={onSaveDevice}
     merchant={merchants.find(item => String(item.id) === viewedId || String(item.merchantId) === viewedId || String(item.merchantCode) === viewedId)} onBack={closeView}
     />;
 
@@ -1230,7 +1145,7 @@ const [statusFilter, setStatusFilter] = useState("");
         ))}
       </div>
       <div className="merchant-table-card">
-        <div className="merchant-filters-anchor">
+        <div className="merchant-filters-anchor pch-date-range-anchor">
         <FiltersBar
     searchValue={q}
     onSearchChange={(value) => {
@@ -1270,6 +1185,7 @@ const [statusFilter, setStatusFilter] = useState("");
                 if (value === "custom") {
                     openDateRange();
                 } else {
+                    setDatePickerOpen(false);
                     setJoinedRange(value);
                     setDateFrom("");
                     setDateTo("");
@@ -1336,18 +1252,18 @@ const [statusFilter, setStatusFilter] = useState("");
         setDateFrom("");
         setDateTo("");
         setDatePickerOpen(false);
-        setDateError("");
         setPage(1);
     }}
 />
-        {datePickerOpen && <section id="merchant-date-range" className="merchant-date-range" aria-label="Custom date range">
-          <div className="merchant-date-range-fields">
-            <CalendarField label="From date" value={draftFrom} max={draftTo || undefined} onChange={value => { setDraftFrom(value); setDateError(''); }} />
-            <CalendarField label="To date" value={draftTo} min={draftFrom || undefined} onChange={value => { setDraftTo(value); setDateError(''); }} />
-            <div className="merchant-date-range-actions"><button type="button" className="merchant-date-apply" onClick={applyDateRange}>Apply date range</button>
-            <button type="button" className="merchant-date-secondary" onClick={() => { setJoinedRange(''); setDateFrom(''); setDateTo(''); setDatePickerOpen(false); setDateError(''); setPage(1); }}>Clear dates</button></div>
-          </div>{dateError && <p className="merchant-date-error" role="alert">{dateError}</p>}
-        </section>}
+        {datePickerOpen && <CustomDateRange
+          id="merchant-date-range"
+          startDate={draftFrom}
+          endDate={draftTo}
+          onStartDateChange={setDraftFrom}
+          onEndDateChange={setDraftTo}
+          onApply={(from, to) => { setDateFrom(from); setDateTo(to); setJoinedRange("custom"); setPage(1); setDatePickerOpen(false); }}
+          onClear={() => { setJoinedRange(""); setDateFrom(""); setDateTo(""); setDatePickerOpen(false); setPage(1); }}
+        />}
         </div>
         <div className="table-wrapper">
           <table className="merchant-table">
@@ -1499,7 +1415,23 @@ const [statusFilter, setStatusFilter] = useState("");
   );
 }
 
-function MerchantEmployeeList({employees,merchantName,onAdd,onRefresh,onEdit}) {
+function employeePhoneDisplay(employee, merchantCountry = "") {
+  const firstPhone = (...values) => values
+    .map((value) => String(value ?? "").trim())
+    .find((phone) => phone && !["—", "-", "n/a", "null", "undefined"].includes(phone.toLowerCase())) || "";
+  const phone = firstPhone(
+    employee.contactNo,
+    employee.contact_no,
+    employee.phone,
+    employee.phoneNumber,
+    employee.phone_number,
+    employee.contactNumber,
+  );
+  const country = employee.country || employee.address?.country || employee.businessAddress?.country || merchantCountry;
+  return formatPhoneDisplay(phone, country) || "—";
+}
+
+function MerchantEmployeeList({employees,merchantName,country,onAdd,onRefresh,onEdit}) {
   const [deleteTarget, setDeleteTarget] = useState(null);
   const [deleteBusy, setDeleteBusy] = useState(false);
   const [notice, setNotice] = useState("");
@@ -1515,15 +1447,7 @@ function MerchantEmployeeList({employees,merchantName,onAdd,onRefresh,onEdit}) {
     deleteLock.current = true;
     setDeleteBusy(true);
     try {
-      const fullName = String(deleteTarget.name || deleteTarget.employeeName || "").trim().split(/\s+/);
-      const firstName = String(deleteTarget.firstName || deleteTarget.first_name || fullName[0] || "").trim();
-      const lastName = String(deleteTarget.lastName || deleteTarget.last_name || fullName.slice(1).join(" ") || "").trim();
-      await updateEmployee(deleteTarget.employeeId || deleteTarget.employee_id || deleteTarget.id, {
-        firstName,
-        lastName,
-        email: String(deleteTarget.email || "").trim(),
-        status: "INACTIVE",
-      });
+      await updateEmployeeStatus(deleteTarget.employeeId || deleteTarget.employee_id || deleteTarget.id, "INACTIVE");
       setDeleteTarget(null);
       await onRefresh?.();
       setNoticeType("inactive");
@@ -1554,7 +1478,7 @@ function MerchantEmployeeList({employees,merchantName,onAdd,onRefresh,onEdit}) {
       return;
     }
     try {
-      await updateEmployee(employeeId, { firstName, lastName, email, status: "ACTIVE" });
+      await updateEmployeeStatus(employeeId, "ACTIVE");
       await onRefresh?.();
       setNoticeType("success");
       setNotice(`${employeeName(employee)} was activated.`);
@@ -1620,10 +1544,10 @@ function MerchantEmployeeList({employees,merchantName,onAdd,onRefresh,onEdit}) {
     <p>These are the employees connected to this merchant.</p>
   </div>
 
-  <button type="button" className="mel-primary" onClick={onAdd}>
+  <PrimaryButton className="mel-primary" onClick={onAdd}>
     <i className="bi bi-plus-lg" aria-hidden="true" />
     Add Employee
-  </button>
+  </PrimaryButton>
 </div>
 
 <FiltersBar
@@ -1668,7 +1592,7 @@ function MerchantEmployeeList({employees,merchantName,onAdd,onRefresh,onEdit}) {
 
         <td>{e.email || '—'}</td>
 
-        <td>{e.phone || e.phoneNumber || '—'}</td>
+        <td>{employeePhoneDisplay(e, country)}</td>
 
         <td>{e.loginPin || e.login_pin || e.employeeLoginPin || (e.pinSet ? 'Set' : '—')}</td>
 
@@ -1718,9 +1642,9 @@ function MerchantEmployeeList({employees,merchantName,onAdd,onRefresh,onEdit}) {
         view
           ? {
               icon: "bi-person",
+              image: getEmployeeImageUrl(view.profileImageUrl || view.profileImage || view.avatarUrl || view.image),
               title: employeeName(view),
               subtitle: roleNames(view).join(", ") || view.username || "Staff Member",
-              status: view.status || "Active",
               metricLabel: "ROLE / POSITION",
               metricValue: roleNames(view)[0] || "Staff",
             }
@@ -1814,7 +1738,7 @@ function MerchantEmployeeList({employees,merchantName,onAdd,onRefresh,onEdit}) {
   </div>;
 }
 
-function MerchantDeviceList({devices,storeName,onAdd,onEdit,onDelete,loading=false,error=''}) {
+function MerchantDeviceList({devices,storeName,onAdd,onEdit,onRestore,onDelete,loading=false,error=''}) {
   const [query, setQuery] = useState("");
 const [statusFilter, setStatusFilter] = useState("");
 const [page, setPage] = useState(1);
@@ -1884,9 +1808,9 @@ return (
       <p>These are the devices connected to this merchant.</p>
     </div>
 
-    <button className="mdl-primary" onClick={onAdd}>
+    <PrimaryButton className="mdl-primary" onClick={onAdd}>
       ＋ Add Device
-    </button>
+    </PrimaryButton>
   </header>
 
   {error && (
@@ -2012,7 +1936,9 @@ return (
                         }}
                         onEdit={() => onEdit?.(d)}
                         editLabel={'Edit ' + d.name}
-                        onDelete={() => onDelete?.(d)}
+                        onActivate={String(d.status || '').trim().toLowerCase() === 'inactive' ? () => onRestore?.(d) : undefined}
+                        activateLabel={'Restore ' + d.name}
+                        onDelete={String(d.status || '').trim().toLowerCase() === 'inactive' ? undefined : () => onDelete?.(d)}
                         deleteLabel={'Delete ' + d.name}
                       />
                     </td>
@@ -2054,7 +1980,6 @@ return (
           ? {
               icon: "bi-tablet",
               title: view.name,
-              status: view.status || "Active",
               metricLabel: "DEVICE TYPE",
               metricValue: view.type || "POS Terminal",
             }
@@ -2081,11 +2006,6 @@ return (
               {
                 label: "STATUS",
                 value: view.status || "Operational",
-                render: (val) => (
-                  <span className="bento-field-value status-text-success">
-                    {val || "Operational"}
-                  </span>
-                ),
               },
             ]
           : []

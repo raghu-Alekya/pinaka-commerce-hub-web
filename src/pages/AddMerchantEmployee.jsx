@@ -13,6 +13,7 @@ import "react-phone-input-2/lib/style.css";
 import {
   User,
   Camera,
+  BriefcaseBusiness,
   MapPin,
   Settings,
   Upload,
@@ -21,7 +22,8 @@ import {
 } from "lucide-react";
 
 import FilterDropdown from "../components/FilterDropdown";
-import { CalendarField } from "./Merchants";
+import { BackButton, PrimaryButton, SecondaryButton } from "../components/Buttons";
+import { CalendarField } from "../components/CustomDateRange";
 import "../styles/add-merchant-employee.css";
 import "../styles/merchant-form-shared.css";
 
@@ -48,6 +50,7 @@ export default function AddMerchantEmployee({ onSave }) {
       key={merchantId}
       merchantId={merchantId}
       initialMerchant={location.state?.merchant}
+      merchantName={location.state?.merchantName || location.state?.merchant?.businessDisplayName || location.state?.merchant?.business_display_name || location.state?.merchant?.businessName || location.state?.merchant?.name || ""}
       onSave={onSave}
       onBack={() =>
         navigate(
@@ -62,6 +65,7 @@ export default function AddMerchantEmployee({ onSave }) {
 export function MerchantEmployeeForm({
   merchantId,
   initialMerchant,
+  merchantName = "",
   onSave,
   onBack,
   embedded = false,
@@ -71,10 +75,10 @@ export function MerchantEmployeeForm({
   const contextError = merchantId
     ? ""
     : "Open Add Employee from a merchant details page.";
-  const [showPassword, setShowPassword] = useState(false);
 
   // Profile image preview
   const [profileImage, setProfileImage] = useState(null);
+  const [profileImageFile, setProfileImageFile] = useState(null);
 
   const [formData, setFormData] = useState({
     firstName: "",
@@ -102,6 +106,7 @@ export function MerchantEmployeeForm({
 
 
   const [errors, setErrors] = useState({});
+  const [showPassword, setShowPassword] = useState(false);
 
   const validateField = (name, value) => {
     const trimmed = typeof value === "string" ? value.trim() : value;
@@ -213,15 +218,9 @@ export function MerchantEmployeeForm({
 
       case "password":
         if (!trimmed) return "Temporary Password is required.";
-        if (trimmed.length < 8)
-          return "Password must be at least 8 characters.";
+        if (trimmed.length < 8) return "Password must be at least 8 characters.";
         if (trimmed.length > 64) return "Password cannot exceed 64 characters.";
-        if (
-          !/[A-Z]/.test(trimmed) ||
-          !/[a-z]/.test(trimmed) ||
-          !/\d/.test(trimmed) ||
-          !/[^A-Za-z0-9]/.test(trimmed)
-        ) {
+        if (!/[A-Z]/.test(trimmed) || !/[a-z]/.test(trimmed) || !/\d/.test(trimmed) || !/[^A-Za-z0-9]/.test(trimmed)) {
           return "Password must contain uppercase, lowercase, number and special character.";
         }
         return "";
@@ -339,6 +338,7 @@ export function MerchantEmployeeForm({
     const imageUrl = URL.createObjectURL(file);
 
     setProfileImage(imageUrl);
+    setProfileImageFile(file);
   };
 
   /* =========================================================
@@ -385,6 +385,7 @@ export function MerchantEmployeeForm({
         merchant: merchantId,
         merchantId,
         profileImage,
+        profileImageFile,
       });
       onBack();
     } catch (error) {
@@ -419,14 +420,12 @@ export function MerchantEmployeeForm({
           <h1>Add Employee</h1>
         </div>
         {!embedded && (
-          <button
-            type="button"
-            className="add-employee-back-button"
+          <BackButton
             disabled={saving}
             onClick={handleBack}
           >
-            <i className="bi bi-arrow-left" aria-hidden="true" /> Back to Employees
-          </button>
+            Back to Employees
+          </BackButton>
         )}
       </div>
 
@@ -463,6 +462,7 @@ export function MerchantEmployeeForm({
                 <CardHeader
                   icon={<User size={21} />}
                   title="Personal Information"
+                  theme="blue"
                   description="Enter the basic details of the employee."
                 />
 
@@ -545,16 +545,17 @@ export function MerchantEmployeeForm({
                       Date of Birth
                     </label>
 
-                    <div className="input-with-icon">
-                      <input
-                        type="date"
-                        name="dob"
-                        value={formData.dob}
-                        onChange={handleChange}
-                        className={errors.dob ? "field-invalid" : ""}
-                      />
-
-                    </div>
+                    <CalendarField
+                      label="Date of Birth"
+                      value={formData.dob}
+                      max={latestEligibleEmployeeDob()}
+                      showLabel={false}
+                      yearMonthSelect
+                      onChange={(dob) => {
+                        setFormData((current) => ({ ...current, dob }));
+                        setErrors((current) => ({ ...current, dob: "" }));
+                      }}
+                    />
                     {errors.dob && (
                       <span className="field-error">{errors.dob}</span>
                     )}
@@ -586,6 +587,7 @@ export function MerchantEmployeeForm({
                 <CardHeader
                   icon={<MapPin size={21} />}
                   title="Address"
+                  theme="amber"
                   description="Enter the employee's address details."
                 />
 
@@ -634,6 +636,7 @@ export function MerchantEmployeeForm({
                 <CardHeader
                   icon={<Camera size={21} />}
                   title="Profile Photo"
+                  theme="purple"
                   description="Upload a profile photo for the employee."
                 />
 
@@ -684,10 +687,11 @@ export function MerchantEmployeeForm({
                 ACCOUNT SETTINGS
             ================================================= */}
 
-              <section className="employee-card">
+              <section className="employee-card employee-account-card">
                 <CardHeader
                   icon={<Settings size={21} />}
                   title="Account Settings"
+                  theme="purple"
                   description="Set login and access details."
                 />
 
@@ -702,13 +706,10 @@ export function MerchantEmployeeForm({
                     error={errors.username}
                   />
 
-                  {/* PASSWORD */}
-
                   <div className="employee-field">
                     <label>
                       Temporary Password <span className="text-red-500">*</span>
                     </label>
-
                     <div className="password-input">
                       <input
                         type={showPassword ? "text" : "password"}
@@ -719,22 +720,13 @@ export function MerchantEmployeeForm({
                         autoComplete="new-password"
                         className={errors.password ? "field-invalid" : ""}
                       />
-
-                      <button
-                        type="button"
-                        onClick={() => setShowPassword(!showPassword)}
-                      >
-                        {showPassword ? (
-                          <EyeOff size={17} />
-                        ) : (
-                          <Eye size={17} />
-                        )}
+                      <button type="button" onClick={() => setShowPassword((visible) => !visible)} aria-label={showPassword ? "Hide temporary password" : "Show temporary password"}>
+                        {showPassword ? <EyeOff size={17} /> : <Eye size={17} />}
                       </button>
                     </div>
-                    {errors.password && (
-                      <span className="field-error">{errors.password}</span>
-                    )}
+                    {errors.password && <span className="field-error">{errors.password}</span>}
                   </div>
+
                   <div className="employee-login-pin-field">
                     <label htmlFor="merchant-create-employee-login-pin">Employee Login PIN</label>
                     <input
@@ -757,6 +749,42 @@ export function MerchantEmployeeForm({
                   </div>
                 </div>
               </section>
+
+              <section className="employee-card work-information-card">
+                <CardHeader
+                  icon={<BriefcaseBusiness size={21} />}
+                  title="Work Information"
+                  theme="teal"
+                  description="Assign roles to one or more stores under the selected merchant."
+                />
+
+                <div className="employee-form-grid two-columns merchant-work-information-fields">
+                  <div className="employee-field">
+                    <label>Merchant <span className="text-red-500">*</span></label>
+                    <input
+                      className="employee-text-input"
+                      value={merchantName || initialMerchant?.businessDisplayName || initialMerchant?.business_display_name || initialMerchant?.businessName || initialMerchant?.name || ""}
+                      readOnly
+                      aria-readonly="true"
+                      aria-label="Merchant"
+                    />
+                  </div>
+
+                  <div className="employee-field">
+                    <label htmlFor="merchant-create-employee-code">Employee Code</label>
+                    <input
+                      id="merchant-create-employee-code"
+                      name="employeeCode"
+                      type="text"
+                      value=""
+                      placeholder="Auto Generated"
+                      readOnly
+                      aria-describedby="merchant-create-employee-code-help"
+                    />
+                    <small id="merchant-create-employee-code-help" className="employee-code-help">Generated automatically when saved.</small>
+                  </div>
+                </div>
+              </section>
             </div>
           </div>
 
@@ -765,17 +793,13 @@ export function MerchantEmployeeForm({
         ===================================================== */}
 
           <div className="employee-form-actions">
-            <button
-              type="button"
-              className="cancel-employee-btn"
-              onClick={handleBack}
-            >
+            <SecondaryButton onClick={handleBack}>
               Cancel
-            </button>
+            </SecondaryButton>
 
-            <button type="submit" className="save-employee-btn">
+            <PrimaryButton type="submit">
               Save Employee
-            </button>
+            </PrimaryButton>
           </div>
         </fieldset>
       </form>
@@ -783,10 +807,10 @@ export function MerchantEmployeeForm({
   );
 }
 
-function CardHeader({ icon, title, description }) {
+function CardHeader({ icon, title, description, theme }) {
   return (
-    <div className="pch-form-card-header">
-      <div className="pch-form-card-icon">{icon}</div>
+    <div className={`employee-card-header employee-card-header-${theme}`}>
+      <div className="employee-card-icon">{icon}</div>
 
       <div>
         <h2>{title}</h2>

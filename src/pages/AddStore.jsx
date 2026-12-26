@@ -2,8 +2,10 @@ import { buildStoreSetupPayload, toSnakeCaseApiPayload } from "../api/storeDetai
 import { uploadStoreMedia } from "../api/media";
 import { allocateId } from "../api/ids";
 import { useLocationOptions } from "../data/useLocationOptions";
-import { validatePhoneForCountry } from "../utils/phoneValidation";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { phoneDigitLimitForCountry, validatePhoneForCountry } from "../utils/phoneValidation";
+import { formatPhoneDisplay } from "../utils/formatPhoneDisplay";
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
 import PhoneInputModule from "react-phone-input-2";
 import "react-phone-input-2/lib/style.css";
@@ -33,17 +35,75 @@ import {
 import FilterDropdown from "../components/FilterDropdown";
 import FiltersBar from "../components/FiltersBar";
 import Pagination from "../components/Pagination";
+import { PrimaryButton, SecondaryButton } from "../components/Buttons";
 import StatusBadge from "../components/StatusBadge";
 import { api, ApiError, pendingStoreRead } from "../api/http";
 import { endpoints } from "../api/endpoints";
 import { normalizeStore, storeListFromResponse } from "../api/stores";
 import {
-  getActiveSubscriptions,
   extractActiveSubscription,
 } from "../api/subscriptions_stores";
+import { listSubscriptions } from "../api/subscriptions";
 import "../styles/add-store.css";
 
 const PhoneInput = PhoneInputModule.default || PhoneInputModule;
+
+function subscriptionRowsForMerchant(response, merchantId) {
+  const rows = Array.isArray(response)
+    ? response
+    : response?.subscriptions || response?.data?.subscriptions || response?.data?.data?.subscriptions ||
+      (Array.isArray(response?.data) ? response.data : null);
+  if (!Array.isArray(rows)) return null;
+  const target = String(merchantId || "").trim().toLowerCase();
+  return rows.filter((item) => [
+    item.merchant_uuid, item.merchantUuid, item.merchantId, item.merchant_id,
+    item.merchant?.id, item.merchant?.uuid, item.merchant?.merchantId, item.merchant?.merchant_id,
+  ].some((value) => String(value || "").trim().toLowerCase() === target));
+}
+
+function configuredStoreLimit(subscription) {
+  if (!subscription || typeof subscription !== "object") return NaN;
+  const plans = [
+    subscription.planDetails,
+    subscription.plan_details,
+    subscription.plan,
+    subscription.subscriptionPlan,
+    subscription.subscription_plan,
+    subscription.subscriptionPlanDetails,
+    subscription.subscription_plan_details,
+  ].filter((value) => value && typeof value === "object");
+  const values = [
+    subscription.maxStoresAllowed,
+    subscription.max_stores_allowed,
+    subscription.storeLimit,
+    subscription.store_limit,
+    subscription.maxStores,
+    subscription.max_stores,
+    subscription.locationLimit,
+    subscription.location_limit,
+    subscription.licensedStoreCount,
+    subscription.licensed_store_count,
+    ...plans.flatMap((plan) => [
+      plan.maxStoresAllowed,
+      plan.max_stores_allowed,
+      plan.storeLimit,
+      plan.store_limit,
+      plan.maxStores,
+      plan.max_stores,
+      plan.storesLimit,
+      plan.stores_limit,
+      plan.includedStores,
+      plan.included_stores,
+    ]),
+    subscription.includedStores,
+    subscription.included_stores,
+    subscription.storesLimit,
+    subscription.stores_limit,
+  ];
+  return values
+    .map((value) => value === null || value === "" || value === undefined ? NaN : Number(value))
+    .find((value) => Number.isFinite(value) && value > 0) ?? NaN;
+}
 
 const DAYS = [
   "Monday",
@@ -56,6 +116,7 @@ const DAYS = [
 ];
 const COUNTRIES = {
   India: { currency: "INR", zones: ["Asia/Kolkata"] },
+  China: { currency: "CNY", zones: ["Asia/Shanghai"] },
   "United States": {
     currency: "USD",
     zones: [
@@ -85,6 +146,11 @@ const COUNTRIES = {
       "Australia/Perth",
     ],
   },
+};
+const PRIMARY_PHONE_COUNTRIES = {
+  "1": "United States",
+  "44": "United Kingdom",
+  "61": "Australia",
 };
 const TIME_ZONE_OPTIONS = (() => {
   let supported = [];
@@ -345,17 +411,35 @@ const unwrapMerchant = (result) => {
   };
   const sub =
     result?.subscription || raw.subscription || owner.subscription || {};
-  const plan = sub.plan && typeof sub.plan === "object" ? sub.plan : {};
+  const plan = [
+    sub.planDetails,
+    sub.plan_details,
+    sub.plan,
+    sub.subscriptionPlan,
+    sub.subscription_plan,
+    sub.subscriptionPlanDetails,
+    sub.subscription_plan_details,
+  ].find((candidate) => candidate && typeof candidate === "object") || {};
   const storeType =
     owner.storeType ??
     raw.storeType ??
+    sub.applicableStoreType ??
+    sub.applicable_store_type ??
+    plan.applicableStoreType ??
+    plan.applicable_store_type ??
+    plan.storeType ??
+    plan.store_type ??
     raw.data?.storeType ??
     result?.storeType;
   const typeName = [
     owner.storeTypeName,
     sub.storeTypeName,
+    sub.store_type_name,
     plan.storeTypeName,
-    plan.storeType?.name,
+    plan.store_type_name,
+    typeof plan.storeType === "object" ? plan.storeType?.name || plan.storeType?.storeTypeName : plan.storeType,
+    typeof plan.store_type === "object" ? plan.store_type?.name || plan.store_type?.store_type_name : plan.store_type,
+    typeof plan.applicableStoreType === "object" ? plan.applicableStoreType?.name || plan.applicableStoreType?.storeTypeName : plan.applicableStoreType,
     sub.storeType?.name,
     sub.storeType?.storeTypeName,
     typeof sub.storeType === "string" ? sub.storeType : "",
@@ -373,8 +457,15 @@ const unwrapMerchant = (result) => {
       storeType?.storeTypeId,
       sub.storeTypeId,
       sub.storeType?.id,
+      sub.store_type_id,
+      storeType?.store_type_id,
+      storeType?.storeTypeId,
       plan.storeTypeId,
       plan.store_type_id,
+      plan.storeType?.id,
+      plan.store_type?.id,
+      plan.applicableStoreType?.id,
+      plan.applicable_store_type?.id,
       draft?.merchant?.storeTypeId,
     ].find(Boolean) || ""),
     typeName,
@@ -661,6 +752,236 @@ const SelectField = ({
   </label>
 );
 
+const SCHEDULE_HOURS = ["01", "02", "03", "04", "05", "06", "07", "08", "09", "10", "11", "12"];
+const SCHEDULE_MINUTES = Array.from({ length: 60 }, (_, idx) => String(idx).padStart(2, "0"));
+const SCHEDULE_PERIODS = ["AM", "PM"];
+
+function parseScheduleTime(value) {
+  const match = String(value || "").trim().match(/^([01]\d|2[0-3]):([0-5]\d)$/);
+  if (!match) return null;
+  const h24 = Number(match[1]);
+  return {
+    hour: String(h24 % 12 || 12).padStart(2, "0"),
+    minute: match[2],
+    period: h24 >= 12 ? "PM" : "AM",
+  };
+}
+
+function formatScheduleTime(value) {
+  const parts = parseScheduleTime(value);
+  return parts ? `${parts.hour}:${parts.minute} ${parts.period}` : "--:-- --";
+}
+
+function buildScheduleTime({ hour, minute, period }) {
+  const hour24 = (Number(hour) % 12) + (period === "PM" ? 12 : 0);
+  return `${String(hour24).padStart(2, "0")}:${minute}`;
+}
+
+function ScheduleTimePicker({ value, disabled, onChange, ariaLabel, ariaInvalid }) {
+  const menuId = useId();
+  const triggerRef = useRef(null);
+  const menuRef = useRef(null);
+  const hourColRef = useRef(null);
+  const minuteColRef = useRef(null);
+  const [open, setOpen] = useState(false);
+  const [position, setPosition] = useState(null);
+  const parts = parseScheduleTime(value);
+  const partsRef = useRef(parts);
+  partsRef.current = parts;
+
+  useEffect(() => {
+    if (disabled) setOpen(false);
+  }, [disabled]);
+
+  useLayoutEffect(() => {
+    if (!open) return;
+    const place = () => {
+      const trigger = triggerRef.current;
+      const menu = menuRef.current;
+      if (!trigger || !menu) return;
+      const rect = trigger.getBoundingClientRect();
+      const width = Math.min(Math.max(rect.width, 196), Math.max(160, window.innerWidth - 16));
+      menu.style.width = `${width}px`;
+      const menuHeight = menu.offsetHeight || 268;
+      const below = Math.max(0, window.innerHeight - rect.bottom - 12);
+      const above = Math.max(0, rect.top - 12);
+      const upwards = below < menuHeight && above > below;
+      const maxLeft = Math.max(8, window.innerWidth - width - 8);
+      const left = Math.max(8, Math.min(rect.left, maxLeft));
+      setPosition(
+        upwards
+          ? { width, left, top: "auto", bottom: window.innerHeight - rect.top + 4 }
+          : { width, left, top: rect.bottom + 4, bottom: "auto" },
+      );
+    };
+    place();
+    const onScroll = (event) => {
+      if (!menuRef.current?.contains(event.target)) place();
+    };
+    window.addEventListener("resize", place);
+    window.addEventListener("scroll", onScroll, true);
+    return () => {
+      window.removeEventListener("resize", place);
+      window.removeEventListener("scroll", onScroll, true);
+    };
+  }, [open]);
+
+  useEffect(() => {
+    if (!open) return;
+    const scrollColumn = (col) => {
+      const selected = col?.querySelector('[aria-selected="true"]');
+      if (col && selected) {
+        col.scrollTop = Math.max(0, selected.offsetTop - (col.clientHeight - selected.offsetHeight) / 2);
+      }
+    };
+    const raf = requestAnimationFrame(() => {
+      scrollColumn(hourColRef.current);
+      scrollColumn(minuteColRef.current);
+    });
+    const onPointerOrFocus = (event) => {
+      if (!triggerRef.current?.contains(event.target) && !menuRef.current?.contains(event.target)) {
+        setOpen(false);
+        setPosition(null);
+      }
+    };
+    const onKeyDown = (event) => {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        setOpen(false);
+        setPosition(null);
+        triggerRef.current?.focus();
+      }
+    };
+    document.addEventListener("pointerdown", onPointerOrFocus);
+    document.addEventListener("focusin", onPointerOrFocus);
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      cancelAnimationFrame(raf);
+      document.removeEventListener("pointerdown", onPointerOrFocus);
+      document.removeEventListener("focusin", onPointerOrFocus);
+      document.removeEventListener("keydown", onKeyDown);
+    };
+  }, [open]);
+
+  const close = (restore = true) => {
+    setOpen(false);
+    setPosition(null);
+    if (restore) triggerRef.current?.focus();
+  };
+
+  const selectPart = (patch) => {
+    const base = partsRef.current || { hour: "09", minute: "00", period: "AM" };
+    const next = { ...base, ...patch };
+    partsRef.current = next;
+    onChange(buildScheduleTime(next));
+  };
+
+  return (
+    <>
+      <button
+        type="button"
+        ref={triggerRef}
+        className={`sf-time-trigger${parts ? "" : " is-placeholder"}`}
+        disabled={disabled}
+        aria-label={ariaLabel}
+        aria-invalid={ariaInvalid || undefined}
+        aria-haspopup="dialog"
+        aria-expanded={open}
+        aria-controls={open ? menuId : undefined}
+        onClick={() => {
+          if (open) close(false);
+          else setOpen(true);
+        }}
+      >
+        <span>{formatScheduleTime(value)}</span>
+        <i className="bi bi-clock" aria-hidden="true" />
+      </button>
+      {open && createPortal(
+        <div
+          ref={menuRef}
+          id={menuId}
+          role="dialog"
+          aria-label={ariaLabel}
+          className="pch-filter-menu sf-time-menu"
+          style={position || { visibility: "hidden" }}
+        >
+          <div className="sf-time-grid-head" aria-hidden="true">
+            <span>Hour</span>
+            <span>Min</span>
+            <span>AM/PM</span>
+          </div>
+          <div className="sf-time-grid">
+            <div ref={hourColRef} className="sf-time-col" role="listbox" aria-label={`${ariaLabel} hour`}>
+              {SCHEDULE_HOURS.map((h) => (
+                <button
+                  key={h}
+                  type="button"
+                  role="option"
+                  aria-selected={parts?.hour === h}
+                  className="sf-time-option"
+                  onClick={() => selectPart({ hour: h })}
+                >
+                  {h}
+                </button>
+              ))}
+            </div>
+            <div ref={minuteColRef} className="sf-time-col" role="listbox" aria-label={`${ariaLabel} minute`}>
+              {SCHEDULE_MINUTES.map((m) => (
+                <button
+                  key={m}
+                  type="button"
+                  role="option"
+                  aria-selected={parts?.minute === m}
+                  className="sf-time-option"
+                  onClick={() => selectPart({ minute: m })}
+                >
+                  {m}
+                </button>
+              ))}
+            </div>
+            <div className="sf-time-col sf-time-col-period" role="listbox" aria-label={`${ariaLabel} period`}>
+              {SCHEDULE_PERIODS.map((p) => (
+                <button
+                  key={p}
+                  type="button"
+                  role="option"
+                  aria-selected={parts?.period === p}
+                  className="sf-time-option"
+                  onClick={() => selectPart({ period: p })}
+                >
+                  {p}
+                </button>
+              ))}
+            </div>
+          </div>
+          <div className="sf-time-footer">
+            <button
+              type="button"
+              className="sf-time-footer-btn"
+              disabled={!value}
+              onClick={() => {
+                partsRef.current = null;
+                onChange("");
+                close(true);
+              }}
+            >
+              Clear
+            </button>
+            <button
+              type="button"
+              className="sf-time-footer-btn is-primary"
+              onClick={() => close(true)}
+            >
+              Done
+            </button>
+          </div>
+        </div>,
+        document.body,
+      )}
+    </>
+  );
+}
+
 const Panel = ({ title, subtitle, action, children, className = "" }) => (
   <section className={`sf-panel ${className}`}>
     {(title || action) && (
@@ -732,6 +1053,46 @@ export default function AddStore({ embeddedStep = null, readOnly = false, onEdit
   const editing = Boolean(storeId);
   const [store, setStore] = useState(() => blankStore(ownMerchantId || routeMerchantId || ""));
   const locationOptions = useLocationOptions(store);
+  const autoSyncedPhoneCountryRef = useRef("");
+  useEffect(() => {
+    const phone = String(store.phone || "").trim();
+    if (!phone.startsWith("+") || !locationOptions.locationRecords.length) return;
+
+    const digits = phone.replace(/\D/g, "");
+    const candidates = locationOptions.locationRecords
+      .map((country) => ({
+        country,
+        dialCode: String(country.phoneCode || country.phone_code || "").replace(/\D/g, ""),
+      }))
+      .filter(({ dialCode }) => dialCode && digits.startsWith(dialCode))
+      .sort((left, right) => right.dialCode.length - left.dialCode.length);
+    const longestCode = candidates[0]?.dialCode;
+    const matchingCountries = candidates.filter(({ dialCode }) => dialCode === longestCode);
+    const matchedCountry = matchingCountries.length === 1
+      ? matchingCountries[0].country
+      : matchingCountries.find(({ country }) =>
+          String(country.name || "").toLowerCase() === String(store.country || "").toLowerCase(),
+        )?.country || matchingCountries.find(({ country }) =>
+          country.name === PRIMARY_PHONE_COUNTRIES[longestCode],
+        )?.country;
+    if (!matchedCountry) return;
+    const countryKey = String(matchedCountry.iso2 || matchedCountry.name || "").toLowerCase();
+    const countryChanged = String(store.country || "").toLowerCase() !== String(matchedCountry.name || "").toLowerCase();
+    const applyCountryDefaults = autoSyncedPhoneCountryRef.current !== countryKey;
+    if (!countryChanged && !applyCountryDefaults) return;
+
+    if (countryChanged) clearStoreValidation();
+    autoSyncedPhoneCountryRef.current = countryKey;
+    setStore((current) => {
+      if (current.phone !== store.phone) return current;
+      const settings = applyCountryDefaults ? COUNTRIES[matchedCountry.name] : null;
+      return {
+        ...current,
+        country: matchedCountry.name,
+        ...(settings ? { currency: settings.currency, timezone: settings.zones[0] } : {}),
+      };
+    });
+  }, [store.phone, store.country, store.state, store.city, locationOptions.locationRecords]);
   const [merchants, setMerchants] = useState([]);
   const [merchantInfo, setMerchantInfo] = useState(null);
   const [subscription, setSubscription] = useState(null);
@@ -740,6 +1101,9 @@ export default function AddStore({ embeddedStep = null, readOnly = false, onEdit
   const embeddedAccess = embeddedStep !== null;
 
   const roleResponses = useRef(new Map());
+  const loadedStoreTypeCatalog = useRef("");
+  const requestedFormPlanCatalog = useRef("");
+  const requestedActiveSubscription = useRef("");
   const [merchantStores, setMerchantStores] = useState([]);
   const activeMerchantStoreCount = merchantStores.filter(
     (item) => item.status === "ACTIVE" && !item.isDeleted && !item.is_deleted,
@@ -792,7 +1156,11 @@ export default function AddStore({ embeddedStep = null, readOnly = false, onEdit
   const [step, setStep] = useState(embeddedStep ?? 0);
   const needsEmployees = step >= 4;
   const needsRoles = step >= 3;
+  const rolesReadOnly = embeddedStep === 3 && readOnly;
   const needsFeatures = step >= 2;
+  // The embedded Users panel needs employee and role assignment data, but it
+  // does not display the feature catalog or role permission matrix.
+  const needsFeatureEntitlements = needsFeatures && !needsEmployees;
   const [loading, setLoading] = useState(true);
   const [mastersLoading, setMastersLoading] = useState(true);
   const [featuresLoading, setFeaturesLoading] = useState(false);
@@ -897,16 +1265,42 @@ export default function AddStore({ embeddedStep = null, readOnly = false, onEdit
       setStore((current) => current.merchantId ? blankStore() : current);
     }
   }, [routeMerchantId, storeId, scopedToMerchant]);
+  const plan =
+    subscription?.planDetails && typeof subscription.planDetails === "object"
+      ? subscription.planDetails
+      : subscription?.plan_details && typeof subscription.plan_details === "object"
+        ? subscription.plan_details
+        : subscription?.plan && typeof subscription.plan === "object"
+          ? subscription.plan
+          : merchantInfo?.plan || null;
+  const subscriptionStoreTypeRefs = [
+    ...planStoreTypeRefs(subscription),
+    ...planStoreTypeRefs(plan),
+  ];
+  const merchantStoreTypeRefs = [merchantInfo?.typeId, merchantInfo?.typeName]
+    .filter(Boolean)
+    .map((value) => String(value).trim().toLowerCase());
+  const allowedPlanStoreTypeRefs = subscriptionStoreTypeRefs.length
+    ? subscriptionStoreTypeRefs
+    : merchantStoreTypeRefs;
+  const storeTypeOptions = storeTypes.filter((item) => {
+    if (!allowedPlanStoreTypeRefs.length) return false;
+    const identities = [item.id, item._id, item.storeTypeId, item.store_type_id, item.code,
+      item.storeTypeCode, item.store_type_code, item.storeTypeName, item.store_type_name, item.name]
+      .filter(Boolean)
+      .map((value) => String(value).trim().toLowerCase());
+    return allowedPlanStoreTypeRefs.some((value) => identities.includes(value));
+  });
   const activeStoreTypeId =
     store.storeTypeId ||
     (!editing ? merchantInfo?.typeId : "") ||
     (!editing ? subscription?.storeTypeId : "") ||
     "";
   const selectedType =
-    storeTypes.find((item) => [item.id, item._id, item.storeTypeId, item.store_type_id, item.code, item.storeTypeCode, item.storeTypeName, item.name]
+    storeTypeOptions.find((item) => [item.id, item._id, item.storeTypeId, item.store_type_id, item.code, item.storeTypeCode, item.storeTypeName, item.name]
       .filter(Boolean)
       .some((value) => String(value).trim().toLowerCase() === String(activeStoreTypeId).trim().toLowerCase())) ||
-    storeTypes.find(
+    storeTypeOptions.find(
       (item) => [item.name, item.storeTypeName, item.code, item.storeTypeCode]
         .filter(Boolean)
         .some((value) => String(value).trim().toLowerCase() === String(store.type).trim().toLowerCase()),
@@ -923,29 +1317,12 @@ export default function AddStore({ embeddedStep = null, readOnly = false, onEdit
     });
     setSubscription(matchingSubscription);
   }, [editing, activeSubscriptions, activeStoreTypeId, typeName]);
-  const plan =
-    subscription?.planDetails && typeof subscription.planDetails === "object"
-      ? subscription.planDetails
-      : subscription?.plan_details && typeof subscription.plan_details === "object"
-        ? subscription.plan_details
-        : subscription?.plan && typeof subscription.plan === "object"
-          ? subscription.plan
-          : null;
   const planPrice =
     subscription?.price ??
     subscription?.agreementPrice ??
     plan?.price ??
     plan?.amount;
-  const storeLimit = Number(
-    subscription?.maxStoresAllowed ??
-      subscription?.licensedStoreCount ??
-      subscription?.storeLimit ??
-      subscription?.maxStores ??
-      subscription?.locationLimit ??
-      plan?.includedStores ??
-      plan?.included_stores ??
-      NaN,
-  );
+  const storeLimit = configuredStoreLimit(subscription);
 
   const matchedPlan = useMemo(() => {
     const targets = [subscription?.planId, subscription?.plan_id, subscription?.planCode,
@@ -1012,7 +1389,8 @@ export default function AddStore({ embeddedStep = null, readOnly = false, onEdit
       plan?.entitlements ??
       subscription?.included_features ??
       subscription?.includedFeatures ??
-      subscription?.entitlements);
+      subscription?.entitlements) ??
+    (embeddedStep !== null && readOnly ? typeFeatures : undefined);
 
   const includedFeatures = useMemo(() => {
     const raw = listFrom(planFeatureList);
@@ -1132,7 +1510,13 @@ export default function AddStore({ embeddedStep = null, readOnly = false, onEdit
         roleId === role.id || keys.includes(String(roleId).toLowerCase()),
     );
   };
-  const roleName = (id) => roleById[id]?.name || id;
+  const roleName = (id) => {
+    const roleKey = String(id || "").trim().toLowerCase();
+    const definition = roleById[id] || roleDefinitions.find((role) =>
+      roleTemplateKeys(role).includes(roleKey),
+    );
+    return definition?.name || id;
+  };
   const entitled = (name) => {
     const target = String(name || "")
       .trim()
@@ -1255,6 +1639,21 @@ export default function AddStore({ embeddedStep = null, readOnly = false, onEdit
     storeTypeRoleIds.size === 0 ||
     roleTemplateKeys(role).some((key) => storeTypeRoleIds.has(key));
   const selectableRoleDefinitions = roleDefinitions.filter(roleAvailableForStoreType);
+  // The store role endpoint can contain templates that are no longer enabled
+  // for this merchant. Only expose roles present in the merchant's selected
+  // role catalog in the employee assignment dropdown.
+  const employeeRoleOptions = needsEmployees
+    ? roles.map((roleId) => {
+        const key = String(roleId).trim().toLowerCase();
+        const definition = roleDefinitions.find((role) =>
+          role.id === roleId || roleTemplateKeys(role).includes(key),
+        );
+        return { id: roleId, name: definition?.name || roleName(roleId) };
+      })
+    : roles.filter((roleId) => {
+        const key = String(roleId).trim().toLowerCase();
+        return selectableRoleDefinitions.some((role) => roleTemplateKeys(role).includes(key));
+      });
   const activeEmployees = employees.filter(
     (employee) =>
       String(employee.status || "").toUpperCase() === "ACTIVE" ||
@@ -1312,10 +1711,9 @@ export default function AddStore({ embeddedStep = null, readOnly = false, onEdit
       setMastersLoading(true);
       setLoadError("");
       try {
-        const [result, featuresResult, plansResult] = await Promise.all([
+        const [result, featuresResult] = await Promise.all([
           editing || embeddedStep !== null ? Promise.resolve([]) : pendingStoreRead("store-setup-merchants", () => listMerchants()).catch(() => []),
           editing || embeddedAccess || scopedToMerchant ? Promise.resolve([]) : pendingStoreRead("store-setup-features", () => listFeatures()).catch(() => []),
-          embeddedAccess || scopedToMerchant ? Promise.resolve([]) : pendingStoreRead("store-setup-plans", () => listPlans()).catch(() => []),
         ]);
         if (!cancelled) {
           setMerchants(
@@ -1332,7 +1730,6 @@ export default function AddStore({ embeddedStep = null, readOnly = false, onEdit
                 )
               : [],
           );
-          setMasterPlans(Array.isArray(plansResult) ? plansResult : []);
         }
         if (storeId) {
           const response = existingStore || await pendingStoreRead(`store:${storeId}`, () => api.get(endpoints.store(encodeURIComponent(storeId))));
@@ -1428,16 +1825,49 @@ export default function AddStore({ embeddedStep = null, readOnly = false, onEdit
   }, [routeMerchantId, storeId, reload, scopedToMerchant]);
 
   useEffect(() => {
+    if (step < 1 || embeddedAccess || scopedToMerchant) return;
+    const requestKey = `${merchantId || "global"}:${reload}`;
+    if (requestedFormPlanCatalog.current === requestKey) return;
+    requestedFormPlanCatalog.current = requestKey;
+    let active = true;
+    pendingStoreRead("store-setup-plans", () => listPlans())
+      .then((rows) => {
+        if (active) setMasterPlans(Array.isArray(rows) ? rows : []);
+      })
+      .catch(() => {
+        if (active) setMasterPlans([]);
+      });
+    return () => { active = false; };
+  }, [step, embeddedAccess, scopedToMerchant, merchantId, reload]);
+
+  useEffect(() => {
     let cancelled = false;
     if (embeddedAccess && (loading || merchantLoading || activeStoreTypeId)) {
       setStoreTypesLoading(false);
       return;
     }
+    const catalogKey = `global:${reload}`;
+    if (loadedStoreTypeCatalog.current === catalogKey) return;
     setStoreTypesLoading(true);
 
     async function loadStoreTypes() {
       try {
         if (scopedToMerchant) {
+          const merchantRes = await storeTypesApi.getForMerchant(merchantId).catch(() => null);
+          const merchantTypes = (
+            merchantRes?.storeTypes ||
+            merchantRes?.data?.storeTypes ||
+            merchantRes?.data?.items ||
+            merchantRes?.data ||
+            (Array.isArray(merchantRes) ? merchantRes : [])
+          ).filter((item) => String(item.status || "ACTIVE").toUpperCase() !== "INACTIVE");
+          if (merchantTypes.length) {
+            if (!cancelled) {
+              setStoreTypes(merchantTypes);
+              loadedStoreTypeCatalog.current = catalogKey;
+            }
+            return;
+          }
           const typeId = merchantInfo?.typeId || store.storeTypeId;
           const typeName = merchantInfo?.typeName ||
             (!/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(String(store.type)) ? store.type : "") ||
@@ -1457,6 +1887,14 @@ export default function AddStore({ embeddedStep = null, readOnly = false, onEdit
             String(item.status || "ACTIVE").toUpperCase() !== "INACTIVE",
         );
 
+        if (masterTypes.length) {
+          if (!cancelled) {
+            setStoreTypes(masterTypes);
+            loadedStoreTypeCatalog.current = catalogKey;
+          }
+          return;
+        }
+
         if (merchantId) {
           try {
             const merchantRes = await pendingStoreRead(`merchant-store-types:${merchantId}`, () => storeTypesApi.getForMerchant(merchantId));
@@ -1469,18 +1907,19 @@ export default function AddStore({ embeddedStep = null, readOnly = false, onEdit
               (item) =>
                 String(item.status || "ACTIVE").toUpperCase() !== "INACTIVE",
             );
-            if (!cancelled)
-              // The Add Store selector should offer every active store type.
-              // The merchant-scoped endpoint can be narrower (for example,
-              // returning only one assigned type), so use it only if the
-              // global active list is unavailable.
-              setStoreTypes(masterTypes.length ? masterTypes : merchantTypes);
+            if (!cancelled) {
+              setStoreTypes(merchantTypes);
+              loadedStoreTypeCatalog.current = catalogKey;
+            }
             return;
           } catch {
             // Fall back to the master store-type list for platform admins.
           }
         }
-        if (!cancelled) setStoreTypes(masterTypes);
+        if (!cancelled) {
+          setStoreTypes(masterTypes);
+          loadedStoreTypeCatalog.current = catalogKey;
+        }
       } catch (err) {
         if (!cancelled) {
           setStoreTypes([]);
@@ -1498,14 +1937,14 @@ export default function AddStore({ embeddedStep = null, readOnly = false, onEdit
   }, [merchantId, merchantInfo?.typeId, merchantInfo?.typeName, store.storeTypeId, store.type, reload, featuresOnly, scopedToMerchant, embeddedAccess && loading, embeddedAccess && merchantLoading, embeddedAccess && activeStoreTypeId]);
 
   useEffect(() => {
-    if (!storeTypes.length) return;
+    if (!storeTypeOptions.length) return;
     const wantedId = String(store.storeTypeId || "").trim().toLowerCase();
     const wantedName = String(store.type || "").trim().toLowerCase();
     if (!wantedId && !wantedName) return;
     const identities = (item) => [item.id, item.storeTypeId, item.store_type_id, item._id, item.code, item.storeTypeCode, item.store_type_code, item.name, item.storeTypeName]
       .filter(Boolean).map((value) => String(value).trim().toLowerCase());
-    const match = (wantedId && storeTypes.find((item) => identities(item).slice(0, 6).includes(wantedId))) ||
-      (wantedName && storeTypes.find((item) => identities(item).includes(wantedName)));
+    const match = (wantedId && storeTypeOptions.find((item) => identities(item).slice(0, 6).includes(wantedId))) ||
+      (wantedName && storeTypeOptions.find((item) => identities(item).includes(wantedName)));
     if (!match) return;
     const value = String(
       match.id ?? match.storeTypeId ?? match.code ?? match.name,
@@ -1516,7 +1955,7 @@ export default function AddStore({ embeddedStep = null, readOnly = false, onEdit
       storeTypeId: value,
       type: match.name || match.storeTypeName || current.type,
     }));
-  }, [storeTypes, store.storeTypeId, store.type]);
+  }, [storeTypeOptions, store.storeTypeId, store.type]);
 
   // Load merchant context
   useEffect(() => {
@@ -1533,15 +1972,40 @@ export default function AddStore({ embeddedStep = null, readOnly = false, onEdit
 
     async function loadMerchantContext() {
       try {
-        const [result, storesResult, subscriptionsResult] = await Promise.all([
-          pendingStoreRead(`merchant:${merchantId}`, () => getMerchant(merchantId)).catch(() => ({
-            merchant: merchantContext,
-            subscription: existingStore?.subscription,
-          })),
-          editing || !embeddedAccess
+        // Store Configuration's Employees panel already has the merchant ID
+        // and display name from the loaded store. Avoid fetching the full
+        // merchant record (which includes unrelated profile data) just to
+        // render employee assignments and their role options.
+        const employeePanelMerchant = editing && embeddedStep === 4
+          ? {
+              merchant: {
+                ...(merchantContext || {}),
+                id: merchantContext?.id || merchantId,
+                storeTypeId: store.storeTypeId || existingStore?.storeTypeId || existingStore?.store_type_id,
+                storeTypeName: store.storeTypeName || store.type || existingStore?.storeTypeName || existingStore?.store_type_name,
+              },
+              subscription: existingStore?.subscription,
+            }
+          : null;
+        const embeddedReadOnlyMerchant = editing && embeddedStep !== null && readOnly
+          ? {
+              merchant: {
+                ...(merchantContext || {}),
+                id: merchantContext?.id || merchantId,
+                storeTypeId: store.storeTypeId || existingStore?.storeTypeId || existingStore?.store_type_id,
+                storeTypeName: store.storeTypeName || store.type || existingStore?.storeTypeName || existingStore?.store_type_name,
+              },
+              subscription: existingStore?.subscription,
+            }
+          : null;
+        const [result, storesResult] = await Promise.all([
+          employeePanelMerchant || embeddedReadOnlyMerchant || pendingStoreRead(`merchant:${merchantId}`, () => getMerchant(merchantId)).catch(() => ({
+              merchant: merchantContext,
+              subscription: existingStore?.subscription,
+            })),
+          !editing && !embeddedAccess
             ? pendingStoreRead(`merchant-stores:${merchantId}`, () => api.get(endpoints.merchantStores(encodeURIComponent(merchantId)))).catch(() => null)
             : Promise.resolve(null),
-          editing ? getActiveSubscriptions(merchantId).catch(() => null) : Promise.resolve(null),
         ]);
         if (cancelled) return;
 
@@ -1550,8 +2014,8 @@ export default function AddStore({ embeddedStep = null, readOnly = false, onEdit
           throw new Error("Merchant details were not returned.");
         setMerchantInfo(info);
         if (editing) setMerchants([info.owner]);
-        setActiveSubscriptions(subscriptionsResult);
-        setSubscription(extractActiveSubscription(subscriptionsResult) || info.subscription);
+        setActiveSubscriptions(null);
+        setSubscription(info.subscription);
         const listed = storeListFromResponse(storesResult);
         const response = result?.raw || result || {};
         const fallback =
@@ -1595,14 +2059,45 @@ export default function AddStore({ embeddedStep = null, readOnly = false, onEdit
       cancelled = true;
     };
   }, [merchantId, editing, reload, embeddedAccess, merchantContext, existingStore]);
+
+  useEffect(() => {
+    if (!editing || step < 1 || !merchantId || (embeddedStep !== null && readOnly)) return;
+    const requestKey = `${merchantId}:${reload}`;
+    if (requestedActiveSubscription.current === requestKey) return;
+    requestedActiveSubscription.current = requestKey;
+    let active = true;
+    pendingStoreRead("subscription-list", () => listSubscriptions())
+      .then((result) => {
+        if (!active) return;
+        const rows = subscriptionRowsForMerchant(result, merchantId);
+        const subscriptions = rows || result;
+        setActiveSubscriptions(subscriptions);
+        setSubscription(extractActiveSubscription(subscriptions) || merchantInfo?.subscription || null);
+      })
+      .catch(() => {
+        if (active) setActiveSubscriptions(null);
+      });
+    return () => { active = false; };
+  }, [editing, step, merchantId, reload, embeddedStep, readOnly, merchantInfo?.subscription]);
   useEffect(() => {
     if (!needsRoles || !merchantId) return;
     let active = true;
     pendingStoreRead(`merchant-available-roles:${merchantId}`, () => merchantRoleTemplatesApi.getAvailable(merchantId))
-      .then(response => { if (active) setRoleDefinitions(readMerchantSelectedTemplates(response)); })
+      .then(response => {
+        if (!active) return;
+        const definitions = readMerchantSelectedTemplates(response);
+        setRoleDefinitions(definitions);
+        if (rolesReadOnly) {
+          const assigned = definitions.map((role) => role.id);
+          setSavedRoleKeys([...new Set(definitions.flatMap((role) => roleTemplateKeys(role)))]);
+          setRoles(assigned);
+          setActiveRole((current) => assigned.includes(current) ? current : assigned[0] || "");
+          setRolesLoading(false);
+        }
+      })
       .catch(error => { if (active) setRolesError(error.message); });
     return () => { active = false; };
-  }, [needsRoles, merchantId, reload]);
+  }, [needsRoles, merchantId, reload, rolesReadOnly]);
   useEffect(() => {
     let active = true;
     if (!needsEmployees || !merchantId) {
@@ -1638,22 +2133,35 @@ export default function AddStore({ embeddedStep = null, readOnly = false, onEdit
       return;
     }
     if (!needsRoles) return;
+    if (rolesReadOnly) {
+      setStoreTypeRoleIds(new Set(roleDefinitions.flatMap((row) => roleTemplateKeys(row))));
+      setStoreTypeRolesLoading(false);
+      return;
+    }
+    // The embedded Employees panel gets its enabled role choices from the
+    // merchant's available-role response and does not need the store-type
+    // role-mapping catalog.
+    if (needsEmployees) return;
+    if (scopedToMerchant) {
+      const ids = roleDefinitions
+        .filter((row) => row.selected && String(row.storeTypeId).toLowerCase() === String(activeStoreTypeId).toLowerCase())
+        .filter((row) => row.enabled !== false && row.active !== false && String(row.status || "ACTIVE").toUpperCase() === "ACTIVE")
+        .flatMap((row) => roleTemplateKeys(row));
+      setStoreTypeRoleIds(new Set(ids));
+      setStoreTypeRolesLoading(false);
+      return;
+    }
     const cacheKey = `${activeStoreTypeId}:${reload}`;
     if (lastLoadedStoreTypeRolesRef.current === cacheKey && storeTypeRoleIds !== null) {
       return;
     }
     setStoreTypeRolesLoading(true);
     setRolesError("");
-    pendingStoreRead(`store-type-roles:${activeStoreTypeId}:${scopedToMerchant ? merchantId : "platform"}`, () => scopedToMerchant
-      ? merchantRoleTemplatesApi.getAvailable(merchantId)
-      : roleTemplatesApi.getForStoreType(activeStoreTypeId))
+    pendingStoreRead(`store-type-roles:${activeStoreTypeId}:platform`, () => roleTemplatesApi.getForStoreType(activeStoreTypeId))
       .then((response) => {
         if (cancelled) return;
         lastLoadedStoreTypeRolesRef.current = cacheKey;
-        const rows = scopedToMerchant
-          ? readAvailableRoleTemplates(response).roleTemplates.filter((row) =>
-              row.selected && String(row.storeTypeId).toLowerCase() === String(activeStoreTypeId).toLowerCase())
-          : readRoleTemplatesList(response);
+        const rows = readRoleTemplatesList(response);
         const ids = rows
           .filter((row) => {
             const status = String(
@@ -1682,7 +2190,7 @@ export default function AddStore({ embeddedStep = null, readOnly = false, onEdit
     return () => {
       cancelled = true;
     };
-  }, [activeStoreTypeId, merchantId, reload, needsRoles, scopedToMerchant]);
+  }, [activeStoreTypeId, merchantId, reload, needsRoles, scopedToMerchant, roleDefinitions, rolesReadOnly]);
 
   useEffect(() => {
     if (storeTypeRoleIds === null || storeTypeRolesLoading || !activeStoreTypeId || storeTypeRoleIds.size === 0) return;
@@ -1732,7 +2240,15 @@ export default function AddStore({ embeddedStep = null, readOnly = false, onEdit
           rows
             .map((item) => ({
               employeeId: String(item.employeeId || item.employee_id || item.id || ""),
-              role: item.roleTemplateId || item.role_template_id || item.role || "",
+              role:
+                item.roleTemplateId ||
+                item.role_template_id ||
+                item.roleTemplate?.id ||
+                item.role_template?.id ||
+                item.role?.id ||
+                item.role ||
+                "",
+              roleName: item.roleTemplate?.name || item.role_template?.name || item.roleName || item.role_name || item.role?.name || "",
               pin: "",
               savedPin: [item.loginPin, item.login_pin, item.employeeLoginPin, item.employee_login_pin, item.pin]
                 .map(value => String(value ?? ""))
@@ -1754,7 +2270,7 @@ export default function AddStore({ embeddedStep = null, readOnly = false, onEdit
 
   useEffect(() => {
     let cancelled = false;
-    if (!needsRoles || !editing || !merchantId || !storeId) {
+    if (!needsRoles || needsEmployees || !editing || !merchantId || !storeId) {
       setSavedRolePermissions([]);
       return;
     }
@@ -1776,6 +2292,10 @@ export default function AddStore({ embeddedStep = null, readOnly = false, onEdit
   useEffect(() => {
     let cancelled = false;
     if (!needsRoles || !editing || !merchantId || !storeId) return;
+    if (rolesReadOnly) {
+      setRolesLoading(false);
+      return;
+    }
     setRolesLoading(true);
     setRolesError("");
     pendingStoreRead(`store-role-templates:${merchantId}:${storeId}`, () => storeRoleTemplatesApi.list(merchantId, storeId))
@@ -1806,7 +2326,37 @@ export default function AddStore({ embeddedStep = null, readOnly = false, onEdit
     return () => {
       cancelled = true;
     };
-  }, [editing, merchantId, storeId, reload, needsRoles, needsEmployees]);
+  }, [editing, merchantId, storeId, reload, needsRoles, needsEmployees, rolesReadOnly]);
+
+  useEffect(() => {
+    if (!rolesReadOnly || !savedRolePermissions.length || !roleDefinitions.length) return;
+    const nextPermissions = {};
+    const nextRows = {};
+    roleDefinitions.forEach((role) => {
+      const keys = new Set(roleTemplateKeys(role));
+      const rows = savedRolePermissions.filter((row) =>
+        keys.has(String(row.role_template_id || row.roleTemplateId || row.role_id || "").trim().toLowerCase()) ||
+        keys.has(String(row.role_name || row.roleName || "").trim().toLowerCase()),
+      );
+      if (!rows.length) return;
+      const matrix = {};
+      const featureRows = new Map();
+      rows.forEach((row) => {
+        const name = String(row.feature_name || row.featureName || "").trim();
+        const action = normalizePermissionAction(row.permission_action || row.permissionAction || "");
+        if (!name || !action) return;
+        matrix[name] ||= Object.fromEntries(STANDARD_ACTIONS.map((permission) => [permission, false]));
+        matrix[name][action] = permissionAllowed(row.allowed);
+        if (!featureRows.has(name)) featureRows.set(name, { name, actions: STANDARD_ACTIONS });
+      });
+      nextPermissions[role.id] = matrix;
+      nextRows[role.id] = [...featureRows.values()];
+      loadedRolePermissions.current.add(role.id);
+    });
+    setPermissions((current) => ({ ...current, ...nextPermissions }));
+    setRoleFeatureRows((current) => ({ ...current, ...nextRows }));
+    setPermissionsLoading(false);
+  }, [rolesReadOnly, savedRolePermissions, roleDefinitions]);
 
   useEffect(() => {
     if (!editing) return;
@@ -1833,7 +2383,7 @@ export default function AddStore({ embeddedStep = null, readOnly = false, onEdit
 
   useEffect(() => {
     let cancelled = false;
-    if (!needsRoles || !activeRole || !roles.includes(activeRole)) return;
+    if (!needsRoles || needsEmployees || !activeRole || !roles.includes(activeRole) || rolesReadOnly) return;
     if (editedPermissionRoles.current.has(activeRole)) return;
     setPermissionsLoading(true);
     const roleScope = JSON.stringify([activeRole, store.storeTypeId, reload]);
@@ -1899,11 +2449,12 @@ export default function AddStore({ embeddedStep = null, readOnly = false, onEdit
     roleDefinitions,
     merchantId,
     scopedToMerchant,
+    rolesReadOnly,
   ]);
 
   useEffect(() => {
     let cancelled = false;
-    if (!needsFeatures) return;
+    if (!needsFeatureEntitlements) return;
     loadedFeatureType.current = "";
     setTypeFeatures([]);
     if (!merchantId || !activeStoreTypeId) {
@@ -1936,11 +2487,11 @@ export default function AddStore({ embeddedStep = null, readOnly = false, onEdit
     return () => {
       cancelled = true;
     };
-  }, [merchantId, activeStoreTypeId, reload, needsFeatures, scopedToMerchant]);
+  }, [merchantId, activeStoreTypeId, reload, needsFeatureEntitlements, scopedToMerchant]);
 
   // Embedded Features only needs the plan catalog when entitlement data is absent.
   useEffect(() => {
-    if (scopedToMerchant || ((!embeddedAccess && !editing) || !needsFeatures || loading || merchantLoading || !merchantInfo)) return;
+    if (scopedToMerchant || (embeddedStep !== null && readOnly) || ((!embeddedAccess && !editing) || !needsFeatureEntitlements || loading || merchantLoading || !merchantInfo)) return;
     const selectedPlanKey = String(
       subscription?.planId || subscription?.plan_id || subscription?.planCode ||
       subscription?.plan_code || subscription?.planName || subscription?.plan_name ||
@@ -1954,7 +2505,7 @@ export default function AddStore({ embeddedStep = null, readOnly = false, onEdit
     pendingStoreRead("store-setup-plans", () => listPlans())
       .then(rows => setMasterPlans(Array.isArray(rows) ? rows : []))
       .catch(error => setLoadError(error.message || "Unable to load plan entitlements."));
-  }, [featuresOnly, needsFeatures, loading, merchantLoading, merchantInfo, subscription, plan, merchant, matchedPlan, masterPlans.length, merchantId, scopedToMerchant]);
+  }, [featuresOnly, needsFeatureEntitlements, loading, merchantLoading, merchantInfo, subscription, plan, merchant, matchedPlan, masterPlans.length, merchantId, scopedToMerchant]);
   const changeMerchant = (id) => {
     if (saveLock.current) return;
     imageGeneration.current += 1;
@@ -2009,16 +2560,6 @@ export default function AddStore({ embeddedStep = null, readOnly = false, onEdit
     );
     hoursRef.current = hours;
     setStore((current) => ({ ...current, hours }));
-  };
-  const changeCountry = (country) => {
-    clearStoreValidation();
-    setStore((current) => ({
-      ...current,
-      country,
-      state: "",
-      currency: COUNTRIES[country]?.currency || "",
-      timezone: COUNTRIES[country]?.zones[0] || "",
-    }));
   };
   const copyScheduleToAll = () => {
     const base = hoursRef.current[0] || blankHours()[0];
@@ -2224,8 +2765,11 @@ export default function AddStore({ embeddedStep = null, readOnly = false, onEdit
     setSubscriptionLoading(true);
     setError("");
     try {
-      const res = await getActiveSubscriptions(targetMerchantId);
-      const activeSub = extractActiveSubscription(res);
+      const res = await pendingStoreRead("subscription-list", () => listSubscriptions());
+      const rows = subscriptionRowsForMerchant(res, targetMerchantId);
+      const activeSub = rows
+        ? extractActiveSubscription(rows)
+        : extractActiveSubscription(res);
       setSubscription(activeSub);
       return activeSub;
     } catch (err) {
@@ -2264,7 +2808,7 @@ export default function AddStore({ embeddedStep = null, readOnly = false, onEdit
       if (!draftOnly && !store.storeTypeId) addError("Store Type", "Select a store type.");
       if (
         store.storeTypeId &&
-        !storeTypes.some(
+        !storeTypeOptions.some(
           (type) =>
             String(type.id) === String(store.storeTypeId) ||
             String(type.storeTypeId) === String(store.storeTypeId) ||
@@ -2347,18 +2891,7 @@ export default function AddStore({ embeddedStep = null, readOnly = false, onEdit
       if (Number.isFinite(expiry) && expiry < Date.now())
         return "The merchant subscription has expired.";
 
-      const subStoreLimit = Number(
-        activeSub?.maxStoresAllowed ??
-          activeSub?.max_stores_allowed ??
-          activeSub?.storeLimit ??
-          activeSub?.maxStores ??
-          activeSub?.locationLimit ??
-          activeSub?.licensedStoreCount ??
-          activeSub?.licensed_store_count ??
-          activeSub?.plan?.included_stores ??
-          activeSub?.plan?.includedStores ??
-          NaN,
-      );
+      const subStoreLimit = configuredStoreLimit(activeSub);
       if (
         !editing &&
         Number.isFinite(subStoreLimit) &&
@@ -2936,9 +3469,9 @@ export default function AddStore({ embeddedStep = null, readOnly = false, onEdit
                 invalid={invalidStoreFields.has("Store Type")}
                 error={getFieldValidationMessage(error, "Store Type")}
                 value={store.storeTypeId}
-                disabled={storeTypesLoading}
+                disabled={storeTypesLoading || merchantLoading}
                 onChange={(value) => {
-                  const type = storeTypes.find(
+                  const type = storeTypeOptions.find(
                     (item) =>
                       String(item.id) === value ||
                       String(item.storeTypeId) === value ||
@@ -2962,11 +3495,17 @@ export default function AddStore({ embeddedStep = null, readOnly = false, onEdit
                     value: "",
                     label: storeTypesLoading
                       ? "Loading store types..."
-                      : storeTypes.length === 0
-                        ? "No store types available"
-                        : "Select store type",
+                      : merchantLoading
+                        ? "Loading merchant plan..."
+                        : !store.merchantId
+                          ? "Select a merchant first"
+                          : !allowedPlanStoreTypeRefs.length
+                            ? "No store type found in merchant plan"
+                            : storeTypeOptions.length === 0
+                              ? "Plan store type is unavailable"
+                              : "Select store type",
                   },
-                  ...storeTypes.map((item) => ({
+                  ...storeTypeOptions.map((item) => ({
                     value: String(
                       item.id ??
                         item.storeTypeId ??
@@ -3118,13 +3657,9 @@ export default function AddStore({ embeddedStep = null, readOnly = false, onEdit
             title="Operating Schedule"
             subtitle="Configure the opening and closing time for each day."
             action={
-              <button
-                type="button"
-                className="sf-outline"
-                onClick={copyScheduleToAll}
-              >
+              <SecondaryButton onClick={copyScheduleToAll}>
                 <i className="bi bi-copy" /> Copy to All
-              </button>
+              </SecondaryButton>
             }
           >
             <div className="sf-table-wrap sf-hours-table-wrap">
@@ -3156,26 +3691,24 @@ export default function AddStore({ embeddedStep = null, readOnly = false, onEdit
                         </FilterDropdown>
                       </td>
                       <td>
-                        <input
-                          aria-label={`${row.day} opens`}
-                          aria-invalid={invalidStoreFields.has(`${row.day} Schedule`)}
-                          type="time"
+                        <ScheduleTimePicker
+                          ariaLabel={`${row.day} opens`}
+                          ariaInvalid={invalidStoreFields.has(`${row.day} Schedule`)}
                           value={row.open}
                           disabled={row.status === "Closed"}
-                          onChange={(event) =>
-                            updateHours(index, "open", event.target.value)
+                          onChange={(nextValue) =>
+                            updateHours(index, "open", nextValue)
                           }
                         />
                       </td>
                       <td>
-                        <input
-                          aria-label={`${row.day} closes`}
-                          aria-invalid={invalidStoreFields.has(`${row.day} Schedule`)}
-                          type="time"
+                        <ScheduleTimePicker
+                          ariaLabel={`${row.day} closes`}
+                          ariaInvalid={invalidStoreFields.has(`${row.day} Schedule`)}
                           value={row.close}
                           disabled={row.status === "Closed"}
-                          onChange={(event) =>
-                            updateHours(index, "close", event.target.value)
+                          onChange={(nextValue) =>
+                            updateHours(index, "close", nextValue)
                           }
                         />
                       </td>
@@ -3243,16 +3776,34 @@ export default function AddStore({ embeddedStep = null, readOnly = false, onEdit
                 value={phoneInputValue(store.phone, locationOptions.selectedCountry?.phoneCode)}
                 onChange={(value, data) => {
                   const nextIso2 = data?.countryCode?.toLowerCase() || locationOptions.selectedCountry?.iso2?.toLowerCase() || "in";
-                  const currentIso2 = locationOptions.selectedCountry?.iso2?.toLowerCase() || "in";
-                  const countryChanged = nextIso2 !== currentIso2;
                   const digits = value.replace(/\D/g, "");
-                  updateStore("phone", !countryChanged && digits ? `+${digits}` : "");
                   const matchedCountry = locationOptions.locationRecords.find(
                     (country) => country.iso2?.toLowerCase() === nextIso2,
                   );
-                  if (countryChanged && matchedCountry && store.country !== matchedCountry.name) {
-                    changeCountry(matchedCountry.name);
-                  }
+                  const dialCode = String(data?.dialCode || matchedCountry?.phoneCode || "").replace(/\D/g, "");
+                  const nationalDigits = dialCode && digits.startsWith(dialCode)
+                    ? digits.slice(dialCode.length)
+                    : digits;
+                  const digitLimit = phoneDigitLimitForCountry(
+                    matchedCountry?.name || store.country,
+                    nationalDigits,
+                    dialCode,
+                    data?.format,
+                  );
+                  const limitedDigits = dialCode && digits.startsWith(dialCode)
+                    ? `${dialCode}${nationalDigits.slice(0, digitLimit)}`
+                    : digits.slice(0, digitLimit);
+                  clearStoreValidation();
+                  autoSyncedPhoneCountryRef.current = nextIso2;
+                  const settings = matchedCountry ? COUNTRIES[matchedCountry.name] : null;
+                  setStore((current) => ({
+                    ...current,
+                    phone: limitedDigits ? `+${limitedDigits}` : "",
+                    ...(matchedCountry ? {
+                      country: matchedCountry.name,
+                      ...(settings ? { currency: settings.currency, timezone: settings.zones[0] } : {}),
+                    } : {}),
+                  }));
                 }}
                 inputProps={{ id: "store-phone", name: "store-phone", type: "tel", autoComplete: "off", "aria-invalid": invalidStoreFields.has("Store Phone") }}
                 placeholder="Enter phone number"
@@ -3395,64 +3946,20 @@ export default function AddStore({ embeddedStep = null, readOnly = false, onEdit
               </tbody>
             </table>
           </div>
-          <div className="pagination-container sf-feature-pagination table-pagination-footer">
-            <span className="pagination-info">
-              Showing <strong>{filteredFeatures.length ? (currentFeaturePage - 1) * featurePageSize + 1 : 0}</strong> to{" "}
-              <strong>{Math.min(currentFeaturePage * featurePageSize, filteredFeatures.length)}</strong> of{" "}
-              <strong>{filteredFeatures.length}</strong> items
-            </span>
-            <div className="pagination-controls pagination-actions">
-              <label className="pagination-page-size">
-                <span>Rows per page:</span>
-                <span className="pagination-select-wrapper">
-                  <FilterDropdown
-                    aria-label="Rows per page"
-                    value={featurePageSize}
-                    onChange={(event) => {
-                      setFeaturePageSize(Number(event.target.value));
-                      setFeaturePage(1);
-                    }}
-                  >
-                    {[5, 10, 25, 50, 100].map((size) => (
-                      <option key={size} value={size}>{size}</option>
-                    ))}
-                  </FilterDropdown>
-                </span>
-              </label>
-              <button
-                type="button"
-                className="pagination-arrow"
-                disabled={currentFeaturePage <= 1}
-                onClick={() => setFeaturePage((page) => Math.max(1, page - 1))}
-              >
-                ‹
-              </button>
-              <div className="pagination-pages">
-                {Array.from(
-                  { length: Math.min(2, featurePageCount) },
-                  (_, index) => Math.max(1, Math.min(currentFeaturePage, featurePageCount - 1)) + index,
-                ).map((page) => (
-                    <button
-                      type="button"
-                      key={page}
-                      className={`pagination-page ${currentFeaturePage === page ? "active" : ""}`}
-                      disabled={!filteredFeatures.length}
-                      onClick={() => setFeaturePage(page)}
-                    >
-                      {page}
-                    </button>
-                ))}
-              </div>
-              <button
-                type="button"
-                className="pagination-arrow"
-                disabled={currentFeaturePage >= featurePageCount}
-                onClick={() => setFeaturePage((page) => Math.min(featurePageCount, page + 1))}
-              >
-                ›
-              </button>
-            </div>
-          </div>
+          <Pagination
+            currentPage={currentFeaturePage}
+            totalPages={featurePageCount}
+            totalItems={filteredFeatures.length}
+            pageSize={featurePageSize}
+            onPageChange={setFeaturePage}
+            onPageSizeChange={(pageSize) => {
+              setFeaturePageSize(pageSize);
+              setFeaturePage(1);
+            }}
+            itemLabel="items"
+            showWhenEmpty
+            className="sf-feature-pagination"
+          />
         </Panel>
       </>
     );
@@ -3703,12 +4210,17 @@ export default function AddStore({ embeddedStep = null, readOnly = false, onEdit
         <Panel
           className="sf-employee-assignment-panel"
         >
+          {!readOnly && !employeeRoleOptions.length && (
+            <div className="alert alert-danger" role="alert">
+              Select and save at least one role for this merchant in Roles &amp; Permissions before assigning employees.
+            </div>
+          )}
           <div className="sf-employee-tools">
             <label className="sf-select-all-employees">
               <input
                 type="checkbox"
                 checked={allActiveEmployeesSelected}
-                disabled={readOnly || activeEmployees.length === 0}
+                disabled={readOnly || activeEmployees.length === 0 || !employeeRoleOptions.length}
                 onChange={(event) =>
                   setAllEmployeesSelected(event.target.checked)
                 }
@@ -3792,7 +4304,7 @@ export default function AddStore({ embeddedStep = null, readOnly = false, onEdit
                     <tr key={employeeId}>
                       <td>
                         <input
-                          type="checkbox" disabled={readOnly}
+                          type="checkbox" disabled={readOnly || !employeeRoleOptions.length}
                           checked={isAssigned}
                           onChange={(event) =>
                             setEmployeeSelected(employee, event.target.checked)
@@ -3806,7 +4318,7 @@ export default function AddStore({ embeddedStep = null, readOnly = false, onEdit
                           `${employee.firstName || ""} ${employee.lastName || ""}`.trim()}
                       </td>
                       <td>{employee.employeeCode || employeeId}</td>
-                      <td>{employee.phone || "—"}</td>
+                      <td>{formatPhoneDisplay(employee.phone || employee.phoneNumber || employee.phone_number || employee.contactNo || employee.contact_no, employee.country || employee.address?.country || store.country) || "—"}</td>
                       <td>{employee.email || "—"}</td>
                       <td>
                         <FilterDropdown
@@ -3818,9 +4330,9 @@ export default function AddStore({ embeddedStep = null, readOnly = false, onEdit
                           }
                         >
                           <option value="">{isAssigned ? "Select role" : "Select employee first"}</option>
-                          {roles.map((roleId) => (
-                            <option key={roleId} value={roleId}>
-                              {roleName(roleId)}
+                          {employeeRoleOptions.map((role) => (
+                            <option key={role.id} value={role.id}>
+                              {role.name}
                             </option>
                           ))}
                         </FilterDropdown>
@@ -3918,66 +4430,21 @@ export default function AddStore({ embeddedStep = null, readOnly = false, onEdit
               </tbody>
             </table>
           </div>
-          <div className="pagination-container employee-pagination-container table-pagination-footer">
-            <span className="pagination-info">
-              Showing{" "}
-              {employeeRows.length ? (employeePage - 1) * pageSize + 1 : 0}–
-              {Math.min(employeePage * pageSize, employeeRows.length)} of{" "}
-              {employeeRows.length} employees
-            </span>
-            <div className="pagination-controls pagination-actions">
-              <label className="pagination-page-size">
-                <span>Rows per page:</span>
-                <span className="pagination-select-wrapper">
-                  <FilterDropdown
-                    aria-label="Rows per page"
-                    value={pageSize}
-                    onChange={(event) => {
-                      setEmployeePageSize(Number(event.target.value));
-                      setEmployeePage(1);
-                    }}
-                  >
-                    {[5, 10, 25, 50, 100].map((size) => (
-                      <option key={size} value={size}>{size}</option>
-                    ))}
-                  </FilterDropdown>
-                </span>
-              </label>
-              <button
-                type="button"
-                className="pagination-arrow"
-                disabled={employeePage <= 1}
-                onClick={() => setEmployeePage((page) => Math.max(1, page - 1))}
-              >
-                ‹
-              </button>
-              <div className="pagination-pages">
-                {Array.from({ length: pageCount }, (_, index) => index + 1)
-                  .slice(0, 5)
-                  .map((page) => (
-                    <button
-                      type="button"
-                      key={page}
-                      className={`pagination-page ${employeePage === page ? "active" : ""}`}
-                      disabled={!employeeRows.length}
-                      onClick={() => setEmployeePage(page)}
-                    >
-                      {page}
-                    </button>
-                  ))}
-              </div>
-              <button
-                type="button"
-                className="pagination-arrow"
-                disabled={employeePage >= pageCount}
-                onClick={() =>
-                  setEmployeePage((page) => Math.min(pageCount, page + 1))
-                }
-              >
-                ›
-              </button>
-            </div>
-          </div>
+          <Pagination
+            className="employee-pagination-container"
+            currentPage={currentEmployeePage}
+            totalPages={pageCount}
+            totalItems={employeeRows.length}
+            pageSize={pageSize}
+            onPageChange={setEmployeePage}
+            onPageSizeChange={(size) => {
+              setEmployeePageSize(size);
+              setEmployeePage(1);
+            }}
+            itemLabel="employees"
+            showWhenEmpty
+            pageSizeOptions={[5, 10, 25, 50, 100]}
+          />
         </Panel>
       </>
     );
@@ -4151,7 +4618,7 @@ export default function AddStore({ embeddedStep = null, readOnly = false, onEdit
                       <td>{index + 1}</td>
                       <td>{employee?.name || "Employee"}</td>
                       <td>{employee?.employeeCode || item.employeeId}</td>
-                      <td>{roleName(item.role) || item.role}</td>
+                      <td>{item.roleName || roleName(item.role) || item.role}</td>
                     </tr>
                   );
                 })}
@@ -4244,7 +4711,7 @@ export default function AddStore({ embeddedStep = null, readOnly = false, onEdit
       {error && <ValidationSummary error={error} summaryRef={errorBannerRef} onDismiss={() => setError("")} />}
       {failure && <div className="alert alert-danger" role="alert">{failure}<button type="button" onClick={() => setReload(v => v + 1)}>Retry</button></div>}
       {pending && <p role="status">Loading store selections…</p>}
-      <form onSubmit={saveSection} autoComplete="off"><fieldset disabled={pending || Boolean(failure) || (readOnly && step < 2)} style={{border:0,padding:0,minWidth:0}}>{screens[step]()} {!readOnly && <div className="sf-footer"><button type="button" className="sf-outline" onClick={onDone}>Cancel</button><button type="submit" className="sf-primary">{saving ? "Saving…" : step === 3 ? "Update Changes" : "Save Changes"}</button></div>}</fieldset></form>
+      <form onSubmit={saveSection} autoComplete="off"><fieldset disabled={pending || Boolean(failure) || (readOnly && step < 2)} style={{border:0,padding:0,minWidth:0}}>{screens[step]()} {!readOnly && <div className="sf-footer"><SecondaryButton onClick={onDone}>Cancel</SecondaryButton><PrimaryButton type="submit">{saving ? "Saving…" : step === 3 ? "Update Changes" : "Save Changes"}</PrimaryButton></div>}</fieldset></form>
     </div>;
   }
 
@@ -4349,9 +4816,7 @@ export default function AddStore({ embeddedStep = null, readOnly = false, onEdit
               <div className="sf-screen">{screens[step]()}</div>
               <div className="sf-footer">
   <div className="sf-footer-right">
-    <button
-      type="button"
-      className="sf-outline"
+    <SecondaryButton
       disabled={saving || subscriptionLoading}
       onClick={() => {
         if (step > 0) {
@@ -4362,13 +4827,12 @@ export default function AddStore({ embeddedStep = null, readOnly = false, onEdit
       }}
     >
       Back
-    </button>
+    </SecondaryButton>
 
     {step < STEPS.length - 1 ? (
-      <button
+      <PrimaryButton
         type="button"
-        className="sf-primary"
-        disabled={saving || subscriptionLoading}
+        disabled={saving || subscriptionLoading || (step === 4 && !roles.length)}
         onClick={(event) => {
           event.preventDefault();
           goTo(step + 1);
@@ -4377,11 +4841,10 @@ export default function AddStore({ embeddedStep = null, readOnly = false, onEdit
         {step === 0 && subscriptionLoading
           ? "Checking Subscription…"
           : "Save & Continue"}
-      </button>
+      </PrimaryButton>
     ) : (
-      <button
+      <PrimaryButton
         type="submit"
-        className="sf-primary"
         disabled={saving || subscriptionLoading}
       >
         {saving
@@ -4389,7 +4852,7 @@ export default function AddStore({ embeddedStep = null, readOnly = false, onEdit
           : editing
             ? "Save Changes"
             : "Create Store"}
-      </button>
+      </PrimaryButton>
     )}
   </div>
 </div>

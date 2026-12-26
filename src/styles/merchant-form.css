@@ -1,4 +1,4 @@
-﻿/* =========================================================
+/* =========================================================
    PINAKA COMMERCE HUB
    NEW MERCHANT ONBOARDING
    Matches Existing PCH Admin Design System
@@ -155,7 +155,7 @@
     overflow-y: auto;
 }
 
-@media (max-width: 991px) {
+@media (max-width: 850px) {
     #pch-new.pch-editing > .pch-layout {
         grid-template-columns: minmax(0, 1fr);
         grid-template-rows: fit-content(40%) minmax(0, 1fr);
@@ -250,27 +250,11 @@
 
 #pch-new .pch-rail button.pch-current {
     border-color: #c4b9ff;
-    background: #e7e1ff;
+    background: #f3efff;
     color: #5143bc;
     border-radius: 9px;
 }
 
-#pch-new .pch-rail button.pch-current:hover:not(:disabled) {
-    border-color: #c4b9ff;
-    background: #e7e1ff;
-    color: #5143bc;
-    box-shadow: none;
-}
-
-#pch-new .pch-rail button.pch-current:hover .pch-number {
-    border-color: #5937e8;
-    background: #5937e8;
-    color: #fff;
-}
-
-#pch-new .pch-rail button.pch-current:hover .pch-rail-description {
-    color: #8994aa;
-}
 
 #pch-new .pch-rail .pch-number {
     border: 1px solid #dce2ed;
@@ -289,8 +273,8 @@
 }
 
 #pch-new .pch-rail button.pch-current .pch-number {
-    border-color: #5937e8;
-    background: #5937e8;
+    border-color: #5143bc;
+    background: #5143bc;
     color: #fff;
 }
 
@@ -300,7 +284,7 @@
 }
 
 #pch-new .pch-rail button:not(.pch-current) .pch-number {
-    color: #76829a;
+    color: #535860;
 }
 
 #pch-new .pch-rail button:not(.pch-current) .pch-number.pch-complete {
@@ -569,7 +553,7 @@
    BUTTONS
 ========================================================= */
 
-#pch-new button {
+#pch-new :where(button:not(.pch-button)) {
     min-height: 40px;
     width: 120px;
     padding: 0 12px;
@@ -1246,7 +1230,7 @@
     }
 }
 
-@media (max-width: 991px) {
+@media (max-width: 850px) {
 
     #pch-new .pch-layout {
         grid-template-columns: 1fr;
@@ -1524,51 +1508,104 @@
 }
 
 #pch-new .pch-phone-field .react-tel-input{
+  position:relative;
   width:100%;
   margin-top:5px;
   font-family:inherit;
 }
 
 #pch-new .pch-phone-field .react-tel-input .form-control{
+  box-sizing:border-box;
   width:100%;
   height:34px;
-  padding-left:54px!important;
+  padding:0 10px 0 56px!important;
   border:1px solid var(--pch-border);
   border-radius:5px;
+  background:#ffffff;
   font-size:14px;
   font-family:inherit;
   color:#304766;
+  transition:border-color .15s ease,box-shadow .15s ease;
 }
 
-#pch-new .pch-phone-field .react-tel-input .form-control:focus{
-  border-color:#8b7ce0;
-  box-shadow:0 0 0 3px rgba(81,67,188,.1);
+#pch-new .pch-phone-field .react-tel-input .form-control:hover:not(:disabled){
+  border-color:#d3d7e0;
+}
+
+#pch-new .pch-phone-field .react-tel-input .form-control:focus,
+#pch-new .pch-phone-field .react-tel-input:has(.flag-dropdown.open) .form-control{
+  border-color:#5143bc;
+  box-shadow:0 0 0 2px #5143bc22;
+  outline:none;
 }
 
 #pch-new .pch-phone-field .react-tel-input .flag-dropdown{
-  height:34px;
-  border:1px solid var(--pch-border);
-  border-radius:5px 0 0 5px;
-  background:#f8f9fc;
+  position:static;
+  width:0;
+  padding:0;
+  border:0;
+  background:transparent;
 }
 
 #pch-new .pch-phone-field .react-tel-input .selected-flag{
-  width:44px;
-  height:32px;
-  padding-left:10px;
+  position:absolute;
+  top:0;
+  left:0;
+  bottom:0;
+  z-index:2;
+  box-sizing:border-box;
+  width:46px;
+  height:34px;
+  padding:0 0 0 10px;
+  border:1px solid var(--pch-border);
+  border-right-color:#e6ebf3;
+  border-radius:5px 0 0 5px;
+  background:#ffffff;
+  transition:border-color .15s ease,background-color .15s ease;
 }
 
-#pch-new .pch-phone-field .react-tel-input .selected-flag .arrow{
-  left:23px;
+#pch-new .pch-phone-field .react-tel-input .selected-flag:hover,
+#pch-new .pch-phone-field .react-tel-input .selected-flag:focus{
+  background:#f8f9fc;
+  border-color:#d3d7e0;
+  border-right-color:#e6ebf3;
+  outline:none;
+}
+
+#pch-new .pch-phone-field .react-tel-input .flag-dropdown.open .selected-flag{
+  z-index:3;
+  background:#ffffff;
+  border-color:#5143bc;
+  border-right-color:#e6ebf3;
+  border-radius:5px 0 0 5px;
+  box-shadow:none;
+}
+
+#pch-new .pch-phone-field .react-tel-input .form-control:focus ~ .flag-dropdown .selected-flag{
+  border-color:#5143bc;
+  border-right-color:#e6ebf3;
+}
+
+#pch-new .pch-phone-field .react-tel-input .selected-flag .flag{
+  position:absolute;
+  top:50%;
+  left:10px;
+  margin-top:-5px;
+}
+
+#pch-new .pch-panel:has(.pch-phone-field){
+  overflow:visible;
 }
 
 #pch-new .pch-phone-field .react-tel-input .country-list{
-  z-index:20;
-  width:min(320px,calc(100vw - 48px));
-  max-height:260px;
-  border-color:var(--pch-border);
-  border-radius:8px;
-  box-shadow:0 10px 28px rgba(29,39,65,.16);
+  position:absolute!important;
+  top:calc(100% + 4px)!important;
+  left:0!important;
+  right:0!important;
+  z-index:1200!important;
+  width:100%!important;
+  min-width:240px!important;
+  max-width:calc(100vw - 32px)!important;
 }
 
 #pch-new .pch-phone-error{
@@ -1976,16 +2013,7 @@
   font-size:12px; 
 }
 #pch-new .pch-success-actions { display:flex; gap:16px; justify-content:center; }
-#pch-new .pch-success-actions > button {
-   flex:1; 
-   min-height:42px; 
-   border:1px solid #5143bc; 
-   color:#5143bc; 
-   background:white; 
-   border-radius:6px; 
-   font-weight:600; 
-  }
-#pch-new .pch-success-actions > button.pch-subscribe-now { color:white; background:#5143bc; }
+#pch-new .pch-success-actions > .pch-button { flex: 1; }
 #pch-new .pch-success-secondary { display:flex; justify-content:center; gap:20px; margin:20px 0; }
 @media(max-width:700px) {
   #pch-new .pch-subscribe-grid { grid-template-columns:1fr; }
@@ -2297,13 +2325,13 @@
   overflow: visible;
 }
 
-/* Keep the step rail fixed beside the independently scrolling form content. */
+/* Keep the step rail aligned with the top of the merchant form workspace. */
 #pch-new.pch-merchant-one-page > .pch-layout > aside {
-  position: sticky;
-  top: 62px;
-  align-self: start;
-  height: calc(100dvh - 62px);
-  max-height: calc(100dvh - 62px);
+  position: static;
+  top: auto;
+  align-self: stretch;
+  height: auto;
+  max-height: none;
   overflow: hidden;
 }
 
@@ -2324,7 +2352,8 @@
 #pch-new .pch-field-invalid input,
 #pch-new .pch-field-invalid select,
 #pch-new .pch-field-invalid .pch-filter-trigger,
-#pch-new .pch-phone-field.pch-field-invalid .react-tel-input .form-control {
+#pch-new .pch-phone-field.pch-field-invalid .react-tel-input .form-control,
+#pch-new .pch-phone-field.pch-field-invalid .react-tel-input .selected-flag {
   border-color: #ff334f !important;
   background-color: #fffafa;
 }
@@ -2340,14 +2369,14 @@
 
 @media (max-width: 991px) {
   #pch-new.pch-merchant-one-page > .pch-layout > aside {
-    position: sticky;
-    top: 62px;
+    position: static;
+    top: auto;
     height: auto;
     max-height: none;
   }
 }
 
-@media (max-width: 991px) {
+@media (max-width: 850px) {
   #pch-new.pch-merchant-one-page > .pch-layout {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -3525,14 +3554,14 @@
   background: transparent;
 }
 
-/* The rail stays fixed in place and never creates its own scroll area. */
+/* The rail aligns with the form workspace and never creates its own scroll area. */
 #pch-new.pch-merchant-one-page > .pch-layout > aside,
 #pch-new.pch-merchant-one-page.pch-editing > .pch-layout > aside {
-  position: sticky;
-  top: 62px;
-  align-self: start;
-  height: calc(100dvh - 62px);
-  max-height: calc(100dvh - 62px);
+  position: static;
+  top: auto;
+  align-self: stretch;
+  height: auto;
+  max-height: none;
   overflow: hidden !important;
   scrollbar-width: none;
 }
@@ -3544,7 +3573,7 @@
 @media (max-width: 991px) {
   #pch-new.pch-merchant-one-page > .pch-layout > aside,
   #pch-new.pch-merchant-one-page.pch-editing > .pch-layout > aside {
-    top: 62px;
+    top: auto;
     height: auto;
     max-height: none;
   }
@@ -3712,7 +3741,7 @@
   overflow-y: auto;
 }
 
-@media (max-width: 991px) {
+@media (max-width: 850px) {
   #pch-new.pch-step-scroll > .pch-layout {
     grid-template-columns: minmax(0, 1fr);
     grid-template-rows: fit-content(40%) minmax(0, 1fr);
@@ -3759,7 +3788,7 @@
   overflow-y: auto;
 }
 
-@media (max-width: 991px) {
+@media (max-width: 850px) {
   #pch-new.pch-merchant-one-page.pch-editing > .pch-layout {
     grid-template-columns: minmax(0, 1fr);
     grid-template-rows: fit-content(40%) minmax(0, 1fr);

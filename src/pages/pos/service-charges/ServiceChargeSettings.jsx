@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState } from "react";
+import { PrimaryButton, SecondaryButton } from "../../../components/Buttons";
+import MoneyInput from "../../../components/MoneyInput";
 import FilterDropdown from "../../../components/FilterDropdown";
 import ListActions from "../../../components/ListActions";
 import Pagination from "../../../components/Pagination";
@@ -308,8 +310,7 @@ export function ServiceChargeSettings() {
 
                         <div className="service-charge-limit-input">
 
-                            <input
-                                type="number"
+                            <MoneyInput
                                 min="0"
                                 step="0.01"
                                 value={maxLimit}
@@ -417,8 +418,7 @@ export function ServiceChargeSettings() {
 
                                     <td>
 
-                                        <input
-                                            type="text"
+                                        <MoneyInput
                                             value={tier.from}
                                             placeholder="From"
                                             onChange={(event) =>
@@ -437,8 +437,7 @@ export function ServiceChargeSettings() {
 
                                     <td>
 
-                                        <input
-                                            type="text"
+                                        <MoneyInput
                                             value={tier.to}
                                             placeholder="To"
                                             onChange={(event) =>
@@ -459,8 +458,7 @@ export function ServiceChargeSettings() {
 
                                         <div className="service-charge-fee-input">
 
-                                            <input
-                                                type="text"
+                                            <MoneyInput
                                                 value={tier.fee}
                                                 placeholder="Fee"
                                                 onChange={(event) =>
@@ -602,20 +600,16 @@ export function ServiceChargeSettings() {
 
             <div className="service-charge-page-actions pos-form-actions">
 
-                <button
-                    type="button"
-                    className="service-charge-cancel-button"
+                <SecondaryButton
                  onClick={() => settings.requestLeave(null)}>
                     Cancel
-                </button>
+                </SecondaryButton>
 
-                <button
-                    type="button"
-                    className="service-charge-save-button"
+                <PrimaryButton
                     onClick={saveServiceChargeSettings}
                 >
                     Save Changes
-                </button>
+                </PrimaryButton>
 
             </div>
 

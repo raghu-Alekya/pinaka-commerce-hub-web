@@ -6,9 +6,10 @@ import FiltersBar from "../components/FiltersBar";
 import FilterDropdown from "../components/FilterDropdown";
 import ListActions from "../components/ListActions";
 import Pagination from "../components/Pagination";
+import { BackButton, PrimaryButton, SecondaryButton } from "../components/Buttons";
 import "../styles/merchant-vendors.css";
+import { formatPhoneDisplay } from "../utils/formatPhoneDisplay";
 import Vendors from "./Vendors";
-import { listMerchantStores } from "../api/stores";
 
 import {
     getMappedMerchantVendors,
@@ -17,7 +18,6 @@ import {
     createVendor,
     unmapMerchantVendor,
     getMappedStoreVendors,
-    getVendors,
     addStoreVendors,
     unmapStoreVendor,
 } from "../api/vendors";
@@ -92,9 +92,12 @@ const normalize = (value) => ({
         Array.isArray(value.stores)
             ? value.stores.length
             : Number(
-                  value.assignedStoreCount ??
+                      value.assignedStoreCount ??
+                      value.assigned_store_count ??
                       value.assignedStoresCount ??
+                      value.assigned_stores_count ??
                       value.storeCount ??
+                      value.store_count ??
                       0
               ),
 });
@@ -124,22 +127,17 @@ const matches = (vendor, query) => {
     return query.trim().toLowerCase().split(/\s+/).filter(Boolean).every(term => text.includes(term));
 };
 const vendorCountry = vendor => String(vendor.country || vendor.address?.country || "").trim();
+const formattedPhone = vendor => formatPhoneDisplay(vendor.phone, vendorCountry(vendor));
+const displayPhone = vendor => formattedPhone(vendor) || vendor.contact || "—";
+const contactInfo = vendor => (
+    <div className="mv-contact-info">
+        <strong>{displayPhone(vendor)}</strong>
+        <span>{vendor.email || "—"}</span>
+    </div>
+);
 const vendorState = vendor => String(vendor.state || vendor.address?.state || "").trim();
 const locationKey = value => value.toLowerCase();
 const locationOptions = values => [...new Map(values.filter(Boolean).map(value => [locationKey(value), value])).values()].sort((a, b) => a.localeCompare(b));
-
-function isRestaurantStore(store = {}) {
-    const candidates = [store.storeTypeName, store.store_type_name, store.storeTypeCode, store.store_type_code,
-        store.type?.name, store.type?.code, store.storeType?.name, store.storeType?.code,
-        typeof store.storeType === "string" ? store.storeType : "", typeof store.type === "string" ? store.type : ""];
-    return candidates.some(value => /\brestaurants?\b/i.test(String(value || "").replace(/[_-]+/g, " ")));
-}
-
-const restaurantSampleVendors = [
-    { id: "demo-vendor-3001", vendorId: "demo-vendor-3001", code: "SUP-001", name: "Fresh Harvest Produce", type: "Produce Supplier", products: "Vegetables, Fruits", phone: "+91 98765 43210", contactPerson: "Rohan Patel", city: "Mumbai", state: "Maharashtra", country: "India", status: "Active", assignedStoreCount: 1 },
-    { id: "demo-vendor-3002", vendorId: "demo-vendor-3002", code: "SUP-002", name: "Prime Cut Meats", type: "Meat Supplier", products: "Poultry, Meat", phone: "+91 98765 43211", contactPerson: "Neha Shah", city: "Pune", state: "Maharashtra", country: "India", status: "Active", assignedStoreCount: 1 },
-    { id: "demo-vendor-3003", vendorId: "demo-vendor-3003", code: "SUP-003", name: "Daily Dairy Co.", type: "Dairy Supplier", products: "Milk, Cheese, Butter", phone: "+91 98765 43212", contactPerson: "Ishaan Rao", city: "Nashik", state: "Maharashtra", country: "India", status: "Inactive", assignedStoreCount: 1 },
-];
 
 /* =========================================================
    COMPONENT
@@ -148,7 +146,6 @@ const restaurantSampleVendors = [
 export default function MerchantVendors({
     merchantId,
     storeId,
-    store,
     masterVendors: initialMasterVendors = [],
     assignedVendorIds = [],
     onSaveAssignments,
@@ -160,7 +157,6 @@ export default function MerchantVendors({
     const storeScope = Boolean(storeId);
     const mappingId = storeScope ? storeId : merchantId;
     const entityName = storeScope ? "store" : "merchant";
-    const restaurantStore = isRestaurantStore(store);
     const [ids, setIds] = useState(() =>
         assignedVendorIds.map(idOf)
     );
@@ -171,7 +167,7 @@ export default function MerchantVendors({
     const [page, setPage] = useState(1);
     const [pageSize, setPageSize] = useState(5);
     const [pickerPage, setPickerPage] = useState(1);
-    const [pickerPageSize, setPickerPageSize] = useState(25);
+    const [pickerPageSize, setPickerPageSize] = useState(5);
 
     const [sort, setSort] = useState({
         key: "name",
@@ -236,56 +232,21 @@ export default function MerchantVendors({
             const mapped = storeScope
                 ? await pendingStoreRead(`store-vendors:${mappingId}:${searchValue}`, () => getMappedStoreVendors(mappingId, { search: searchValue }))
                 : await pendingStoreRead(`merchant-vendors:${mappingId}:${searchValue}`, () => getMappedMerchantVendors(mappingId, { search: searchValue }));
-            // Store mapping responses can contain only vendor IDs. Load the
-            // vendor records as well so the assigned rows show their details
-            // on the first visit to a store's Vendors section.
-            const storeVendorDetails = storeScope
-                ? await getVendors().catch(() => [])
-                : [];
-            let assignedStoreCounts = new Map();
-            if (storeScope && merchantId) {
-                const merchantStores = await listMerchantStores(merchantId).catch(() => []);
-                const storeIds = [...new Set([
-                    mappingId,
-                    ...merchantStores.map(store => store.value),
-                ].filter(Boolean).map(String))];
-                const storeAssignments = await Promise.all(storeIds.map(async storeId => {
-                    try {
-                        const vendorsForStore = await pendingStoreRead(
-                            `store-vendors:${storeId}:`,
-                            () => getMappedStoreVendors(storeId),
-                        );
-                        return vendorsForStore.map(idOf);
-                    } catch {
-                        return [];
-                    }
-                }));
-                assignedStoreCounts = new Map();
-                storeAssignments.forEach(vendorIds => vendorIds.forEach(vendorId => {
-                    if (vendorId) assignedStoreCounts.set(vendorId, (assignedStoreCounts.get(vendorId) || 0) + 1);
-                }));
-            }
-
             const mappedIds = mapped.map(idOf);
 
             setMasterVendors((current) => {
-                const byId = new Map(
-                    [...current, ...storeVendorDetails].map((vendor) => [idOf(vendor), vendor])
-                );
+                const byId = new Map(current.map((vendor) => [idOf(vendor), vendor]));
 
                 mapped.forEach((vendor) => {
                     const id = idOf(vendor);
                     if (!id) return;
                     const details = byId.get(id) || {};
-                    // Keep full merchant vendor details when the store mapping
-                    // endpoint returns only IDs and mapping metadata.
                     byId.set(id, {
-                        ...vendor,
                         ...details,
+                        ...vendor,
                         id,
                         vendorId: id,
                         mappingId: vendor.mappingId || details.mappingId || "",
-                        ...(storeScope ? { assignedStoreCount: assignedStoreCounts.get(id) ?? details.assignedStoreCount ?? vendor.assignedStoreCount ?? 0 } : {}),
                     });
                 });
 
@@ -380,14 +341,20 @@ useEffect(() => {
             }
     );
 
-    const samplePreview = storeScope && restaurantStore && !ids.length && !mappedLoading;
-    const displayedAssigned = samplePreview ? restaurantSampleVendors : assigned;
+    const assignedForDisplay = storeScope
+        ? assigned.map((vendor) => ({
+              ...vendor,
+              // Every vendor in a store-scoped list is assigned to that store.
+              assignedStoreCount: Math.max(1, Number(vendor.assignedStoreCount) || 0),
+          }))
+        : assigned;
+
 
     /* =========================================================
        FILTER + SORT
     ========================================================= */
 
-    const rows = displayedAssigned
+    const rows = assignedForDisplay
         .filter((vendor) =>
             matches(vendor, query)
         )
@@ -455,6 +422,8 @@ useEffect(() => {
         setMasterLoading(true);
         setMasterError("");
         setSelection([]);
+        setPickerPage(1);
+        setPickerPageSize(5);
         setSearch("");
         setCountryFilter("");
         setStateFilter("");
@@ -462,16 +431,6 @@ useEffect(() => {
 
         try {
             let latestMappedIds = ids;
-            if (storeScope) {
-                const latestMappings = await getMappedStoreVendors(mappingId);
-                latestMappedIds = latestMappings.map(idOf);
-                setIds(latestMappedIds);
-                setMasterVendors((current) => {
-                    const byId = new Map(current.map((vendor) => [idOf(vendor), vendor]));
-                    latestMappings.forEach((vendor) => byId.set(idOf(vendor), vendor));
-                    return Array.from(byId.values());
-                });
-            }
             const merchantMappedVendors = storeScope
                 ? await getMappedMerchantVendors(merchantId)
                 : null;
@@ -587,12 +546,7 @@ useEffect(() => {
                 }
 
                 if (storeScope) {
-                    let latestIds = ids;
-                    try {
-                        latestIds = (await getMappedStoreVendors(mappingId)).map(idOf);
-                    } catch {
-                        // Continue with the latest IDs already loaded in the screen.
-                    }
+                    const latestIds = ids;
                     const idsToAdd = addedIds.filter((id) => !latestIds.includes(id));
                     if (idsToAdd.length) {
                         try {
@@ -617,7 +571,9 @@ useEffect(() => {
                 }
             }
 
-            await loadMappedVendors("", { preserveIdsWhenEmpty: storeScope });
+            // Store-scope changes are reflected in local state above; avoid an
+            // extra mapping read after a successful add/remove.
+            if (!storeScope) await loadMappedVendors();
 
             setModal(null);
             if (removingVendor) {
@@ -780,26 +736,26 @@ useEffect(() => {
     ========================================================= */
 
     if (modal?.type === "create") return (
-        <section className="merchant-vendors mv-create-page">
+        <section className={`merchant-vendors mv-create-page${storeScope ? "" : " merchant-vendor-create-page"}`}>
             <header className="mv-card mv-header">
                 <div className="mv-create-header-copy">
                     <h2>Add New Vendor</h2>
                     <p>Add vendor details for this merchant.</p>
                 </div>
-                <button type="button" className="store-config-back-button" disabled={busy} onClick={close}>← Back to Vendors</button>
+                <BackButton disabled={busy} onClick={close}>Back to Vendors</BackButton>
             </header>
             <div className="mv-create-content"><Vendors formOnly onCreate={createAndAssignVendor} onCancel={close} /></div>
         </section>
     );
 
     if (modal?.type === "select") return (
-        <section className="merchant-vendors mv-create-page mv-existing-page">
+        <section className={`merchant-vendors mv-create-page mv-existing-page${storeScope ? "" : " merchant-vendor-create-page"}`}>
             <header className="mv-card mv-header">
                 <div>
                     <h2 className="mv-existing-title"> Add Existing Vendor</h2>
                     <p>Choose one or more vendors to add to this {entityName}.</p>
                 </div>
-                <button type="button" className="store-config-back-button" disabled={busy} onClick={close}>← Back to Vendors</button>
+                <BackButton disabled={busy} onClick={close}>Back to Vendors</BackButton>
             </header>
 
             <div className="mv-existing-content">
@@ -808,7 +764,7 @@ useEffect(() => {
                     {masterError && <p role="alert" className="mv-error">{masterError}</p>}
 
                     <FiltersBar
-                        className="mv-existing-toolbar"
+                        className="mv-existing-filter"
                         searchValue={search}
                         onSearchChange={value => { setSearch(value); setPickerPage(1); }}
                         searchPlaceholder="Search vendors by name, code, contact or product"
@@ -821,13 +777,9 @@ useEffect(() => {
                         onClear={() => { setSearch(""); setCountryFilter(""); setStateFilter(""); setPickerPage(1); }}
                     />
 
-                    <div className="mv-picker-summary">
-                        <span></span>
-                    </div>
-
                     <div className="mv-existing-table-wrap">
                         <table>
-                            <thead><tr><th>Select</th><th>Vendor Code</th><th>Vendor Name</th><th>Vendor Type</th><th>Products Supplied</th><th>Contact</th></tr></thead>
+                            <thead><tr><th>Select</th><th>Vendor Code</th><th>Vendor Name</th><th>Vendor Type</th><th>Products Supplied</th><th>Contact</th><th>Actions</th></tr></thead>
                             <tbody>
                                 {pickerRows.map(vendor => {
                                     const selected = selection.includes(vendor.id);
@@ -836,7 +788,6 @@ useEffect(() => {
                                             key={vendor.id}
                                             className={`${selected ? "mv-row-selected" : ""} ${!active(vendor) ? "mv-row-disabled" : ""}`}
                                             aria-selected={selected}
-                                            data-tooltip={active(vendor) ? "Click to select or deselect this vendor" : "Inactive vendors cannot be selected"}
                                             onClick={event => {
                                                 if (event.target.closest("input,button,a,select")) return;
                                                 toggleVendorSelection(vendor);
@@ -847,11 +798,12 @@ useEffect(() => {
                                             <td><strong className="mv-cell-ellipsis">{vendor.name}</strong></td>
                                             <td><span className="mv-cell-ellipsis">{displayValue(vendor.type)}</span></td>
                                             <td><span className="mv-cell-ellipsis">{displayValue(vendor.products)}</span></td>
-                                            <td><span className="mv-cell-ellipsis">{vendor.phone || vendor.contact || "—"}</span></td>
+                                            <td>{contactInfo(vendor)}</td>
+                                            <td><ListActions onView={() => setModal({ type: "view-existing", vendor })} viewLabel={`View ${vendor.name || "vendor"}`} /></td>
                                         </tr>
                                     );
                                 })}
-                                {!available.length && <tr><td colSpan={6}>{storeScope ? "No unassigned vendors mapped to this merchant." : "No unassigned vendors found in master data."}</td></tr>}
+                                {!available.length && <tr><td colSpan={7}>{storeScope ? "No unassigned vendors mapped to this merchant." : "No unassigned vendors found in master data."}</td></tr>}
                             </tbody>
                         </table>
                     </div>
@@ -876,10 +828,10 @@ useEffect(() => {
             <footer className="mv-existing-footer">
                 <span></span>
                 <div className="mv-popup-actions">
-                    <button type="button" disabled={busy} onClick={close}>Cancel</button>
-                    <button type="button" className="mv-primary" disabled={busy || !selection.length} onClick={() => save([...new Set([...ids, ...selection.filter(id => vendors.some(vendor => vendor.id === id && active(vendor)))])])}>
+                    <SecondaryButton disabled={busy} onClick={close}>Cancel</SecondaryButton>
+                    <PrimaryButton disabled={busy || !selection.length} onClick={() => save([...new Set([...ids, ...selection.filter(id => vendors.some(vendor => vendor.id === id && active(vendor)))])])}>
                         {busy ? "Saving…" : "Add Selected"}
-                    </button>
+                    </PrimaryButton>
                 </div>
             </footer>
         </section>
@@ -895,12 +847,12 @@ useEffect(() => {
                         <p>These are the vendors connected to this {entityName}.</p>
                     </div>
                     <div className="mv-popup-actions">
-                        <button ref={addButton} type="button" className="mv-primary"
+                        <PrimaryButton ref={addButton}
                             disabled={loading || !!error || masterLoading || !mappingId}
                             onClick={openAddVendorModal}>
                             <i className="bi bi-plus-lg" aria-hidden="true" />
                             Add Existing Vendor
-                        </button>
+                        </PrimaryButton>
                     </div>
                 </header>
             )}
@@ -912,20 +864,20 @@ useEffect(() => {
                             <p>These are the vendors connected to this {entityName}.</p>
                         </div>
                         <div className="mv-list-actions">
-                            <button ref={addButton} type="button" className="mv-secondary"
+                            <SecondaryButton ref={addButton}
                                 disabled={loading || !!error || masterLoading || !mappingId}
                                 onClick={openAddVendorModal}>
                                 <i className="bi bi-plus-lg" aria-hidden="true" />
                                 {masterLoading ? "Loading Vendors\u2026" : "Add Existing Vendor"}
-                            </button>
-                            <button type="button" className="mv-primary" disabled={!mappingId || busy}
+                            </SecondaryButton>
+                            <PrimaryButton disabled={!mappingId || busy}
                                 onClick={() => {
                                     pendingNewVendor.current = null;
                                     setSaveError("");
                                     setModal({ type: "create" });
                                 }}>
                                 <i className="bi bi-plus-lg" aria-hidden="true" /> Add New Vendor
-                            </button>
+                            </PrimaryButton>
                         </div>
                     </header>
                 )}
@@ -952,13 +904,11 @@ useEffect(() => {
                     }}
                 />
 
-                {samplePreview && <div className="mv-preview-note" role="note">Sample Restaurant vendors — preview data only; no vendor assignments were changed.{mappedError ? ` API message: ${mappedError}` : ""}</div>}
-
-                {(loading || mappedLoading) && !rows.length && !samplePreview ? (
+                {(loading || mappedLoading) && !rows.length ? (
                     <p role="status">
                         Loading vendors…
                     </p>
-                ) : (error || mappedError) && !samplePreview ? (
+                ) : (error || mappedError) ? (
                     <p role="alert">
                         {error || mappedError}
                     </p>
@@ -1008,9 +958,7 @@ useEffect(() => {
                                                 </td>
 
                                                 <td>
-                                                    {vendor.phone ||
-                                                        vendor.contact ||
-                                                        "—"}
+                                                    {contactInfo(vendor)}
                                                 </td>
 
                                                 {!storeScope && (
@@ -1035,7 +983,6 @@ useEffect(() => {
                                                             setSaveError("");
                                                             setModal({ type: "remove", vendor });
                                                         }}
-                                                        deleteDisabled={samplePreview}
                                                         deleteLabel={`Remove ${vendor.name} assignment`}
                                                     />
                                                 </td>
@@ -1294,9 +1241,7 @@ useEffect(() => {
                                                     </td>
 
                                                     <td>
-                                                        {vendor.phone ||
-                                                            vendor.contact ||
-                                                            "—"}
+                                                        {contactInfo(vendor)}
                                                     </td>
 
                                                 </tr>
@@ -1328,7 +1273,7 @@ useEffect(() => {
                                     ["Vendor Name", modal.vendor.name],
                                     ["Vendor Type", modal.vendor.type],
                                     ["Contact Person Name", modal.vendor.contactPerson || modal.vendor.contact],
-                                    ["Phone Number", modal.vendor.phone],
+                                    ["Phone Number", formattedPhone(modal.vendor) || "—"],
                                     ["Email Address", modal.vendor.email],
                                     ["Products Supplied", modal.vendor.products],
                                     ["Address Line 1", modal.vendor.addressLine1],
@@ -1388,22 +1333,19 @@ useEffect(() => {
 
                         <div className="mv-popup-actions">
 
-                            <button
-                                type="button"
+                            <SecondaryButton
                                 disabled={busy}
-                                onClick={modal?.type === "view-existing" ? () => setModal({ type: "select" }) : close}
+                                onClick={modal?.type === "view-existing" ? () => { setPickerPage(1); setPickerPageSize(5); setModal({ type: "select" }); } : close}
                             >
                                 {modal?.type === "view-existing"
                                     ? "Back to list"
                                     : modal?.type === "view"
                                     ? "Close"
                                     : "Cancel"}
-                            </button>
+                            </SecondaryButton>
 
                             {modal?.type === "select" && (
-                                <button
-                                    type="button"
-                                    className="mv-primary"
+                                <PrimaryButton
                                     disabled={
                                         busy ||
                                         !selection.length
@@ -1432,7 +1374,7 @@ useEffect(() => {
                                     {busy
                                         ? "Saving…"
                                         : "Add Selected"}
-                                </button>
+                                </PrimaryButton>
                             )}
 
                         </div>
@@ -1453,7 +1395,6 @@ useEffect(() => {
                     icon: "bi-shop-window",
                     title: modal.vendor.name || "Vendor",
                     subtitle: `${modal.vendor.type || "Vendor"} • Master Vendor`,
-                    status: modal.vendor.status || "Not specified",
                     metricLabel: "ASSIGNED STORES",
                     metricValue: `${modal.vendor.assignedStoreCount || 0} ${modal.vendor.assignedStoreCount === 1 ? "Store" : "Stores"}`,
                 } : null}
@@ -1507,7 +1448,7 @@ useEffect(() => {
                     {
                         title: "COMMUNICATION & AUDIT",
                         fields: [
-                            { label: "DIRECT PHONE", value: modal.vendor.phone },
+                            { label: "DIRECT PHONE", value: formattedPhone(modal.vendor) || "—" },
                             { label: "EMAIL ADDRESS", value: modal.vendor.email },
                             { label: "UPDATED AT", value: modal.vendor.updatedTime ? new Date(modal.vendor.updatedTime).toLocaleString("en-US", { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" }) : "Not available" }
                         ]

@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState } from "react";
+import MoneyInput from "../../../components/MoneyInput";
+import { PrimaryButton, SecondaryButton } from "../../../components/Buttons";
 import { ApiError } from "../../../api/http";
 import {
   ConfigBadge, ConfigField, ConfigFooter, ConfigHeader, ConfigSwitch,
@@ -178,8 +180,7 @@ export function OpeningBalanceSettings() {
 
                             <span>{currencySymbol}</span>
 
-                            <input
-                                type="number"
+                            <MoneyInput
                                 min="0"
                                 step="0.01"
                                 value={
@@ -212,8 +213,7 @@ export function OpeningBalanceSettings() {
 
                             <span>{currencySymbol}</span>
 
-                            <input
-                                type="number"
+                            <MoneyInput
                                 min="0"
                                 step="0.01"
                                 value={
@@ -302,20 +302,15 @@ export function OpeningBalanceSettings() {
 
             <div className="opening-balance-actions pos-form-actions">
 
-                <button
-                    type="button"
-                    className="opening-balance-back"
-                 onClick={() => settings.requestLeave(null)}>Cancel</button>
+                <SecondaryButton onClick={() => settings.requestLeave(null)}>Cancel</SecondaryButton>
 
-                <button
-                    type="button"
-                    className="opening-balance-save"
+                <PrimaryButton
                     onClick={
                         saveOpeningBalanceSettings
                     }
                 >
                     Save Changes
-                </button>
+                </PrimaryButton>
 
             </div>
 

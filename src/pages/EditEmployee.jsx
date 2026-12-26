@@ -3,6 +3,8 @@ import { useLocationOptions } from "../data/useLocationOptions";
 import { validatePhoneForCountry } from "../utils/phoneValidation";
 
 import { EmployeeToast, EmployeeDeleteDialog } from "../components/EmployeeFeedback";
+import { PrimaryButton, SecondaryButton } from "../components/Buttons";
+import ImageSourcePicker from "../components/ImageSourcePicker";
 
 import React, { useEffect, useMemo, useState } from "react";
 
@@ -27,6 +29,8 @@ import {
   Trash2,
   CalendarDays,
   ChevronDown,
+  Eye,
+  EyeOff,
 
   ArrowLeft,
 
@@ -44,7 +48,7 @@ import "../styles/add-employee.css";
 
 import FilterDropdown from "../components/FilterDropdown";
 
-import { CalendarField } from "./Merchants";
+import { CalendarField } from "../components/CustomDateRange";
 
 import "../styles/editemployee.css";
 
@@ -357,6 +361,10 @@ export default function EditEmployee({ employee: employeeProp, onBack: onBackPro
   const [pendingProfileImageUrl, setPendingProfileImageUrl] = useState("");
 
   const [storeAssignments, setStoreAssignments] = useState(employee.storeAssignments || employee.store_assignments || []);
+  const profilePhotoStoreId = storeAssignments.find((assignment) =>
+    /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(String(assignment?.storeId || assignment?.store_id || assignment?.store || "")),
+  );
+  const profilePhotoStoreIdValue = profilePhotoStoreId?.storeId || profilePhotoStoreId?.store_id || profilePhotoStoreId?.store;
 
   const [uploadingProfileImage, setUploadingProfileImage] = useState(false);
 
@@ -423,6 +431,7 @@ export default function EditEmployee({ employee: employeeProp, onBack: onBackPro
     username: employee.username || employee.employeeCode || employee.id || "",
 
     password: "",
+
 
     status: String(employee.status || "INACTIVE").toUpperCase() === "ACTIVE" ? "Active" : "Inactive",
 
@@ -504,12 +513,17 @@ export default function EditEmployee({ employee: employeeProp, onBack: onBackPro
           employee.contactNumber,
         );
 
-        const savedPhoneCountryRecord = (internationalPhone
-          ? findPhoneCountry(internationalPhone, locationOptions.locationRecords, true)
-          : null) || savedCountryRecord;
+        // Only infer the phone country from a number when the API marks it as
+        // international with + or 00. Bare digits can be a national number and
+        // otherwise get misread as another country's calling code on each edit.
+        const savedPhoneCountryRecord = (internationalPhone && (/^\s*\+|^\s*00/.test(internationalPhone)
+          ? findPhoneCountry(internationalPhone, locationOptions.locationRecords)
+          : null)) || savedCountryRecord;
         const savedDialCode = String(savedPhoneCountryRecord?.phoneCode || "").replace(/\D/g, "");
 
         setPhoneCountryIso2(savedPhoneCountryRecord?.iso2?.toLowerCase() || "");
+        setPhoneDialCode(savedDialCode);
+        setPhoneCountryName(savedPhoneCountryRecord?.name || savedCountry || "");
         setProfileImage(savedEmployee.profileImageUrl || savedEmployee.profile_image_url || savedEmployee.profileImage || null);
 
         setFormData((current) => ({
@@ -597,6 +611,8 @@ export default function EditEmployee({ employee: employeeProp, onBack: onBackPro
 
 
   const [errors, setErrors] = useState({});
+
+  const [showPassword, setShowPassword] = useState(false);
 
 
 
@@ -807,6 +823,22 @@ export default function EditEmployee({ employee: employeeProp, onBack: onBackPro
 
 
 
+      case "password":
+
+        if (!trimmed) return "";
+
+        if (trimmed.length < 8) return "Password must be at least 8 characters.";
+
+        if (trimmed.length > 64) return "Password cannot exceed 64 characters.";
+
+        if (!/[A-Z]/.test(trimmed) || !/[a-z]/.test(trimmed) || !/\d/.test(trimmed) || !/[^A-Za-z0-9]/.test(trimmed)) {
+          return "Password must contain uppercase, lowercase, number and special character.";
+        }
+
+        return "";
+
+
+
       case "status":
 
         return ["Active", "Inactive"].includes(value) ? "" : "Select Active or Inactive.";
@@ -888,6 +920,14 @@ export default function EditEmployee({ employee: employeeProp, onBack: onBackPro
       const error = validateField("employeeLoginPin", formData.employeeLoginPin);
 
       if (error) nextErrors.employeeLoginPin = error;
+
+    }
+
+    if (formData.password) {
+
+      const error = validateField("password", formData.password);
+
+      if (error) nextErrors.password = error;
 
     }
 
@@ -1047,9 +1087,7 @@ export default function EditEmployee({ employee: employeeProp, onBack: onBackPro
 
 
 
-  const handleProfileUpload = async (e) => {
-
-    const file = e.target.files?.[0];
+  const handleProfileUpload = async (file) => {
 
 
 
@@ -1060,8 +1098,6 @@ export default function EditEmployee({ employee: employeeProp, onBack: onBackPro
     if (!employeeId) {
 
       setNotice("Employee ID is missing.");
-
-      e.target.value = "";
 
       return;
 
@@ -1075,8 +1111,6 @@ export default function EditEmployee({ employee: employeeProp, onBack: onBackPro
 
       setNotice("Please select a JPG or PNG image.");
 
-      e.target.value = "";
-
       return;
 
     }
@@ -1086,8 +1120,6 @@ export default function EditEmployee({ employee: employeeProp, onBack: onBackPro
     if (file.size > 2 * 1024 * 1024) {
 
       setNotice("Image size must be less than 2MB.");
-
-      e.target.value = "";
 
       return;
 
@@ -1105,8 +1137,14 @@ export default function EditEmployee({ employee: employeeProp, onBack: onBackPro
 
     setNotice("Photo ready. Save changes to add it to this store’s Media Library.");
 
-    e.target.value = "";
+  };
 
+  const selectLibraryPhoto = (media) => {
+    if (!media?.url) return;
+    setProfileImage(media.url);
+    setProfileImageFile(null);
+    setPendingProfileImageUrl(media.url);
+    setNotice("Photo selected from this store’s Media Library. Save changes to update the profile.");
   };
 
 
@@ -1359,7 +1397,7 @@ export default function EditEmployee({ employee: employeeProp, onBack: onBackPro
 
       {/* PAGE HEADER */}
 
-      <div className="add-employee-header">
+      {!employeeProp && <div className="add-employee-header">
 
         <div>
 
@@ -1409,7 +1447,7 @@ export default function EditEmployee({ employee: employeeProp, onBack: onBackPro
 
         )}
 
-      </div>
+      </div>}
 
 
 
@@ -1427,7 +1465,6 @@ export default function EditEmployee({ employee: employeeProp, onBack: onBackPro
 
       <form id="edit-employee-form" onSubmit={handleSave} autoComplete="off" noValidate>
 
-          <div className="add-employee-layout">
 
           {/* LEFT COLUMN */}
 
@@ -1737,57 +1774,26 @@ export default function EditEmployee({ employee: employeeProp, onBack: onBackPro
 
 
                 <div>
-
-                  <button
-
-                    type="button"
-
-                    className="upload-photo-btn"
-                    disabled={loadingDetails || uploadingProfileImage || deletingProfileImage}
-
-                    onClick={() =>
-
-                      document.getElementById("employee-photo").click()
-
-                    }
-
-                  >
-
-                    <Upload size={17} />
-                    {profileImage ? "Change Photo" : "Upload Photo"}
-                  </button>
-
-                  <input
-
-                    id="employee-photo"
-
-                    type="file"
-
-                    accept="image/jpeg,image/jpg,image/png"
-
-                    hidden
-
-                    onChange={handleProfileUpload}
-
-                  />
-
-
-
+                  <div className="profile-photo-actions">
+                    <ImageSourcePicker storeId={profilePhotoStoreIdValue} accept="image/jpeg,image/jpg,image/png" disabled={loadingDetails || uploadingProfileImage || deletingProfileImage} triggerClassName="upload-photo-btn" ariaLabel="Choose employee profile photo source" mediaUnavailableMessage="Assign the employee to a store before choosing a photo from its Media Library." onLocalFiles={(files) => handleProfileUpload(files[0])} onMediaSelect={selectLibraryPhoto}>
+                      <Upload size={17} />{profileImage ? "Change Photo" : "Upload Photo"}
+                    </ImageSourcePicker>
+                    {profileImage && (
+                      <button
+                        type="button"
+                        className="profile-photo-delete-btn"
+                        disabled={deletingProfileImage || uploadingProfileImage}
+                        onClick={() => setConfirmPhotoDelete(true)}
+                        aria-label="Delete profile photo"
+                        title="Delete profile photo"
+                      >
+                        <Trash2 size={17} aria-hidden="true" />
+                      </button>
+                    )}
+                  </div>
+     
                   <div className="upload-help">JPG, PNG (Max 2MB)</div>
                   {uploadingProfileImage && <div className="upload-help" role="status">Uploading photo…</div>}
-                  {profileImage && (
-                    <button
-                      type="button"
-                      className="profile-photo-delete-btn"
-                      disabled={deletingProfileImage || uploadingProfileImage}
-                      onClick={() => setConfirmPhotoDelete(true)}
-                      aria-label="Delete profile photo"
-                      title="Delete profile photo"
-                    >
-                      <Trash2 size={17} aria-hidden="true" />
-                    </button>
-                  )}
-
                 </div>
 
               </div>
@@ -1835,19 +1841,17 @@ export default function EditEmployee({ employee: employeeProp, onBack: onBackPro
 
                 <div className="employee-field">
 
-                  <label htmlFor="employee-temporary-password">Temporary Password</label>
+                  <label>Temporary Password</label>
 
                   <div className="password-input">
 
                     <input
 
-                      id="employee-temporary-password"
+                      type={showPassword ? "text" : "password"}
 
                       name="password"
 
-                      type="text"
-
-                      placeholder="Enter a new temporary password"
+                      placeholder="Enter new temporary password"
 
                       value={formData.password}
 
@@ -1855,13 +1859,19 @@ export default function EditEmployee({ employee: employeeProp, onBack: onBackPro
 
                       autoComplete="new-password"
 
-                      spellCheck={false}
-
-                      autoCapitalize="none"
+                      className={errors.password ? "field-invalid" : ""}
 
                     />
 
+                    <button type="button" onClick={() => setShowPassword((visible) => !visible)} aria-label={showPassword ? "Hide temporary password" : "Show temporary password"}>
+
+                      {showPassword ? <EyeOff size={17} /> : <Eye size={17} />}
+
+                    </button>
+
                   </div>
+
+                  {errors.password && <span className="field-error">{errors.password}</span>}
 
                 </div>
 
@@ -1919,6 +1929,7 @@ export default function EditEmployee({ employee: employeeProp, onBack: onBackPro
               />
 
 
+              <div className="employee-form-grid two-columns employee-work-information-grid">
 
               <div className="employee-field">
 
@@ -1930,15 +1941,14 @@ export default function EditEmployee({ employee: employeeProp, onBack: onBackPro
 
 
 
-              <div style={{ marginTop: "12px" }}>
-
-                <SelectField
+              <SelectField
 
                   label="Status"
 
                   required
 
                   name="status"
+                  placeholder="Select status"
 
                   value={formData.status}
 
@@ -1949,10 +1959,6 @@ export default function EditEmployee({ employee: employeeProp, onBack: onBackPro
                   error={errors.status}
 
                 />
-
-              </div>
-
-
 
               {/* DYNAMIC MERCHANT DROPDOWN */}
 
@@ -1984,11 +1990,11 @@ export default function EditEmployee({ employee: employeeProp, onBack: onBackPro
 
               </div>
 
+              </div>
+
             </section>
 
           </div>
-
-        </div>
 
       </form>
 
@@ -2000,39 +2006,22 @@ export default function EditEmployee({ employee: employeeProp, onBack: onBackPro
 
         <div className="employee-form-actions">
 
-        <button
-
-          type="button"
-
-          className="cancel-employee-btn"
-
+        <SecondaryButton
           onClick={handleBack}
-
           disabled={saving || loadingDetails || detailLoadError}
-
         >
-
           Cancel
-
-        </button>
-
+        </SecondaryButton>
 
 
-        <button
 
+        <PrimaryButton
           type="submit"
-
           form="edit-employee-form"
-
-          className="save-employee-btn"
-
           disabled={saving || loadingDetails || detailLoadError}
-
         >
-
           {saving ? "Updating..." : "Save Changes"}
-
-        </button>
+        </PrimaryButton>
 
         </div>
 
@@ -2042,29 +2031,18 @@ export default function EditEmployee({ employee: employeeProp, onBack: onBackPro
 
         <div className="employee-form-actions">
 
-          <button
-
-            type="button"
-
-            className="cancel-employee-btn"
-
+          <SecondaryButton
             onClick={handleBack}
-
             disabled={saving || loadingDetails || detailLoadError}
-
           >
-
             Cancel
-
-          </button>
-
+          </SecondaryButton>
 
 
-          <button type="submit" form="edit-employee-form" className="save-employee-btn" disabled={saving || loadingDetails || detailLoadError}>
 
+          <PrimaryButton type="submit" form="edit-employee-form" disabled={saving || loadingDetails || detailLoadError}>
             {saving ? "Updating..." : "Update Employee"}
-
-          </button>
+          </PrimaryButton>
 
         </div>
 

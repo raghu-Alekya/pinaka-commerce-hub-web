@@ -560,6 +560,22 @@
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 12px;
+  align-items: stretch;
+}
+
+.plan-review-details {
+  grid-column: 1;
+  grid-row: 1;
+}
+
+.plan-review-pricing {
+  grid-column: 2;
+  grid-row: 1 / span 2;
+}
+
+.plan-review-included {
+  grid-column: 1;
+  grid-row: 2;
 }
 
 .plan-review-section,
@@ -820,6 +836,7 @@
 .plan-name-cell strong {
   font-size: 13px;
   font-weight: 600;
+  color:#102d59;
 }
 
 .plan-name-cell {
@@ -1067,6 +1084,13 @@
   .plan-review-grid,
   .plan-pricing-grid.three-columns {
     grid-template-columns: 1fr;
+  }
+
+  .plan-review-details,
+  .plan-review-pricing,
+  .plan-review-included {
+    grid-column: 1;
+    grid-row: auto;
   }
 
   .plans-list-header {
@@ -1463,9 +1487,9 @@
   font-size: 13px;
 }
 .plan-date-cell span {
-  color: #7290ba;
+  color: #5f728e;
   font-weight: 400;
-  font-size: 11px; }
+  font-size: 12px; }
 
 /* Preserve requested action icon treatment */
 .plan-table-actions button:first-child { color: #5b67ff; }

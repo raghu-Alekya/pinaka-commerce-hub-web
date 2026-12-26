@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import MoneyInput from "../../../../components/MoneyInput";
 import { ApiError } from "../../../api/http";
 import {
   ConfigBadge, ConfigField, ConfigFooter, ConfigHeader, ConfigSwitch,
@@ -69,7 +70,7 @@ export function SafeConfiguration({ value, onSave, onBack }) {
     const safeDropPayload = (source) => ({
         enabled: source.enabled,
         primarySafe: source.primarySafe.trim(),
-        dropEnabled: source.enabled && source.dropEnabled,
+        dropEnabled: Boolean(source.enabled),
         threshold: moneyOrNull(source.threshold),
         minimum: moneyOrNull(source.minimum),
         maximum: moneyOrNull(source.maximum),
@@ -93,7 +94,7 @@ export function SafeConfiguration({ value, onSave, onBack }) {
         const next = {
             enabled: Boolean(record.enabled),
             primarySafe: record.primarySafe || "",
-            dropEnabled: Boolean(record.dropEnabled),
+            dropEnabled: Boolean(record.enabled),
             threshold: record.threshold === null || record.threshold === undefined ? "" : String(record.threshold),
             minimum: record.minimum === null || record.minimum === undefined ? "" : String(record.minimum),
             maximum: record.maximum === null || record.maximum === undefined ? "" : String(record.maximum),
@@ -145,7 +146,7 @@ export function SafeConfiguration({ value, onSave, onBack }) {
         if (draft.drops.some((row) => !validMoney(row.amount) || !row.image?.startsWith("data:image/"))) { setError("Every safe-drop denomination needs a positive amount and a PNG, JPG, or WEBP image."); return; }
         if ([draft.tubes, draft.drops].some((list) => new Set(list.map((row) => Number(row.amount))).size !== list.length)) { setError("Denomination amounts must be unique within each list."); return; }
         if (uploads > 0) { setError("Please wait for the image upload to finish."); return false; }
-        const next = { ...draft, primarySafe: draft.primarySafe.trim(), dropEnabled: draft.enabled && draft.dropEnabled };
+        const next = { ...draft, primarySafe: draft.primarySafe.trim(), dropEnabled: Boolean(draft.enabled) };
         const payload = safeDropPayload(next);
         if (new Blob([JSON.stringify(payload)]).size > 18 * 1024 * 1024) {
             setError("The combined denomination images are too large. Please use smaller images or fewer denominations.");
@@ -159,15 +160,15 @@ export function SafeConfiguration({ value, onSave, onBack }) {
         setMessage("Changes are saved.");
         return true;
     });
-    const moneyField = (label, field) => <ConfigField label={`${label} (${currency})`}><input type="number" min="0.01" step="0.01" value={draft[field]} onChange={(e) => update(field, e.target.value)} /></ConfigField>;
+    const moneyField = (label, field) => <ConfigField label={`${label} (${currency})`}><MoneyInput min="0.01" step="0.01" value={draft[field]} onChange={(e) => update(field, e.target.value)} /></ConfigField>;
     return <section className="pc-screen">
         <ConfigHeader icon="safe" title="Safe & Safe Drop" description="Manage your safe, drop rules and cash-handling denominations." />
         <div className="pc-safe-grid">
-            <section className="pc-card"><h3>Safe Management</h3><ConfigSwitch label="Safe Enabled" checked={draft.enabled} onChange={(next) => { setDraft((current) => ({ ...current, enabled: next, dropEnabled: next ? current.dropEnabled : false })); setMessage(""); }} />
+            <section className="pc-card"><h3>Safe Management</h3><ConfigSwitch label="Safe Enabled" checked={draft.enabled} onChange={(next) => { setDraft((current) => ({ ...current, enabled: next, dropEnabled: next })); setMessage(""); }} />
                 <fieldset disabled={!draft.enabled}><ConfigField label="Primary Safe"><input value={draft.primarySafe} placeholder="SAFE-01" onChange={(e) => update("primarySafe", e.target.value)} /></ConfigField></fieldset>
                 <ConfigField label="Currency"><select value={currency} disabled aria-label="Store currency (managed in Currency & Taxes)"><option value={currency}>{currency}</option></select></ConfigField>
             </section>
-            <section className="pc-card"><h3>Safe Drop</h3><ConfigSwitch label="Safe Drop Enabled" checked={draft.dropEnabled} disabled={!draft.enabled} onChange={(next) => update("dropEnabled", next)} />
+            <section className="pc-card"><h3>Safe Drop</h3><ConfigSwitch label="Safe Drop Enabled" checked={draft.enabled} disabled onChange={() => {}} />
                 <fieldset disabled={!draft.enabled || !draft.dropEnabled}>{moneyField("Trigger Threshold", "threshold")}{moneyField("Minimum Drop", "minimum")}{moneyField("Maximum Drop", "maximum")}</fieldset>
             </section>
             <section className="pc-card"><h3>Approval & Permissions</h3><fieldset disabled={!draft.enabled || !draft.dropEnabled}>
@@ -180,11 +181,11 @@ export function SafeConfiguration({ value, onSave, onBack }) {
             <ConfigField label="Safe Drop Tube Size"><input type="number" min="1" step="1" value={draft.tubeSize} placeholder="Enter tube size" onChange={(e) => update("tubeSize", e.target.value)} /></ConfigField>
         </div></section>
         <section className="pc-card pc-spaced"><div className="pc-section-heading"><div><h3>Manage Tube Denominations</h3><p>Set the amount and quantity for each tube denomination.</p></div><button type="button" className="pc-button" onClick={() => update("tubes", [...draft.tubes, { id: newRecordId(), amount: "", quantity: "" }])}>+ Add Denomination</button></div>
-            <div className="pc-table-wrap"><table className="pc-table"><caption className="pc-sr-only">Tube denominations</caption><thead><tr>{["Currency", "Amount", "Quantity", "Actions"].map((text) => <th key={text} scope="col">{text}</th>)}</tr></thead><tbody>{draft.tubes.map((row, index) => <tr key={row.id}><td>{currency}</td><td><input aria-label={`Tube ${index + 1} amount`} type="number" min="0.01" step="0.01" value={row.amount} onChange={(e) => updateRow("tubes", row.id, { amount: e.target.value })} /></td><td><input aria-label={`Tube ${index + 1} quantity`} type="number" min="1" step="1" value={row.quantity} onChange={(e) => updateRow("tubes", row.id, { quantity: e.target.value })} /></td><td><button type="button" className="pc-button pc-danger" aria-label={`Remove tube ${index + 1}`} onClick={() => update("tubes", draft.tubes.filter((item) => item.id !== row.id))}>Remove</button></td></tr>)}{!draft.tubes.length && <tr><td colSpan="4" className="pc-empty">No tube denominations added yet.</td></tr>}</tbody></table></div>
+            <div className="pc-table-wrap"><table className="pc-table"><caption className="pc-sr-only">Tube denominations</caption><thead><tr>{["Currency", "Amount", "Quantity", "Actions"].map((text) => <th key={text} scope="col">{text}</th>)}</tr></thead><tbody>{draft.tubes.map((row, index) => <tr key={row.id}><td>{currency}</td><td><MoneyInput aria-label={`Tube ${index + 1} amount`} min="0.01" step="0.01" value={row.amount} onChange={(e) => updateRow("tubes", row.id, { amount: e.target.value })} /></td><td><input aria-label={`Tube ${index + 1} quantity`} type="number" min="1" step="1" value={row.quantity} onChange={(e) => updateRow("tubes", row.id, { quantity: e.target.value })} /></td><td><button type="button" className="pc-button pc-danger" aria-label={`Remove tube ${index + 1}`} onClick={() => update("tubes", draft.tubes.filter((item) => item.id !== row.id))}>Remove</button></td></tr>)}{!draft.tubes.length && <tr><td colSpan="4" className="pc-empty">No tube denominations added yet.</td></tr>}</tbody></table></div>
         </section>
         <section className="pc-card pc-spaced"><div className="pc-section-heading"><div><h3>Manage Safe Drop Denominations</h3><p>Add amounts and denomination images for safe drops.</p></div><button type="button" className="pc-button" onClick={() => update("drops", [...draft.drops, { id: newRecordId(), amount: "", image: "", imageName: "" }])}>+ Add Denomination</button></div>
             {!draft.drops.length && <p className="pc-empty">No safe-drop denominations added yet.</p>}
-            {draft.drops.map((row, index) => <div className="pc-denomination" key={row.id}><ConfigField label={`Amount (${currency})`}><input type="number" min="0.01" step="0.01" value={row.amount} onChange={(e) => updateRow("drops", row.id, { amount: e.target.value })} /></ConfigField><div className="pc-upload">{row.image && <img src={row.image} alt={`Safe-drop denomination ${row.amount}`} />}<ConfigField label="Denomination Image"><input type="file" disabled={uploads > 0} accept="image/png,image/jpeg,image/webp" onChange={(e) => { upload(row.id, e.target.files?.[0]); e.target.value = ""; }} /><small>{row.imageName || "PNG, JPG or WEBP · Up to 2 MB"}</small></ConfigField></div><button type="button" className="pc-button pc-danger" aria-label={`Remove safe-drop denomination ${index + 1}`} onClick={() => update("drops", draft.drops.filter((item) => item.id !== row.id))}>Remove</button></div>)}
+            {draft.drops.map((row, index) => <div className="pc-denomination" key={row.id}><ConfigField label={`Amount (${currency})`}><MoneyInput min="0.01" step="0.01" value={row.amount} onChange={(e) => updateRow("drops", row.id, { amount: e.target.value })} /></ConfigField><div className="pc-upload">{row.image && <img src={row.image} alt={`Safe-drop denomination ${row.amount}`} />}<ConfigField label="Denomination Image"><input type="file" disabled={uploads > 0} accept="image/png,image/jpeg,image/webp" onChange={(e) => { upload(row.id, e.target.files?.[0]); e.target.value = ""; }} /><small>{row.imageName || "PNG, JPG or WEBP · Up to 2 MB"}</small></ConfigField></div><button type="button" className="pc-button pc-danger" aria-label={`Remove safe-drop denomination ${index + 1}`} onClick={() => update("drops", draft.drops.filter((item) => item.id !== row.id))}>Remove</button></div>)}
         </section>
         {error && <p role="alert" className="pc-error">{error}</p>}
         <ConfigFooter onBack={onBack} onSave={save} disabled={uploads > 0} message={uploads > 0 ? "Reading denomination image…" : message} />

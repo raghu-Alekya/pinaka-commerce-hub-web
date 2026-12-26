@@ -6,7 +6,7 @@
 .merchant-vendors {
     width: 100%;
     min-width: 0;
-    padding: 24px;
+    padding: 10px!important;
     font-family: "Inter", sans-serif;
     font-size: 14px;
     line-height: 1.5;
@@ -42,16 +42,6 @@
     border-radius: 10px;
     padding: 0;
     margin-bottom: 18px;
-}
-
-.merchant-vendors .mv-preview-note {
-  margin: 0 16px 12px;
-  padding: 9px 12px;
-  border: 1px solid #e6e1ff;
-  border-radius: 6px;
-  background: #f8f6ff;
-  color: #5546b5;
-  font-size: 11px;
 }
 
 /* =========================================================
@@ -142,7 +132,8 @@
 
 /* Match the add-vendor page frame for the existing-vendor picker. */
 .merchant-vendors.mv-existing-page {
-    padding: 0;
+    container-type: inline-size;
+    padding: 10px !important;
     background: #f6f8fc;
     border: 1px solid #dfe4ee;
     border-radius: 10px;
@@ -226,7 +217,7 @@
 }
 
 
-.merchant-vendors button:disabled {
+.merchant-vendors button:not(.pch-button):disabled {
     opacity: 0.5;
     cursor: not-allowed;
 }
@@ -442,9 +433,8 @@
 
 .merchant-vendors th.mv-status-th,
 .merchant-vendors td.mv-status-cell {
-    width: 110px;
-    min-width: 110px;
-    max-width: 115px;
+    width: 120px;
+    min-width: 120px;
     padding-right: 8px;
     overflow: visible !important;
     text-overflow: clip !important;
@@ -454,9 +444,8 @@
 .merchant-vendors td:last-child,
 .merchant-vendors th:nth-child(8),
 .merchant-vendors td:nth-child(8) {
-    width: 90px;
-    min-width: 90px;
-    max-width: 95px;
+    width: 120px;
+    min-width: 120px;
     padding-right: 12px;
 }
 
@@ -469,6 +458,15 @@
 .merchant-vendors table th:nth-child(2),
 .merchant-vendors table td:nth-child(2) {
     width: 20%;
+}
+
+.merchant-vendors .mv-scroll:not(.mv-options) table th:nth-child(5),
+.merchant-vendors .mv-scroll:not(.mv-options) table td:nth-child(5),
+.merchant-vendors .mv-scroll.mv-options table th:nth-child(6),
+.merchant-vendors .mv-scroll.mv-options table td:nth-child(6),
+.merchant-vendors .mv-existing-table-wrap table th:last-child,
+.merchant-vendors .mv-existing-table-wrap table td:last-child {
+    width: 18%;
 }
 
 /* Keep Active / Inactive status badge intact without wrapping or clipping */
@@ -542,6 +540,34 @@
     text-overflow: ellipsis;
 }
 
+.merchant-vendors .mv-contact-info {
+    display: flex;
+    min-width: 0;
+    flex-direction: column;
+    white-space: normal;
+}
+
+.merchant-vendors .mv-contact-info strong,
+.merchant-vendors .mv-contact-info span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.merchant-vendors .mv-contact-info strong {
+    color: #10264d;
+    font-size: 12px;
+    font-weight: 600;
+    line-height: 18px;
+}
+
+.merchant-vendors .mv-contact-info span {
+    margin-top: 2px;
+    color: #5f728e;
+    font-size: 12px;
+    line-height: 16px;
+}
+
 .merchant-vendors tbody tr:last-child td {
     border-bottom: 0;
 }
@@ -574,6 +600,11 @@
     flex: 1 1 auto;
     min-height: 0;
     overflow-y: auto !important;
+}
+.bento-modal-container.size-compact.device-details-modal .bento-structured-fields {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
 }
 
 /* =========================================================
@@ -1251,7 +1282,7 @@
     outline-offset: 2px;
 }
 
-.merchant-vendors .mv-existing-footer .mv-popup-actions > button:not(.mv-primary) {
+.merchant-vendors .mv-existing-footer .mv-popup-actions > button:not(.mv-primary):not(.pch-button) {
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -1268,12 +1299,12 @@
     cursor: pointer;
 }
 
-.merchant-vendors .mv-existing-footer .mv-popup-actions > button:not(.mv-primary):hover:not(:disabled) {
+.merchant-vendors .mv-existing-footer .mv-popup-actions > button:not(.mv-primary):not(.pch-button):hover:not(:disabled) {
     border-color: #c8d8eb;
     background: #f8fbff;
 }
 
-.merchant-vendors .mv-existing-footer .mv-popup-actions > .mv-primary {
+.merchant-vendors .mv-existing-footer .mv-popup-actions > .mv-primary:not(.pch-button) {
     min-width: 144px;
     padding: 0 16px;
     border-radius: 7px;
@@ -1359,7 +1390,7 @@
 }
 .mv-create-page > .mv-header { 
     border: 0; 
-    border-radius: 0; 
+    border-radius:12px 12px 0px 0px; 
     margin: 0; 
     padding: 20px 24px 10px; 
 }
@@ -1371,17 +1402,20 @@
    color: #75819a; 
    font-size: 14px; 
 }
-.merchant-vendors.mv-existing-page > .mv-existing-content { 
+/* .merchant-vendors.mv-existing-page > .mv-existing-content { 
    margin: 0; 
    border-radius: 9px;
    padding: 10px 10px; 
    background: #f6f8fc; 
+} */
+.mv-existing-filter{
+    padding:0px 0px 4px !important;
 }
-.mv-existing-selection-card { 
-    padding: 24px; 
-    border: 1px solid #e8ecf3; 
-    border-radius: 12px; 
-    background: #fff; 
+
+.mv-existing-selection-card {
+    padding: 0px;
+    border-radius: 0px 0px 12px 12px;
+    background: #fff;
 }
 .merchant-vendors.mv-existing-page > .mv-existing-footer { 
     justify-content: flex-end; 
@@ -1452,6 +1486,7 @@
 }
 .merchant-vendors .mv-existing-toolbar .filter-reset-btn { 
     height: 42px; 
+    border-radius: 7px;
     white-space: nowrap; 
 }
 .mv-existing-content > .pagination-container { 
@@ -1465,17 +1500,18 @@
     width: 100%; 
     margin-top: 4px; 
     overflow-x: auto; 
+    overflow-y: hidden;
     border: 1px solid #dfe4ee; 
     border-radius: 8px; 
+    background: #fff;
 }
-.mv-existing-page .mv-existing-table-wrap { 
-    overflow-x: auto; 
-}
+
 .mv-existing-page .mv-existing-table-wrap table { 
     width: 100%; 
     min-width: 860px; 
-    border-collapse: collapse; 
-    table-layout: fixed; 
+    border-collapse: separate;
+    border-spacing: 0;
+    table-layout: fixed;
 }
 .mv-existing-page .mv-existing-table-wrap th, .mv-existing-page .mv-existing-table-wrap td { 
     padding: 10px 14px; 
@@ -1506,6 +1542,12 @@
     background: #f5f7fb; 
     color: #17233e; 
     white-space: nowrap; 
+}
+.mv-existing-table-wrap thead th:first-child {
+    border-top-left-radius: 7px;
+}
+.mv-existing-table-wrap thead th:last-child {
+    border-top-right-radius: 7px;
 }
 .mv-existing-table-wrap th:nth-child(1), .mv-existing-table-wrap td:nth-child(1) { 
     width: 60px; 
@@ -1663,6 +1705,34 @@
 .mv-device-mapped-page .mv-device-list-card .mv-scroll th,
 .mv-device-mapped-page .mv-device-list-card .mv-scroll td { padding: 8px 10px; }
 .mv-device-mapped-page .mv-device-list-card .mv-scroll th { white-space: nowrap; }
+.mv-device-mapped-page .mv-device-list-card .mv-scroll table {
+  background: #f1f3fd;
+}
+.mv-device-mapped-page .mv-device-list-card .mv-scroll th,
+.mv-device-mapped-page .mv-device-list-card .mv-scroll td {
+  background: #f1f3fd;
+}
+.mv-device-mapped-page .mv-device-list-card .mv-scroll tbody td {
+  background: #ffffff;
+}
+.mv-device-mapped-page .mv-device-list-card .mv-scroll tbody tr:hover td {
+  background: #fbfcff;
+}
+.mv-device-mapped-page .mv-device-list-card .mv-scroll th:nth-child(7),
+.mv-device-mapped-page .mv-device-list-card .mv-scroll td:nth-child(7) {
+  width: 120px !important;
+  min-width: 120px !important;
+  max-width: 120px !important;
+  padding-right: 24px !important;
+  padding-left: 10px !important;
+  text-align: left !important;
+  white-space: nowrap !important;
+  overflow: visible !important;
+  text-overflow: clip !important;
+}
+.mv-device-mapped-page .mv-device-list-card .mv-scroll th:nth-child(7) {
+  background: #f1f3fd !important;
+}
 .mv-device-mapped-page .mv-device-save-note {
   margin: 16px 0 0;
   padding-top: 16px;
@@ -1847,4 +1917,97 @@
 .merchant-vendors .mv-existing-toolbar .pch-filter-trigger[aria-expanded="true"] {
   border-color: #5143bc !important;
   box-shadow: 0 0 0 2px rgba(81, 67, 188, 0.08) !important;
+}
+
+/* Merchant vendor create and picker screens share one frame for the heading and content. */
+.merchant-vendors.merchant-vendor-create-page {
+  box-sizing: border-box;
+  padding: 0;
+  background: #fff;
+  border: 1px solid #dfe4ee;
+  border-radius: 12px;
+  overflow: hidden;
+}
+
+.merchant-vendors.merchant-vendor-create-page > .mv-header {
+  background: transparent;
+  border: 0;
+  border-bottom: 1px solid #e5eaf2;
+  border-radius: 0;
+  padding: 20px 24px;
+}
+
+.merchant-vendors.merchant-vendor-create-page > .mv-create-content {
+  padding: 20px 24px 24px;
+}
+
+.merchant-vendors.merchant-vendor-create-page.mv-existing-page > .mv-existing-content {
+  margin: 0;
+  padding: 20px 16px 12px;
+  background: #fff;
+  border-radius: 0;
+}
+
+.merchant-vendors.merchant-vendor-create-page.mv-existing-page .mv-existing-selection-card {
+  padding: 0;
+  border-radius: 0;
+}
+
+.merchant-vendors.merchant-vendor-create-page.mv-existing-page > .mv-existing-footer {
+  margin: 0;
+  padding: 0 16px 0px;
+  background: #fff;
+}
+
+.merchant-vendors.merchant-vendor-create-page.mv-existing-page .mv-existing-toolbar .filter-search {
+  height: 36px;
+}
+
+.merchant-vendors.merchant-vendor-create-page.mv-existing-page .mv-existing-toolbar .pch-filter-sizing,
+.merchant-vendors.merchant-vendor-create-page.mv-existing-page .mv-existing-toolbar .pch-filter-trigger {
+  height: 36px !important;
+}
+
+.merchant-vendors.merchant-vendor-create-page.mv-existing-page .mv-existing-table-wrap th,
+.merchant-vendors.merchant-vendor-create-page.mv-existing-page .mv-existing-table-wrap td {
+  padding: 8px 12px;
+}
+
+@media (max-width: 600px) {
+  .merchant-vendors.merchant-vendor-create-page > .mv-header {
+    padding: 18px 16px;
+  }
+
+  .merchant-vendors.merchant-vendor-create-page > .mv-existing-content {
+    padding: 16px 16px 8px;
+  }
+
+  .merchant-vendors.merchant-vendor-create-page.mv-existing-page > .mv-existing-footer {
+    padding: 12px 12px 16px;
+  }
+}
+
+@container (max-width: 820px) {
+  .merchant-vendors.mv-existing-page .mv-existing-selection-card > .pagination-container {
+    height: auto;
+    min-height: 60px;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 10px;
+    padding: 12px 0;
+  }
+
+  .merchant-vendors.mv-existing-page .mv-existing-selection-card > .pagination-container .pagination-info {
+    width: 100%;
+    text-align: center;
+  }
+
+  .merchant-vendors.mv-existing-page .mv-existing-selection-card > .pagination-container .pagination-controls {
+    width: 100%;
+    justify-content: center;
+  }
+
+  .merchant-vendors.mv-existing-page > .mv-existing-footer {
+    margin-top: 8px;
+  }
 }

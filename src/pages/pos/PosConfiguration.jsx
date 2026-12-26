@@ -1,7 +1,6 @@
 import ShiftSettings from "./restaurant/ShiftSettings";
 import { useEffect, useMemo, useRef, useState } from "react";
 import "../../styles/pos-configuration.css";
-import { ApiError, pendingStoreRead } from "../../api/http";
 import { getCurrencySymbol } from "../../utils/currency";
 import { CashRegisterIcon, PosSettingsContext, SettingsChangeDialog, snapshotKey } from "./shared";
 import { OpeningBalanceSettings } from "./opening-balance/OpeningBalanceSettings";
@@ -11,17 +10,16 @@ import { ServiceChargeSettings } from "./service-charges/ServiceChargeSettings";
 import { DenominationSettings } from "./cash-denominations/DenominationSettings";
 import { PaymentSettings } from "./card-payments/PaymentSettings";
 import { DeviceMapping } from "./device-mapping/DeviceMapping";
-import { RegisterConfiguration, registerRows } from "./cash-registers/RegisterConfiguration";
-import { MappingConfiguration, mappingRows } from "./terminal-mappings/MappingConfiguration";
+import { RegisterConfiguration } from "./cash-registers/RegisterConfiguration";
+import { MappingConfiguration } from "./terminal-mappings/MappingConfiguration";
 import { SafeConfiguration } from "./safe-drop/SafeConfiguration";
 import { PrinterSettings } from "./printer-settings/PrinterSettings";
 import { CustomerDisplayPromotionalImages } from "./customer-display-promotional-images/promotional_images";
+import { KioskImages } from "./kiosk-promotional-images/kioskimages";
 import { LoyaltySettings } from "./loyalty/LoyaltySettings";
 import { FunctionalitySettings } from "./pos/functionality-settings/FunctionalitySettings";
 import EmailSettings from "./email-settings/EmailSettings";
 import { Notifications } from "./notifications/Notifications";
-import { getPosCashRegisters } from "./cash-registers/api";
-import { getPosTerminalMappings } from "./terminal-mappings/api";
 import { PayLaterSettings } from "./pay-later/PayLaterSettings";
 import { isGroceryStore } from "../../utils/storeType";
  
@@ -145,6 +143,15 @@ const configurationCards = [
         enabled: true,
     },
     {
+        id: "kiosk-promotional-images",
+        icon: "images",
+        iconClass: "purple",
+        title: "Kiosk Promotional Images",
+        description: "Manage portrait, full-screen, and banner promotions for restaurant kiosks.",
+        component: "kiosk-promotional-images",
+        enabled: true,
+    },
+    {
         id: "loyalty-settings",
         icon: "award",
         iconClass: "purple",
@@ -222,27 +229,6 @@ export default function PosConfiguration({ merchantId, storeId, store, onCurrenc
     const [selectedConfig, setSelectedConfig] = useState(null);
     const [searchQuery, setSearchQuery] = useState("");
  
-    useEffect(() => {
-        if (!storeId) return undefined;
-        let active = true;
-        pendingStoreRead(`pos-cash-registers:${storeId}`, () => getPosCashRegisters(storeId))
-            .then((record) => {
-                if (active && record?.registers) setRegisters(registerRows(record.registers));
-            })
-            .catch((error) => {
-                if (error instanceof ApiError && error.status === 404) return;
-            });
-        pendingStoreRead(`pos-terminal-mappings:${storeId}`, () => getPosTerminalMappings(storeId))
-            .then((record) => {
-                if (active && record?.mappings) setMappings(mappingRows(record.mappings));
-            })
-            .catch((error) => {
-                if (error instanceof ApiError && error.status === 404) return;
-            });
-        return () => { active = false; };
-    }, [storeId]);
- 
- 
     const [storeCurrency, setStoreCurrency] = useState(store?.currency || "USD");
     useEffect(() => {
         if (store?.currency) setStoreCurrency(store.currency);
@@ -262,11 +248,11 @@ export default function PosConfiguration({ merchantId, storeId, store, onCurrenc
     const isDirty = () => snapshotKey(session.draft) !== snapshotKey(session.baseline) || !!session.editorDirty?.();
     const leave = (target) => { setPendingLeave(null); setNotice(""); setSelectedConfig(target); };
     const discardChanges = () => {
+        const target = pendingLeave?.target ?? null;
         session.draft = { ...session.baseline };
         Object.values(session.resets).forEach((reset) => reset());
         session.resetEditor?.();
-        setPendingLeave(null);
-        setNotice("Unsaved changes discarded.");
+        leave(target);
     };
     const requestLeave = (target = null) => {
         if (saveLock.current) return;
@@ -275,6 +261,8 @@ export default function PosConfiguration({ merchantId, storeId, store, onCurrenc
     };
     const saveChanges = async () => {
         if (saveLock.current || !session.save) return;
+        const leaveAfterSave = pendingLeave !== null;
+        const target = pendingLeave?.target ?? null;
         saveLock.current = true; setBusy(true);
         try {
             if (await session.save() !== true) { setPendingLeave(null); return; }
@@ -285,8 +273,11 @@ export default function PosConfiguration({ merchantId, storeId, store, onCurrenc
                 onCurrencyChange?.(session.draft.currency);
             }
             session.baseline = { ...session.draft };
-            setPendingLeave(null);
-            setNotice("Changes are updated.");
+            if (leaveAfterSave) leave(target);
+            else {
+                setPendingLeave(null);
+                setNotice("Changes are updated.");
+            }
         } catch (error) {
             setPendingLeave(null);
             alert(error?.message || "Unable to save changes. Please try again.");
@@ -305,9 +296,16 @@ export default function PosConfiguration({ merchantId, storeId, store, onCurrenc
         store?.store_type?.name, store?.store_type?.code, store?.store_type?.title, store?.store_type?.label,
         typeof store?.storeType === "string" ? store.storeType : "", typeof store?.store_type === "string" ? store.store_type : "", typeof store?.type === "string" ? store.type : ""];
     const isRestaurant = typeCandidates.some((value) => /\brestaurants?\b/i.test(String(value || "").replace(/[_-]+/g, " ")));
+    const kioskFeatureLists = [store?.features, store?.enabledFeatures, store?.enabled_features, store?.onboardingSetup?.features, store?.onboarding_setup?.features].filter(Array.isArray);
+    const kioskEnabled = kioskFeatureLists.flat().some((feature) => {
+        const name = typeof feature === "string" ? feature : feature?.name || feature?.featureName || feature?.feature_name || feature?.featureLabel || feature?.feature_label || feature?.featureKey || feature?.feature_key || feature?.code || "";
+        const disabled = feature && typeof feature === "object" && (feature.enabled === false || feature.isEnabled === false || feature.is_enabled === false || feature.active === false || feature.selected === false || feature.isSelected === false || feature.is_selected === false);
+        return !disabled && /\bkiosk\b/i.test(String(name));
+    });
     const groceryStore = isGroceryStore(store);
     const filteredCards = configurationCards.filter((card) => {
         if (card.restaurantOnly && !isRestaurant) return false;
+        if (card.component === "kiosk-promotional-images" && (!isRestaurant || !kioskEnabled)) return false;
         if (isRestaurant && restaurantHiddenComponents.has(card.component)) return false;
         if (card.component === "pay-later" && !groceryStore) return false;
         if (card.component === "device-mapping" && !embedded) return false;
@@ -326,7 +324,8 @@ export default function PosConfiguration({ merchantId, storeId, store, onCurrenc
     useEffect(() => {
         if (isRestaurant && restaurantHiddenComponents.has(selectedConfig)) setSelectedConfig(null);
         if (selectedConfig === "pay-later" && !groceryStore) setSelectedConfig(null);
-    }, [groceryStore, isRestaurant, selectedConfig]);
+        if (selectedConfig === "kiosk-promotional-images" && (!isRestaurant || !kioskEnabled)) setSelectedConfig(null);
+    }, [groceryStore, isRestaurant, kioskEnabled, selectedConfig]);
  
     const renderSelectedContent = () => {
         switch (selectedConfig) {
@@ -367,6 +366,9 @@ export default function PosConfiguration({ merchantId, storeId, store, onCurrenc
  
             case "customer-display-promotional-images":
                 return <CustomerDisplayPromotionalImages onBack={() => requestLeave(null)} />;
+
+            case "kiosk-promotional-images":
+                return <KioskImages onBack={() => requestLeave(null)} />;
  
             case "loyalty-settings":
                 return <LoyaltySettings />;
@@ -393,7 +395,7 @@ export default function PosConfiguration({ merchantId, storeId, store, onCurrenc
         <PosSettingsContext.Provider value={settings}>
         <div className="page-content pos-page-content">
  
-            <div className={`pos-config-detail-card${selectedConfig === "device-mapping" ? " pos-config-device-mapping-card" : ""}`}>
+            <div className="pos-config-detail-card">
                 <fieldset className="pos-screen-lock" disabled={busy} aria-busy={busy}>{renderSelectedContent()}</fieldset>
             </div>
             {notice && <div className="pos-update-notice" role="status">{notice}</div>}

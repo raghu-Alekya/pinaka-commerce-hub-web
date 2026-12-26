@@ -1,4 +1,5 @@
 import FilterDropdown from "../components/FilterDropdown";
+import { PrimaryButton, SecondaryButton } from "../components/Buttons";
 import { useEffect, useMemo, useState } from "react";
 import { storeTypesApi } from "../api/storeTypes";
 import Pagination from "../components/Pagination";
@@ -526,18 +527,16 @@ async function confirmDeleteTender() {
         </div>
 
         <div className="tenders-form-actions">
-          <button
+          <SecondaryButton
             type="button"
-            className="tenders-clear-button"
             onClick={resetForm}
             disabled={saving}
           >
             Cancel
-          </button>
+          </SecondaryButton>
 
-          <button
+          <PrimaryButton
             type="submit"
-            className="tenders-save-button"
             disabled={saving || !tenderCanSave}
           >
             {saving
@@ -545,7 +544,7 @@ async function confirmDeleteTender() {
               : editingId
                 ? "Update Tender"
                 : "Add Tender"}
-          </button>
+          </PrimaryButton>
         </div>
       </form>
 
@@ -684,8 +683,10 @@ async function confirmDeleteTender() {
 
                     <td>
                       <ListActions
+                        onView={(event) => { event.stopPropagation(); navigate(`/tenders/${tender.id}`, { state: { tender } }); }}
                         onEdit={(event) => { event.stopPropagation(); editTender(tender); }}
                         onDelete={(event) => { event.stopPropagation(); requestDeleteTender(tender); }}
+                        viewLabel={`View ${tender.name}`}
                         editLabel={`Edit ${tender.name}`}
                         deleteLabel={`Delete ${tender.name}`}
                         deleteButtonClassName="tenders-delete-action"

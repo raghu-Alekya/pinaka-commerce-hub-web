@@ -58,7 +58,7 @@ export function mapSubscriptionToRow(item, index = 0) {
   if (!item) return null;
   const m = item.merchant || {};
   const plan = item.plan || {};
-  const storeType = item.storeType || item.store_type || m.storeType || {};
+  const storeType = item.storeType || item.store_type || m.storeType || plan.storeType || plan.store_type || plan.applicableStoreType || {};
 
   const merchantName =
     (typeof item.merchant === "string" ? item.merchant : null) ||
@@ -119,6 +119,8 @@ export function mapSubscriptionToRow(item, index = 0) {
     item.storeTypeId ||
     item.store_type_id ||
     m.storeTypeId ||
+    plan.storeTypeId ||
+    plan.store_type_id ||
     "";
   const storeTypeCode =
     (typeof storeType === "object" && storeType
@@ -126,6 +128,8 @@ export function mapSubscriptionToRow(item, index = 0) {
       : "") ||
     item.storeTypeCode ||
     item.store_type_code ||
+    plan.storeTypeCode ||
+    plan.store_type_code ||
     "";
 
   const storesCount =
@@ -138,10 +142,36 @@ export function mapSubscriptionToRow(item, index = 0) {
     (plan.terminal_limit || plan.terminalLimit || plan.includedTerminals || plan.included_terminals) ||
     1;
 
-  const employeesCount =
-    (item.includedEmployees || item.included_employees || item.employees_limit) ||
-    (plan.employees_limit || plan.employeesLimit || plan.includedEmployees || plan.included_employees || plan.includedUsers) ||
-    0;
+  const rawEmployees =
+    item.includedEmployees ??
+    item.included_employees ??
+    item.employees_limit ??
+    item.employeesLimit ??
+    item.employee_limit ??
+    item.employeeLimit ??
+    item.maxEmployeesAllowed ??
+    item.max_employees_allowed ??
+    item.licensedEmployeeCount ??
+    item.includedUsers ??
+    item.included_users ??
+    plan.employees_limit ??
+    plan.employeesLimit ??
+    plan.includedEmployees ??
+    plan.included_employees ??
+    plan.employee_limit ??
+    plan.employeeLimit ??
+    plan.maxEmployeesAllowed ??
+    plan.max_employees_allowed ??
+    plan.includedUsers ??
+    plan.included_users;
+
+  const hasEmployeeLimit =
+    rawEmployees !== undefined &&
+    rawEmployees !== null &&
+    rawEmployees !== "" &&
+    Number.isFinite(Number(rawEmployees));
+
+  const employeesCount = hasEmployeeLimit ? Number(rawEmployees) : 0;
 
   const rawStart =
     item.startDate ||
@@ -188,10 +218,11 @@ export function mapSubscriptionToRow(item, index = 0) {
     storeTypeName:
       (typeof storeType === "object" && storeType
         ? storeType.name || storeType.storeTypeName
-        : "") || item.storeTypeName || "",
+        : "") || item.storeTypeName || item.store_type_name || m.storeTypeName || plan.storeTypeName || plan.store_type_name || "",
     stores: Number(storesCount) ?? 1,
     devices: Number(devicesCount) ?? 1,
-    employees: Number(employeesCount) ?? 0,
+    employees: employeesCount,
+    hasEmployeeLimit,
     includedStores: storesCount,
     includedTerminals: devicesCount,
     includedEmployees: employeesCount,

@@ -4,10 +4,14 @@ import react from "@vitejs/plugin-react";
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), "");
   const proxyTarget = env.VITE_API_PROXY_TARGET || "https://pch.alektasolutions.com";
-  const authProxyTarget = env.VITE_AUTH_PROXY_TARGET || proxyTarget;
-  const localServices = env.VITE_LOCAL_SERVICES === "true";
+const authProxyTarget = env.VITE_AUTH_PROXY_TARGET || proxyTarget;
+const orderProxyTarget = env.VITE_ORDER_PROXY_TARGET || proxyTarget;
+const localServices = env.VITE_LOCAL_SERVICES === "true";
  
-  const proxy = {};
+  const proxy = {
+    "^/connector/api/v1/stores/[^/]+/(customers|pay-later)(?:/|$)": { target: orderProxyTarget, changeOrigin: true, secure: false },
+    "^/api/v1/stores/[^/]+/(customers|pay-later)(?:/|$)": { target: orderProxyTarget, changeOrigin: true, secure: false },
+  };
 
   if (localServices) {
     const service = (port, rewrite = true) => ({
@@ -30,9 +34,13 @@ export default defineConfig(({ mode }) => {
       ["/connector/api/v1/inventory", 3005],
       ["/connector/api/v1/analytics", 3006],
       ["/connector/api/v1/reports-new", 3006],
+      ["/connector/api/v1/coupons", 3003],
+      ["/connector/api/v1/vendors", 3003],
+      ["/connector/api/v1/merchants", 3003],
+      ["/connector/api/v1/store-vendor-mappings", 3003],
       ["/connector/api/v1/pos/auth", 3003],
       ["/connector/api/v1/pos", 3007],
-      ["/connector/api/v1/store-vendor-payments", 3007],
+      ["/connector/api/v1/store-vendor-payments", 3003],
       ["/connector/api/v1/notifications", 3008],
       ["/connector/api/v1/admin", 3009],
       ["/connector/api/v1/auth", 3010],

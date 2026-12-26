@@ -1,6 +1,7 @@
 import FilterDropdown from "../components/FilterDropdown";
 import { useCallback, useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
+import { ChevronRight } from "lucide-react";
 import { useAuth } from "../auth/AuthContext";
 import { listStores } from "../api/stores";
 import { listEmployees } from "../api/employees";
@@ -306,7 +307,7 @@ function SectionHeader({
           onClick={onAction}
         >
           {action}
-          <i className="bi bi-arrow-right" />
+          <ChevronRight className="dashboard-chevron" size={16} color="#5143bc" strokeWidth={2} aria-hidden="true" />
         </button>
       )}
     </div>
@@ -850,9 +851,7 @@ export default function Dashboard() {
                     {module.title}
                   </strong>
 
-                  <i
-                    className="bi bi-arrow-right admin-module-arrow"
-                  />
+                  <ChevronRight className="admin-module-arrow" size={18} strokeWidth={2} aria-hidden="true" />
 
                 </div>
 

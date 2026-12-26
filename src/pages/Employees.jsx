@@ -6,8 +6,9 @@ import Pagination from "../components/Pagination";
 import FiltersBar from "../components/FiltersBar";
 import DeleteConfirmationDialog from "../components/DeleteConfirmationDialog";
 import { useNavigate, useLocation } from "react-router-dom";
-import { getEmployeeList, updateEmployee } from "../api/employees";
+import { getEmployeeList, updateEmployeeStatus } from "../api/employees";
 import { formatPhoneDisplay } from "../utils/formatPhoneDisplay";
+import { useAuth } from "../auth/AuthContext";
 
 import {
   Search,
@@ -18,7 +19,7 @@ import {
   Filter,
 } from "lucide-react";
 import ListActions from "../components/ListActions";
-import "../styles/Employees.css";
+import "../styles/employees.css";
 /* =========================================================
    AVATAR COMPONENT WITH SAFE FALLBACK
 ========================================================= */
@@ -214,6 +215,8 @@ function FilterSelect({ value, options, onChange }) {
    EMPLOYEES PAGE
 ========================================================= */
 export default function Employees() {
+  const { user } = useAuth();
+  const scopedToMerchant = ["merchant", "employee"].includes(String(user?.accountType || "").toLowerCase());
   /* SEARCH */
   const navigate = useNavigate();
   const openView = (employee) => navigate(`/employees/${encodeURIComponent(employee.employeeId || employee.id)}`);
@@ -286,15 +289,7 @@ async function handleDelete(employee) {
   setDeleteError("");
 
   try {
-    const fullName = String(employee.name || "").trim().split(/\s+/);
-    const firstName = String(employee.firstName || employee.first_name || fullName[0] || "").trim();
-    const lastName = String(employee.lastName || employee.last_name || fullName.slice(1).join(" ") || "").trim();
-    await updateEmployee(employee.employeeId || employee.id, {
-      firstName,
-      lastName,
-      email: String(employee.email || "").trim(),
-      status: "INACTIVE",
-    });
+    await updateEmployeeStatus(employee.employeeId || employee.id, "INACTIVE");
 
     const result = await getEmployeeList();
     setEmployeeRows(result.employees);
@@ -331,7 +326,7 @@ async function handleActivate(employee) {
   setActivatingId(employeeId);
   setDeleteError("");
   try {
-    await updateEmployee(employeeId, { firstName, lastName, email, status: "ACTIVE" });
+    await updateEmployeeStatus(employeeId, "ACTIVE");
     const result = await getEmployeeList();
     setEmployeeRows(result.employees);
     setStatistics(result.statistics);
@@ -599,7 +594,7 @@ const handlePageSizeChange = (size) => {
 
                 <th>Login PIN</th>
 
-                <th>Merchant</th>
+                {!scopedToMerchant && <th>Merchant</th>}
 
                 <th>Status</th>
 
@@ -613,7 +608,7 @@ const handlePageSizeChange = (size) => {
             <tbody>
               {loadError ? (
                 <tr>
-                  <td colSpan="8" className="employees-no-results">
+                  <td colSpan={scopedToMerchant ? 7 : 8} className="employees-no-results">
                     {loadError}
                   </td>
                 </tr>
@@ -660,7 +655,7 @@ const handlePageSizeChange = (size) => {
                     {/* ROLE */}
 
                     {/* MERCHANT */}
-                    <td className="employee-merchant-cell"><span className="employee-merchant-name">{employee.merchant}</span></td>
+                    {!scopedToMerchant && <td className="employee-merchant-cell"><span className="employee-merchant-name">{employee.merchant}</span></td>}
                     {/* STORE */}
 
                     {/* STATUS */}
@@ -706,7 +701,7 @@ const handlePageSizeChange = (size) => {
                 ))
               ) : (
                 <tr>
-                  <td colSpan="8" className="employees-no-results">
+                  <td colSpan={scopedToMerchant ? 7 : 8} className="employees-no-results">
                     No employees found
                   </td>
                 </tr>

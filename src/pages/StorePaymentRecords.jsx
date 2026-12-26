@@ -1,11 +1,13 @@
 import FilterDropdown from "../components/FilterDropdown";
 import Pagination from "../components/Pagination";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import BentoDetailModal from "../components/BentoDetailModal";
+import { pendingStoreRead } from "../api/http";
 import { listStorePosPayments } from "../api/storePosPayments";
-import { listStoreEmployees } from "../api/employees";
 import { isUuid } from "../api/storeDetails";
 import { formatCurrency } from "../utils/currency";
+import CustomDateRange from "../components/CustomDateRange";
+import ListActions from "../components/ListActions";
 import "../styles/store-payment-records.css";
 
 function isRestaurantStore(store = {}) {
@@ -25,6 +27,23 @@ function restaurantPaymentSamples() {
     { id: "demo-payment-2003", order_number: "1004", client_order_id: "POS-1004", order_total: 2140, amount: 1000, remaining: 1140, change_amount: 0, payment_method_title: "UPI", payment_type: "Partial", status: "pending", payment_at: new Date(Date.now() - 2 * 60 * 60 * 1000).toISOString(), accepted_by_name: "Kabir Rao", transaction_id: "TXN-DEMO-2003", shift_id: "SHIFT-02" },
   ];
 }
+
+function localDateKey(date) {
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+}
+
+function dateBoundsForPreset(preset) {
+  const today = new Date();
+  const end = localDateKey(today);
+  if (preset === "today") return [end, end];
+  if (preset === "week") {
+    const start = new Date(today);
+    start.setDate(today.getDate() - ((today.getDay() + 6) % 7));
+    return [localDateKey(start), end];
+  }
+  if (preset === "month") return [localDateKey(new Date(today.getFullYear(), today.getMonth(), 1)), end];
+  return ["", ""];
+}
  
 export default function StorePaymentRecords({ store, storeId: storeIdProp, merchantId }) {
   const money = (value) => formatCurrency(value, store?.currency, store?.currencySymbol);
@@ -38,84 +57,74 @@ export default function StorePaymentRecords({ store, storeId: storeIdProp, merch
     store?.storeId,
     store?.storeID,
   ].find(isUuid);
-  const [payments, setPayments] = useState([]);
+  const [paymentRows, setPaymentRows] = useState([]);
   const [samplePreview, setSamplePreview] = useState(false);
-  const [employeeNames, setEmployeeNames] = useState({});
   const [loading, setLoading] = useState(Boolean(storeId));
   const [error, setError] = useState("");
   const [search, setSearch] = useState("");
-  const [dateFilter, setDateFilter] = useState("");
+  const [datePreset, setDatePreset] = useState("any");
+  const [dateFrom, setDateFrom] = useState("");
+  const [dateTo, setDateTo] = useState("");
+  const [showDateRange, setShowDateRange] = useState(false);
+  const [customStart, setCustomStart] = useState("");
+  const [customEnd, setCustomEnd] = useState("");
   const [statusFilter, setStatusFilter] = useState("");
   const [typeFilter, setTypeFilter] = useState("");
   const [selectedPayment, setSelectedPayment] = useState(null);
   const [rowsPerPage, setRowsPerPage] = useState(5);
   const [currentPage, setCurrentPage] = useState(1);
   const restaurantStore = isRestaurantStore(store);
- 
+  const restaurantStoreRef = useRef(restaurantStore);
+  const paymentResponseCache = useRef(new Map());
+
   useEffect(() => {
-    let cancelled = false;
-    if (!merchantId || !storeId) {
-      setEmployeeNames({});
-      return undefined;
-    }
- 
-    listStoreEmployees(merchantId, storeId)
-      .then((response) => {
-        if (cancelled) return;
-        const names = {};
-        const employees = findEmployeeRows(response);
-        for (const employee of Array.isArray(employees) ? employees : []) {
-          const person = employee.employee || employee.user || employee;
-          const name = person.name || person.fullName || person.full_name || person.displayName || person.display_name ||
-            [person.firstName ?? person.first_name, person.lastName ?? person.last_name].filter(Boolean).join(" ");
-          if (!name) continue;
-          for (const id of [person.id, person.employeeId, person.employeeCode, person.userId, person.user_id, person.uuid,
-            employee.id, employee.employeeId, employee.employeeCode, employee.userId, employee.user_id, employee.uuid]) {
-            for (const key of employeeIdKeys(id)) names[key] = name;
-          }
-        }
-        setEmployeeNames(names);
-      })
-      .catch(() => {
-        if (!cancelled) setEmployeeNames({});
-      });
- 
-    return () => { cancelled = true; };
-  }, [merchantId, storeId]);
+    restaurantStoreRef.current = restaurantStore;
+  }, [restaurantStore]);
+
+  const payments = useMemo(() => paymentRows.map(mapPaymentRecord), [paymentRows]);
  
   useEffect(() => {
     if (!storeId) {
-      setPayments([]);
+      setPaymentRows([]);
       setSamplePreview(restaurantStore);
       setLoading(false);
       setError("This store’s database ID is unavailable, so payment records cannot be loaded.");
-      if (restaurantStore) setPayments(restaurantPaymentSamples().map((row) => mapPaymentRecord(row, {})));
+      if (restaurantStore) setPaymentRows(restaurantPaymentSamples());
       return undefined;
     }
  
-    const controller = new AbortController();
+    let active = true;
     setLoading(true);
     setError("");
-    listStorePosPayments(storeId, { signal: controller.signal })
+    const cachedResponse = paymentResponseCache.current.get(storeId);
+    const paymentRequest = cachedResponse
+      ? Promise.resolve(cachedResponse)
+      : pendingStoreRead(`store-payment-records:${storeId}`, () => listStorePosPayments(storeId))
+          .then((response) => {
+            paymentResponseCache.current.set(storeId, response);
+            return response;
+          });
+    paymentRequest
       .then((response) => {
+        if (!active) return;
         const rows = Array.isArray(response?.payments) ? response.payments : [];
-        const usePreview = restaurantStore && rows.length === 0;
-        setPayments((usePreview ? restaurantPaymentSamples() : rows).map((row) => mapPaymentRecord(row, employeeNames)));
+        const usePreview = restaurantStoreRef.current && rows.length === 0;
+        setPaymentRows(usePreview ? restaurantPaymentSamples() : rows);
         setSamplePreview(usePreview);
       })
       .catch((requestError) => {
-        if (requestError?.name !== "AbortError") {
+        if (active && requestError?.name !== "AbortError") {
           setError(requestError?.message || "Could not load payment records.");
-          setPayments(restaurantStore ? restaurantPaymentSamples().map((row) => mapPaymentRecord(row, employeeNames)) : []);
-          setSamplePreview(restaurantStore);
+          setPaymentRows(restaurantStoreRef.current ? restaurantPaymentSamples() : []);
+          setSamplePreview(restaurantStoreRef.current);
         }
       })
       .finally(() => {
-        if (!controller.signal.aborted) setLoading(false);
+        if (active) setLoading(false);
       });
  
-    return () => controller.abort();
-  }, [storeId, employeeNames, restaurantStore]);
+    return () => { active = false; };
+  }, [storeId]);
  
   const filteredPayments = useMemo(() => {
     const query = search.trim().toLowerCase();
@@ -144,34 +153,56 @@ export default function StorePaymentRecords({ store, storeId: storeIdProp, merch
         .join(" ")
         .includes(query);
  
-      const matchesDate =
-        !dateFilter ||
-        payment.date.startsWith(
-          dateFilter.replaceAll("-", "/")
-        );
+      const paymentDate = payment.date.slice(0, 10).replaceAll("/", "-");
+      const matchesDate = (!dateFrom || paymentDate >= dateFrom) && (!dateTo || paymentDate <= dateTo);
  
-      const matchesStatus = !statusFilter || String(payment.status).toLowerCase() === statusFilter.toLowerCase();
-      const matchesType = !typeFilter || String(payment.paymentMethod).toLowerCase() === typeFilter.toLowerCase();
+      const paymentStatus = String(payment.status || "").trim().toLowerCase();
+      const selectedStatus = String(statusFilter || "").trim().toLowerCase();
+      const matchesStatus = !selectedStatus
+        || paymentStatus === selectedStatus
+        || (selectedStatus === "partial refund" && ["partially refunded", "partial_refund"].includes(paymentStatus));
+      const matchesType = !typeFilter || paymentMethodLabel(payment.paymentMethod) === typeFilter;
 
       return matchesSearch && matchesDate && matchesStatus && matchesType;
     });
-  }, [payments, search, dateFilter, statusFilter, typeFilter]);
-  const availableDates = useMemo(
-    () => Array.from(new Set(payments.map((payment) => payment.date.slice(0, 10).replaceAll("/", "-"))))
-      .filter((date) => date.length === 10),
-    [payments],
-  );
+  }, [payments, search, dateFrom, dateTo, statusFilter, typeFilter]);
   const availableStatuses = useMemo(() => uniquePaymentValues(payments, "status"), [payments]);
-  const availableTypes = useMemo(() => uniquePaymentValues(payments, "paymentMethod"), [payments]);
   const pageCount = Math.max(1, Math.ceil(filteredPayments.length / rowsPerPage));
   const pageStart = (currentPage - 1) * rowsPerPage;
   const paginatedPayments = filteredPayments.slice(pageStart, pageStart + rowsPerPage);
 
-  useEffect(() => setCurrentPage(1), [search, dateFilter, statusFilter, typeFilter, rowsPerPage]);
+  useEffect(() => setCurrentPage(1), [search, dateFrom, dateTo, statusFilter, typeFilter, rowsPerPage]);
+
+  const chooseDatePreset = (preset) => {
+    setDatePreset(preset);
+    if (preset === "custom") {
+      setCustomStart(dateFrom);
+      setCustomEnd(dateTo);
+      setShowDateRange(true);
+      return;
+    }
+    const [from, to] = dateBoundsForPreset(preset);
+    setDateFrom(from);
+    setDateTo(to);
+    setShowDateRange(false);
+  };
+
+  const clearCustomRange = () => {
+    setDateFrom("");
+    setDateTo("");
+    setDatePreset("any");
+    setShowDateRange(false);
+    setCurrentPage(1);
+  };
  
   const clearFilters = () => {
     setSearch("");
-    setDateFilter("");
+    setDatePreset("any");
+    setDateFrom("");
+    setDateTo("");
+    setShowDateRange(false);
+    setCustomStart("");
+    setCustomEnd("");
     setStatusFilter("");
     setTypeFilter("");
   };
@@ -193,30 +224,29 @@ export default function StorePaymentRecords({ store, storeId: storeIdProp, merch
       </div>
  
       <div className="store-payment-records-card">
+        <div className="pch-date-range-anchor store-payment-records-filter-anchor">
         <div className="store-payment-records-toolbar">
-          <label className="store-payment-records-search">
-            <i className="bi bi-search" aria-hidden="true" />
-            <input
-              type="text"
-              value={search}
-              placeholder="Search order ID, client ID, accepted by..."
-              onChange={(event) => setSearch(event.target.value)}
-            />
-          </label>
+          <div className="store-payment-records-search-reset">
+            <label className="store-payment-records-search">
+              <i className="bi bi-search" aria-hidden="true" />
+              <input
+                type="text"
+                value={search}
+                placeholder="Search order ID, client ID, accepted by..."
+                onChange={(event) => setSearch(event.target.value)}
+              />
+            </label>
+          </div>
           <FilterDropdown
             aria-label="Filter payments by date"
-            value={dateFilter}
-            onChange={(event) => setDateFilter(event.target.value)}
+            value={datePreset}
+            onChange={(event) => chooseDatePreset(event.target.value)}
           >
-            <option value="">All dates</option>
-            {availableDates.map((date) => (
-              <option key={date} value={date}>
-                {new Intl.DateTimeFormat("en-US", {
-                  dateStyle: "long",
-                  timeZone: "UTC",
-                }).format(new Date(`${date}T00:00:00Z`))}
-              </option>
-            ))}
+            <option value="any">Any Date</option>
+            <option value="today">Today</option>
+            <option value="week">This Week</option>
+            <option value="month">This Month</option>
+            <option value="custom">Custom Date Range</option>
           </FilterDropdown>
           <FilterDropdown
             aria-label="Filter payments by status"
@@ -232,19 +262,30 @@ export default function StorePaymentRecords({ store, storeId: storeIdProp, merch
             onChange={(event) => setTypeFilter(event.target.value)}
           >
             <option value="">All payment types</option>
-            {availableTypes.map((type) => <option key={type} value={type}>{type}</option>)}
+            <option value="POS Cash">POS Cash</option>
+            <option value="POS Card">POS Card</option>
+            <option value="POS EBT">POS EBT</option>
           </FilterDropdown>
- 
-          <button type="button" className="store-payment-reset-btn" onClick={clearFilters}>
-            <i className="bi bi-arrow-counterclockwise" aria-hidden="true" />
-            Reset
-          </button>
  
           <span className="store-payment-records-count">
             {filteredPayments.length} items
           </span>
+          <button type="button" className="store-payment-reset-btn" onClick={clearFilters}>
+            <i className="bi bi-arrow-counterclockwise" aria-hidden="true" />
+            Reset
+          </button>
         </div>
  
+        {showDateRange && <CustomDateRange
+          startDate={customStart}
+          endDate={customEnd}
+          onStartDateChange={setCustomStart}
+          onEndDateChange={setCustomEnd}
+          onApply={(from, to) => { setDateFrom(from); setDateTo(to); setDatePreset("custom"); setShowDateRange(false); }}
+          onClear={clearCustomRange}
+        />}
+        </div>
+
         <div className="store-payment-records-table-wrapper">
           <table className="store-payment-records-table">
             <thead>
@@ -259,6 +300,7 @@ export default function StorePaymentRecords({ store, storeId: storeIdProp, merch
                 <th>Payment Accepted By</th>
                 <th>Date</th>
                 <th>Status</th>
+                <th>Actions</th>
               </tr>
             </thead>
  
@@ -404,13 +446,13 @@ function uniquePaymentValues(payments, key) {
   return [...values.values()].sort((a, b) => a.localeCompare(b));
 }
  
-function mapPaymentRecord(payment, employeeNames = {}) {
+function mapPaymentRecord(payment) {
   const order = payment.order && typeof payment.order === "object" ? payment.order : {};
   const orderId = payment.order_number || payment.orderNumber || payment.order_id || payment.orderId ||
     order.order_number || order.orderNumber || order.number || order.id || "—";
   const clientOrderId = payment.client_order_id || payment.clientOrderId || payment.client_orderID ||
     order.client_order_id || order.clientOrderId || "—";
-  const method = payment.payment_method_title || payment.payment_method || "Payment";
+  const method = paymentMethodLabel(payment.payment_method_title || payment.payment_method || "Payment");
   const methodName = String(method).trim().replace(/^pos[\s_-]*/i, "").replace(/[_-]+/g, " ")
     .replace(/\s+/g, " ").replace(/\b\w/g, (character) => character.toUpperCase());
  
@@ -427,8 +469,8 @@ function mapPaymentRecord(payment, employeeNames = {}) {
       payment.transactionNumber || payment.transaction_number || payment.txnId || payment.txn_id ||
       payment.transactionReference || payment.transaction_reference || payment.paymentReference || payment.payment_reference ||
       payment.reference || payment.transaction?.id || payment.provider_transaction?.id || payment.localId || payment.local_id || "—",
-    paymentAcceptedBy: acceptedByName(payment, employeeNames),
-    status: payment.status || "—",
+    paymentAcceptedBy: acceptedByName(payment),
+    status: formatPaymentStatus(payment.status || "—"),
     dateTime: payment.payment_at,
     date: formatPaymentDate(payment.payment_at),
     paymentMethod: method,
@@ -438,7 +480,16 @@ function mapPaymentRecord(payment, employeeNames = {}) {
   };
 }
 
-function acceptedByName(payment, employeeNames) {
+function paymentMethodLabel(value) {
+  const normalized = String(value || "").trim().toLowerCase().replace(/[_-]+/g, " ").replace(/\s+/g, " ");
+  const method = normalized.replace(/^pos\s+/, "");
+  if (/\bcash\b/.test(method)) return "POS Cash";
+  if (/\bcard\b/.test(method)) return "POS Card";
+  if (/\bebt\b/.test(method)) return "POS EBT";
+  return String(value || "Payment").trim();
+}
+
+function acceptedByName(payment) {
   const acceptedBy = payment.accepted_by ?? payment.acceptedBy;
   const candidates = [
     payment.user?.name, payment.user?.full_name, payment.user?.fullName,
@@ -448,11 +499,6 @@ function acceptedByName(payment, employeeNames) {
   ];
   const directName = candidates.find((value) => typeof value === "string" && value.trim());
   if (directName) return directName.trim();
-  const ids = [payment.user_id, payment.userId, payment.employee_id, payment.employeeId,
-    payment.accepted_by_id, payment.acceptedById, typeof acceptedBy === "object" ? acceptedBy.id || acceptedBy.employee_id || acceptedBy.employeeId : acceptedBy,
-    payment.user?.id, payment.employee?.id];
-  const resolvedName = ids.map((id) => findEmployeeName(employeeNames, id)).find(Boolean);
-  if (resolvedName) return resolvedName;
   // Some API versions return the accepted employee's display name directly in
   // `accepted_by`; only show it as a name when it is not an ID-like value.
   if (typeof acceptedBy === "string" && acceptedBy.trim() && !/^[\d-]+$/.test(acceptedBy.trim()) && !/^[\da-f]{8}-[\da-f-]{27,}$/i.test(acceptedBy.trim())) {
@@ -461,29 +507,6 @@ function acceptedByName(payment, employeeNames) {
   return "—";
 }
 
-function findEmployeeRows(value, depth = 0) {
-  if (Array.isArray(value)) return value;
-  if (!value || typeof value !== "object" || depth > 5) return [];
-  for (const key of ["employees", "items", "results", "records", "data"]) {
-    const rows = findEmployeeRows(value[key], depth + 1);
-    if (rows.length) return rows;
-  }
-  return [];
-}
- 
-function employeeIdKeys(value) {
-  if (value === undefined || value === null || value === "") return [];
-  const exact = String(value).trim();
-  const keys = [exact, exact.toLowerCase()];
-  const codeNumber = exact.match(/(?:^|\D)(\d+)$/)?.[1];
-  if (codeNumber) keys.push(String(Number(codeNumber)));
-  return [...new Set(keys)];
-}
- 
-function findEmployeeName(names, value) {
-  return employeeIdKeys(value).map((key) => names[key]).find(Boolean);
-}
- 
 function formatPaymentDate(value) {
   if (!value) return "—";
   const date = new Date(value);
@@ -543,6 +566,7 @@ function PaymentRecordRow({ payment, currency = "USD", currencySymbol, onView })
           {payment.status}
         </span>
       </td>
+      <td><ListActions onView={onView} viewLabel={`View payment ${payment.orderId || payment.id}`} /></td>
     </tr>
   );
 }
@@ -570,6 +594,7 @@ function paymentStatusClass(status) {
 
 function formatPaymentStatus(status) {
   const label = String(status || "Completed").replace(/[_-]+/g, " ").trim().toLowerCase();
+  if (/partial.*refund|refund.*partial/.test(label)) return "Partial Refund";
   return label.replace(/\b\w/g, (letter) => letter.toUpperCase());
 }
 

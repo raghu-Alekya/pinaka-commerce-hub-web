@@ -4,8 +4,11 @@ import { listMerchants } from "../api/merchants";
 import { useAuth } from "../auth/AuthContext";
 import Pagination from "../components/Pagination";
 import ListActions from "../components/ListActions";
+import { PrimaryButton, SecondaryButton } from "../components/Buttons";
+import MoneyInput from "../components/MoneyInput";
 import FiltersBar from "../components/FiltersBar";
 import FilterDropdown from "../components/FilterDropdown";
+import CustomDateRange from "../components/CustomDateRange";
 import {
 
   Eye,
@@ -231,6 +234,8 @@ const findCurrentPlan = (merchant, plans) =>
     includedStores: merchant?.stores || 0,
 
     includedTerminals: merchant?.devices || 0,
+
+    ...(merchant?.hasEmployeeLimit ? { includedEmployees: merchant.employees } : {}),
 
     includedFeatures: merchant?.entitlements || [],
 
@@ -460,7 +465,6 @@ const [endDate, setEndDate] = useState("");
 const [datePickerOpen, setDatePickerOpen] = useState(false);
 const [draftStartDate, setDraftStartDate] = useState("");
 const [draftEndDate, setDraftEndDate] = useState("");
-const [dateRangeError, setDateRangeError] = useState("");
 
 const [page, setPage] = useState(1);
 const [pageSize, setPageSize] = useState(5);
@@ -707,8 +711,9 @@ const handleDateRangeChange = (value) => {
     } else if (value === "custom") {
         setDraftStartDate(startDate);
         setDraftEndDate(endDate);
-        setDateRangeError("");
         setDatePickerOpen(true);
+    } else {
+        setDatePickerOpen(false);
     }
 
     setPage(1);
@@ -729,7 +734,6 @@ const handleDateRangeChange = (value) => {
     setEndDate("");
     setDraftStartDate("");
     setDraftEndDate("");
-    setDateRangeError("");
     setDatePickerOpen(false);
     setPage(1);
 };
@@ -978,7 +982,7 @@ const handleDateRangeChange = (value) => {
             FILTER BAR
         ======================================== */}
 
-       <div className="subscription-filter-anchor">
+       <div className="subscription-filter-anchor pch-date-range-anchor">
        <FiltersBar
     searchValue={search}
     onSearchChange={(value) => {
@@ -1054,26 +1058,14 @@ const handleDateRangeChange = (value) => {
     ]}
     onClear={resetFilters}
 />
-        {datePickerOpen && <section className="subscription-custom-range" aria-label="Custom subscription date range">
-          <SubscriptionCalendarField label="From date" value={draftStartDate} max={draftEndDate || undefined} onChange={value => { setDraftStartDate(value); setDateRangeError(""); }} />
-          <SubscriptionCalendarField label="To date" value={draftEndDate} min={draftStartDate || undefined} onChange={value => { setDraftEndDate(value); setDateRangeError(""); }} />
-          <div className="subscription-range-actions"><button type="button" className="subscription-range-apply" onClick={() => {
-            if (!draftStartDate || !draftEndDate) { setDateRangeError("Select both dates."); return; }
-            if (draftStartDate > draftEndDate) { setDateRangeError("To date must be on or after From date."); return; }
-            setStartDate(draftStartDate);
-            setEndDate(draftEndDate);
-            setDatePickerOpen(false);
-            setDateRangeError("");
-            setPage(1);
-          }}>Apply date range</button>
-          <button type="button" className="subscription-range-clear" onClick={() => {
-            setDateRange(""); setStartDate(""); setEndDate("");
-            setDraftStartDate(""); setDraftEndDate(""); setDateRangeError("");
-            setDatePickerOpen(false); setPage(1);
-          }}>Clear dates</button>
-          </div>
-          {dateRangeError && <p role="alert">{dateRangeError}</p>}
-        </section>}
+        {datePickerOpen && <CustomDateRange
+          startDate={draftStartDate}
+          endDate={draftEndDate}
+          onStartDateChange={setDraftStartDate}
+          onEndDateChange={setDraftEndDate}
+          onApply={(from, to) => { setStartDate(from); setEndDate(to); setDatePickerOpen(false); setPage(1); }}
+          onClear={() => { setDateRange(""); setStartDate(""); setEndDate(""); setDatePickerOpen(false); setPage(1); }}
+        />}
         </div>
 
         {/* ========================================
@@ -1239,10 +1231,50 @@ const handleDateRangeChange = (value) => {
 
 \======================================== */
 
-function SubscriptionDetails({ merchant, onBack, onChangePlan, canChangePlan = true }) {
+function readEmployeeLimitValue(record) {
+  if (!record || typeof record !== "object") return null;
+  const candidate =
+    record.includedEmployees ??
+    record.included_employees ??
+    record.employees_limit ??
+    record.employeesLimit ??
+    record.employee_limit ??
+    record.employeeLimit ??
+    record.maxEmployeesAllowed ??
+    record.max_employees_allowed ??
+    record.licensedEmployeeCount ??
+    record.includedUsers ??
+    record.included_users;
+  return candidate !== undefined && candidate !== null && candidate !== "" && Number.isFinite(Number(candidate))
+    ? Number(candidate)
+    : null;
+}
+
+function resolveEmployeesAllowed(merchant, plans = []) {
+  if (!merchant) return null;
+  if (merchant.hasEmployeeLimit && Number.isFinite(Number(merchant.employees))) {
+    return Number(merchant.employees);
+  }
+  const direct =
+    readEmployeeLimitValue(merchant.raw) ??
+    readEmployeeLimitValue(merchant.planDetails);
+  if (direct !== null) return direct;
+  const matchedPlan = (Array.isArray(plans) ? plans : []).find(
+    (plan) =>
+      (merchant?.planId && String(plan.id) === String(merchant.planId)) ||
+      planName(plan).toLowerCase() === String(merchant?.plan || "").toLowerCase(),
+  );
+  const fromPlan = readEmployeeLimitValue(matchedPlan);
+  if (fromPlan !== null) return fromPlan;
+  return null;
+}
+
+function SubscriptionDetails({ merchant, plans = [], onBack, onChangePlan, canChangePlan = true }) {
 
 
   if (!merchant) return null;
+
+  const employeesAllowed = resolveEmployeesAllowed(merchant, plans);
 
   const entitlements =
 
@@ -1388,6 +1420,8 @@ function SubscriptionDetails({ merchant, onBack, onChangePlan, canChangePlan = t
 
             <div className="subscription-information-row"><span>Merchant Name</span><strong>{merchant.merchant}</strong></div>
 
+            <div className="subscription-information-row"><span>Store Type</span><strong>{merchant.storeTypeName || merchant.planDetails?.storeTypeName || merchant.storeTypeCode || merchant.storeTypeId || "—"}</strong></div>
+
             <div className="subscription-information-row"><span>Subscription Reference</span><strong>{merchant.id}</strong></div>
 
             <div className="subscription-information-row">
@@ -1407,6 +1441,8 @@ function SubscriptionDetails({ merchant, onBack, onChangePlan, canChangePlan = t
             <div className="subscription-information-row"><span>Stores</span><strong>{merchant.stores} allowed</strong></div>
 
             <div className="subscription-information-row"><span>Devices</span><strong>{merchant.devices} allowed</strong></div>
+
+            <div className="subscription-information-row"><span>Employees</span><strong>{employeesAllowed !== null ? `${employeesAllowed} allowed` : "—"}</strong></div>
 
             <div className="subscription-information-row"><span>Pricing</span><strong>{merchant.currency || "USD"} {merchant.price} / {billingLabel}</strong></div>
 
@@ -1474,11 +1510,11 @@ function SubscriptionDetails({ merchant, onBack, onChangePlan, canChangePlan = t
 
         </div>
 
-        <button className="subscription-change-plan-button" onClick={onChangePlan}>
+        <PrimaryButton className="subscription-change-plan-button" onClick={onChangePlan}>
 
           <ArrowLeftRight size={18} />Change Subscription Plan
 
-        </button>
+        </PrimaryButton>
 
       </div>}
 
@@ -1627,14 +1663,13 @@ function ChoosePlan({
           </div>
 
           <div className="flow-bottom-actions choose-plan-actions">
-            <button
+            <PrimaryButton
               type="button"
-              className="primary-flow-button"
               disabled={!selectedPlan || selectedPlan === currentKey || plansLoading || !plans.length}
               onClick={onNext}
             >
               Next
-            </button>
+            </PrimaryButton>
           </div>
         </div>
       </div>
@@ -1670,8 +1705,8 @@ function ConfirmPlanChange({ merchant, plans, selectedPlan, onBack, onNext }) {
 
       <div className="confirm-plan-layout">
         <aside className="subscription-stepper confirm-stepper" aria-label="Subscription plan change progress">
-          <button type="button" className="subscription-step is-navigable" onClick={onBack} aria-label="Go back to Choose Subscription Plan">
-            <span className="step-number">1</span>
+          <button type="button" className="subscription-step completed is-navigable" onClick={onBack} aria-label="Go back to Choose Subscription Plan">
+            <span className="step-number"><i className="bi bi-check-lg" aria-hidden="true" /></span>
             <div><strong>Choose Subscription Plan</strong><p>Select a plan for your merchant.</p></div>
           </button>
           <div className="subscription-step active">
@@ -1787,10 +1822,10 @@ function ConfirmPlanChange({ merchant, plans, selectedPlan, onBack, onNext }) {
           </div>
 
           <div className="flow-bottom-actions confirm-plan-actions">
-            <button type="button" className="secondary-flow-button" onClick={onBack}>Cancel</button>
-            <button type="button" className="primary-flow-button" onClick={onNext}>
+            <SecondaryButton onClick={onBack}>Cancel</SecondaryButton>
+            <PrimaryButton onClick={onNext}>
               Proceed to Payment
-            </button>
+            </PrimaryButton>
           </div>
         </main>
       </div>
@@ -1857,8 +1892,8 @@ function PaymentScreen({
       </div>
       <div className="payment-layout">
         <aside className="subscription-stepper payment-stepper" aria-label="Subscription plan change progress">
-          <button type="button" className="subscription-step is-navigable" onClick={onChoosePlan} aria-label="Go back to Choose Subscription Plan"><span className="step-number">1</span><div><strong>Choose Subscription Plan</strong><p>Select a plan for your merchant.</p></div></button>
-          <button type="button" className="subscription-step is-navigable" onClick={onBack} aria-label="Go back to Confirm Plan Change"><span className="step-number">2</span><div><strong>Confirm Plan Change</strong><p>Review the plan details.</p></div></button>
+          <button type="button" className="subscription-step completed is-navigable" onClick={onChoosePlan} aria-label="Go back to Choose Subscription Plan"><span className="step-number"><i className="bi bi-check-lg" aria-hidden="true" /></span><div><strong>Choose Subscription Plan</strong><p>Select a plan for your merchant.</p></div></button>
+          <button type="button" className="subscription-step completed is-navigable" onClick={onBack} aria-label="Go back to Confirm Plan Change"><span className="step-number"><i className="bi bi-check-lg" aria-hidden="true" /></span><div><strong>Confirm Plan Change</strong><p>Review the plan details.</p></div></button>
           <div className="subscription-step active"><span className="step-number">3</span><div><strong>Payment</strong><p>Complete the payment.</p></div></div>
           <div className="subscription-step"><span className="step-number">4</span><div><strong>Confirmation</strong><p>Plan updated successfully.</p></div></div>
         </aside>
@@ -2121,23 +2156,20 @@ function PaymentScreen({
         {paymentError && <div className="payment-error">{paymentError}</div>}
 
         <div className="payment-actions">
-          <button
+          <SecondaryButton
             type="button"
-            className="secondary-flow-button"
             onClick={onBack}
           >
             Back
-          </button>
+          </SecondaryButton>
 
-          <button
+          <PrimaryButton
             type="button"
-            className="primary-flow-button"
             disabled={paymentSubmitting}
             onClick={() => onSubmit({ agreementPrice: amount, tax, totalDueToday })}
           >
-            <Lock size={16} />
             {paymentSubmitting ? "Processing…" : `Pay ${formatPrice(totalDueToday, currency)}`}
-          </button>
+          </PrimaryButton>
         </div>
 
       </div>
@@ -2170,29 +2202,32 @@ function PaymentSuccess({
 
   onBack,
 
+  onChoosePlan,
+
+  onConfirm,
+
+  onPayment,
+
 }) {
 
   const next = plans.find((plan) => planKey(plan) === selectedPlan) || {};
 
   return (
     <section className="subscription-flow-page success-page success-page-redesign">
-      <div className="success-back-strip">
-        <PageBack label="Back to Payment" onClick={() => {}} />
-      </div>
       <div className="success-layout">
         <aside className="subscription-stepper success-stepper" aria-label="Subscription plan change progress">
-          <div className="subscription-step">
-            <span className="step-number">1</span>
+          <button type="button" className="subscription-step completed is-navigable" onClick={onChoosePlan} aria-label="Go back to Choose Subscription Plan">
+            <span className="step-number"><i className="bi bi-check-lg" aria-hidden="true" /></span>
             <div><strong>Choose Subscription Plan</strong><p>Select a plan for your merchant.</p></div>
-          </div>
-          <div className="subscription-step">
-            <span className="step-number">2</span>
+          </button>
+          <button type="button" className="subscription-step completed is-navigable" onClick={onConfirm} aria-label="Go back to Confirm Plan Change">
+            <span className="step-number"><i className="bi bi-check-lg" aria-hidden="true" /></span>
             <div><strong>Confirm Plan Change</strong><p>Review the plan details.</p></div>
-          </div>
-          <div className="subscription-step">
-            <span className="step-number">3</span>
+          </button>
+          <button type="button" className="subscription-step completed is-navigable" onClick={onPayment} aria-label="Go back to Payment">
+            <span className="step-number"><i className="bi bi-check-lg" aria-hidden="true" /></span>
             <div><strong>Payment</strong><p>Complete the payment.</p></div>
-          </div>
+          </button>
           <div className="subscription-step active">
             <span className="step-number">4</span>
             <div><strong>Confirmation</strong><p>Plan updated successfully.</p></div>
@@ -2239,9 +2274,9 @@ function PaymentSuccess({
             <CircleCheck size={18} />
             <span>The merchant can now use the features of the {planName(next)}.</span>
           </div>
-          <button type="button" className="primary-flow-button success-back-button" onClick={onBack}>
+          <PrimaryButton type="button" onClick={onBack}>
             <ArrowLeft size={17} />Back to Subscription Details
-          </button>
+          </PrimaryButton>
         </main>
       </div>
     </section>
@@ -2313,6 +2348,17 @@ function SubscriptionCrudForm({
           padding: "24px",
         }}
       >
+        {createPage && (
+          <div className="subscription-create-form-heading">
+            <div className="subscription-create-heading-icon">
+              <i className="bi bi-receipt" aria-hidden="true" />
+            </div>
+            <div>
+              <h2>Subscription Details</h2>
+              <p>Enter the subscription details.</p>
+            </div>
+          </div>
+        )}
         {!createPage && <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: "20px" }}>
           <div className={createPage ? "subscription-create-form-heading" : ""}>
             <h2 id="subscription-crud-title" style={{ margin: 0 }}>
@@ -2408,9 +2454,8 @@ function SubscriptionCrudForm({
 
             <label className="form-group">
               Price
-              <input
+              <MoneyInput
                 required
-                type="number"
                 min="0"
                 step="0.01"
                 value={form.price ?? 0}
@@ -2467,8 +2512,15 @@ function SubscriptionCrudForm({
   if (createPage) {
     return (
       <section className="subscription-flow-page subscription-details-redesign subscription-create-screen">
-        <PageBack label="Back to Subscriptions" onClick={onCancel} />
-        <div className="subscription-details-heading">
+        <nav className="subscription-create-navigation" aria-label="Subscription navigation">
+          <button type="button" className="subscription-create-back-link" onClick={onCancel}>
+            <i className="bi bi-arrow-left" aria-hidden="true" />
+            Subscriptions List
+          </button>
+          <span aria-hidden="true">/</span>
+          <strong aria-current="page">Add Subscription</strong>
+        </nav>
+        <div className="subscription-create-header">
           <h1>Add Subscription</h1>
           <p className="flow-subtitle">Manage the merchant subscription record and billing details.</p>
         </div>
@@ -2785,24 +2837,26 @@ export default function MerchantSubscriptions() {
 
   useEffect(() => {
 
-    if (screen !== "choose") return undefined;
+    if (!["choose", "details"].includes(screen)) return undefined;
+
+    if (screen === "details" && resolveEmployeesAllowed(selectedMerchant, plans) !== null) {
+      return undefined;
+    }
 
     let active = true;
 
-    setPlansLoading(true);
-
-    setPlansError("");
+    if (screen === "choose") {
+      setPlansLoading(true);
+      setPlansError("");
+    }
 
     const storeTypeId = String(selectedMerchant?.storeTypeId || "").trim();
 
-    if (!storeTypeId) {
+    if (!storeTypeId && screen === "choose") {
 
       setPlans([]);
-
       setSelectedPlan("");
-
       setPlansError("This subscription has no store type ID, so plans cannot be filtered.");
-
       setPlansLoading(false);
 
       return () => {
@@ -2819,22 +2873,22 @@ export default function MerchantSubscriptions() {
 
         if (!active) return;
 
-        const matchingPlans = allPlans.filter(
-
-          (plan) => planMatchesStoreType(plan, selectedMerchant)
-
-        );
+        const matchingPlans = storeTypeId
+          ? allPlans.filter((plan) => planMatchesStoreType(plan, selectedMerchant))
+          : allPlans;
 
         setPlans(matchingPlans);
 
-        const current = findCurrentPlan(selectedMerchant, matchingPlans);
+        if (screen === "choose") {
+          const current = findCurrentPlan(selectedMerchant, matchingPlans);
 
-        setSelectedPlan(planKey(current) || selectedMerchant?.planId || "");
+          setSelectedPlan(planKey(current) || selectedMerchant?.planId || "");
 
-        if (matchingPlans.length === 0) {
+          if (matchingPlans.length === 0) {
 
-          setPlansError("No subscription plans are configured for this store type.");
+            setPlansError("No subscription plans are configured for this store type.");
 
+          }
         }
 
       })
@@ -2843,15 +2897,16 @@ export default function MerchantSubscriptions() {
 
         if (!active) return;
 
-        setPlans([]);
-
-        setPlansError(err.message || "Failed to load subscription plans.");
+        if (screen === "choose") {
+          setPlans([]);
+          setPlansError(err.message || "Failed to load subscription plans.");
+        }
 
       })
 
       .finally(() => {
 
-        if (active) setPlansLoading(false);
+        if (active && screen === "choose") setPlansLoading(false);
 
       });
 
@@ -3036,6 +3091,10 @@ export default function MerchantSubscriptions() {
 
         devices: Number(plan.includedTerminals ?? plan.included_terminals ?? selectedMerchant.devices),
 
+        employees: readEmployeeLimitValue(plan) ?? selectedMerchant.employees ?? 0,
+
+        hasEmployeeLimit: readEmployeeLimitValue(plan) !== null || Boolean(selectedMerchant.hasEmployeeLimit),
+
         entitlements: planFeatures(plan),
 
       };
@@ -3075,6 +3134,8 @@ export default function MerchantSubscriptions() {
       <SubscriptionDetails
 
         merchant={selectedMerchant}
+
+        plans={plans}
 
         onBack={() => setScreen("list")}
 
@@ -3195,6 +3256,12 @@ export default function MerchantSubscriptions() {
         billingCycle={billingCycle}
 
         onBack={() => setScreen("details")}
+
+        onChoosePlan={() => setScreen("choose")}
+
+        onConfirm={() => setScreen("confirm")}
+
+        onPayment={() => setScreen("payment")}
 
       />
 

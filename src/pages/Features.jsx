@@ -1,4 +1,5 @@
 import FilterDropdown from "../components/FilterDropdown";
+import { PrimaryButton, SecondaryButton } from "../components/Buttons";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import Pagination from "../components/Pagination";
@@ -400,6 +401,7 @@ const confirmDeleteFeature = async () => {
                 value={form.category || ""}
                 onChange={updateField}
                 aria-label="Feature Category"
+                maxMenuHeight={352}
                 className={`${formErrors.category ? "feature-input-error " : ""}${!form.category ? "feature-placeholder" : ""}`}
               >
                 <option value="" disabled hidden>Select category</option>
@@ -446,17 +448,16 @@ const confirmDeleteFeature = async () => {
 
         <div className="feature-form-footer">
 <div className="feature-footer-actions">
-            <button className="feature-action secondary" type="button" onClick={clearForm}>
+            <SecondaryButton type="button" onClick={clearForm}>
               {isEditing ? "Cancel" : "Cancel"}
-            </button>
-            <button
-              className="feature-action primary"
+            </SecondaryButton>
+            <PrimaryButton
               type="button"
               onClick={isEditing ? updateFeature : saveFeature}
               disabled={!canSubmitFeature}
             >
               {isEditing ? "Update Feature" : "Add Feature"}
-            </button>
+            </PrimaryButton>
           </div>
         </div>
       </section>
@@ -603,8 +604,10 @@ const confirmDeleteFeature = async () => {
                   </td>
                   <td className="actions-col">
                       <ListActions
+                        onView={(event) => { event.stopPropagation(); navigate(`/features/${item.id}/overview`, { state: { feature: item } }); }}
                         onEdit={(event) => { event.stopPropagation(); editFeature(item); }}
                         onDelete={(event) => { event.stopPropagation(); setDeleteError(""); setDeleteTarget(item); }}
+                        viewLabel={`View ${item.name}`}
                         editLabel={`Edit ${item.name}`}
                         deleteLabel={`Delete ${item.name}`}
                         deleteButtonClassName="delete-button"

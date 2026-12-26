@@ -4,7 +4,7 @@ import "../styles/filter-dropdown.css";
 
 // The noninteractive select retains each screen's existing CSS sizing. Only the
 // overlaid trigger and portalled listbox receive user interaction.
-export default function FilterDropdown({ children, value, defaultValue, onChange, disabled, renderFooter, triggerIcon, preserveToolbarLayout = false, placeholder, searchable = false, ...props }) {
+export default function FilterDropdown({ children, value, defaultValue, onChange, onSearch, onOpen, disabled, renderFooter, triggerIcon, preserveToolbarLayout = false, placeholder, searchable = false, searchPlaceholder = "Search...", emptyMessage = "No options found.", placement = "auto", maxMenuHeight, ...props }) {
   const id = useId();
   const nativeRef = useRef(null);
   const triggerRef = useRef(null);
@@ -77,8 +77,9 @@ export default function FilterDropdown({ children, value, defaultValue, onChange
       const contentHeight = menu.scrollHeight + parseFloat(menuStyle.borderTopWidth) + parseFloat(menuStyle.borderBottomWidth);
       const below = Math.max(0, window.innerHeight - rect.bottom - 12);
       const above = Math.max(0, rect.top - 12);
-      const upwards = below < contentHeight && above > below;
-      const height = upwards ? above : below;
+      const upwards = placement === "above" || (placement !== "below" && below < contentHeight && above > below);
+      const availableHeight = upwards ? above : below;
+      const height = maxMenuHeight ? Math.min(availableHeight, maxMenuHeight) : availableHeight;
       const overflowing = contentHeight > height;
       const maxLeft = Math.max(8, window.innerWidth - menuWidth - 8);
       const nextPosition = { width: menuWidth, left: Math.max(8, Math.min(rect.left, maxLeft)),
@@ -100,7 +101,7 @@ export default function FilterDropdown({ children, value, defaultValue, onChange
     window.addEventListener("resize", place);
     window.addEventListener("scroll", onScroll, true);
     return () => { observer.disconnect(); contentObserver.disconnect(); window.removeEventListener("resize", place); window.removeEventListener("scroll", onScroll, true); };
-  }, [open, options.length, preserveToolbarLayout]);
+  }, [open, options.length, preserveToolbarLayout, placement, maxMenuHeight]);
 
   useEffect(() => {
     if (open && position) {
@@ -189,7 +190,7 @@ export default function FilterDropdown({ children, value, defaultValue, onChange
       aria-controls={open ? id : undefined} aria-label={props["aria-label"] || options[0]?.label || "Filter"}
       aria-required={props["aria-required"]}
       onKeyDown={keyDown}
-      onClick={() => { if (open) close(); else { setSearchText(""); setActive(selected >= 0 && !options[selected].disabled ? selected : options.findIndex((option) => !option.disabled && !option.hidden)); setOpen(true); } }}>
+      onClick={() => { if (open) close(); else { onOpen?.(); setSearchText(""); setActive(selected >= 0 && !options[selected].disabled ? selected : options.findIndex((option) => !option.disabled && !option.hidden)); setOpen(true); } }}>
       {triggerIcon}<span>{options[selected]?.label || placeholder || ""}</span>
       {(!preserveToolbarLayout || !triggerStyle.backgroundImage || triggerStyle.backgroundImage === "none") && <i className="bi bi-chevron-down" aria-hidden="true" />}
     </button>;
@@ -200,13 +201,13 @@ export default function FilterDropdown({ children, value, defaultValue, onChange
     </> : <span className="pch-filter-dropdown">{sizingControl}{trigger}</span>}
     {open && createPortal(<div ref={menuRef} id={id} role="listbox" aria-label={props["aria-label"] || "Filter options"}
       className="pch-filter-menu" style={position || { visibility: "hidden" }} onKeyDown={keyDown}>
-      {searchable && <input ref={searchRef} className="pch-filter-search" type="search" placeholder="Search..." aria-label={`Search ${props["aria-label"] || "options"}`} value={searchText} onChange={(event) => { setSearchText(event.target.value); setActive(-1); }} onKeyDown={(event) => { if (event.key === "ArrowDown") { event.preventDefault(); setActive(visibleOptions.find(({ option }) => !option.disabled && !option.hidden)?.index ?? -1); optionRefs.current[visibleOptions.find(({ option }) => !option.disabled && !option.hidden)?.index]?.focus(); } }} />}
+      {searchable && <input ref={searchRef} className="pch-filter-search" type="search" placeholder={searchPlaceholder} aria-label={`Search ${props["aria-label"] || "options"}`} value={searchText} onChange={(event) => { setSearchText(event.target.value); setActive(-1); onSearch?.(event.target.value); }} onKeyDown={(event) => { if (event.key === "ArrowDown") { event.preventDefault(); setActive(visibleOptions.find(({ option }) => !option.disabled && !option.hidden)?.index ?? -1); optionRefs.current[visibleOptions.find(({ option }) => !option.disabled && !option.hidden)?.index]?.focus(); } }} />}
       {visibleOptions.map(({ option, index }) => option.hidden ? null : <button
         type="button" role="option" key={`${option.value}-${index}`}
         ref={(element) => { optionRefs.current[index] = element; }} tabIndex={index === active ? 0 : -1}
         disabled={option.disabled} aria-selected={index === selected} className="pch-filter-option"
         onClick={() => choose(index)}>{option.label}</button>)}
-      {searchable && visibleOptions.every(({ option }) => option.hidden || option.disabled) && <div className="pch-filter-empty">No options found.</div>}
+      {searchable && visibleOptions.every(({ option }) => option.hidden || option.disabled) && <div className="pch-filter-empty">{emptyMessage}</div>}
       {renderFooter && <div className="pch-filter-footer">{renderFooter(() => close())}</div>}
     </div>, document.body)}
   </>;

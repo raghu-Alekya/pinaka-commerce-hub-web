@@ -7,6 +7,7 @@ import { activateStore, deactivateStore } from "../api/stores";
 import { endpoints } from "../api/endpoints";
 import DeleteConfirmationDialog from "../components/DeleteConfirmationDialog";
 import Pagination from "../components/Pagination";
+import { BackButton, PrimaryButton } from "../components/Buttons";
 import FiltersBar from "../components/FiltersBar";
 import ListActions from "../components/ListActions";
 
@@ -77,6 +78,7 @@ export default function MerchantStores({
   embedded = false,
   merchantDetails = null,
   subscription: providedSubscription = null,
+  onStoresLoaded,
 }) {
   const params = useParams();
   const merchantId = selectedMerchantId ?? params.merchantId;
@@ -131,7 +133,9 @@ export default function MerchantStores({
           const listed = storesResult?.stores ?? storesResult?.data?.stores ?? result.stores ?? [];
           const subscription = providedSubscription || result.subscription || result.merchant?.subscription || merchantDetails?.subscription || null;
           setMerchant(result.merchant);
-          setStores((Array.isArray(listed) ? listed : []).map((store) => toStoreRow(store, subscription)));
+          const storeRows = (Array.isArray(listed) ? listed : []).map((store) => toStoreRow(store, subscription));
+          setStores(storeRows);
+          onStoresLoaded?.(storeRows);
         }
       } catch (err) {
         if (!cancelled) {
@@ -303,12 +307,12 @@ export default function MerchantStores({
 
       {!embedded && (
         <div className="breadcrumb-area">
-          <button
+          <BackButton
             className="link-button"
             onClick={() => nav(`/merchants?view=${encodeURIComponent(merchantId || '')}&tab=stores`)}
           >
-            <i className="bi bi-arrow-left" /> Merchants
-          </button>
+            Merchants
+          </BackButton>
 
           <span>/</span>
 
@@ -362,14 +366,12 @@ export default function MerchantStores({
                 <h2>Store List</h2>
                 <p> Manage the store locations for this merchant. </p>
               </div>
-              <button
-                className="btn-new-store"
-                type="button"
+              <PrimaryButton
                 onClick={handleNewStore}
               >
                 <i className="bi bi-plus-lg" />
                 New Store
-              </button>
+              </PrimaryButton>
             </div>
 
             {/* SEARCH + FILTERS */}
@@ -449,7 +451,6 @@ export default function MerchantStores({
                             <button
                               type="button"
                               className="store-name-cell store-name-link"
-                              data-tooltip={`View ${storeName}`}
                               onClick={(e) => {
                                 e.stopPropagation();
                                 handleStoreOverview(store);
@@ -492,6 +493,8 @@ export default function MerchantStores({
                           {/* ACTIONS */}
                           <td>
                             <ListActions
+                              onView={() => handleStoreOverview(store)}
+                              viewLabel={`View ${storeName}`}
                               onEdit={() => handleEdit(store)}
                               editLabel={`Edit ${storeName}`}
                               onActivate={

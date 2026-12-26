@@ -1,6 +1,9 @@
 import { createContext, useContext, useEffect, useRef, useState } from "react";
+import { BackButton, PrimaryButton, SecondaryButton } from "../../components/Buttons";
+import MoneyInput from "../../components/MoneyInput";
 import ListActions from "../../components/ListActions";
 import { posImageUrl } from "./storePosConfiguration";
+import ImageSourcePicker from "../../components/ImageSourcePicker";
 
 export const PosSettingsContext = createContext(null);
 export const snapshotKey = (value) => JSON.stringify(value);
@@ -54,11 +57,11 @@ export function SettingsChangeDialog({ busy, onSave, onDiscard, onStay }) {
     return <dialog className="pos-change-dialog" ref={dialog} aria-labelledby="pos-change-title"
         aria-describedby="pos-change-description" onCancel={(event) => { event.preventDefault(); if (!busy) onStay(); }}>
         <h2 id="pos-change-title">Unsaved changes</h2>
-        <p id="pos-change-description">Save or discard your changes. You will stay on this screen.</p>
+        <p id="pos-change-description">Save or discard your changes before leaving this setting.</p>
         <div className="pos-change-actions">
-            <button type="button" className="pc-button" disabled={busy} onClick={onStay}>Keep Editing</button>
-            <button type="button" className="pc-button" disabled={busy} onClick={onDiscard}>Discard Changes</button>
-            <button type="button" className="pc-button pc-primary" disabled={busy} onClick={onSave}>{busy ? "Saving…" : "Save Changes"}</button>
+            <SecondaryButton type="button" disabled={busy} onClick={onStay}>Keep Editing</SecondaryButton>
+            <SecondaryButton type="button" disabled={busy} onClick={onDiscard}>Discard & Leave</SecondaryButton>
+            <PrimaryButton type="button" disabled={busy} onClick={onSave}>{busy ? "Saving…" : "Save & Leave"}</PrimaryButton>
         </div>
     </dialog>;
 }
@@ -153,9 +156,8 @@ export function DenominationRow({
     onImageLoad,
     onRemove,
 }) {
-    const { currency } = usePosSettings();
-    const handleImageChange = (event) => {
-        const file = event.target.files?.[0];
+    const { currency, storeId } = usePosSettings();
+    const handleImageChange = (file) => {
 
         if (!file) {
             return;
@@ -177,8 +179,7 @@ export function DenominationRow({
             <div className="denomination-amount-field">
                 <label>Amount ({currency})</label>
 
-                <input
-                    type="number"
+                <MoneyInput
                     min="0"
                     step="0.01"
                     value={item.amount}
@@ -218,19 +219,27 @@ export function DenominationRow({
                     </div>
 
                     <div className="denomination-upload-content">
-                        <label className="denomination-upload-button">
-                            <i className="bi bi-upload" />
-
-                            {item.image
-                                ? "Change Image"
-                                : "Select Image"}
-
-                            <input
-                                type="file"
-                                accept="image/png,image/jpeg,image/webp"
-                                onChange={handleImageChange}
-                            />
-                        </label>
+                        <ImageSourcePicker
+                            storeId={storeId}
+                            accept="image/png,image/jpeg,image/webp"
+                            triggerClassName="denomination-upload-button"
+                            ariaLabel={`Choose image for denomination ${item.amount || index + 1}`}
+                            onLocalFiles={(files) => handleImageChange(files[0])}
+                            onMediaSelect={(media) => onImageChange(index, {
+                                image: media.url,
+                                imageName: media.title || media.file_name || media.original_name || "Denomination image",
+                                file: null,
+                                mediaSource: {
+                                    url: media.url,
+                                    mime_type: media.mime_type,
+                                    original_name: media.original_name,
+                                    file_name: media.file_name,
+                                    title: media.title,
+                                },
+                            })}
+                        >
+                            <i className="bi bi-upload" />{item.image ? "Change Image" : "Select Image"}
+                        </ImageSourcePicker>
 
                         <span>
                             {item.imageName ||
@@ -283,23 +292,22 @@ export function CashRegisterIcon() {
 }
 export function ConfigHeader({ icon, title, description, children }) {
     const settings = usePosSettings();
-    icon = icon || settings.card.icon;
-    title = title || settings.card.title;
-    description = description || settings.card.description;
+    const card = settings?.card || {};
+    icon = icon || card.icon || "gear";
+    title = title || card.title || "POS Settings";
+    description = description || card.description || "Configure point-of-sale settings for this store.";
     return <header className="pc-heading"><div className="pc-heading-title">
         <span className="pc-icon">{icon === "cash-register" ? <CashRegisterIcon /> : icon === "gear" ? <SettingsGearIcon /> : <i className={`bi bi-${icon}`} aria-hidden="true" />}</span>
         <div><h2>{title}</h2><p>{description}</p></div>
     </div><div className="pc-heading-actions">
-        <button type="button" className="pc-button pos-config-heading-back" onClick={() => settings.requestLeave(null)}>
-            <i className="bi bi-arrow-left" aria-hidden="true" /> Back
-        </button>
+        <BackButton onClick={() => settings.requestLeave(null)} />
         {children}
     </div></header>;
 }
 export function ConfigFooter({ onBack, onSave, disabled, message, hideCancel = false }) {
     return <footer className="pc-footer pos-form-actions"><p role="status"></p>
-        {!hideCancel && <button type="button" className="pc-button" onClick={onBack}>Cancel</button>}
-        <button type="button" className="pc-button pc-primary" disabled={disabled} onClick={onSave}>Save Changes</button>
+        {!hideCancel && <SecondaryButton type="button" onClick={onBack}>Cancel</SecondaryButton>}
+        <PrimaryButton type="button" disabled={disabled} onClick={onSave}>Save Changes</PrimaryButton>
     </footer>;
 }
 export function ConfigBadge({ children }) {

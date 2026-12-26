@@ -301,6 +301,7 @@ export default function EditDevice() {
               form.deviceType,
               [
                 "POS Terminal",
+                "Kiosk",
                 "Kitchen Display",
                 "Barcode Scanner",
                 "Receipt Printer",

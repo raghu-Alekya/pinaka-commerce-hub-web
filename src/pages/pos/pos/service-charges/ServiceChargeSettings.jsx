@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import MoneyInput from "../../../../components/MoneyInput";
 import { ApiError } from "../../../api/http";
 import {
   ConfigBadge, ConfigField, ConfigFooter, ConfigHeader, ConfigSwitch,
@@ -300,8 +301,7 @@ export function ServiceChargeSettings() {
 
                         <div className="service-charge-limit-input">
 
-                            <input
-                                type="number"
+                            <MoneyInput
                                 min="0"
                                 step="0.01"
                                 value={maxLimit}
@@ -409,8 +409,7 @@ export function ServiceChargeSettings() {
 
                                     <td>
 
-                                        <input
-                                            type="text"
+                                        <MoneyInput
                                             value={tier.from}
                                             placeholder="From"
                                             onChange={(event) =>
@@ -429,8 +428,7 @@ export function ServiceChargeSettings() {
 
                                     <td>
 
-                                        <input
-                                            type="text"
+                                        <MoneyInput
                                             value={tier.to}
                                             placeholder="To"
                                             onChange={(event) =>
@@ -451,8 +449,7 @@ export function ServiceChargeSettings() {
 
                                         <div className="service-charge-fee-input">
 
-                                            <input
-                                                type="text"
+                                            <MoneyInput
                                                 value={tier.fee}
                                                 placeholder="Fee"
                                                 onChange={(event) =>

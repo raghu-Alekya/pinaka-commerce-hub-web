@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import ListActions from "../components/ListActions";
+import { BackButton, PrimaryButton, SecondaryButton } from "../components/Buttons";
+import DeleteConfirmationDialog from "../components/DeleteConfirmationDialog";
 import StoreTaxonomy from "./StoreTaxonomy";
 import "../styles/store-attributes.css";
 
@@ -11,6 +13,7 @@ function ConfigureAttributeTerms({ attribute, loadingTerms, onClose, onAddItem, 
   const [saving, setSaving] = useState(false);
   const savingRef = useRef(false);
   const [busyTermId, setBusyTermId] = useState(null);
+  const [pendingDeleteTerm, setPendingDeleteTerm] = useState(null);
   const [error, setError] = useState("");
 
   useEffect(() => setTerms(attribute.terms || []), [attribute.id, attribute.terms]);
@@ -74,13 +77,20 @@ function ConfigureAttributeTerms({ attribute, loadingTerms, onClose, onAddItem, 
     }
   };
 
-  const deleteTerm = async (term) => {
-    if (!window.confirm(`Delete the ${term.name} term?`)) return;
+  const deleteTerm = (term) => {
+    setError("");
+    setPendingDeleteTerm(term);
+  };
+
+  const confirmDeleteTerm = async () => {
+    const term = pendingDeleteTerm;
+    if (!term) return;
     setBusyTermId(term.id);
     setError("");
     try {
       await onDeleteItem(term);
       setTerms((current) => current.filter((item) => item.id !== term.id));
+      setPendingDeleteTerm(null);
     } catch (submitError) {
       setError(submitError?.message || "Could not delete this term.");
     } finally {
@@ -88,13 +98,14 @@ function ConfigureAttributeTerms({ attribute, loadingTerms, onClose, onAddItem, 
     }
   };
 
-  return <main className="configure-attribute-page">
-    <header className="configure-attribute-header"><div><h2>Configure Terms</h2><p>Manage the available items for {attribute.name}.</p></div><button type="button" className="configure-attribute-back" onClick={onClose}><i className="bi bi-arrow-left" /> Back to Attributes</button></header>
+  return <>
+  <main className="configure-attribute-page">
+    <header className="configure-attribute-header"><div><h2>Configure Terms</h2><p>Manage the available items for {attribute.name}.</p></div><BackButton className="configure-attribute-back" onClick={onClose}>Back to Attributes</BackButton></header>
     <section className="configure-attribute-card">
-      <form className="configure-attribute-add-form" onSubmit={submit}><label htmlFor="attribute-item-name">Item name</label><div><input id="attribute-item-name" value={itemName} onChange={(event) => setItemName(event.target.value)} placeholder="Enter item name" /><button type="submit" disabled={!itemName.trim() || saving}>{saving ? "Adding…" : "Add item"}</button></div></form>
+      <form className="configure-attribute-add-form" onSubmit={submit}><label htmlFor="attribute-item-name">Item name</label><div><input id="attribute-item-name" value={itemName} onChange={(event) => setItemName(event.target.value)} placeholder="Enter item name" /><PrimaryButton type="submit" disabled={!itemName.trim() || saving}>{saving ? "Adding…" : "Add item"}</PrimaryButton></div></form>
       {error && <div className="configure-attribute-error" role="alert">{error}</div>}
       <div className="configure-attribute-items"><h4>Configured items <span>{terms.length}</span></h4>{loadingTerms ? <p className="configure-attribute-empty">Loading configured items…</p> : terms.length ? <ul>{terms.map((term, index) => <li className="configure-attribute-term-row" key={term.id || `${term.name}-${index}`}>
-        {editingTermId === term.id ? <form className="configure-attribute-term-edit" onSubmit={(event) => { event.preventDefault(); saveEdit(term); }}><input aria-label={`Edit ${term.name}`} value={editingName} onChange={(event) => setEditingName(event.target.value)} autoFocus /><button type="submit" disabled={!editingName.trim() || busyTermId === term.id}>{busyTermId === term.id ? "Saving…" : "Save"}</button><button type="button" onClick={() => { setEditingTermId(null); setEditingName(""); }} disabled={busyTermId === term.id}>Cancel</button></form> : <><span>{term.name || term.value || String(term)}</span><ListActions
+        {editingTermId === term.id ? <form className="configure-attribute-term-edit" onSubmit={(event) => { event.preventDefault(); saveEdit(term); }}><input aria-label={`Edit ${term.name}`} value={editingName} onChange={(event) => setEditingName(event.target.value)} autoFocus /><PrimaryButton type="submit" disabled={!editingName.trim() || busyTermId === term.id}>{busyTermId === term.id ? "Saving…" : "Save"}</PrimaryButton><SecondaryButton type="button" onClick={() => { setEditingTermId(null); setEditingName(""); }} disabled={busyTermId === term.id}>Cancel</SecondaryButton></form> : <><span>{term.name || term.value || String(term)}</span><ListActions
           onEdit={() => { setEditingTermId(term.id); setEditingName(term.name || term.value || String(term)); setError(""); }}
           onDelete={() => deleteTerm(term)}
           editLabel={`Edit ${term.name || "term"}`}
@@ -105,7 +116,17 @@ function ConfigureAttributeTerms({ attribute, loadingTerms, onClose, onAddItem, 
         /></>}
       </li>)}</ul> : <p className="configure-attribute-empty">No items have been configured yet.</p>}</div>
     </section>
-  </main>;
+  </main>
+  <DeleteConfirmationDialog
+    isOpen={Boolean(pendingDeleteTerm)}
+    title="Delete configured item?"
+    message={pendingDeleteTerm ? `Delete the ${pendingDeleteTerm.name || pendingDeleteTerm.value || "item"} term? This action cannot be undone.` : ""}
+    busy={Boolean(pendingDeleteTerm && busyTermId === pendingDeleteTerm.id)}
+    error={error}
+    onCancel={() => { if (!busyTermId) { setPendingDeleteTerm(null); setError(""); } }}
+    onConfirm={confirmDeleteTerm}
+  />
+  </>;
 }
 
 export default function StoreAttributes(props) {
